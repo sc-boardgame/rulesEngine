@@ -30,7 +30,9 @@ final class MobilizeApplier {
     /**
      * Installs a unit's new location. Also folds the unit into {@code MobilizeFrame.movedThisOrder}
      * / {@code DefendFrame.movedThisOrder} (BW6) if either sits on top; other frame types ignore
-     * this tracking.
+     * this tracking. {@code event.usedAssistModuleForAttack()} (BW7.2) additionally sets {@code
+     * MobilizeFrame.assistModuleUsedThisOrder} — the event {@code is} the used-fact, mirroring
+     * {@code Event.RecallUsed}'s own applier.
      */
     static GameState applyUnitMoved(GameState state, Event.UnitMoved event) {
         Unit unit = state.units().get(event.unit());
@@ -40,6 +42,9 @@ final class MobilizeApplier {
         PVector<Frame> stack = next.flow().stack();
         if (!stack.isEmpty() && stack.get(0) instanceof Frame.MobilizeFrame frame) {
             Frame.MobilizeFrame updated = frame.withMovedThisOrder(frame.movedThisOrder().plus(event.unit()));
+            if (event.usedAssistModuleForAttack()) {
+                updated = updated.withAssistModuleUsedThisOrder(true);
+            }
             Flow flow = next.flow();
             next = Applier.withFlow(next, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), stack.with(0, updated)));
         } else if (!stack.isEmpty() && stack.get(0) instanceof Frame.DefendFrame frame) {
@@ -65,7 +70,8 @@ final class MobilizeApplier {
     static GameState applyRecallUsed(GameState state, Event.RecallUsed event) {
         PVector<Frame> stack = state.flow().stack();
         Frame.MobilizeFrame frame = (Frame.MobilizeFrame) stack.get(0);
-        Frame.MobilizeFrame updated = new Frame.MobilizeFrame(frame.order(), frame.planet(), true, frame.movedThisOrder());
+        Frame.MobilizeFrame updated = new Frame.MobilizeFrame(
+                frame.order(), frame.planet(), true, frame.movedThisOrder(), frame.assistModuleUsedThisOrder());
         PVector<Frame> newStack = stack.with(0, updated);
         Flow flow = state.flow();
         return Applier.withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));

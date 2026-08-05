@@ -1680,8 +1680,20 @@ public sealed interface Event {
      * consumer is known to exist). {@code decide} already checked the destination's legality
      * ({@code CORE-BG-030} friendly-or-empty, {@code UNIT-BG-010}/{@code 020} area unit limit)
      * before emitting this; {@code Applier} only ever installs the new location.
+     *
+     * <p>{@code usedAssistModuleForAttack} ({@code RuleId.MOD_BW_130}'s attacking clause, BW7.2):
+     * whether this exact arrival spent {@code MOB-BG-090}'s attacker allowance's own once-per-
+     * order Assist exemption — {@code decide} already judged it; {@code Applier} only ever folds
+     * it onto {@code Frame.MobilizeFrame.assistModuleUsedThisOrder}, mirroring {@code
+     * Event.RecallUsed}'s own used-fact shape. {@code false} for every other producer (ordinary
+     * movement, Recall, retreat, cloak withdrawal, Event-/Leadership-card grants).
      */
-    record UnitMoved(UnitId unit, PlanetId planet, int areaIndex) implements Event {
+    record UnitMoved(UnitId unit, PlanetId planet, int areaIndex, boolean usedAssistModuleForAttack) implements Event {
+
+        /** {@code usedAssistModuleForAttack} false — every producer except {@code MobilizeDecider.decideDestination}'s own attacking-clause branch. */
+        public UnitMoved(UnitId unit, PlanetId planet, int areaIndex) {
+            this(unit, planet, areaIndex, false);
+        }
     }
 
     /**

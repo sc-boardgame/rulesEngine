@@ -92,6 +92,8 @@ class MobilizeDeciderTest {
     private static final UnitId DRAGOON_0 = new UnitId(TASSADAR, CatalogFixtures.PROTOSS_DRAGOON, 0);
     private static final UnitId DRAGOON_1 = new UnitId(TASSADAR, CatalogFixtures.PROTOSS_DRAGOON, 1);
     private static final UnitId DRAGOON_2 = new UnitId(TASSADAR, CatalogFixtures.PROTOSS_DRAGOON, 2);
+    // A printed Assist unit (UnitDef.assist == true) of Kerrigan's own Zerg race — MOD-BW-130's own fixtures.
+    private static final UnitId QUEEN_0 = new UnitId(KERRIGAN, CatalogFixtures.ZERG_QUEEN, 0);
 
     // M9.5 (KEY-BG-130, Recall): a real, already-authored TechnologyOutcome.PermanentPlayAreaEffect
     // card, referenced by its own printed techName — Recall is never placed into a Skirmish.
@@ -256,6 +258,27 @@ class MobilizeDeciderTest {
                 .planet(planet, areaCount)
                 .stack(
                         new Frame.MobilizeFrame(order, planet),
+                        new Frame.ExecutionFrame(KERRIGAN, Optional.of(order)))
+                .order(order, planet);
+    }
+
+    /**
+     * Same shape as {@link #mobilizeFrameStateOn}, but Kerrigan owns an Assist module ({@code
+     * RuleId.MOD_BW_130}) and {@code assistModuleUsedThisOrder} seeds the open {@code
+     * Frame.MobilizeFrame}'s own once-per-order attacking-clause flag.
+     */
+    private static GameStateBuilder mobilizeFrameStateOnWithKerriganAssistModule(
+            PlanetId planet, int areaCount, OrderId order, boolean assistModuleUsedThisOrder) {
+        return new GameStateBuilder()
+                .broodWar(true)
+                .firstPlayer(KERRIGAN)
+                .turnOrder(KERRIGAN, RAYNOR)
+                .player(playerWithModuleCounts(KERRIGAN, Faction.OVERMIND,
+                        HashTreePMap.<ModuleType, Integer>empty().plus(ModuleType.ASSIST, 1)))
+                .player(player(RAYNOR, Faction.RAYNOR))
+                .planet(planet, areaCount)
+                .stack(
+                        new Frame.MobilizeFrame(order, planet, false, HashTreePSet.empty(), assistModuleUsedThisOrder),
                         new Frame.ExecutionFrame(KERRIGAN, Optional.of(order)))
                 .order(order, planet);
     }
@@ -607,6 +630,101 @@ class MobilizeDeciderTest {
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.AreaUnitLimitExceeded(ABADDON, 0, 3, RuleId.UNIT_BG_010), refused.rejection());
+    }
+
+    /**
+     * {@code RuleId.MOD_BW_130}'s static clause: the exact fixture above, but with Kerrigan owning
+     * an Assist module and one of the three residents ({@code QUEEN_0}) an Assist unit — {@code
+     * ConstructionQuery.effectiveOwnUnitCountInAreaExcluding} discounts it, so the fourth unit fits
+     * within the printed limit of 3 after all.
+     */
+    @Test
+    void moveUnitOrdinaryLimitDiscountsAResidentAssistUnitWhenTheModuleIsOwned() {
+        OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
+        GameState state = mobilizeFrameStateOnWithKerriganAssistModule(ABADDON, 2, order, false)
+                .unit(ZERGLING_1, ABADDON, 0)
+                .unit(ZERGLING_2, ABADDON, 0)
+                .unit(QUEEN_0, ABADDON, 0)
+                .unit(ZERGLING_0, ABADDON, 1)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.MoveUnit(KERRIGAN, order, ZERGLING_0, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(List.of(new Event.UnitMoved(ZERGLING_0, ABADDON, 0)), decided.events());
+    }
+
+    /**
+     * {@code RuleId.MOD_BW_130}'s attacking clause: the exact fixture from {@link
+     * #moveUnitPastTheAttackerUnitLimitIsRefused} (Torus area 0, printed limit 2, attacker
+     * allowance 4, already at the cap with four zerglings plus Raynor's defending {@code
+     * MARINE_0}) — but the fifth arriving unit is itself an Assist unit ({@code QUEEN_0}) and
+     * Kerrigan owns an Assist module, so it doesn't count toward the limit at all. {@code
+     * Event.UnitMoved.usedAssistModuleForAttack} records the spend.
+     */
+    @Test
+    void moveUnitIntoEnemyAreaWithAssistModuleExemptsTheArrivingAssistUnit() {
+        OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
+        GameState state = mobilizeFrameStateOnWithKerriganAssistModule(TORUS, 4, order, false)
+                .unit(ZERGLING_0, TORUS, 0)
+                .unit(ZERGLING_1, TORUS, 0)
+                .unit(ZERGLING_2, TORUS, 0)
+                .unit(ZERGLING_3, TORUS, 0)
+                .unit(MARINE_0, TORUS, 0)
+                .unit(QUEEN_0, TORUS, 1)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.MoveUnit(KERRIGAN, order, QUEEN_0, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(List.of(new Event.UnitMoved(QUEEN_0, TORUS, 0, true)), decided.events());
+    }
+
+    /**
+     * Mirrors {@link #moveUnitIntoEnemyAreaWithAssistModuleExemptsTheArrivingAssistUnit}, but the
+     * arriving unit is an ordinary Zergling, not an Assist unit — {@code MOD-BW-130}'s attacking
+     * clause never discounts a non-Assist arrival even with the module owned, so this is refused
+     * exactly like the base-game fixture it mirrors.
+     */
+    @Test
+    void moveUnitIntoEnemyAreaWithAssistModuleDoesNotExemptANonAssistArrival() {
+        OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
+        GameState state = mobilizeFrameStateOnWithKerriganAssistModule(TORUS, 4, order, false)
+                .unit(ZERGLING_0, TORUS, 0)
+                .unit(ZERGLING_1, TORUS, 0)
+                .unit(ZERGLING_2, TORUS, 0)
+                .unit(ZERGLING_3, TORUS, 0)
+                .unit(MARINE_0, TORUS, 0)
+                .unit(ZERGLING_4, TORUS, 1)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.MoveUnit(KERRIGAN, order, ZERGLING_4, 0));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.AreaUnitLimitExceeded(TORUS, 0, 4, RuleId.MOB_BG_090), refused.rejection());
+    }
+
+    /**
+     * Mirrors {@link #moveUnitIntoEnemyAreaWithAssistModuleExemptsTheArrivingAssistUnit}, but
+     * {@code assistModuleUsedThisOrder} is already {@code true} — the exemption is spent once per
+     * order, so the same arriving Assist unit no longer fits.
+     */
+    @Test
+    void moveUnitIntoEnemyAreaWithAssistModuleAlreadyUsedThisOrderIsRefused() {
+        OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
+        GameState state = mobilizeFrameStateOnWithKerriganAssistModule(TORUS, 4, order, true)
+                .unit(ZERGLING_0, TORUS, 0)
+                .unit(ZERGLING_1, TORUS, 0)
+                .unit(ZERGLING_2, TORUS, 0)
+                .unit(ZERGLING_3, TORUS, 0)
+                .unit(MARINE_0, TORUS, 0)
+                .unit(QUEEN_0, TORUS, 1)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.MoveUnit(KERRIGAN, order, QUEEN_0, 0));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.AreaUnitLimitExceeded(TORUS, 0, 4, RuleId.MOB_BG_090), refused.rejection());
     }
 
     /**

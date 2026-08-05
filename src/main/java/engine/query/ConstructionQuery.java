@@ -111,6 +111,58 @@ public final class ConstructionQuery {
     }
 
     /**
+     * {@code RuleId.MOD_BW_130}'s flat prerequisite (Assist module, static and attacking clauses
+     * alike): whether {@code player} has built one at all.
+     */
+    public static boolean assistModuleOwned(Player player) {
+        Integer count = player.moduleCounts().get(ModuleType.ASSIST);
+        return count != null && count > 0;
+    }
+
+    /**
+     * {@code RuleId.MOD_BW_130}'s static clause: {@code 1} if {@code player} owns an Assist
+     * module ({@link #assistModuleOwned}) and currently controls at least one Assist unit
+     * ({@code BattleQuery.hasAssist}) already in this exact area, else {@code 0} — the amount by
+     * which {@link #unitCountInArea}/{@link #ownUnitCountInAreaExcluding}'s raw reads over-count
+     * against {@code PlanetDef.unitLimitPerArea} at every "how many of the player's own units
+     * currently sit here" site (build, ordinary movement, Event-/Leadership-card unit placement,
+     * battle retreat/cloak-withdrawal destinations). Deliberately does <em>not</em> cover {@code
+     * RuleId.MOB_BG_090}'s attacker allowance for a unit still arriving this same command — that
+     * clause is scoped to a single assist unit once per <em>order</em>, not "whichever assist
+     * unit happens to already be resident," so {@code MobilizeDecider.decideDestination} tracks
+     * it separately via {@code Frame.MobilizeFrame.assistModuleUsedThisOrder}.
+     */
+    public static int assistModuleDiscount(GameState state, Catalog catalog, PlayerId player, PlanetId planet, int areaIndex) {
+        if (!assistModuleOwned(state.players().get(player))) {
+            return 0;
+        }
+        boolean hasAssistUnit = state.units().values().stream().anyMatch(unit ->
+                unit.id().owner().equals(player) && UnitLocationQuery.isInArea(unit, planet, areaIndex)
+                        && BattleQuery.hasAssist(catalog, unit.id()));
+        return hasAssistUnit ? 1 : 0;
+    }
+
+    /**
+     * {@link #unitCountInArea}, less {@link #assistModuleDiscount} for {@code player} — the
+     * effective count {@code MOD-BW-130}'s static clause compares against the area's printed
+     * limit at a friendly-or-empty destination (where every unit present is necessarily {@code
+     * player}'s own, so the raw, controller-blind {@link #unitCountInArea} and this method agree
+     * except for the discount).
+     */
+    public static int effectiveUnitCountInArea(GameState state, Catalog catalog, PlayerId player, PlanetId planet, int areaIndex) {
+        return Math.max(0, unitCountInArea(state, planet, areaIndex) - assistModuleDiscount(state, catalog, player, planet, areaIndex));
+    }
+
+    /**
+     * {@link #ownUnitCountInAreaExcluding}, less {@link #assistModuleDiscount} for {@code player}.
+     */
+    public static int effectiveOwnUnitCountInAreaExcluding(
+            GameState state, Catalog catalog, PlayerId player, PlanetId planet, int areaIndex, UnitId excluding) {
+        return Math.max(0, ownUnitCountInAreaExcluding(state, player, planet, areaIndex, excluding)
+                - assistModuleDiscount(state, catalog, player, planet, areaIndex));
+    }
+
+    /**
      * {@code RuleId.MOB_BG_010}: whether {@code planet}'s area {@code areaIndex} contains a unit
      * belonging to a player other than {@code player} — deliberately narrower than {@link
      * #isEnemyArea}, since a battle (and {@code MOB-BG-060}'s "one enemy area" cap, which exists

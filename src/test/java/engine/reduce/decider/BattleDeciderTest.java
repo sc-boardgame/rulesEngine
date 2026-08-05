@@ -2025,6 +2025,47 @@ class BattleDeciderTest {
                 decided.events());
     }
 
+    /**
+     * {@code RuleId.MOD_BW_130}'s static clause, exercised through {@link #requiredRetreatCount}'s
+     * own {@code ATTACKER_WINS} branch: Pridewater area 0's printed limit is 4; five of the
+     * attacker's own units already occupy it (one a printed Assist unit, {@code ZERG_QUEEN}) —
+     * ordinarily one unit over the limit would owe a retreat, but the attacker owns an Assist
+     * module, so the Queen doesn't count and the battle concludes with no retreat owed at all,
+     * mirroring {@link #confirmCardPlacementByTheDefenderOverAGenuinelyEmptySkirmishListClosesTheBattleWithNoRetreat}'s
+     * own shape exactly.
+     */
+    @Test
+    void requiredRetreatCountDiscountsAResidentAssistUnitWhenTheModuleIsOwned() {
+        OrderId defenderOrder = new OrderId(DEFENDER, OrderType.MOBILIZE, false, 0);
+        Player attackerWithAssistModule = new Player(
+                ATTACKER, Faction.OVERMIND, 0, new WorkerPool(0, 0, HashTreePMap.empty()),
+                HashTreePMap.<BuildingType, Integer>empty().plus(BuildingType.FIRST, 1),
+                HashTreePMap.<ModuleType, Integer>empty().plus(ModuleType.ASSIST, 1),
+                TreePVector.from(List.of(ZERG_STANDARD_1)), HashTreePSet.empty(), HashTreePSet.empty(),
+                HashTreePSet.empty(), HashTreePSet.empty(), false, HashTreePMap.empty(), HashTreePSet.empty(),
+                HashTreePSet.empty(), HashTreePMap.empty());
+        GameState state = cardPlacementState(
+                        Optional.of(BattleSide.DEFENDER), TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty())
+                .broodWar(true)
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, PLANET, 0)
+                .unit(new UnitId(ATTACKER, CatalogFixtures.ZERG_ZERGLING, 2), PLANET, 0)
+                .unit(new UnitId(ATTACKER, CatalogFixtures.ZERG_ZERGLING, 3), PLANET, 0)
+                .unit(new UnitId(ATTACKER, CatalogFixtures.ZERG_QUEEN, 0), PLANET, 0)
+                .order(defenderOrder, PLANET)
+                .order(ORDER, PLANET)
+                .player(attackerWithAssistModule)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ConfirmCardPlacement(DEFENDER, ORDER));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(new Event.BattleOutcomeDetermined(ORDER, BattleOutcome.ATTACKER_WINS), decided.events().get(3));
+        assertTrue(decided.events().stream().noneMatch(
+                        event -> event instanceof Event.RetreatPending || event instanceof Event.UnitDestroyed),
+                "no retreat/destruction is owed once the resident Queen is discounted: " + decided.events());
+    }
+
     // -- BTL-BG-130: Command.ResolveSkirmish --
 
     @Test
@@ -3435,6 +3476,43 @@ class BattleDeciderTest {
         assertEquals(new Event.UnitDestroyed(ATTACKER, ATTACKER_UNIT_2), decided.events().get(1));
     }
 
+    /**
+     * {@code RuleId.MOD_BW_130}'s static clause: the exact fixture above, but one of the two
+     * preexisting residents is a printed Assist unit ({@code ZERG_QUEEN}) and the attacker owns an
+     * Assist module — {@code ConstructionQuery.effectiveUnitCountInArea} discounts it, so both
+     * retreating units fit without either being destroyed.
+     */
+    @Test
+    void retreatDiscountsAResidentAssistUnitWhenTheModuleIsOwned() {
+        GameState state = new GameStateBuilder()
+                .broodWar(true)
+                .firstPlayer(ATTACKER)
+                .turnOrder(ATTACKER, DEFENDER)
+                .player(playerWithModuleCounts(ATTACKER, Faction.OVERMIND,
+                        HashTreePMap.<ModuleType, Integer>empty().plus(ModuleType.ASSIST, 1)))
+                .player(player(DEFENDER, Faction.RAYNOR, List.of(), List.of()))
+                .planet(PLANET, 3)
+                .planet(OTHER_PLANET, 3)
+                .stack(
+                        new Frame.BattleFrame(BattleStep.RESOLVE_RETREATS, ORDER, PLANET, 0, ATTACKER, DEFENDER)
+                                .withPending(Optional.of(new PendingBattleDecision.Retreat(BattleSide.ATTACKER, 2))),
+                        new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)))
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, PLANET, 0)
+                .unit(new UnitId(ATTACKER, CatalogFixtures.ZERG_ZERGLING, 2), PLANET, 2)
+                .unit(new UnitId(ATTACKER, CatalogFixtures.ZERG_QUEEN, 0), PLANET, 2)
+                .order(ORDER, PLANET)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG,
+                new Command.Retreat(ATTACKER, ORDER, List.of(ATTACKER_UNIT, ATTACKER_UNIT_2), Optional.empty(), 2));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(new Event.UnitMoved(ATTACKER_UNIT, PLANET, 2), decided.events().get(0));
+        assertEquals(new Event.UnitMoved(ATTACKER_UNIT_2, PLANET, 2), decided.events().get(1));
+    }
+
     // -- M9.4: KEY-BG-020/030/040, GVF-BG-020, GVF-BG-060, BTL-BG-160 (Stasis Field) --
 
     /**
@@ -3843,6 +3921,33 @@ class BattleDeciderTest {
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.AreaOccupiedByEnemy(PLANET, 1, RuleId.KEY_BG_020), refused.rejection());
+    }
+
+    /**
+     * {@code RuleId.MOD_BW_130}'s static clause: withdrawal destination area 1's printed limit is
+     * 4; three Marines plus a printed Assist unit ({@code TERRAN_SCIENCE_VESSEL}, the defender's
+     * own race's Assist unit) already occupy it, so the withdrawing Wraith would ordinarily overflow
+     * it by one — but the defender owns an Assist module, and {@code ConstructionQuery
+     * .effectiveUnitCountInArea} discounts the resident Science Vessel, so the withdrawal fits.
+     */
+    @Test
+    void withdrawCloakedUnitDiscountsAResidentAssistUnitWhenTheModuleIsOwned() {
+        engine.catalog.UnitDefId scienceVessel = new engine.catalog.UnitDefId("terran_science_vessel");
+        GameState state = cloakWithdrawalPendingState()
+                .player(playerWithModuleCounts(DEFENDER, Faction.RAYNOR,
+                        HashTreePMap.<ModuleType, Integer>empty().plus(ModuleType.ASSIST, 1)))
+                .unit(new UnitId(DEFENDER, CatalogFixtures.TERRAN_MARINE, 5), PLANET, 1)
+                .unit(new UnitId(DEFENDER, CatalogFixtures.TERRAN_MARINE, 6), PLANET, 1)
+                .unit(new UnitId(DEFENDER, CatalogFixtures.TERRAN_MARINE, 7), PLANET, 1)
+                .unit(new UnitId(DEFENDER, scienceVessel, 0), PLANET, 1)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, withExtraCards(GRANTS_CLOAKING_REINFORCEMENT),
+                new Command.WithdrawCloakedUnit(DEFENDER, ORDER, 0, 1));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(new Event.UnitMoved(WRAITH_UNIT, PLANET, 1), decided.events().get(0));
     }
 
     /**
@@ -4329,6 +4434,56 @@ class BattleDeciderTest {
                         new Event.EventCardDiscardedFromPlayArea(ATTACKER, RETREAT_EVENT_CARD),
                         new Event.UnitMoved(ATTACKER_UNIT, PLANET, 1),
                         new Event.UnitDestroyed(ATTACKER, ATTACKER_UNIT_2),
+                        new Event.BattleConcluded(ORDER, PLANET, 0, ATTACKER, DEFENDER),
+                        new Event.OrderReturned(ORDER, PLANET),
+                        new Event.ExecutionTurnAdvanced(DEFENDER)),
+                decided.events());
+    }
+
+    /**
+     * {@code RuleId.MOD_BW_130}'s static clause: the exact fixture above, but one of the three
+     * preexisting residents is a printed Assist unit ({@code ZERG_QUEEN}) and the attacker owns an
+     * Assist module — {@code ConstructionQuery.effectiveUnitCountInArea} discounts it, so both
+     * retreating units fit without either being destroyed.
+     */
+    @Test
+    void useRetreatEventCardDiscountsAResidentAssistUnitWhenTheModuleIsOwned() {
+        UnitId preexisting1 = new UnitId(ATTACKER, CatalogFixtures.ZERG_ZERGLING, 2);
+        UnitId preexisting2 = new UnitId(ATTACKER, CatalogFixtures.ZERG_ZERGLING, 3);
+        UnitId preexistingQueen = new UnitId(ATTACKER, CatalogFixtures.ZERG_QUEEN, 0);
+        OrderId defenderOrder = new OrderId(DEFENDER, OrderType.MOBILIZE, false, 0);
+        GameState state = new GameStateBuilder()
+                .broodWar(true)
+                .firstPlayer(ATTACKER)
+                .turnOrder(ATTACKER, DEFENDER)
+                .player(playerWithModuleCounts(ATTACKER, Faction.RAYNOR,
+                        HashTreePMap.<ModuleType, Integer>empty().plus(ModuleType.ASSIST, 1)))
+                .player(player(DEFENDER, Faction.TASSADAR, List.of(), List.of()))
+                .planet(PLANET, 2)
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
+                .unit(preexisting1, PLANET, 1)
+                .unit(preexisting2, PLANET, 1)
+                .unit(preexistingQueen, PLANET, 1)
+                .eventCard(RETREAT_EVENT_CARD, new EventCardLocation.InPlayArea(ATTACKER))
+                .order(defenderOrder, PLANET)
+                .order(ORDER, PLANET)
+                .stack(
+                        new Frame.BattleFrame(BattleStep.START_OF_BATTLE_ABILITIES, ORDER, PLANET, 0, ATTACKER, DEFENDER)
+                                .withAwaiting(Optional.of(BattleSide.ATTACKER)),
+                        new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)))
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.UseRetreatEventCard(ATTACKER, ORDER, RETREAT_EVENT_CARD, 1));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(
+                        new Event.EventCardDiscardedFromPlayArea(ATTACKER, RETREAT_EVENT_CARD),
+                        new Event.UnitMoved(ATTACKER_UNIT, PLANET, 1),
+                        new Event.UnitMoved(ATTACKER_UNIT_2, PLANET, 1),
                         new Event.BattleConcluded(ORDER, PLANET, 0, ATTACKER, DEFENDER),
                         new Event.OrderReturned(ORDER, PLANET),
                         new Event.ExecutionTurnAdvanced(DEFENDER)),

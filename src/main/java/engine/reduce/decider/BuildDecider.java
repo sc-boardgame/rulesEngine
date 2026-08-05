@@ -187,7 +187,9 @@ final class BuildDecider {
      * exceed {@code PlanetDef.unitLimitPerArea}, read <em>net of</em> any same-area destroy-cost
      * folded into this same command — a tech-required unit's destroy-cost frees the area before
      * the new unit occupies it, the same "post-cascade occupancy" reading {@code BattleDecider}'s
-     * own retreat/withdrawal checks already use.
+     * own retreat/withdrawal checks already use. {@code RuleId.MOD_BW_130} (BW7.2): read via {@code
+     * ConstructionQuery.effectiveUnitCountInArea}, so one already-present Assist unit doesn't count
+     * toward that occupancy either.
      */
     static Decider.DecideOutcome decideBuildUnit(GameState state, Catalog catalog, Command.BuildUnit build) {
         Optional<Rejection> precondition =
@@ -248,8 +250,8 @@ final class BuildDecider {
                     frame.planet(), build.areaIndex(), RuleId.UNIT_BW_015));
         }
         int areaLimit = planetDef.unitLimitPerArea().get(build.areaIndex());
-        int projected =
-                ConstructionQuery.unitCountInArea(state, frame.planet(), build.areaIndex()) - freedInArea + 1;
+        int projected = ConstructionQuery.effectiveUnitCountInArea(state, catalog, build.player(), frame.planet(), build.areaIndex())
+                - freedInArea + 1;
         if (projected > areaLimit) {
             return new Decider.DecideOutcome.Refused(new Rejection.AreaUnitLimitExceeded(
                     frame.planet(), build.areaIndex(), areaLimit, RuleId.BLD_BG_110));

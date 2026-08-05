@@ -477,7 +477,15 @@ class RuleCoverageReportTest {
             // 9 new catalog entries, Command.UseDefensiveModule/BattleDecider
             // .decideUseDefensiveModule, Frame.BattleFrame.defensiveModuleUsed) and BTL-BW-065
             // (the front-line targeting restriction via CombatValueRules.canTarget).
-            "MOD-BW-120", "BTL-BW-065");
+            "MOD-BW-120", "BTL-BW-065",
+            // BW7.2 (docs/plans/bw7-new-modules-plan.md): the Assist module — MOD-BW-130's static
+            // clause (ConstructionQuery.assistModuleDiscount/effectiveUnitCountInArea/
+            // effectiveOwnUnitCountInAreaExcluding, consulted by BuildDecider, MobilizeDecider,
+            // EventCardDecider, LeadershipDecider, and BattleDecider's retreat/cloak-withdrawal
+            // destination checks) and its attacking clause (MobilizeDecider.decideDestination's own
+            // MOB-BG-090 branch, Frame.MobilizeFrame.assistModuleUsedThisOrder, Event.UnitMoved
+            // .usedAssistModuleForAttack).
+            "MOD-BW-130");
 
     @Test
     void m3ThroughM104AreImplementedAndTestedAndNothingElseIsYet() {

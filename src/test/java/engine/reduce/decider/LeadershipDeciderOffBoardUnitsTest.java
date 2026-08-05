@@ -21,6 +21,7 @@ import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.GameStateBuilder;
 import engine.state.LeadershipCardId;
+import engine.state.ModuleType;
 import engine.state.OrderId;
 import engine.state.OrderType;
 import engine.state.PlanetId;
@@ -142,6 +143,47 @@ class LeadershipDeciderOffBoardUnitsTest {
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.UnitNotHeldOnLeadershipCard(RuleId.MOB_BG_030), refused.rejection());
+    }
+
+    /**
+     * {@code RuleId.MOD_BW_130}'s static clause: Tarsonis area 0's printed limit is 3; one Zergling
+     * and one printed Assist unit ({@code TERRAN_SCIENCE_VESSEL}, Raynor's own race's Assist unit)
+     * already occupy it, so moving both held Ghosts off the card would ordinarily overflow it by
+     * one — but Raynor owns an Assist module, and {@code ConstructionQuery
+     * .effectiveOwnUnitCountInAreaExcluding} discounts the resident Science Vessel, so the move fits.
+     */
+    @Test
+    void movingHeldGhostsDiscountsAResidentAssistUnitWhenTheModuleIsOwned() {
+        UnitId ghost0 = new UnitId(RAYNOR, GHOST, 0);
+        UnitId ghost1 = new UnitId(RAYNOR, GHOST, 1);
+        OrderId order = new OrderId(RAYNOR, OrderType.MOBILIZE, false, 0);
+        engine.catalog.UnitDefId scienceVessel = new engine.catalog.UnitDefId("terran_science_vessel");
+        Player raynor = PlaytestFixtures.withModule(
+                withChosenCard(PlaytestFixtures.minimalPlayer(RAYNOR, Faction.RAYNOR), COVERT_OPERATIONS),
+                ModuleType.ASSIST);
+        GameState state = new GameStateBuilder()
+                .broodWar(true)
+                .firstPlayer(RAYNOR)
+                .turnOrder(RAYNOR)
+                .player(raynor)
+                .planet(TARSONIS, 3)
+                .base(new BaseId(RAYNOR, 0), TARSONIS, 0)
+                .unit(new UnitId(RAYNOR, GHOST, 2), TARSONIS, 0)
+                .unit(new UnitId(RAYNOR, scienceVessel, 0), TARSONIS, 0)
+                .stack(new Frame.MobilizeFrame(order, TARSONIS), new Frame.ExecutionFrame(RAYNOR, Optional.of(order)))
+                .order(order, TARSONIS)
+                .build();
+        state = Applier.apply(state, new Event.UnitsMintedOnLeadershipCard(
+                RAYNOR, COVERT_OPERATIONS, HashTreePSet.from(List.of(ghost0, ghost1))));
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.MoveUnitsFromLeadershipCard(
+                RAYNOR, order, HashTreePSet.from(List.of(ghost0, ghost1)), 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(new Event.UnitsMovedFromLeadershipCard(
+                        RAYNOR, COVERT_OPERATIONS, HashTreePSet.from(List.of(ghost0, ghost1)), TARSONIS, 0)),
+                decided.events());
     }
 
     // -- Conclave Fleet: D12 reaction --

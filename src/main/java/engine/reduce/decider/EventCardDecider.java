@@ -955,7 +955,7 @@ final class EventCardDecider {
                     new Rejection.AreaOccupiedByEnemy(choice.planet(), choice.areaIndex(), RuleId.UNIT_BG_010));
         }
         int limit = destPlanetDef.unitLimitPerArea().get(choice.areaIndex());
-        int occupied = ConstructionQuery.unitCountInArea(state, choice.planet(), choice.areaIndex());
+        int occupied = ConstructionQuery.effectiveUnitCountInArea(state, catalog, player, choice.planet(), choice.areaIndex());
         int capacity = Math.max(0, limit - occupied);
         List<Event> events = new ArrayList<>();
         for (int i = 0; i < units.size(); i++) {
@@ -1160,7 +1160,7 @@ final class EventCardDecider {
             }
         }
         int areaLimit = planetDef.unitLimitPerArea().get(areaIndex);
-        int projected = ConstructionQuery.unitCountInArea(state, planet, areaIndex) + granted;
+        int projected = ConstructionQuery.effectiveUnitCountInArea(state, catalog, player, planet, areaIndex) + granted;
         if (projected > areaLimit) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.AreaUnitLimitExceeded(planet, areaIndex, areaLimit, RuleId.UNIT_BG_010));

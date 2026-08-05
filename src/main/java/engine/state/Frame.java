@@ -477,22 +477,32 @@ public sealed interface Frame extends Serializable {
      * then walking into the protected one — since neither intra-planet movement nor transporting
      * has any adjacency constraint (any area reachable in one command), a second hop for the same
      * unit could never reach a final position a single command couldn't already reach directly.
+     *
+     * <p>{@code assistModuleUsedThisOrder} ({@code RuleId.MOD_BW_130}'s attacking clause, BW7.2):
+     * whether {@code MOB-BG-090}'s attacker allowance has already exempted one arriving Assist
+     * unit from the destination's unit limit this order — usable at most once per order, the same
+     * shape {@code recallUsed} already gives Recall's own once-per-order cap.
      */
-    record MobilizeFrame(OrderId order, PlanetId planet, boolean recallUsed, PSet<UnitId> movedThisOrder)
-            implements Frame {
+    record MobilizeFrame(
+            OrderId order, PlanetId planet, boolean recallUsed, PSet<UnitId> movedThisOrder,
+            boolean assistModuleUsedThisOrder) implements Frame {
 
-        /** {@code recallUsed} false, {@code movedThisOrder} empty. */
+        /** {@code recallUsed} false, {@code movedThisOrder} empty, {@code assistModuleUsedThisOrder} false. */
         public MobilizeFrame(OrderId order, PlanetId planet) {
-            this(order, planet, false, HashTreePSet.empty());
+            this(order, planet, false, HashTreePSet.empty(), false);
         }
 
-        /** {@code movedThisOrder} starts empty. */
+        /** {@code movedThisOrder} starts empty, {@code assistModuleUsedThisOrder} false. */
         public MobilizeFrame(OrderId order, PlanetId planet, boolean recallUsed) {
-            this(order, planet, recallUsed, HashTreePSet.empty());
+            this(order, planet, recallUsed, HashTreePSet.empty(), false);
         }
 
         public MobilizeFrame withMovedThisOrder(PSet<UnitId> movedThisOrder) {
-            return new MobilizeFrame(order, planet, recallUsed, movedThisOrder);
+            return new MobilizeFrame(order, planet, recallUsed, movedThisOrder, assistModuleUsedThisOrder);
+        }
+
+        public MobilizeFrame withAssistModuleUsedThisOrder(boolean assistModuleUsedThisOrder) {
+            return new MobilizeFrame(order, planet, recallUsed, movedThisOrder, assistModuleUsedThisOrder);
         }
     }
 

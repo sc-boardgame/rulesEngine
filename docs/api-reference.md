@@ -331,7 +331,31 @@
 > skirmishes' rosters directly from the event. Fully public, like an ordinary support assignment.
 > The Assist and Offensive modules (`MOD-BW-130`/`140`, `MOB-BW-135`) are BW7.2/BW7.3's own work.
 >
-> The rest of the expansion (BW7.2…BW14) is not yet implemented — commands/fields for it are noted
+> **BW7.2 — the Assist module.** `MOD-BW-130`'s two clauses, both read through a new shared query,
+> `ConstructionQuery.assistModuleDiscount`/`effectiveUnitCountInArea`/
+> `effectiveOwnUnitCountInAreaExcluding` — no `Command`/`Rejection` shape changed for this
+> milestone, only which raw count every existing area-unit-limit check compares against a printed
+> limit. The static clause (one already-*present* Assist unit never counts toward an area's own
+> unit limit) is unconditional and reaches every site that reads it: `BuildDecider` (`BLD-BG-110`),
+> `MobilizeDecider.decideDestination`'s ordinary branch and `decideUseRecall` (`UNIT-BG-010`),
+> `EventCardDecider`'s unit-gift and Surprise-Assault-relocate resolvers, `LeadershipDecider
+> .areaUnitLimitRejection` (off-board-card returns), and `BattleDecider`'s Retreat/`UseRetreatEventCard`/
+> `WithdrawCloakedUnit` destination checks and `requiredRetreatCount`'s own `ATTACKER_WINS` excess
+> calculation. The narrower attacking clause — a single *arriving* Assist unit also exempted from
+> `MOB-BG-090`'s attacker allowance, but only once per Mobilize order — lives entirely in
+> `MobilizeDecider.decideDestination`'s own enemy-area branch: a new `Frame.MobilizeFrame
+> .assistModuleUsedThisOrder` boolean (5th field; 2-/3-arg convenience constructors still default it
+> `false`) tracks the spend, folded from a new trailing `Event.UnitMoved.usedAssistModuleForAttack`
+> field (4th field; the 3-arg convenience constructor defaults it `false`, mirroring `Skirmish
+> .CardPlacement.faceUp`'s own precedent) — the event *is* the used-fact, so `MobilizeApplier
+> .applyUnitMoved` only ever folds what `decide` already judged. Fully public, passed through
+> verbatim by both `RedactedEvent.UnitMoved` and `EventRedactor`. `DefendDecider`'s two calls into
+> `decideDestination` always pass `assistModuleUsedThisOrder = false` — `DEF-BW-020` confines a
+> Defend order's destination to a friendly area, so the attacking-clause branch is structurally
+> unreachable there, the same reasoning `MOD-BG-070`'s Limited Orbital Defense check already gets.
+> The Offensive module (`MOD-BW-140`, `MOB-BW-135`) is BW7.3's own work.
+>
+> The rest of the expansion (BW7.3…BW14) is not yet implemented — commands/fields for it are noted
 > where relevant. Rule IDs like `PLAN-BG-040` reference [`rules.md`](rules.md).
 >
 > **Keeping this current:** this document has no build-time check keeping it honest — nothing
@@ -1197,7 +1221,7 @@ never sent to clients). Events that override it are flagged **[rng]** below.
 | Event | Components | Meaning |
 |---|---|---|
 | `MobilizationStarted` | `(OrderId order, PlanetId planet)` | `MobilizeFrame` opened. |
-| `UnitMoved` | `(UnitId unit, PlanetId planet, int areaIndex)` | Unit relocated (intra-planet move, transport-in, or a Recall). |
+| `UnitMoved` | `(UnitId unit, PlanetId planet, int areaIndex, boolean usedAssistModuleForAttack)` — 3-arg convenience constructor defaults the last to `false` | Unit relocated (intra-planet move, transport-in, a Recall, a retreat/cloak withdrawal, or an Event-/Leadership-card grant). `usedAssistModuleForAttack` (Brood War, `MOD-BW-130`, BW7.2): `true` only when this exact arrival spent `MOB-BG-090`'s attacker allowance's own once-per-order Assist exemption (`Frame.MobilizeFrame.assistModuleUsedThisOrder`) — `false` for every other producer. |
 | `RecallUsed` | `(OrderId order)` | `KEY-BG-130` (M9.5): `Frame.MobilizeFrame.recallUsed` becomes `true` — the order's one Recall use is spent. Paired with a separate `UnitMoved` for the relocation itself. |
 | `BaseMoved` | `(BaseId base, PlanetId planet, int areaIndex)` | Terran Liftoff relocation. |
 | `UnitDestroyed` | `(PlayerId player, UnitId unit)` | A unit left the board. |
@@ -1518,7 +1542,7 @@ eliminated seats, so it is stored, not recomputed.
 | `RegroupingFrame` | `(RegroupingStep step, PSet<PlayerId> owesDiscard, PSet<PlayerId> pendingStrategyChoices, Optional<PendingLeadershipChoice> pendingLeadershipChoice, PSet<PlayerId> pendingResourceTokenChoices, PSet<PlayerId> pendingUndepleteChoices, PSet<PlayerId> pendingWarpGateRelocationChoices)` | Regrouping's 11-step cursor (Brood War). `owesDiscard` (Step 9, `REGR-BG-180`): players still over their hand limit. `pendingStrategyChoices` (M11.2, pre-Step-1): players still owing an Industrial/Progressive/Specialized Strategy choice. `pendingLeadershipChoice` (BW3, `REGR-BW-107`, a new Step 5): the open "Choose Leadership Cards" roster for the current stage, if any — see below. `pendingResourceTokenChoices` (BW3, Storage Facilities, opened at phase-begin): the card's own holder, if he'd be granted at least one token this Regrouping Phase. `pendingUndepleteChoices` (BW3, Riches Of Aiur, opened the instant Step 9 opens): the card's own holder, if he owns an eligible `PARTIALLY_DEPLETED` card. `pendingWarpGateRelocationChoices` (BW4.4, Warp Gate, opened alongside `pendingUndepleteChoices`): the card's own holder, if his installation is still on the board with at least one unit sharing its area. All six empty outside their own step/reason. |
 | ↳ `PendingLeadershipChoice` | `(Stage stage, PMap<PlayerId,LeadershipCardId> committed, PSet<PlayerId> awaiting, PSet<PlayerId> deferred, PMap<PlayerId,LeadershipCardResolution> resolutions)` | (BW3, Decision D3) The "Choose Leadership Cards" mechanism, shared verbatim between `SetupFrame`/`RegroupingFrame`. `committed`/`resolutions` are stored-and-redacted — see §7's own bullet. `deferred` is Subtle Planning's (BW11) own seam, built now, always empty until that Event card lands. |
 | ↳ `LeadershipCardResolution` | sealed: `SelectsStartingPlanetsAndReassignsFirstPlayer(Optional<PVector<PlanetDefId>> chosenPlanets, Optional<PlayerId> newFirstPlayer)` \| `GrantsResourceTokensChoice(Map<ResourceType,Integer> tokens)` | (BW3, `engine.state`, not `engine.command`) The extra choice `Command.ChooseLeadershipCard` needs for a card whose effect requires one — Emperor Arcturus I (both fields optional) or Storage Facilities' mandatory game-start grant. Lives in `engine.state` rather than alongside `EventCardResolution` because it must persist on `PendingLeadershipChoice` from commit until reveal, possibly a different player's later command. |
-| `MobilizeFrame` | `(OrderId order, PlanetId planet, boolean recallUsed, PSet<UnitId> movedThisOrder)` | Mobilize order's Move Units step. `recallUsed` (M9.5, `KEY-BG-130`): whether `Command.UseRecall` has already fired this order — usable at most once. `movedThisOrder` (gap-fix): units already relocated (`MoveUnit`/`TransportUnit`/`UseRecall`) this order — each unit may be relocated at most once per order. |
+| `MobilizeFrame` | `(OrderId order, PlanetId planet, boolean recallUsed, PSet<UnitId> movedThisOrder, boolean assistModuleUsedThisOrder)` — 2-arg/3-arg convenience constructors default the trailing field(s) to `false`/empty | Mobilize order's Move Units step. `recallUsed` (M9.5, `KEY-BG-130`): whether `Command.UseRecall` has already fired this order — usable at most once. `movedThisOrder` (gap-fix): units already relocated (`MoveUnit`/`TransportUnit`/`UseRecall`) this order — each unit may be relocated at most once per order. `assistModuleUsedThisOrder` (Brood War, `MOD-BW-130`, BW7.2): whether `MOB-BG-090`'s attacker allowance has already exempted one arriving Assist unit from the destination's unit limit this order — usable at most once per order. |
 | `DefendFrame` | `(PlanetId planet, int areaIndex, PSet<UnitId> movedThisOrder)` | (Brood War, `DEF-BW-020`…`040`, BW6) The Defend order's own narrower Move Units sibling — pushed directly above the open `PlanningFrame` (not an `ExecutionFrame`) by `DefendOrderBegan`, popped back to it by `GuardTokenPlaced`. No `order`/`player` field: it never has an `OrderId` (Decision D7), and "whose turn" reads off the enclosing `PlanningFrame.pending().get(0)` — `PLAN-BW-055` keeps that player there for the whole sequence. Every move/transport is confined to landing in exactly `areaIndex`, never any other area of `planet`. `movedThisOrder` mirrors `MobilizeFrame`'s own field. |
 | `ResearchFrame` | `(OrderId order, PlanetId planet, ResearchStep step, PSet<CardId> purchasedCombatDeckCards)` | Research order's cursor (M10.2; M10.4 for special orders). `step` names which remaining sub-step is open (`COMBAT_CARDS`, `TECHNOLOGY`, or — special orders only — `SPECIAL_CAPABILITY`); Step 1's mandatory Event draw has already happened by the time this frame exists. `purchasedCombatDeckCards` (M10.4, `SPO-BG-110`): the `CardId`s a Combat-deck-bound technology purchase this order gained — populated only for a special order, read by `ChooseSpecialResearchCapability`'s own `TECH_CARD_TO_HAND` option. |
 | `BattleFrame` | `(BattleStep step, Optional<BattleSide> awaiting, OrderId order, PlanetId planet, int areaIndex, PlayerId attacker, PlayerId defender, PVector<Skirmish> skirmishes, Optional<PendingBattleDecision> pending, PSet<BattleSide> battleWideDetector, PVector<TriggeredSplash> triggeredSplash, PMap<BattleSide,Ability.GrantsBattleWideBonus> battleWideBonus, Optional<BattleSide> mustPlayCardsFirstFaceUp, Optional<AdaptiveStrategyDraw> pendingAdaptiveDraw, boolean defensiveModuleUsed)` | 9-step battle cursor. `awaiting` = whose input; `skirmishes` = the engagements; `pending` = the one player decision this battle is genuinely paused on, if any (M9's consolidated cursor — see below); `battleWideDetector` (M9.5) = sides that triggered Observers'/Scanner Sweep's whole-battle Detector grant; `triggeredSplash` (M9.7) = accumulated splash-damage casualty obligations, from trigger (Steps 4–7) through Step 8 resolution; `battleWideBonus` (M11.1, Flawless Defense/Attack Plan) = per-side whole-battle attack/health grants; `mustPlayCardsFirstFaceUp` (M11.1, Advanced Reconnaissance) = which side, if any, must place Combat cards first and face-up in Step 6; `pendingAdaptiveDraw` (M11.2, Adaptive Strategy) = the two drawn candidates awaiting `ChooseAdaptiveStrategyCard`, if any; `defensiveModuleUsed` (Brood War, `MOD-BW-120`, BW7.1) = whether the defender has already spent this battle's own one Defensive-module unit switch. |
@@ -1693,7 +1717,7 @@ at a time, regardless of variant.
 | `SetupStep` | `DETERMINE_FIRST_PLAYER`, `CHOOSE_FACTIONS`, `ASSEMBLE_EVENT_DECK`, `CHOOSE_STAGE_I_LEADERSHIP_CARDS` (BW3, `SET-BW-075` — Brood War only, between `ASSEMBLE_EVENT_DECK` and `DRAW_PLANETS`), `DRAW_PLANETS`, `PLACE_PLANETS_ROUND_1`, `PLACE_PLANETS_ROUND_2`, `PLACE_Z_AXIS_ROUTES`, `PLACE_STARTING_FORCES`, `SPLIT_DECKS`, `DRAW_STARTING_HANDS` |
 | `VictoryKind` | `NORMAL`, `SPECIAL`, `END_GAME`, `ELIMINATION` |
 | `BuildingType` | `FIRST`, `SECOND`, `THIRD` |
-| `ModuleType` | `SUPPLY`, `RESEARCH_AND_DEVELOPMENT`, `AIR_SUPPORT`, `DEFENSIVE`, `ASSIST`, `OFFENSIVE` (`MOD-BW-110`…`140`; `DEFENSIVE`'s own `ModuleDef`/effect landed BW7.1, `ASSIST`/`OFFENSIVE` still schema-only pending BW7.2/7.3) |
+| `ModuleType` | `SUPPLY`, `RESEARCH_AND_DEVELOPMENT`, `AIR_SUPPORT`, `DEFENSIVE`, `ASSIST`, `OFFENSIVE` (`MOD-BW-110`…`140`; `DEFENSIVE`'s own effect landed BW7.1, `ASSIST`'s BW7.2 — both command/query-gated, not folded into `abilities`; `OFFENSIVE` still schema-only pending BW7.3) |
 | `CombatCardSlot` | `STANDARD`, `REINFORCEMENT` |
 | `Depletion` | `NONE`, `PARTIALLY_DEPLETED`, `FULLY_DEPLETED` |
 | `Variant` | `GALACTIC_CONQUEST`, `TEAM_PLAY`, `RANDOMIZED_FACTIONS`, `DISPOSABLE_SPECIAL_ORDERS`, `MORE_STARTING_PLANET_TOKENS`, `LARGER_GALAXY`, `NO_LEADERSHIP_CARDS`, `SURVIVAL`, `SCENARIO` |
@@ -1755,7 +1779,7 @@ resolves which map a call site reads. `broodWarUnitOverlays` and `installations`
 | 5 | `workers` | `Map<Race, WorkerDef>` | Per-race worker facts. |
 | 6 | `transports` | `Map<Race, TransportDef>` | Per-race transport facts. |
 | 7 | `bases` | `Map<Race, BaseDef>` | Per-race base facts. |
-| 8 | `modules` | `Map<ModuleDefId, ModuleDef>` | Per-(race, module-type); not every pair exists (Zerg have no Supply). `ModuleDef` now carries `ComponentAvailability` (BW7.1) — Brood War's `DEFENSIVE`/`ASSIST`/`OFFENSIVE` types are `BROOD_WAR_ONLY`; the Defensive module's own effect (`MOD-BW-120`) is command-gated, not folded into `abilities` (Assist/Offensive, BW7.2/7.3, still schema-only). |
+| 8 | `modules` | `Map<ModuleDefId, ModuleDef>` | Per-(race, module-type); not every pair exists (Zerg have no Supply). `ModuleDef` now carries `ComponentAvailability` (BW7.1) — Brood War's `DEFENSIVE`/`ASSIST`/`OFFENSIVE` types are `BROOD_WAR_ONLY`; the Defensive module's own effect (`MOD-BW-120`, BW7.1) is command-gated and the Assist module's (`MOD-BW-130`, BW7.2) query-gated, neither folded into `abilities` (Offensive, BW7.3, still schema-only). |
 | 9 | `resourceCards` | `Map<ResourceCardId.AreaResourceCardId, ResourceCardDef>` | Planet+area Resource card defs, now including the 6 Brood War planets' own areas (`SET-BW-009`). |
 | 10 | `permanentResources` | `PVector<ResourceCardDef>` | The 2 per-player permanent resources (index-aligned to `PermanentResourceId.index`). |
 | 11 | `eventCards` | `Map<EventCardId, EventCardDef>` | Every Event card (70-card deck). |

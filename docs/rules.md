@@ -1264,6 +1264,16 @@ _Base game (`BG`):_
   Protoss 2): allows one of the player's assist units in an area to not count toward that area's
   unit limit, and allows a single assist unit to not count toward unit limits when he is
   attacking an area (see `UNIT-BG-010`, `MOB-BG-090`).
+
+  > _Note (adopted interpretation, BW7.2):_ the two clauses are read as genuinely independent and
+  > stackable, not one clause restated twice — the first ("an area," no once-per-order cap) exempts
+  > a single already-*present* Assist unit at any unit-limit check (build, ordinary movement, an
+  > Event-/Leadership-card unit placement, a battle retreat/cloak-withdrawal destination); the
+  > second, scoped only to `MOB-BG-090`'s own attacker allowance, separately exempts a single
+  > *arriving* Assist unit once per Mobilize order (`Frame.MobilizeFrame.assistModuleUsedThisOrder`).
+  > A move that both leaves a resident Assist unit behind in its own area *and* brings in a
+  > different arriving Assist unit can claim both exemptions at once — each clause's own printed
+  > condition is independently satisfied.
 - **[MOD-BW-140]** _(Brood War)_ **Offensive module** (cost in gas — Zerg 1, Terran 2,
   Protoss 2): allows the player to destroy one of his own transports to evade (ignore) an
   opponent's Air Support "Limited Orbital Defense" ability (`MOD-BG-060`). He transports any

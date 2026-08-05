@@ -212,7 +212,7 @@
     { "name": "UnitBuilt", "fields": ["owner", "unit", "planet", "areaIndex", "unitsBuiltThisOrder", "payments", "tokensSpent"] },
     { "name": "UnitBuiltOntoLeadershipCard", "fields": ["owner", "unit", "card", "unitsBuiltThisOrder", "payments", "tokensSpent"] },
     { "name": "UnitDestroyed", "fields": ["player", "unit"] },
-    { "name": "UnitMoved", "fields": ["unit", "planet", "areaIndex"] },
+    { "name": "UnitMoved", "fields": ["unit", "planet", "areaIndex", "usedAssistModuleForAttack"] },
     { "name": "UnitsGrantedByEventCard", "fields": ["player", "card", "units", "planet", "areaIndex"] },
     { "name": "UnitsMintedOnLeadershipCard", "fields": ["player", "card", "units"] },
     { "name": "UnitsMovedFromLeadershipCard", "fields": ["player", "card", "units", "planet", "areaIndex"] },

@@ -25,7 +25,10 @@ import java.util.Optional;
  * machinery reachable outside an ExecutionFrame" surgery) — every move/transport is confined to
  * landing in exactly the frame's own {@code areaIndex}, the area the Defend order was placed in,
  * reusing {@link MobilizeDecider#decideDestination} verbatim for the legality it shares with an
- * ordinary Mobilize order's own Move Units step.
+ * ordinary Mobilize order's own Move Units step. Both calls below pass {@code
+ * assistModuleUsedThisOrder = false}: {@code MOD-BW-130}'s attacking clause lives entirely in
+ * {@code decideDestination}'s {@code MOB-BG-090} branch, structurally unreachable here since
+ * {@code DEF-BW-020} confines the destination to a friendly area.
  */
 final class DefendDecider {
 
@@ -87,7 +90,7 @@ final class DefendDecider {
         }
         return MobilizeDecider.decideDestination(
                 state, catalog, move.player(), frame.planet(), frame.movedThisOrder(), move.unit(), frame.areaIndex(),
-                RuleId.DEF_BW_030);
+                RuleId.DEF_BW_030, false);
     }
 
     /**
@@ -139,7 +142,7 @@ final class DefendDecider {
 
         return MobilizeDecider.decideDestination(
                 state, catalog, transport.player(), frame.planet(), frame.movedThisOrder(), transport.unit(),
-                frame.areaIndex(), RuleId.DEF_BW_030);
+                frame.areaIndex(), RuleId.DEF_BW_030, false);
     }
 
     /**

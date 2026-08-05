@@ -1527,6 +1527,38 @@ class DeciderTest {
     }
 
     /**
+     * {@code RuleId.MOD_BW_130}'s static clause: the exact fixture above, but one of the four
+     * residents is a printed Assist unit ({@code ZERG_QUEEN}) and Kerrigan owns an Assist module —
+     * {@code ConstructionQuery.effectiveUnitCountInArea} discounts it, so the fifth unit fits within
+     * the printed limit of 4 after all.
+     */
+    @Test
+    void buildUnitDiscountsAResidentAssistUnitWhenTheModuleIsOwned() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        GameState state = new GameStateBuilder()
+                .broodWar(true)
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .player(kerriganWithAssistModule(3, 0, HashTreePMap.empty()))
+                .unit(new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.PRIDEWATER, 0)
+                .unit(new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 1), GameStateFixtures.PRIDEWATER, 0)
+                .unit(new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 2), GameStateFixtures.PRIDEWATER, 0)
+                .unit(new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_QUEEN, 0), GameStateFixtures.PRIDEWATER, 0)
+                .base(new BaseId(GameStateFixtures.KERRIGAN, 0), GameStateFixtures.PRIDEWATER, 0)
+                .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.PRIDEWATER, 0, false, false, false, false),
+                        new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
+                .order(order, GameStateFixtures.PRIDEWATER)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildUnit(
+                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_ZERGLING, 0, new Payment(Map.of(KERRIGAN_MINERAL, 1)), Set.of(), false));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertInstanceOf(Event.UnitBuilt.class, decided.events().get(0));
+    }
+
+    /**
      * {@code RuleId.BLD_BG_110}'s area-unit-limit clause: with only three of Pridewater area 0's
      * four-unit cap already occupied, a fourth unit is legal and fills the area exactly to its
      * printed limit.
@@ -2005,6 +2037,44 @@ class DeciderTest {
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.PurchaseBuildingOrModule(
                 GameStateFixtures.RAYNOR, order,
                 new Command.PurchaseBuildingOrModule.Upgrade.Module(new ModuleDefId(Race.TERRAN, ModuleType.DEFENSIVE)),
+                new Payment(Map.of()), false));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(
+                new Rejection.ComponentNotAvailableUnderRuleset(RuleId.SET_BW_007),
+                refused.rejection());
+    }
+
+    /**
+     * BW7.2's own BG/BW no-op proof: a base-game Terran player must be refused purchasing the
+     * Brood-War-only Assist module ({@code MOD-BW-130}), mirroring {@code
+     * defensiveModuleIsNotPurchasableUnderTheBaseGameRuleset} exactly.
+     */
+    @Test
+    void assistModuleIsNotPurchasableUnderTheBaseGameRuleset() {
+        OrderId order = new OrderId(GameStateFixtures.RAYNOR, OrderType.BUILD, false, 0);
+        Player raynor = new Player(
+                GameStateFixtures.RAYNOR, GameStateFixtures.factionOf(GameStateFixtures.RAYNOR), 0,
+                new WorkerPool(3, 0, HashTreePMap.empty()),
+                HashTreePMap.singleton(BuildingType.FIRST, 1),
+                HashTreePMap.empty(), TreePVector.empty(),
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePMap.empty());
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.RAYNOR)
+                .turnOrder(GameStateFixtures.RAYNOR, GameStateFixtures.KERRIGAN)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .player(raynor)
+                .base(new BaseId(GameStateFixtures.RAYNOR, 0), GameStateFixtures.PRIDEWATER, 0)
+                .stack(new Frame.BuildFrame(BuildStep.UPGRADES, order, GameStateFixtures.PRIDEWATER, 0, false, false, false, false),
+                        new Frame.ExecutionFrame(GameStateFixtures.RAYNOR, Optional.of(order)))
+                .order(order, GameStateFixtures.PRIDEWATER)
+                .build();
+        assertFalse(state.ruleset().broodWar());
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.PurchaseBuildingOrModule(
+                GameStateFixtures.RAYNOR, order,
+                new Command.PurchaseBuildingOrModule.Upgrade.Module(new ModuleDefId(Race.TERRAN, ModuleType.ASSIST)),
                 new Payment(Map.of()), false));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
@@ -3112,6 +3182,23 @@ class DeciderTest {
                 new WorkerPool(available, unavailable, working),
                 HashTreePMap.singleton(BuildingType.FIRST, 1),
                 HashTreePMap.empty(),
+                TreePVector.empty(),
+                HashTreePSet.empty(),
+                HashTreePSet.empty(),
+                HashTreePSet.empty(),
+                HashTreePSet.empty(),
+                false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePMap.empty());
+    }
+
+    /** Same shape as {@link #kerrigan}, but owning an Assist module ({@code RuleId.MOD_BW_130}, BW7.2). */
+    private static Player kerriganWithAssistModule(int available, int unavailable, PMap<ResourceCardId, Integer> working) {
+        return new Player(
+                GameStateFixtures.KERRIGAN,
+                GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN),
+                0,
+                new WorkerPool(available, unavailable, working),
+                HashTreePMap.singleton(BuildingType.FIRST, 1),
+                HashTreePMap.<ModuleType, Integer>empty().plus(ModuleType.ASSIST, 1),
                 TreePVector.empty(),
                 HashTreePSet.empty(),
                 HashTreePSet.empty(),

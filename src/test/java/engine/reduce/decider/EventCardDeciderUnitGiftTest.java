@@ -205,6 +205,49 @@ class EventCardDeciderUnitGiftTest {
                 refused.rejection());
     }
 
+    /**
+     * {@code RuleId.MOD_BW_130}'s static clause: the exact fixture above, but one of the three
+     * residents is a printed Assist unit ({@code ZERG_QUEEN}) and Kerrigan owns an Assist module —
+     * {@code ConstructionQuery.effectiveUnitCountInArea} discounts it, so the 2-Zergling gift fits
+     * within the printed limit of 4 after all.
+     */
+    @Test
+    void unitGiftDiscountsAResidentAssistUnitWhenTheModuleIsOwned() {
+        Player kerriganWithAssistModule = new Player(
+                KERRIGAN, GameStateFixtures.factionOf(KERRIGAN), 0, new WorkerPool(2, 0, HashTreePMap.empty()),
+                HashTreePMap.singleton(BuildingType.FIRST, 1),
+                HashTreePMap.<engine.state.ModuleType, Integer>empty().plus(engine.state.ModuleType.ASSIST, 1),
+                TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                HashTreePSet.empty(), false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePMap.empty());
+        GameState state = new GameStateBuilder()
+                .broodWar(true)
+                .firstPlayer(KERRIGAN)
+                .turnOrder(KERRIGAN, RAYNOR)
+                .player(kerriganWithAssistModule).player(player(RAYNOR))
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .stack(new Frame.RegroupingFrame(RegroupingStep.PLAY_EVENT_CARDS))
+                .eventCard(SCOUTING_PARTY, new EventCardLocation.Revealed(KERRIGAN))
+                .unit(new UnitId(KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.PRIDEWATER, 0)
+                .unit(new UnitId(KERRIGAN, CatalogFixtures.ZERG_QUEEN, 0), GameStateFixtures.PRIDEWATER, 0)
+                .build();
+
+        DecideOutcome outcome = EventCardDecider.decidePlayEventCard(state, CatalogFixtures.m1Stub(),
+                new Command.PlayEventCard(KERRIGAN, SCOUTING_PARTY,
+                        new EventCardResolution.GainUnitsChoice(1, GameStateFixtures.PRIDEWATER, 0)));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(
+                        new Event.EventCardExecuted(KERRIGAN, SCOUTING_PARTY, new EventCardLocation.Discarded()),
+                        new Event.UnitsGrantedByEventCard(
+                                KERRIGAN, SCOUTING_PARTY,
+                                HashTreePSet.from(List.of(
+                                        new UnitId(KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 1),
+                                        new UnitId(KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 2))),
+                                GameStateFixtures.PRIDEWATER, 0)),
+                decided.events());
+    }
+
     // -- Gap-fix (docs/plans/gap-fix-component-count-limits-plan.md) Step 2: UNIT-BG-050 --
 
     /**

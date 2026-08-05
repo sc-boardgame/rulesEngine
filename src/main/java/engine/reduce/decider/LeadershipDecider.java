@@ -421,8 +421,8 @@ final class LeadershipDecider {
         if (card.isEmpty()) {
             return new Decider.DecideOutcome.Refused(new Rejection.UnitNotHeldOnLeadershipCard(RuleId.MOB_BG_030));
         }
-        Optional<Rejection> limitRejection =
-                areaUnitLimitRejection(state, catalog, frame.planet(), command.areaIndex(), command.units().size());
+        Optional<Rejection> limitRejection = areaUnitLimitRejection(
+                state, catalog, command.player(), frame.planet(), command.areaIndex(), command.units().size());
         if (limitRejection.isPresent()) {
             return new Decider.DecideOutcome.Refused(limitRejection.get());
         }
@@ -453,7 +453,7 @@ final class LeadershipDecider {
             return new Decider.DecideOutcome.Refused(new Rejection.NoFriendlyBase(command.planet(), RuleId.EXEC_BG_030));
         }
         Optional<Rejection> limitRejection = areaUnitLimitRejection(
-                state, catalog, command.planet(), command.areaIndex(), command.units().size());
+                state, catalog, command.player(), command.planet(), command.areaIndex(), command.units().size());
         if (limitRejection.isPresent()) {
             return new Decider.DecideOutcome.Refused(limitRejection.get());
         }
@@ -506,7 +506,7 @@ final class LeadershipDecider {
                     command.planet(), command.areaIndex(), RuleId.REGR_BG_190));
         }
         Optional<Rejection> limitRejection = areaUnitLimitRejection(
-                state, catalog, command.planet(), command.areaIndex(), command.units().size());
+                state, catalog, command.player(), command.planet(), command.areaIndex(), command.units().size());
         if (limitRejection.isPresent()) {
             return new Decider.DecideOutcome.Refused(limitRejection.get());
         }
@@ -633,13 +633,13 @@ final class LeadershipDecider {
     }
 
     private static Optional<Rejection> areaUnitLimitRejection(
-            GameState state, Catalog catalog, PlanetId planet, int areaIndex, int incoming) {
+            GameState state, Catalog catalog, PlayerId player, PlanetId planet, int areaIndex, int incoming) {
         PlanetDef planetDef = catalog.planets().get(new PlanetDefId(planet.name()));
         if (areaIndex < 0 || areaIndex >= planetDef.areaCount()) {
             return Optional.of(new Rejection.AreaIndexOutOfRange(planet, areaIndex, RuleId.MOB_BG_030));
         }
         int limit = planetDef.unitLimitPerArea().get(areaIndex);
-        int projected = ConstructionQuery.unitCountInArea(state, planet, areaIndex) + incoming;
+        int projected = ConstructionQuery.effectiveUnitCountInArea(state, catalog, player, planet, areaIndex) + incoming;
         if (projected > limit) {
             return Optional.of(new Rejection.AreaUnitLimitExceeded(planet, areaIndex, limit, RuleId.MOB_BG_030));
         }

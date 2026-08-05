@@ -4,13 +4,17 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import engine.catalog.Catalog;
 import engine.catalog.CatalogFixtures;
+import engine.catalog.Faction;
 import engine.state.BaseId;
 import engine.state.GameState;
 import engine.state.GameStateBuilder;
 import engine.state.GameStateFixtures;
 import engine.state.InstallationId;
+import engine.state.ModuleType;
 import engine.state.PlayerId;
+import engine.state.PlaytestFixtures;
 import engine.state.UnitId;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -27,6 +31,11 @@ class ConstructionQueryTest {
 
     private static final PlayerId KERRIGAN = GameStateFixtures.KERRIGAN;
     private static final PlayerId RAYNOR = GameStateFixtures.RAYNOR;
+    private static final Catalog CATALOG = CatalogFixtures.m1Stub();
+    // A printed Assist unit (UnitDef.assist == true) — Protoss Arbiter, a base-game one so the
+    // Assist-module tests below don't need broodWar(true) at all.
+    private static final UnitId ARBITER = new UnitId(KERRIGAN, CatalogFixtures.PROTOSS_ARBITER, 0);
+    private static final UnitId ZEALOT = new UnitId(KERRIGAN, CatalogFixtures.PROTOSS_ZEALOT, 0);
 
     @Test
     void emptyAreaHasNeitherABaseNorAnInstallation() {
@@ -114,5 +123,107 @@ class ConstructionQueryTest {
         assertEquals(
                 Optional.empty(),
                 ConstructionQuery.otherControllerInArea(state, KERRIGAN, GameStateFixtures.PRIDEWATER, 0));
+    }
+
+    /**
+     * {@code RuleId.MOD_BW_130} (BW7.2, Assist module): direct unit tests of {@link
+     * ConstructionQuery#assistModuleOwned}/{@link ConstructionQuery#assistModuleDiscount}/{@link
+     * ConstructionQuery#effectiveUnitCountInArea}/{@link
+     * ConstructionQuery#effectiveOwnUnitCountInAreaExcluding} — the shared query every fan-out
+     * {@code Decider} site consults, mirroring {@code ComponentLimitQueryTest}'s standalone style.
+     */
+    @Test
+    void assistModuleOwnedIsFalseWithoutTheModuleBuilt() {
+        assertFalse(ConstructionQuery.assistModuleOwned(PlaytestFixtures.minimalPlayer(KERRIGAN, Faction.TASSADAR)));
+    }
+
+    @Test
+    void assistModuleOwnedIsTrueWithTheModuleBuilt() {
+        assertTrue(ConstructionQuery.assistModuleOwned(
+                PlaytestFixtures.withModule(PlaytestFixtures.minimalPlayer(KERRIGAN, Faction.TASSADAR), ModuleType.ASSIST)));
+    }
+
+    @Test
+    void assistModuleDiscountIsZeroWithoutTheModuleEvenWithAResidentAssistUnit() {
+        GameState state = new GameStateBuilder()
+                .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, RAYNOR)
+                .player(PlaytestFixtures.minimalPlayer(KERRIGAN, Faction.TASSADAR))
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .unit(ARBITER, GameStateFixtures.PRIDEWATER, 0)
+                .build();
+
+        assertEquals(0, ConstructionQuery.assistModuleDiscount(state, CATALOG, KERRIGAN, GameStateFixtures.PRIDEWATER, 0));
+    }
+
+    @Test
+    void assistModuleDiscountIsZeroWithTheModuleButNoResidentAssistUnit() {
+        GameState state = new GameStateBuilder()
+                .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, RAYNOR)
+                .player(PlaytestFixtures.withModule(PlaytestFixtures.minimalPlayer(KERRIGAN, Faction.TASSADAR), ModuleType.ASSIST))
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .unit(ZEALOT, GameStateFixtures.PRIDEWATER, 0)
+                .build();
+
+        assertEquals(0, ConstructionQuery.assistModuleDiscount(state, CATALOG, KERRIGAN, GameStateFixtures.PRIDEWATER, 0));
+    }
+
+    @Test
+    void assistModuleDiscountIsOneWithTheModuleAndAResidentAssistUnit() {
+        GameState state = new GameStateBuilder()
+                .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, RAYNOR)
+                .player(PlaytestFixtures.withModule(PlaytestFixtures.minimalPlayer(KERRIGAN, Faction.TASSADAR), ModuleType.ASSIST))
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .unit(ARBITER, GameStateFixtures.PRIDEWATER, 0)
+                .unit(ZEALOT, GameStateFixtures.PRIDEWATER, 0)
+                .build();
+
+        assertEquals(1, ConstructionQuery.assistModuleDiscount(state, CATALOG, KERRIGAN, GameStateFixtures.PRIDEWATER, 0));
+    }
+
+    /** An opponent's own Assist unit never discounts {@code player}'s own occupancy check. */
+    @Test
+    void assistModuleDiscountIgnoresAnotherPlayersAssistUnit() {
+        UnitId enemyArbiter = new UnitId(RAYNOR, CatalogFixtures.PROTOSS_ARBITER, 0);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, RAYNOR)
+                .player(PlaytestFixtures.withModule(PlaytestFixtures.minimalPlayer(KERRIGAN, Faction.TASSADAR), ModuleType.ASSIST))
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .unit(enemyArbiter, GameStateFixtures.PRIDEWATER, 0)
+                .build();
+
+        assertEquals(0, ConstructionQuery.assistModuleDiscount(state, CATALOG, KERRIGAN, GameStateFixtures.PRIDEWATER, 0));
+    }
+
+    @Test
+    void effectiveUnitCountInAreaSubtractsTheDiscount() {
+        GameState state = new GameStateBuilder()
+                .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, RAYNOR)
+                .player(PlaytestFixtures.withModule(PlaytestFixtures.minimalPlayer(KERRIGAN, Faction.TASSADAR), ModuleType.ASSIST))
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .unit(ARBITER, GameStateFixtures.PRIDEWATER, 0)
+                .unit(ZEALOT, GameStateFixtures.PRIDEWATER, 0)
+                .build();
+
+        assertEquals(1, ConstructionQuery.effectiveUnitCountInArea(state, CATALOG, KERRIGAN, GameStateFixtures.PRIDEWATER, 0));
+    }
+
+    @Test
+    void effectiveOwnUnitCountInAreaExcludingSubtractsTheDiscount() {
+        UnitId secondZealot = new UnitId(KERRIGAN, CatalogFixtures.PROTOSS_ZEALOT, 1);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, RAYNOR)
+                .player(PlaytestFixtures.withModule(PlaytestFixtures.minimalPlayer(KERRIGAN, Faction.TASSADAR), ModuleType.ASSIST))
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .unit(ARBITER, GameStateFixtures.PRIDEWATER, 0)
+                .unit(ZEALOT, GameStateFixtures.PRIDEWATER, 0)
+                .build();
+
+        // Excluding ZEALOT itself (as if it's the unit being moved into its own area): 2 raw
+        // (ARBITER, ZEALOT) - 1 excluded - 1 discount = 0.
+        assertEquals(0, ConstructionQuery.effectiveOwnUnitCountInAreaExcluding(
+                state, CATALOG, KERRIGAN, GameStateFixtures.PRIDEWATER, 0, ZEALOT));
+        // Excluding an unrelated unit not in the area at all: 2 raw - 0 excluded - 1 discount = 1.
+        assertEquals(1, ConstructionQuery.effectiveOwnUnitCountInAreaExcluding(
+                state, CATALOG, KERRIGAN, GameStateFixtures.PRIDEWATER, 0, secondZealot));
     }
 }

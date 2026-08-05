@@ -13,6 +13,7 @@ import engine.command.Command;
 import engine.command.Rejection;
 import engine.event.Event;
 import engine.query.AreaRestrictionQuery;
+import engine.query.BattleQuery;
 import engine.query.ConstructionQuery;
 import engine.query.SpecialOrderQuery;
 import engine.query.UnitLocationQuery;
@@ -72,7 +73,7 @@ final class MobilizeDecider {
 
         return decideDestination(
                 state, catalog, move.player(), frame.planet(), frame.movedThisOrder(), move.unit(),
-                move.destAreaIndex(), RuleId.MOB_BG_030);
+                move.destAreaIndex(), RuleId.MOB_BG_030, frame.assistModuleUsedThisOrder());
     }
 
     /**
@@ -128,7 +129,7 @@ final class MobilizeDecider {
 
         return decideDestination(
                 state, catalog, transport.player(), frame.planet(), frame.movedThisOrder(), transport.unit(),
-                transport.destAreaIndex(), RuleId.MOB_BG_040);
+                transport.destAreaIndex(), RuleId.MOB_BG_040, frame.assistModuleUsedThisOrder());
     }
 
     /**
@@ -147,7 +148,7 @@ final class MobilizeDecider {
      * stored; {@code Rejection.SecondEnemyAreaThisOrder}) — and {@code RuleId.MOB_BG_090} — {@code
      * player}'s own unit count already there, plus this move, must stay within the area's printed
      * limit <em>plus two</em> (controller-filtered {@code
-     * ConstructionQuery.ownUnitCountInAreaExcluding}, so a unit already occupying its own
+     * ConstructionQuery.effectiveOwnUnitCountInAreaExcluding}, so a unit already occupying its own
      * destination isn't double-counted and the defender's own units present don't count against
      * the attacker).
      *
@@ -162,10 +163,21 @@ final class MobilizeDecider {
      * above a {@code Frame.PlanningFrame} rather than a {@code Frame.MobilizeFrame} above an {@code
      * ExecutionFrame} — can reuse this exact legality logic instead of re-deriving it. Both callers
      * pass their own frame's own two fields straight through.
+     *
+     * <p>BW7.2, {@code RuleId.MOD_BW_130}: the ordinary per-area limit and {@code MOB-BG-090}'s own
+     * expanded one are both checked against {@code ConstructionQuery.effectiveOwnUnitCountInAreaExcluding}
+     * rather than the raw count, so the Assist module's static clause (one already-present Assist
+     * unit never counts toward either limit) applies uniformly. The {@code MOB-BG-090} branch alone
+     * also carries the module's narrower <em>attacking</em> clause — a single <em>arriving</em>
+     * Assist unit exempted from the limit too, at most once per order ({@code
+     * assistModuleUsedThisOrder}, read off the caller's own frame; {@code DefendDecider}'s calls
+     * pass {@code false} — DEF-BW-020's destination is always friendly, so this branch is
+     * structurally unreachable there, same reasoning as the Limited Orbital Defense check above).
+     * {@link Event.UnitMoved#usedAssistModuleForAttack} carries whichever {@code decide} judged.
      */
     static Decider.DecideOutcome decideDestination(
             GameState state, Catalog catalog, PlayerId player, PlanetId planet, PSet<UnitId> movedThisOrder,
-            UnitId unit, int destAreaIndex, RuleId rule) {
+            UnitId unit, int destAreaIndex, RuleId rule, boolean assistModuleUsedThisOrder) {
         Optional<Rejection> alreadyMoved = alreadyMovedRejection(movedThisOrder, unit, rule);
         if (alreadyMoved.isPresent()) {
             return new Decider.DecideOutcome.Refused(alreadyMoved.get());
@@ -182,6 +194,7 @@ final class MobilizeDecider {
         }
         int limit = planetDef.unitLimitPerArea().get(destAreaIndex);
         RuleId limitRule = RuleId.UNIT_BG_010;
+        boolean attacking = false;
         if (ConstructionQuery.hasEnemyUnitInArea(state, player, planet, destAreaIndex)) {
             Optional<Integer> engaged = ConstructionQuery.enemyEngagementArea(state, player, planet);
             if (engaged.isPresent() && engaged.get().intValue() != destAreaIndex) {
@@ -190,13 +203,20 @@ final class MobilizeDecider {
             }
             limit += 2;
             limitRule = RuleId.MOB_BG_090;
+            attacking = true;
         }
-        int projected = ConstructionQuery.ownUnitCountInAreaExcluding(state, player, planet, destAreaIndex, unit) + 1;
+        boolean usedAssistModuleForAttack = attacking && !assistModuleUsedThisOrder
+                && ConstructionQuery.assistModuleOwned(state.players().get(player))
+                && BattleQuery.hasAssist(catalog, unit);
+        int projected =
+                ConstructionQuery.effectiveOwnUnitCountInAreaExcluding(state, catalog, player, planet, destAreaIndex, unit)
+                        + 1 - (usedAssistModuleForAttack ? 1 : 0);
         if (projected > limit) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.AreaUnitLimitExceeded(planet, destAreaIndex, limit, limitRule));
         }
-        return new Decider.DecideOutcome.Decided(List.of(new Event.UnitMoved(unit, planet, destAreaIndex)));
+        return new Decider.DecideOutcome.Decided(
+                List.of(new Event.UnitMoved(unit, planet, destAreaIndex, usedAssistModuleForAttack)));
     }
 
     /**
@@ -322,8 +342,8 @@ final class MobilizeDecider {
                     new Rejection.NoFriendlyArbiterInArea(frame.planet(), use.destAreaIndex(), RuleId.KEY_BG_130));
         }
         int limit = planetDef.unitLimitPerArea().get(use.destAreaIndex());
-        int projected =
-                ConstructionQuery.ownUnitCountInAreaExcluding(state, use.player(), frame.planet(), use.destAreaIndex(), use.unit()) + 1;
+        int projected = ConstructionQuery.effectiveOwnUnitCountInAreaExcluding(
+                state, catalog, use.player(), frame.planet(), use.destAreaIndex(), use.unit()) + 1;
         if (projected > limit) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.AreaUnitLimitExceeded(frame.planet(), use.destAreaIndex(), limit, RuleId.UNIT_BG_010));

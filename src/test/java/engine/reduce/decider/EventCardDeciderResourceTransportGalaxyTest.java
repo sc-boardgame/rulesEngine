@@ -23,6 +23,7 @@ import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.GameStateBuilder;
 import engine.state.GameStateFixtures;
+import engine.state.ModuleType;
 import engine.state.NavigationRoute;
 import engine.state.Planet;
 import engine.state.PlanetId;
@@ -624,6 +625,52 @@ class EventCardDeciderResourceTransportGalaxyTest {
                         new Event.EventCardExecuted(KERRIGAN, card, new EventCardLocation.Discarded()),
                         new Event.UnitMoved(marine, TARSONIS, 1),
                         new Event.UnitDestroyed(KERRIGAN, zealot)),
+                decided.events());
+    }
+
+    /**
+     * {@code RuleId.MOD_BW_130}'s static clause: the exact fixture above, but one of the three
+     * residents is a printed Assist unit ({@code ZERG_QUEEN}) and Kerrigan owns an Assist module —
+     * {@code ConstructionQuery.effectiveUnitCountInArea} discounts it, so both incoming units fit
+     * without either being destroyed.
+     */
+    @Test
+    void surpriseAssaultDiscountsAResidentAssistUnitWhenTheModuleIsOwned() {
+        EventCardId card = eventCardNamed("Surprise Assault");
+        UnitId marine = new UnitId(KERRIGAN, CatalogFixtures.TERRAN_MARINE, 0);
+        UnitId zealot = new UnitId(KERRIGAN, CatalogFixtures.PROTOSS_ZEALOT, 0);
+        Player kerriganWithAssistModule = new Player(
+                KERRIGAN, GameStateFixtures.factionOf(KERRIGAN), 0, new WorkerPool(2, 0, HashTreePMap.empty()),
+                HashTreePMap.singleton(BuildingType.FIRST, 1),
+                HashTreePMap.<ModuleType, Integer>empty().plus(ModuleType.ASSIST, 1), TreePVector.empty(),
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePMap.empty());
+        GameStateBuilder builder = new GameStateBuilder()
+                .broodWar(true)
+                .firstPlayer(KERRIGAN)
+                .turnOrder(KERRIGAN, RAYNOR)
+                .player(kerriganWithAssistModule).player(player(RAYNOR))
+                .planet(PRIDEWATER, 3)
+                .planet(TARSONIS, 3)
+                .stack(new Frame.RegroupingFrame(RegroupingStep.PLAY_EVENT_CARDS))
+                .eventCard(card, new EventCardLocation.Revealed(KERRIGAN))
+                .unit(marine, PRIDEWATER, 0)
+                .unit(zealot, PRIDEWATER, 0)
+                .unit(new UnitId(KERRIGAN, CatalogFixtures.ZERG_QUEEN, 0), TARSONIS, 1)
+                .unit(new UnitId(KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0), TARSONIS, 1)
+                .unit(new UnitId(KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 1), TARSONIS, 1);
+        GameState state = builder.build();
+
+        DecideOutcome outcome = EventCardDecider.decidePlayEventCard(state, CATALOG,
+                new Command.PlayEventCard(KERRIGAN, card, new EventCardResolution.RelocateUnitsChoice(
+                        TreePVector.from(List.of(marine, zealot)), TARSONIS, 1)));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(
+                        new Event.EventCardExecuted(KERRIGAN, card, new EventCardLocation.Discarded()),
+                        new Event.UnitMoved(marine, TARSONIS, 1),
+                        new Event.UnitMoved(zealot, TARSONIS, 1)),
                 decided.events());
     }
 

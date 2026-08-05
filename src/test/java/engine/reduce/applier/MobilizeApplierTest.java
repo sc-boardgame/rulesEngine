@@ -131,6 +131,34 @@ class MobilizeApplierTest {
     }
 
     /**
+     * {@code RuleId.MOD_BW_130} (BW7.2): with {@code Event.UnitMoved.usedAssistModuleForAttack}
+     * true, the fold also flips the open {@code Frame.MobilizeFrame.assistModuleUsedThisOrder} —
+     * the event {@code is} the used-fact, mirroring {@code Event.RecallUsed}'s own applier.
+     */
+    @Test
+    void unitMovedWithUsedAssistModuleForAttackFlipsTheOpenMobilizeFramesFlag() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansMobilizeFrameOpen();
+        UnitId zergling = new UnitId(GameStateFixtures.KERRIGAN, engine.catalog.CatalogFixtures.ZERG_ZERGLING, 0);
+
+        GameState next = Applier.apply(state, new Event.UnitMoved(zergling, GameStateFixtures.PRIDEWATER, 2, true));
+
+        Frame.MobilizeFrame mobilizeFrame = assertInstanceOf(Frame.MobilizeFrame.class, next.flow().stack().get(0));
+        assertTrue(mobilizeFrame.assistModuleUsedThisOrder());
+    }
+
+    /** Mirrors {@link #unitMovedWithUsedAssistModuleForAttackFlipsTheOpenMobilizeFramesFlag}: {@code false} leaves the flag untouched. */
+    @Test
+    void unitMovedWithoutUsedAssistModuleForAttackLeavesTheFlagFalse() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansMobilizeFrameOpen();
+        UnitId zergling = new UnitId(GameStateFixtures.KERRIGAN, engine.catalog.CatalogFixtures.ZERG_ZERGLING, 0);
+
+        GameState next = Applier.apply(state, new Event.UnitMoved(zergling, GameStateFixtures.PRIDEWATER, 2));
+
+        Frame.MobilizeFrame mobilizeFrame = assertInstanceOf(Frame.MobilizeFrame.class, next.flow().stack().get(0));
+        assertFalse(mobilizeFrame.assistModuleUsedThisOrder());
+    }
+
+    /**
      * Gap-fix: when the top of the stack is not a {@code Frame.MobilizeFrame} (e.g. mid-battle,
      * where {@code Frame.BattleFrame} sits above the still-open {@code Frame.MobilizeFrame} — the
      * shape Battle retreat/cloak-withdrawal's own {@code Event.UnitMoved} folds against), the new

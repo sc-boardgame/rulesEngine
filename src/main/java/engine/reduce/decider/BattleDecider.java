@@ -381,7 +381,7 @@ final class BattleDecider {
 
         List<UnitId> units = BattleQuery.unitsInContestedArea(state, frame, use.player());
         int limit = planetDef.unitLimitPerArea().get(use.destAreaIndex());
-        int occupied = ConstructionQuery.unitCountInArea(state, frame.planet(), use.destAreaIndex());
+        int occupied = ConstructionQuery.effectiveUnitCountInArea(state, catalog, use.player(), frame.planet(), use.destAreaIndex());
         int capacity = Math.max(0, limit - occupied);
 
         List<Event> events = new ArrayList<>();
@@ -2364,7 +2364,8 @@ final class BattleDecider {
         PlayerId retreatingPlayer = retreatingSide == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
         List<UnitId> retreatingSurvivors = retreatingSide == BattleSide.ATTACKER ? attackerSurvivors : defenderSurvivors;
 
-        int requiredRetreatCount = requiredRetreatCount(catalog, frame, outcome, retreatingSurvivors.size());
+        int requiredRetreatCount =
+                requiredRetreatCount(state, catalog, frame, outcome, retreatingPlayer, retreatingSurvivors.size());
         if (requiredRetreatCount == 0) {
             return events;
         }
@@ -2444,15 +2445,22 @@ final class BattleDecider {
      * one), or none at all ({@code DEFENDER_WINS_BY_SURVIVAL}/{@code MUTUAL_DESTRUCTION} — {@link
      * #retreatingSide} already returns {@code null} for both, so {@link #concludeBattleOutcome}
      * never actually reaches this method for them; the switch still names them for exhaustiveness).
+     * {@code RuleId.MOD_BW_130} (BW7.2): the {@code ATTACKER_WINS} branch discounts {@code
+     * retreatingSurvivorCount} itself via {@code ConstructionQuery.assistModuleDiscount} (a
+     * discount on the count, not a bump on the limit — the same shape every other area-occupancy
+     * check in this file uses), so one of {@code retreatingPlayer}'s own Assist units surviving in
+     * the contested area doesn't count against the excess either.
      */
     private static int requiredRetreatCount(
-            Catalog catalog, Frame.BattleFrame frame, BattleOutcome outcome, int retreatingSurvivorCount) {
+            GameState state, Catalog catalog, Frame.BattleFrame frame, BattleOutcome outcome,
+            PlayerId retreatingPlayer, int retreatingSurvivorCount) {
         return switch (outcome) {
             case BOTH_SURVIVE, ATTACKER_WINS_BY_DEFENDER_ASSIST -> retreatingSurvivorCount;
             case ATTACKER_WINS -> {
                 PlanetDef planetDef = catalog.planets().get(new PlanetDefId(frame.planet().name()));
                 int limit = planetDef.unitLimitPerArea().get(frame.areaIndex());
-                yield Math.max(0, retreatingSurvivorCount - limit);
+                int discount = ConstructionQuery.assistModuleDiscount(state, catalog, retreatingPlayer, frame.planet(), frame.areaIndex());
+                yield Math.max(0, (retreatingSurvivorCount - discount) - limit);
             }
             case DEFENDER_WINS_BY_SURVIVAL, MUTUAL_DESTRUCTION -> 0;
         };
@@ -2582,7 +2590,8 @@ final class BattleDecider {
         }
 
         int limit = destPlanetDef.unitLimitPerArea().get(retreat.destAreaIndex());
-        int occupied = ConstructionQuery.unitCountInArea(state, destinationPlanet, retreat.destAreaIndex());
+        int occupied = ConstructionQuery.effectiveUnitCountInArea(
+                state, catalog, retreat.player(), destinationPlanet, retreat.destAreaIndex());
         int capacity = Math.max(0, limit - occupied);
 
         List<Event> events = new ArrayList<>();
@@ -2669,7 +2678,8 @@ final class BattleDecider {
                     new Rejection.AreaOccupiedByEnemy(frame.planet(), withdraw.destAreaIndex(), RuleId.KEY_BG_020));
         }
         int limit = planetDef.unitLimitPerArea().get(withdraw.destAreaIndex());
-        int occupied = ConstructionQuery.unitCountInArea(state, frame.planet(), withdraw.destAreaIndex());
+        int occupied = ConstructionQuery.effectiveUnitCountInArea(
+                state, catalog, withdraw.player(), frame.planet(), withdraw.destAreaIndex());
         if (occupied + 1 > limit) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.AreaUnitLimitExceeded(frame.planet(), withdraw.destAreaIndex(), limit, RuleId.KEY_BG_030));

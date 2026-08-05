@@ -264,3 +264,92 @@ command row, §4 new Rejection rows, §5 new Event row, §8 `BattleFrame` shape,
 Offensive module — `Command.TransportUnit`'s trailing flag and the mandatory per-order transport
 destruction), BW7.4 (verify/review/close-out — the `CLAUDE.md` "Current status" bullet for the
 whole BW7 milestone).
+
+## As implemented — BW7.2
+
+Landed as scoped, resolving the plan's own open question about the two clauses' relationship: they
+are genuinely independent and stackable, not one clause phrased twice (recorded as an adopted
+interpretation in `docs/rules.md` under `MOD-BW-130`) — a move that both leaves a resident Assist
+unit behind in its own area *and* brings in a different arriving Assist unit can claim both
+exemptions in the same command.
+
+**Shared query (`engine.query.ConstructionQuery`):** four new methods carry the whole milestone.
+`assistModuleOwned(Player)` is the flat prerequisite both clauses share. `assistModuleDiscount(state,
+catalog, player, planet, areaIndex)` is the static clause itself — `1` if the module is owned and
+`player` currently controls at least one Assist unit (`BattleQuery.hasAssist`, same-package, no new
+dependency) already resident in that exact area, else `0`; deliberately state-derived (pre-move) so
+it never credits the unit currently being placed itself. `effectiveUnitCountInArea`/
+`effectiveOwnUnitCountInAreaExcluding` are `unitCountInArea`/`ownUnitCountInAreaExcluding` less that
+discount, floored at zero — drop-in replacements everywhere the static clause applies, since the
+limit itself never changes, only which raw count is compared against it (the plan's own
+"recommended shape").
+
+**Static clause fan-out — every site in the plan's own table, `SetupDecider`'s alone confirmed moot
+by construction (no module can exist before Setup ends):** `BuildDecider.decideBuildUnit`
+(`BLD-BG-110`, via `effectiveUnitCountInArea`); `MobilizeDecider.decideDestination`'s own ordinary
+*and* `MOB-BG-090` branches, plus `decideUseRecall` (`KEY-BG-130`) — both via
+`effectiveOwnUnitCountInAreaExcluding`; `EventCardDecider`'s unit-gift resolver (`grantUnits`) and
+Surprise Assault's relocate resolver; `LeadershipDecider.areaUnitLimitRejection` (gained a `player`
+parameter, threaded through all three off-board-return call sites — Covert Operations,
+`UseConclaveFleetReaction`, `UseWarpGateRelocation`); and `BattleDecider`'s
+`decideUseRetreatEventCard`/`decideRetreat`/`decideWithdrawCloakedUnit` destination checks, plus
+`requiredRetreatCount`'s own `ATTACKER_WINS` excess-over-limit branch (gained `state`/
+`retreatingPlayer` parameters to reach the discount — the one site the plan's own research flagged
+as needing to discount the *count*, `retreatingSurvivorCount`, rather than a destination's raw
+occupancy).
+
+**Attacking clause (`MobilizeDecider.decideDestination`'s own `MOB-BG-090` branch only):** a new
+`Frame.MobilizeFrame.assistModuleUsedThisOrder` boolean (5th field; the 2-/3-arg convenience
+constructors still default it `false`) tracks the once-per-order spend. `decideDestination` gained a
+trailing `assistModuleUsedThisOrder` parameter (both `MobilizeDecider` call sites pass
+`frame.assistModuleUsedThisOrder()`; `DefendDecider`'s two calls pass a hardcoded `false`, since
+`DEF-BW-020` confines a Defend destination to a friendly area, so the branch is structurally
+unreachable there — the same reasoning already given for Limited Orbital Defense's own harmless
+unreachability from a Defend order). Within the enemy-area branch, the arriving `unit` itself
+additionally loses 1 from the projected count when it's an Assist unit
+(`BattleQuery.hasAssist(catalog, unit)`), the module is owned, and the flag isn't already set —
+computed *before* the limit check so a refused move never falsely "spends" the exemption (no event
+is emitted for a `Refused` outcome, so nothing is ever folded).
+
+**Event/Applier:** `Event.UnitMoved` gained a trailing `usedAssistModuleForAttack` boolean (4th
+field; the pre-existing 3-arg shape survives as a convenience overload defaulting `false`, mirroring
+`Skirmish.CardPlacement.faceUp`'s own precedent) rather than a sibling `RecallUsed`-style event —
+the fact is intrinsically tied to *this* arrival, not a separate command/decision, so bundling it
+onto the same event that already reports the arrival was the closer fit. `MobilizeApplier
+.applyUnitMoved` folds it onto `Frame.MobilizeFrame.assistModuleUsedThisOrder` alongside its existing
+`movedThisOrder` fold, only when a `Frame.MobilizeFrame` sits on top — the event *is* the used-fact,
+so no rule judgment happens in `apply` (`docs/architecture.md §3.1`). Fully public: `RedactedEvent
+.UnitMoved` gained the same 4th field, and `EventRedactor`/`PlayerView` pass it through verbatim —
+Assist-module use is a capability fact, never hidden information.
+
+**No new `Command`/`Rejection`.** Every site keeps refusing with the same `Rejection
+.AreaUnitLimitExceeded` it always did — only the raw count feeding that comparison changed, so no
+wire-contract addition was needed beyond `Event.UnitMoved`'s own new field.
+
+**Tests:** `ConstructionQueryTest` (direct unit tests of all four new query methods); decider-level
+discount tests in `MobilizeDeciderTest` (static clause plus three attacking-clause tests — success,
+a non-Assist arrival that still doesn't qualify, and the once-per-order cap already spent),
+`DeciderTest` (`BLD-BG-110`, plus the BG/BW no-op purchase proof mirroring the Defensive module's
+own), `EventCardDeciderResourceTransportGalaxyTest`/`EventCardDeciderUnitGiftTest`,
+`LeadershipDeciderOffBoardUnitsTest`, and `BattleDeciderTest` (retreat, cloak withdrawal, and
+`requiredRetreatCount`'s own `ATTACKER_WINS` branch, reached through a full `ConfirmCardPlacement`
+battle-close flow since the method itself is private); an `Applier.apply`-only fold test pair in
+`MobilizeApplierTest`; a `GameStateSerializationTest` round trip for the new `MobilizeFrame` field; an
+`EventRedactorTest` pass-through case; and a new `AssistModuleLegalCommandsTest` proving
+`LegalCommandGenerator`'s existing brute-force `Command.MoveUnit` enumerator surfaces exactly the
+discount-dependent move with the module owned and never without it — no enumerator changes were
+needed, since it already tries every candidate through `Decider.decide` itself.
+`RuleCoverageReportTest.IMPLEMENTED_RULES` gained `MOD-BW-130`.
+
+**`docs/rules.md`:** gained an adopted-interpretation note under `MOD-BW-130` recording the
+independent-and-stackable reading of its two clauses.
+
+**Verified:** clean `./gradlew verify` (1438 tests, 0 failures); no catalog schema change (the
+Assist module's own catalog data already landed in BW7.1); `docs/data/wire-manifest.json`
+regenerated for `Event.UnitMoved`'s new field; `docs/api-reference.md` updated throughout (§5
+`Event.UnitMoved` row, §8 `MobilizeFrame` shape, §9 `ModuleType`/`modules` rows, a new intro
+blockquote BW7.2 paragraph).
+
+**Next:** BW7.3 (the Offensive module — `Command.TransportUnit`'s trailing flag and the mandatory
+per-order transport destruction), BW7.4 (verify/review/close-out — the `CLAUDE.md` "Current status"
+bullet for the whole BW7 milestone).

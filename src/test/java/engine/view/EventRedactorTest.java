@@ -220,7 +220,25 @@ class EventRedactorTest {
         RedactedEvent forOwner = EventRedactor.redact(moved, GameStateFixtures.KERRIGAN);
 
         RedactedEvent.UnitMoved expected = new RedactedEvent.UnitMoved(
-                new UnitId(GameStateFixtures.KERRIGAN, new UnitDefId("zerg_zergling"), 0), GameStateFixtures.PRIDEWATER, 1);
+                new UnitId(GameStateFixtures.KERRIGAN, new UnitDefId("zerg_zergling"), 0), GameStateFixtures.PRIDEWATER, 1, false);
+        assertEquals(expected, forNonOwner);
+        assertEquals(expected, forOwner);
+    }
+
+    /**
+     * {@code RuleId.MOD_BW_130} (BW7.2): {@code usedAssistModuleForAttack} is a public capability
+     * use, passed through verbatim just like the rest of {@link Event.UnitMoved}.
+     */
+    @Test
+    void unitMovedUsedAssistModuleForAttackIsPassedThroughVerbatim() {
+        Event.UnitMoved moved = new Event.UnitMoved(
+                new UnitId(GameStateFixtures.KERRIGAN, new UnitDefId("zerg_queen"), 0), GameStateFixtures.PRIDEWATER, 1, true);
+
+        RedactedEvent forNonOwner = EventRedactor.redact(moved, GameStateFixtures.RAYNOR);
+        RedactedEvent forOwner = EventRedactor.redact(moved, GameStateFixtures.KERRIGAN);
+
+        RedactedEvent.UnitMoved expected = new RedactedEvent.UnitMoved(
+                new UnitId(GameStateFixtures.KERRIGAN, new UnitDefId("zerg_queen"), 0), GameStateFixtures.PRIDEWATER, 1, true);
         assertEquals(expected, forNonOwner);
         assertEquals(expected, forOwner);
     }
