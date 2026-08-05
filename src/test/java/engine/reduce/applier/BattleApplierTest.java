@@ -934,7 +934,7 @@ class BattleApplierTest {
     }
 
     /**
-     * {@code BattleDecider.resolveDestruction} can, within one skirmish, open a {@code
+     * {@code SkirmishResolutionDecider.resolveDestruction} can, within one skirmish, open a {@code
      * awaitingCloakWithdrawal} pause for one side and leave the other still owing a {@code
      * GVF-BG-040} target choice ({@code awaitingTargetChoice}) — the structural reason the two
      * couldn't be sealed alternatives of {@code PendingBattleDecision} and had to become concurrent

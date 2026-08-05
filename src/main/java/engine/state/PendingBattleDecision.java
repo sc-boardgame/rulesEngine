@@ -12,7 +12,7 @@ import org.pcollections.PSet;
  * Frame.BattleFrame.pending}.
  *
  * <p>Only two variants, not five, because the four Step-7 concerns are not mutually exclusive
- * alternatives: {@code BattleDecider.continueSkirmishResolution}/{@code resolveDestruction} can,
+ * alternatives: {@code SkirmishResolutionDecider.continueSkirmishResolution}/{@code resolveDestruction} can,
  * within one skirmish, open a cloak-withdrawal pause for one side and a {@code GVF-BG-040} target
  * choice for the other in the very same {@code decide} call — both are genuinely outstanding at
  * once, on the very same {@code skirmishIndex}. {@link SkirmishResolution} therefore groups all
@@ -27,7 +27,7 @@ public sealed interface PendingBattleDecision extends Serializable {
      * {@code RuleId.BTL_BG_130} (Step 7, {@code RESOLVE_SKIRMISHES}): the one skirmish at {@code
      * skirmishIndex} currently mid-resolution, and its concurrent pending sub-facets. {@code
      * Command.ResolveSkirmish} refuses to open a second skirmish while this is present ({@code
-     * BattleDecider.decideResolveSkirmish}), so exactly one {@code SkirmishResolution} — naming
+     * SkirmishResolutionDecider.decideResolveSkirmish}), so exactly one {@code SkirmishResolution} — naming
      * exactly one {@code skirmishIndex} — is ever open at a time; every facet below shares that
      * one index rather than each carrying its own.
      *

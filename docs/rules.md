@@ -1131,7 +1131,7 @@ _Base game (`BG`):_
   > (typed `Ability.Innate`, a narrower marker sub-interface of `Ability` for exactly this category
   > of unconditional, unit-intrinsic trait) rather than `UnitDef.assist`'s own plain-boolean
   > treatment, since Detector already has an existing `Ability`/`HookPoint` shape that a card grant
-  > uses too — `engine.reduce.decider.BattleDecider#activeAbilitiesFor` folds a present unit's own
+  > uses too — `engine.reduce.decider.SkirmishResolutionDecider#activeAbilitiesFor` folds a present unit's own
   > printed abilities into the same pooled, `HookPoint`-classified list a card/module grant
   > contributes to, so `hasActiveDetector` needs no unit-specific branch of its own.
 - **[KEY-BG-050]** **Cancel:** a canceled card is sent to its owner's discard pile and its effects

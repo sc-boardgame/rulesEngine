@@ -2194,7 +2194,7 @@ public sealed interface Event {
      * rather than a second stored flag (see {@code Frame.BattleFrame.resolvingSkirmish}, which
      * {@code Applier} clears entirely — every facet at once — the instant this event folds). {@code
      * decide} already classified each placed card via its own printed abilities
-     * ({@code engine.reduce.decider.BattleDecider.cardsReturningToTechnologyDeck}); {@code Applier}
+     * ({@code engine.reduce.decider.SkirmishResolutionDecider.cardsReturningToTechnologyDeck}); {@code Applier}
      * only ever installs the split it's told.
      *
      * <p>{@code triggeredSplash} ({@code BTL-BG-230}'s own exception): standard/reinforcement

@@ -188,7 +188,8 @@
 > `engine.query.AreaRestrictionQuery` (`permitsUnit`/`permitsBaseOrInstallation`) —
 > `MoveUnit`/`TransportUnit`/`UseRecall`/`LiftBase` (`MobilizeDecider`), `BuildUnit`/`BuildBase`
 > (`BuildDecider`), `PlaceStartingForces`/`PlaceBase` (`SetupDecider`), retreat/withdrawal
-> destinations (`BattleDecider`), and Event-card unit gifts (`EventCardDecider.grantUnits`) — each
+> destinations (`BattleOutcomeDecider`/`BattleAbilityDecider`), and Event-card unit gifts
+> (`EventCardDecider.grantUnits`) — each
 > refusing with a new `Rejection.AreaRestrictsUnitType`/`AreaRestrictsBaseOrInstallation`. A new
 > `Installation` state entity (`id, planet, areaIndex`, mirroring `Base`) lives on a new
 > `GameState.installations` map (§8.1/§8.3); `INST-BW-010`'s one-base-or-one-installation-per-area
@@ -339,8 +340,9 @@
 > unit limit) is unconditional and reaches every site that reads it: `BuildDecider` (`BLD-BG-110`),
 > `MobilizeDecider.decideDestination`'s ordinary branch and `decideUseRecall` (`UNIT-BG-010`),
 > `EventCardDecider`'s unit-gift and Surprise-Assault-relocate resolvers, `LeadershipDecider
-> .areaUnitLimitRejection` (off-board-card returns), and `BattleDecider`'s Retreat/`UseRetreatEventCard`/
-> `WithdrawCloakedUnit` destination checks and `requiredRetreatCount`'s own `ATTACKER_WINS` excess
+> .areaUnitLimitRejection` (off-board-card returns), and `BattleOutcomeDecider`'s Retreat/
+> `WithdrawCloakedUnit` and `BattleAbilityDecider`'s `UseRetreatEventCard` destination checks, plus
+> `BattleOutcomeDecider.requiredRetreatCount`'s own `ATTACKER_WINS` excess
 > calculation. The narrower attacking clause — a single *arriving* Assist unit also exempted from
 > `MOB-BG-090`'s attacker allowance, but only once per Mobilize order — lives entirely in
 > `MobilizeDecider.decideDestination`'s own enemy-area branch: a new `Frame.MobilizeFrame
@@ -379,11 +381,11 @@
 > types (`MOD-BW-110`…`140`) have a real, tested effect.**
 >
 > **BW8.1/BW8.2 — Cloaking closed the loop; Sacrifice landed.** BW8.1 added no new shape at all: the
-> existing `UnitDef.abilities`/`BattleDecider.activeAbilitiesFor` pooling already reached
+> existing `UnitDef.abilities`/`SkirmishResolutionDecider.activeAbilitiesFor` pooling already reached
 > `KEY-BW-250` Cloaking with no card in play, so it was a proof, not a change. BW8.2 (`KEY-BW-280`
 > Sacrifice) adds one new `Ability` variant, `Sacrifice()` (also `Ability.Innate`) — no new
 > `Command`/`Event`/`Rejection`/`PlayerView` field, since it reuses the existing `Event.UnitDestroyed`
-> and resolves inline in `BattleDecider.resolveEndOfDestroyUnitsThenFinalize` alongside `Scourge`.
+> and resolves inline in `SkirmishResolutionDecider.resolveEndOfDestroyUnitsThenFinalize` alongside `Scourge`.
 > Zerg Infested Terran carries it on its own `units()` entry; Zerg Scourge gets Brood War's second
 > `broodWarUnitOverlays()` entry (Protoss Archon was the first), resolved by the new
 > `engine.query.UnitDefQuery.of(catalog, broodWar, id)` — wired into exactly one call site so far
@@ -822,7 +824,7 @@ ordinary Build order's own `unavailable` destination, `BLD-BG-080`) since Rich V
 text places them "in your Worker Pool area" rather than the unavailable-workers area. Stellar
 Maelstrom's own destruction instead reuses `Event.TransportDestroyed` verbatim (one per transport
 found on the chosen route), and Surprise Assault's own relocation reuses `Event.UnitMoved`/
-`UnitDestroyed` verbatim (`BattleDecider.decideUseRetreatEventCard`'s own capacity-vs-destroy
+`UnitDestroyed` verbatim (`BattleAbilityDecider.decideUseRetreatEventCard`'s own capacity-vs-destroy
 shape) — neither needed a new event of its own.
 
 **M11.6 — Planning-phase, meta/cross-player/recursive cards, and close-out.** Accelerated
@@ -1808,7 +1810,7 @@ fields `normalOrderTokenCounts`/`specialOrderTokenCounts`/`combatCardHandLimit`/
 resolves which map a call site reads. `broodWarUnitOverlays` and `installations` are new.
 `engine.query.UnitDefQuery.of(catalog, broodWar, id)` (BW8.2) is the same one-place-branches-on-
 `Ruleset.broodWar()` shape for `units`/`broodWarUnitOverlays` — wired so far into exactly one call
-site (`BattleDecider.innateAbilitiesFor`'s ability pooling), not swept across every
+site (`SkirmishResolutionDecider.innateAbilitiesFor`'s ability pooling), not swept across every
 `catalog.units().get(...)` read; Protoss Archon's own overlay stays unconsumed at its other ~30
 call sites until a milestone actually needs an Archon to have correct Brood War stats (BW9).
 
@@ -1918,7 +1920,7 @@ trait) is a marker for the subset of `Ability` variants that can be attached dir
 dedicated boolean, since the trait already has (or fits) an existing `Ability` shape and
 `HookPoint` consumer. `GrantsDetector` and, since BW1, `GrantsCloaking` (`KEY-BW-250`, Zerg Lurker/
 Protoss Dark Templar) implement it. `engine.reduce.decider
-.BattleDecider#activeAbilitiesFor` folds a present unit's own `abilities` into the same pooled,
+.SkirmishResolutionDecider#activeAbilitiesFor` folds a present unit's own `abilities` into the same pooled,
 `HookPoint`-classified list a card/module grant contributes to, so consumers like
 `hasActiveDetector` need no unit-specific branch of their own. `Sacrifice` (BW8.2, `KEY-BW-280`)
 implements it too — Zerg Infested Terran carries it directly; Zerg Scourge's own copy lives on its

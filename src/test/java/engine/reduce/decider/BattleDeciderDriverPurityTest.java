@@ -22,53 +22,68 @@ import org.junit.jupiter.api.Test;
  * rather than left to be inferred from the surrounding tests passing, per {@code
  * docs/plans/m9-combat-cards-keywords-plan.md}'s own M9.8 bullet.
  *
- * <p>{@link #DRIVER_METHOD_SIGNATURES} names every step-sequencing site in {@code BattleDecider} —
- * every method containing a call to {@code Event.BattleStepAdvanced}, traced by hand against
- * {@code grep -n "BattleStepAdvanced("} — keyed by its exact signature prefix (not just its bare
- * name) so the lookup below can never accidentally land on a call site instead of the definition
- * itself (several of these methods are called before they're defined, textually). A new
- * step-transition site must be added here too, or this test stops actually covering it.
+ * <p>{@link #DRIVER_METHODS} names every step-sequencing site — every method containing a call to
+ * {@code Event.BattleStepAdvanced}, traced by hand against {@code grep -n "BattleStepAdvanced("} —
+ * keyed by its exact signature prefix (not just its bare name) so the lookup below can never
+ * accidentally land on a call site instead of the definition itself (several of these methods are
+ * called before they're defined, textually), and naming which of the five Battle decider files
+ * (post the Battle-decider split into {@code BattleDecider}/{@code BattleAbilityDecider}/{@code
+ * SkirmishArrangementDecider}/{@code SkirmishResolutionDecider}/{@code BattleOutcomeDecider}) it
+ * now lives in. A new step-transition site must be added here too, or this test stops actually
+ * covering it.
  */
 class BattleDeciderDriverPurityTest {
 
-    private static final Path SOURCE = Path.of("src/main/java/engine/reduce/decider/BattleDecider.java");
+    private static final Path DECIDER_DIR = Path.of("src/main/java/engine/reduce/decider");
 
-    private static final Map<String, String> DRIVER_METHOD_SIGNATURES = new LinkedHashMap<>();
+    /** A driver method's source file (bare name within {@link #DECIDER_DIR}) and exact signature prefix. */
+    private record DriverMethod(String file, String signaturePrefix) {
+    }
+
+    private static final Map<String, DriverMethod> DRIVER_METHODS = new LinkedHashMap<>();
 
     static {
-        DRIVER_METHOD_SIGNATURES.put("battleInitEvents", "static List<Event> battleInitEvents(");
-        DRIVER_METHOD_SIGNATURES.put("closeStartOfBattleTurn", "private static List<Event> closeStartOfBattleTurn(");
-        DRIVER_METHOD_SIGNATURES.put("drawCombatCardsForBattle", "static List<Event> drawCombatCardsForBattle(");
-        DRIVER_METHOD_SIGNATURES.put("autoTransition", "static List<Event> autoTransition(");
-        DRIVER_METHOD_SIGNATURES.put("autoTransitionSplash", "private static List<Event> autoTransitionSplash(");
-        DRIVER_METHOD_SIGNATURES.put("decideConfirmArrangement", "static Decider.DecideOutcome decideConfirmArrangement(");
-        DRIVER_METHOD_SIGNATURES.put("decideConfirmSupport", "static Decider.DecideOutcome decideConfirmSupport(");
-        DRIVER_METHOD_SIGNATURES.put("decideConfirmCardPlacement", "static Decider.DecideOutcome decideConfirmCardPlacement(");
-        DRIVER_METHOD_SIGNATURES.put("concludeBattleOutcome", "private static List<Event> concludeBattleOutcome(");
-        DRIVER_METHOD_SIGNATURES.put("concludeBattle", "private static List<Event> concludeBattle(");
+        DRIVER_METHODS.put("battleInitEvents",
+                new DriverMethod("BattleDecider.java", "static List<Event> battleInitEvents("));
+        DRIVER_METHODS.put("closeStartOfBattleTurn",
+                new DriverMethod("BattleAbilityDecider.java", "private static List<Event> closeStartOfBattleTurn("));
+        DRIVER_METHODS.put("drawCombatCardsForBattle",
+                new DriverMethod("BattleDecider.java", "static List<Event> drawCombatCardsForBattle("));
+        DRIVER_METHODS.put("autoTransition",
+                new DriverMethod("BattleDecider.java", "static List<Event> autoTransition("));
+        DRIVER_METHODS.put("autoTransitionSplash",
+                new DriverMethod("BattleDecider.java", "private static List<Event> autoTransitionSplash("));
+        DRIVER_METHODS.put("decideConfirmArrangement",
+                new DriverMethod("SkirmishArrangementDecider.java", "static Decider.DecideOutcome decideConfirmArrangement("));
+        DRIVER_METHODS.put("decideConfirmSupport",
+                new DriverMethod("SkirmishArrangementDecider.java", "static Decider.DecideOutcome decideConfirmSupport("));
+        DRIVER_METHODS.put("decideConfirmCardPlacement",
+                new DriverMethod("SkirmishArrangementDecider.java", "static Decider.DecideOutcome decideConfirmCardPlacement("));
+        DRIVER_METHODS.put("concludeBattleOutcome",
+                new DriverMethod("BattleOutcomeDecider.java", "static List<Event> concludeBattleOutcome("));
+        DRIVER_METHODS.put("concludeBattle",
+                new DriverMethod("BattleOutcomeDecider.java", "static List<Event> concludeBattle("));
     }
 
     @Test
     void everyStepSequencingMethodAdvancesOrDelegatesToOneThatDoes() {
-        String source = readSource();
-        for (Map.Entry<String, String> entry : DRIVER_METHOD_SIGNATURES.entrySet()) {
-            String body = methodBody(source, entry.getKey(), entry.getValue());
+        for (Map.Entry<String, DriverMethod> entry : DRIVER_METHODS.entrySet()) {
+            String body = methodBody(entry.getKey(), entry.getValue());
             boolean advancesOrDelegates = body.contains("BattleStepAdvanced(")
                     || body.contains("BattleConcluded(") // the driver's own terminal decision, not a further step
-                    || DRIVER_METHOD_SIGNATURES.keySet().stream().anyMatch(other ->
+                    || DRIVER_METHODS.keySet().stream().anyMatch(other ->
                             !other.equals(entry.getKey()) && body.contains(other + "("));
             assertTrue(advancesOrDelegates,
                     entry.getKey() + " is listed as a step-sequencing driver method but neither advances the "
                             + "step itself, concludes the battle, nor delegates to another driver method that "
-                            + "does — DRIVER_METHOD_SIGNATURES is stale, fix the list rather than the assertion");
+                            + "does — DRIVER_METHODS is stale, fix the list rather than the assertion");
         }
     }
 
     @Test
     void noDriverMethodBranchesOnAKeywordAbility() {
-        String source = readSource();
-        for (Map.Entry<String, String> entry : DRIVER_METHOD_SIGNATURES.entrySet()) {
-            String body = stripLineComments(methodBody(source, entry.getKey(), entry.getValue()));
+        for (Map.Entry<String, DriverMethod> entry : DRIVER_METHODS.entrySet()) {
+            String body = stripLineComments(methodBody(entry.getKey(), entry.getValue()));
             assertFalse(body.contains("Ability"),
                     entry.getKey() + " references engine.catalog.Ability directly — the battle driver must "
                             + "stay keyword-blind, dispatching only through HookRegistry/ValuePipeline, never "
@@ -76,9 +91,9 @@ class BattleDeciderDriverPurityTest {
         }
     }
 
-    private static String readSource() {
+    private static String readSource(String file) {
         try {
-            return Files.readString(SOURCE);
+            return Files.readString(DECIDER_DIR.resolve(file));
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
@@ -88,12 +103,13 @@ class BattleDeciderDriverPurityTest {
         return body.replaceAll("(?m)//.*$", "");
     }
 
-    /** {@code signature}'s own body, from its first {@code {} to the matching close brace. */
-    private static String methodBody(String source, String methodName, String signature) {
-        int nameIndex = source.indexOf(signature);
+    /** {@code method}'s own body, from its first {@code {} to the matching close brace. */
+    private static String methodBody(String methodName, DriverMethod method) {
+        String source = readSource(method.file());
+        int nameIndex = source.indexOf(method.signaturePrefix());
         if (nameIndex < 0) {
-            throw new AssertionError("no method matching \"" + signature + "\" found in " + SOURCE
-                    + " for " + methodName + " — the signature drifted, update DRIVER_METHOD_SIGNATURES");
+            throw new AssertionError("no method matching \"" + method.signaturePrefix() + "\" found in "
+                    + method.file() + " for " + methodName + " — the signature drifted, update DRIVER_METHODS");
         }
         int braceStart = source.indexOf('{', nameIndex);
         if (braceStart < 0) {

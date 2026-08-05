@@ -304,7 +304,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * ReturnsToTechnologyDeck}-bearing cards — Increased Carrier/Reaver Capacity, Nuke — into {@code
  * Player.technologyDeck} instead of the discard pile), and {@code RuleId.KEY_BG_130} (**Place in
  * your play area**: {@code TechnologyOutcome.PermanentPlayAreaEffect} gained an {@code abilities}
- * field, merged ungated into a side's active list via a new {@code BattleDecider.
+ * field, merged ungated into a side's active list via a new {@code SkirmishResolutionDecider.
  * playAreaAbilitiesFor} — Observers/Scanner Sweep/Consume's own Step-2 triggers, Cloaking Field/
  * Parasite's conditional keyword grants via two new {@code Ability} variants, Defense Matrix/
  * Metabolic Boost's {@code Gain} via two new {@code GainCondition} variants, and Recall's real
@@ -495,7 +495,7 @@ class RuleCoverageReportTest {
             // Event.TransportDestroyed).
             "MOD-BW-140", "MOB-BW-135",
             // BW8.1 (docs/plans/bw8-new-combat-keywords-plan.md): Cloaking as a printed unit trait
-            // (Lurker, Dark Templar) — proven to reach BattleDecider.isCloakedAndUndetected via the
+            // (Lurker, Dark Templar) — proven to reach SkirmishResolutionDecider.isCloakedAndUndetected via the
             // existing innateAbilitiesFor pooling with no card in play at all; no new production
             // branch, just the closed loop.
             "KEY-BW-250",

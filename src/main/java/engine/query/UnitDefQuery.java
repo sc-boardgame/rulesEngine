@@ -11,7 +11,7 @@ import engine.catalog.UnitDefId;
  * unit stats.
  *
  * <p>BW8.2 wires this into exactly one call site (the ability pool {@code
- * engine.reduce.decider.BattleDecider#innateAbilitiesFor} reads to fold in a front-line/supporting
+ * engine.reduce.decider.SkirmishResolutionDecider#innateAbilitiesFor} reads to fold in a front-line/supporting
  * unit's own printed traits) — the one Sacrifice (Zerg Scourge's overlay entry, {@code
  * KEY-BW-280}) needs. Every other {@code catalog.units().get(...)} call site in the engine still
  * reads the base-game entry unconditionally; auditing them is a named, tracked gap left to BW9,

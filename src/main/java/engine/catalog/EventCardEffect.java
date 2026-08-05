@@ -48,7 +48,7 @@ public sealed interface EventCardEffect extends Serializable {
     /**
      * (Adaptive Strategy) {@code RuleId.BTL_BG_080}'s deck-play draw gains an optional "draw 2,
      * look, choose 1 to play and 1 to discard" sub-choice — read directly by {@code
-     * BattleDecider.decidePlaceCombatCardFromDeck}'s own call site via {@code
+     * SkirmishArrangementDecider.decidePlaceCombatCardFromDeck}'s own call site via {@code
      * Command.UseAdaptiveStrategy}.
      */
     record OffersDrawTwoChooseOneFromDeck() implements EventCardEffect {
@@ -171,7 +171,7 @@ public sealed interface EventCardEffect extends Serializable {
      * units from the chosen area to one empty or friendly area on any planet. Units in excess of
      * the unit limit are destroyed" — resolved via {@code engine.command
      * .EventCardResolution.RelocateUnitsChoice}, reusing {@code Event.UnitMoved}/{@code
-     * UnitDestroyed} verbatim, exactly {@code BattleDecider.decideUseRetreatEventCard}'s own
+     * UnitDestroyed} verbatim, exactly {@code BattleAbilityDecider.decideUseRetreatEventCard}'s own
      * capacity-vs-destroy shape but unrestricted to the source planet.
      */
     record RelocatesUpToNUnitsToAnyPlanet(int maxUnits) implements EventCardEffect {

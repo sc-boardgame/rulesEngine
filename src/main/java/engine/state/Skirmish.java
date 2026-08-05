@@ -87,7 +87,7 @@ public record Skirmish(
      * standard} is otherwise indistinguishable from a hand-played one. {@code faceUp}: whether
      * this side must place its Combat cards face-up in this skirmish — Advanced Reconnaissance's
      * whole-battle grant or Parasite's own per-skirmish one (see {@code
-     * engine.reduce.decider.BattleDecider.mustPlayFaceUp}). A genuine persisted fact, not a
+     * engine.reduce.decider.SkirmishArrangementDecider.mustPlayFaceUp}). A genuine persisted fact, not a
      * derived one: unlike {@code standardFromDeck}, it can't be recomputed from state alone once a
      * battle has moved on (Advanced Reconnaissance's own play-area card may already be discarded,
      * and Parasite's own Queen unit may have since died), so it must be installed by {@code apply}

@@ -1,0 +1,1111 @@
+package engine.reduce.decider;
+
+import engine.catalog.Ability;
+import engine.catalog.Catalog;
+import engine.catalog.CardDef;
+import engine.catalog.UnitDef;
+import engine.catalog.UnitDefId;
+import engine.catalog.UnitIconSet;
+import engine.catalog.UnitType;
+import engine.command.Command;
+import engine.command.Rejection;
+import engine.effect.HookPoint;
+import engine.effect.HookRegistry;
+import engine.effect.ValuePipeline;
+import engine.event.Event;
+import engine.query.BattleQuery;
+import engine.query.CombatCardQuery;
+import engine.query.ConstructionQuery;
+import engine.query.SpecialOrderQuery;
+import engine.query.UnitDefQuery;
+import engine.rules.CombatValueRules;
+import engine.rules.RuleId;
+import engine.state.BattleSide;
+import engine.state.BattleStep;
+import engine.state.CardId;
+import engine.state.CombatCardSlot;
+import engine.state.Frame;
+import engine.state.GameState;
+import engine.state.OrderId;
+import engine.state.PendingBattleDecision;
+import engine.state.PlayerId;
+import engine.state.Skirmish;
+import engine.state.TriggeredSplash;
+import engine.state.Unit;
+import engine.state.UnitId;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import org.pcollections.HashTreePMap;
+import org.pcollections.HashTreePSet;
+import org.pcollections.PMap;
+import org.pcollections.PSet;
+import org.pcollections.PVector;
+import org.pcollections.TreePVector;
+
+/**
+ * {@code BTL-BG-010}'s Step 7, resolving one skirmish at a time: reveal ({@code
+ * Command.ResolveSkirmish}), Cancel (sub-step a), value comparison and destruction/target-choice
+ * (sub-steps b/c, {@code Command.ChooseSkirmishTarget}), cloak withdrawal, splash-trigger crediting,
+ * and end-of-Destroy-Units abilities (Scourge/Spawn Broodling/Nuke/Sacrifice, {@code
+ * Command.ChooseEndOfDestroyUnitsCasualty}) through to {@link Event.SkirmishResolved}. Also owns the
+ * shared "which abilities are currently active for a side" pooling ({@link #activeAbilitiesFor})
+ * every other Battle decider reaches into.
+ */
+final class SkirmishResolutionDecider {
+
+    private SkirmishResolutionDecider() {
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_130} (Step 7): {@code resolve.player()} must be the open {@code
+     * Frame.BattleFrame}'s {@code attacker}; no other skirmish may already be mid-resolution
+     * ({@code frame.resolvingSkirmish()} empty — its four facets are concurrent, not alternative,
+     * so one check covers all of them); {@code resolve.skirmishIndex()} must name a
+     * not-yet-resolved skirmish ({@code BattleQuery.isSkirmishResolved}). {@code RuleId.KEY_BG_050}/
+     * {@code RuleId.KEY_BG_060} Cancel resolves first (sub-step (a), before any other ability
+     * — {@link #resolveCancels}): if it empties a side's own standard slot, that side owes a
+     * replacement card and this skirmish pauses right there ({@link
+     * Event.CancelReplacementAwaited}), before any values are ever computed. Otherwise reveals both
+     * sides' cards and final values ({@link #revealEvent}) against the post-cancel card set, then
+     * resolves destruction for whichever side(s) need no {@code GVF-BG-040} target choice — see
+     * {@link #continueSkirmishResolution}.
+     */
+    static Decider.DecideOutcome decideResolveSkirmish(GameState state, Catalog catalog, Command.ResolveSkirmish resolve) {
+        BattleDecider.BattleFrameCheck check = BattleDecider.currentBattleFrame(state, resolve.order());
+        if (check instanceof BattleDecider.BattleFrameCheck.Refused refused) {
+            return new Decider.DecideOutcome.Refused(refused.rejection());
+        }
+        Frame.BattleFrame frame = ((BattleDecider.BattleFrameCheck.Ok) check).frame();
+        if (frame.step() != BattleStep.RESOLVE_SKIRMISHES) {
+            return new Decider.DecideOutcome.Refused(new Rejection.WrongBattleStep(frame.step(), RuleId.BTL_BG_130));
+        }
+        if (!resolve.player().equals(frame.attacker())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.NotYourTurn(frame.attacker(), resolve.player(), RuleId.BTL_BG_130));
+        }
+        if (frame.resolvingSkirmish().isPresent()) {
+            return new Decider.DecideOutcome.Refused(new Rejection.SkirmishResolutionPending(
+                    frame.resolvingSkirmish().get().skirmishIndex(), RuleId.BTL_BG_130));
+        }
+        if (resolve.skirmishIndex() < 0 || resolve.skirmishIndex() >= frame.skirmishes().size()) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.SkirmishIndexOutOfRange(resolve.skirmishIndex(), RuleId.BTL_BG_130));
+        }
+        if (BattleQuery.isSkirmishResolved(frame, resolve.skirmishIndex())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.SkirmishAlreadyResolved(resolve.skirmishIndex(), RuleId.BTL_BG_130));
+        }
+        Skirmish skirmish = frame.skirmishes().get(resolve.skirmishIndex());
+
+        CancelResolution cancels = resolveCancels(state, catalog, frame, resolve.skirmishIndex(), skirmish);
+        List<Event> events = new ArrayList<>(cancels.events());
+        if (!cancels.standardCanceledSides().isEmpty()) {
+            events.add(new Event.CancelReplacementAwaited(
+                    resolve.order(), resolve.skirmishIndex(), cancels.standardCanceledSides()));
+            return new Decider.DecideOutcome.Decided(events);
+        }
+
+        Skirmish effective = withCanceledSlotsCleared(skirmish, cancels);
+        events.addAll(continueSkirmishResolution(
+                state, catalog, frame, resolve.order(), resolve.skirmishIndex(), effective));
+        return new Decider.DecideOutcome.Decided(events);
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_150}…{@code RuleId.GVF_BG_050}: the shared Step 7 tail once
+     * {@code skirmish}'s card set is settled (no pending Cancel replacement) — reveals both sides'
+     * cards and final values ({@link #revealEvent}), resolves destruction for whichever side(s) need
+     * no {@code GVF-BG-040} target choice, and, if neither does, continues straight into {@code
+     * BTL-BG-210}'s end-of-Destroy-Units-step abilities ({@link
+     * #resolveEndOfDestroyUnitsThenFinalize}) rather than finalizing immediately. Shared by {@link
+     * #decideResolveSkirmish}'s own straight-through path and its Cancel-replacement-fulfilled
+     * continuation.
+     */
+    private static List<Event> continueSkirmishResolution(
+            GameState state, Catalog catalog, Frame.BattleFrame frame, OrderId order, int skirmishIndex,
+            Skirmish skirmish) {
+        List<Event> events = new ArrayList<>();
+        Event.SkirmishCardsRevealed revealed = revealEvent(state, catalog, frame, order, skirmishIndex, skirmish);
+        events.add(revealed);
+
+        PSet<BattleSide> awaiting =
+                resolveDestruction(state, catalog, frame, skirmish, revealed, order, skirmishIndex, events);
+        if (!awaiting.isEmpty()) {
+            events.add(new Event.SkirmishTargetChoiceAwaited(order, skirmishIndex, awaiting));
+            return events;
+        }
+        return continueOrFinalize(state, catalog, frame, order, skirmishIndex, skirmish, events, Optional.empty());
+    }
+
+    /**
+     * {@code RuleId.GVF_BG_040} (Step 7 sub-step c): {@code choose.player()} must control the
+     * side named by the pending skirmish's own {@code awaitingTargetChoice}; {@code choose.target()} must
+     * be one of the candidates {@code CombatValueRules.targetOutcome} recomputes for that side (pure
+     * given nothing else touches a skirmish's cards or supporting units between {@code
+     * Command.ResolveSkirmish} and this command). Destroys {@code choose.target()} for its own
+     * controller; once every awaited side has chosen, the skirmish finalizes ({@link
+     * #finalizeSkirmish}), otherwise the remaining side is left awaiting.
+     */
+    static Decider.DecideOutcome decideChooseSkirmishTarget(
+            GameState state, Catalog catalog, Command.ChooseSkirmishTarget choose) {
+        BattleDecider.BattleFrameCheck check = BattleDecider.currentBattleFrame(state, choose.order());
+        if (check instanceof BattleDecider.BattleFrameCheck.Refused refused) {
+            return new Decider.DecideOutcome.Refused(refused.rejection());
+        }
+        Frame.BattleFrame frame = ((BattleDecider.BattleFrameCheck.Ok) check).frame();
+        if (frame.step() != BattleStep.RESOLVE_SKIRMISHES) {
+            return new Decider.DecideOutcome.Refused(new Rejection.WrongBattleStep(frame.step(), RuleId.GVF_BG_040));
+        }
+        if (frame.resolvingSkirmish().isEmpty()
+                || frame.resolvingSkirmish().get().skirmishIndex() != choose.skirmishIndex()) {
+            return new Decider.DecideOutcome.Refused(new Rejection.NoSkirmishTargetChoicePending(RuleId.GVF_BG_040));
+        }
+        PendingBattleDecision.SkirmishResolution pending = frame.resolvingSkirmish().get();
+        Optional<BattleSide> side = BattleDecider.sideOf(frame, choose.player());
+        if (side.isEmpty()) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.NotABattleParticipant(choose.player(), RuleId.GVF_BG_040));
+        }
+        if (!pending.awaitingTargetChoice().contains(side.get())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.NotAwaitingTargetChoice(choose.player(), RuleId.GVF_BG_040));
+        }
+
+        Skirmish skirmish = frame.skirmishes().get(choose.skirmishIndex());
+        BattleSide pendingSide = side.get();
+        BattleSide attackingSide = pendingSide == BattleSide.ATTACKER ? BattleSide.DEFENDER : BattleSide.ATTACKER;
+        UnitId attackingFrontLine = attackingSide == BattleSide.ATTACKER ? skirmish.attackerUnit() : skirmish.defenderUnit();
+        UnitId pendingFrontLine = pendingSide == BattleSide.ATTACKER ? skirmish.attackerUnit() : skirmish.defenderUnit();
+        PlayerId pendingController = pendingSide == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
+        Set<UnitId> pendingSupport = ownSupportingUnits(state, skirmish, pendingController);
+
+        CombatValueRules.CapabilityOverrides overrides = capabilityOverridesFor(state, catalog, frame, skirmish);
+        CombatValueRules.TargetOutcome outcome = CombatValueRules.targetOutcome(
+                catalog, attackingFrontLine, pendingFrontLine, pendingSupport, overrides);
+        if (!(outcome instanceof CombatValueRules.TargetOutcome.ChooseAmongSupportingUnits choice)
+                || !choice.candidates().contains(choose.target())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.UnitNotAValidTarget(choose.target(), RuleId.GVF_BG_040));
+        }
+
+        List<Event> events = new ArrayList<>();
+        destroyOrCloak(
+                state, catalog, frame, choose.order(), choose.skirmishIndex(), skirmish, pendingSide,
+                choose.target(), events);
+        PSet<BattleSide> remaining = pending.awaitingTargetChoice().minus(pendingSide);
+        if (remaining.isEmpty()) {
+            events = continueOrFinalize(
+                    state, catalog, frame, frame.order(), choose.skirmishIndex(), skirmish, events, Optional.empty());
+            return new Decider.DecideOutcome.Decided(events);
+        }
+        events.add(new Event.SkirmishTargetChoiceAwaited(choose.order(), choose.skirmishIndex(), remaining));
+        return new Decider.DecideOutcome.Decided(events);
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_150}/{@code RuleId.BTL_BG_160}/{@code RuleId.BTL_BG_170}/{@code
+     * RuleId.BTL_BG_180} (sub-steps a/b): both sides' revealed cards and frozen final values
+     * for the skirmish at {@code skirmishIndex}.
+     */
+    private static Event.SkirmishCardsRevealed revealEvent(
+            GameState state, Catalog catalog, Frame.BattleFrame frame, OrderId order, int skirmishIndex,
+            Skirmish skirmish) {
+        PVector<Ability> attackerActive = activeAbilitiesFor(state, catalog, frame, skirmish, BattleSide.ATTACKER);
+        PVector<Ability> defenderActive = activeAbilitiesFor(state, catalog, frame, skirmish, BattleSide.DEFENDER);
+        CombatValueRules.CapabilityOverrides overrides = ValuePipeline.capabilityOverrides(
+                skirmish.attackerUnit(), ownSupportingUnits(state, skirmish, frame.attacker()), attackerActive,
+                skirmish.defenderUnit(), ownSupportingUnits(state, skirmish, frame.defender()), defenderActive);
+
+        Event.SkirmishCardsRevealed.SideResult attackerResult = sideResult(
+                state, catalog, frame, skirmish, BattleSide.ATTACKER, frame.attacker(), skirmish.attackerUnit(),
+                skirmish.defenderUnit(), defenderActive, overrides);
+        Event.SkirmishCardsRevealed.SideResult defenderResult = sideResult(
+                state, catalog, frame, skirmish, BattleSide.DEFENDER, frame.defender(), skirmish.defenderUnit(),
+                skirmish.attackerUnit(), attackerActive, overrides);
+        return new Event.SkirmishCardsRevealed(order, skirmishIndex, attackerResult, defenderResult);
+    }
+
+    /**
+     * One side's own {@link Event.SkirmishCardsRevealed.SideResult}, per {@link
+     * ValuePipeline#compute}/{@link CombatValueRules#reinforcementEligible}. {@code
+     * reinforcementEligible} is computed first: only an eligible reinforcement's {@code
+     * abilities} contribute {@code BTL-BG-160} term (3) — the standard card's own term (2) gate
+     * ({@code RuleId.BTL_BG_180}) lives inside {@link ValuePipeline#compute} itself, since it needs
+     * {@code majorUsed}, which isn't known until the pipeline runs. {@code opposingActiveAbilities}/
+     * {@code overrides} are the opposing side's own already-gated active list and the
+     * skirmish-wide capability overrides {@link #revealEvent} computed once for both sides.
+     */
+    private static Event.SkirmishCardsRevealed.SideResult sideResult(
+            GameState state, Catalog catalog, Frame.BattleFrame frame, Skirmish skirmish, BattleSide side,
+            PlayerId controller, UnitId frontLine, UnitId opposingFrontLine, PVector<Ability> opposingActiveAbilities,
+            CombatValueRules.CapabilityOverrides overrides) {
+        Skirmish.CardPlacement placement = skirmish.cardsOf(side);
+        CardDef.CombatCard.Standard standard =
+                CombatCardQuery.asStandard(catalog, placement.standard().orElseThrow()).orElseThrow();
+        Set<UnitId> ownSupport = ownSupportingUnits(state, skirmish, controller);
+        UnitType opposingType = catalog.units().get(opposingFrontLine.type()).type();
+
+        boolean reinforcementEligible = false;
+        PVector<Ability> reinforcementAbilities = TreePVector.empty();
+        if (placement.reinforcement().isPresent()) {
+            CardDef.CombatCard.Reinforcement reinforcement =
+                    CombatCardQuery.asReinforcement(catalog, placement.reinforcement().get()).orElseThrow();
+            reinforcementEligible = CombatValueRules.reinforcementEligible(reinforcement, frontLine, ownSupport);
+            if (reinforcementEligible) {
+                reinforcementAbilities = reinforcement.abilities();
+            }
+        }
+        boolean ownBaseInBattleArea =
+                ConstructionQuery.hasFriendlyBaseInArea(state, controller, frame.planet(), frame.areaIndex());
+        CombatValueRules.SideValues values = ValuePipeline.compute(
+                catalog, standard, frontLine, ownSupport, opposingType, opposingFrontLine.type(), standard.abilities(),
+                reinforcementAbilities, playAreaAbilitiesFor(state, catalog, frame, side), opposingActiveAbilities,
+                overrides, ownBaseInBattleArea, side == BattleSide.ATTACKER);
+        // RuleId.SPO_BG_080: a special Mobilize order adds one to the attacker's own final attack
+        // value in every skirmish of the battle it starts — a flat, order-level fact rather than a
+        // card/technology Ability, so it's applied here directly instead of through ValuePipeline.
+        // SpecialOrderQuery.executesAsSpecial (D6/SPO-BW-037): a strategic-area-promoted ordinary
+        // Mobilize order gets this bonus too, not just a genuinely gold one.
+        int finalAttack = values.finalAttack()
+                + (side == BattleSide.ATTACKER && SpecialOrderQuery.executesAsSpecial(state, catalog, frame.order(), frame.planet()) ? 1 : 0);
+
+        return new Event.SkirmishCardsRevealed.SideResult(
+                placement.standard().orElseThrow(), placement.reinforcement(), reinforcementEligible,
+                values.majorUsed(), finalAttack, values.finalHealth());
+    }
+
+    /**
+     * {@code side}'s own currently-active abilities for {@code skirmish}: the standard
+     * card's own {@code RuleId.BTL_BG_180}-gated list, plus the reinforcement's if {@code
+     * CombatValueRules.reinforcementEligible} holds, plus each present unit's own printed {@link
+     * #innateAbilitiesFor} — the same {@link ValuePipeline#activeAbilities} gate {@link
+     * #sideResult} itself feeds into {@link ValuePipeline#compute}, exposed standalone so callers
+     * that need a side's active list without a full value computation (capability overrides,
+     * end-of-Destroy-Units abilities, cloak/detector checks) don't have to derive it from a
+     * {@code SideResult} indirectly.
+     */
+    static PVector<Ability> activeAbilitiesFor(
+            GameState state, Catalog catalog, Frame.BattleFrame frame, Skirmish skirmish, BattleSide side) {
+        PlayerId controller = side == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
+        UnitId frontLine = side == BattleSide.ATTACKER ? skirmish.attackerUnit() : skirmish.defenderUnit();
+        Skirmish.CardPlacement placement = skirmish.cardsOf(side);
+        CardDef.CombatCard.Standard standard =
+                CombatCardQuery.asStandard(catalog, placement.standard().orElseThrow()).orElseThrow();
+        Set<UnitId> ownSupport = ownSupportingUnits(state, skirmish, controller);
+
+        PVector<Ability> reinforcementAbilities = TreePVector.empty();
+        if (placement.reinforcement().isPresent()) {
+            CardDef.CombatCard.Reinforcement reinforcement =
+                    CombatCardQuery.asReinforcement(catalog, placement.reinforcement().get()).orElseThrow();
+            if (CombatValueRules.reinforcementEligible(reinforcement, frontLine, ownSupport)) {
+                reinforcementAbilities = reinforcement.abilities();
+            }
+        }
+        return ValuePipeline.activeAbilities(
+                standard, frontLine, standard.abilities(), reinforcementAbilities,
+                playAreaAbilitiesFor(state, catalog, frame, side))
+                .plusAll(innateAbilitiesFor(state, catalog, frontLine, ownSupport));
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_040} (Science Vessel's own printed Detector trait): {@code frontLine}'s
+     * and each of {@code support}'s own catalog-printed {@code UnitDef.abilities} — unconditional
+     * and ungated the same way {@link #playAreaAbilitiesFor}'s abilities are, since a unit's own
+     * printed trait needs no {@code BTL-BG-180} icon match or reinforcement-eligibility check the
+     * way a Combat card's own {@code abilities()} do. {@code RuleId.KEY_BW_250} (BW8.1, Lurker/Dark
+     * Templar's own printed Cloaking): this is the same pool, so a printed {@code
+     * Ability.GrantsCloaking} entry reaches {@link #isCloakedAndUndetected} with no card in play at
+     * all needed to grant it — no separate branch exists or is needed for the Brood War case.
+     * {@code RuleId.KEY_BW_280} (BW8.2, Zerg Scourge's own Sacrifice overlay): {@link UnitDefQuery
+     * #of} rather than a plain {@code catalog.units().get(...)} read, since Scourge's Sacrifice
+     * trait lives on its {@code broodWarUnitOverlays()} entry, not its base one — the one call site
+     * this milestone wires the overlay accessor into (see that class's own Javadoc).
+     */
+    static PVector<Ability> innateAbilitiesFor(
+            GameState state, Catalog catalog, UnitId frontLine, Set<UnitId> support) {
+        boolean broodWar = state.ruleset().broodWar();
+        PVector<Ability> result =
+                TreePVector.<Ability>from(UnitDefQuery.of(catalog, broodWar, frontLine.type()).abilities());
+        for (UnitId unit : support) {
+            result = result.plusAll(TreePVector.<Ability>from(UnitDefQuery.of(catalog, broodWar, unit.type()).abilities()));
+        }
+        return result;
+    }
+
+    /**
+     * {@code KEY-BG-130}: {@code side}'s own controller's currently-owned {@code
+     * TechnologyOutcome.PermanentPlayAreaEffect} abilities (Defense Matrix, Cloaking Field,
+     * Metabolic Boost, Parasite) — unlike a Combat card's, these apply for as long as the
+     * technology stays in {@code Player.playAreaTechnologies}, not just one skirmish, so they carry
+     * no {@code BTL-BG-180} icon gate of their own ({@link ValuePipeline#activeAbilities} appends
+     * them ungated). {@code frame.battleWideBonus()} (Flawless Defense/Attack Plan) is folded
+     * in the same ungated way — a whole-battle Event-card grant is no less permanent, for the
+     * purposes of this one battle, than an owned Technology card.
+     */
+    static PVector<Ability> playAreaAbilitiesFor(
+            GameState state, Catalog catalog, Frame.BattleFrame frame, BattleSide side) {
+        PlayerId player = side == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
+        PVector<Ability> abilities = BattleQuery.playAreaAbilitiesFor(state, catalog, player);
+        Ability.GrantsBattleWideBonus bonus = frame.battleWideBonus().get(side);
+        return bonus == null ? abilities : abilities.plus(bonus);
+    }
+
+    /**
+     * {@code RuleId.GVF_BG_020}: the skirmish-wide capability overrides Lockdown/Dark Swarm
+     * currently impose, recomputed fresh from {@code state}/{@code skirmish} — the same
+     * "recompute, don't persist" treatment {@link #endOfDestroyUnitsAbilities} already gives a
+     * side's active abilities.
+     */
+    private static CombatValueRules.CapabilityOverrides capabilityOverridesFor(
+            GameState state, Catalog catalog, Frame.BattleFrame frame, Skirmish skirmish) {
+        PVector<Ability> attackerActive = activeAbilitiesFor(state, catalog, frame, skirmish, BattleSide.ATTACKER);
+        PVector<Ability> defenderActive = activeAbilitiesFor(state, catalog, frame, skirmish, BattleSide.DEFENDER);
+        return ValuePipeline.capabilityOverrides(
+                skirmish.attackerUnit(), ownSupportingUnits(state, skirmish, frame.attacker()), attackerActive,
+                skirmish.defenderUnit(), ownSupportingUnits(state, skirmish, frame.defender()), defenderActive);
+    }
+
+    /**
+     * {@code RuleId.GVF_BG_030}/{@code RuleId.GVF_BG_040}/{@code RuleId.GVF_BG_050} (sub-step c): resolves both directions of the
+     * skirmish at once — attacker's front-line targeting the defender's side, and vice versa —
+     * appending an {@link Event.UnitDestroyed} immediately for whichever side(s) need no choice
+     * ({@code RuleId.GVF_BG_030}/{@code RuleId.GVF_BG_050}), and returning the {@link BattleSide}s (named by whichever
+     * controller owns the endangered units) still owing a {@code Command.ChooseSkirmishTarget}.
+     */
+    private static PSet<BattleSide> resolveDestruction(
+            GameState state, Catalog catalog, Frame.BattleFrame frame, Skirmish skirmish,
+            Event.SkirmishCardsRevealed revealed, OrderId order, int skirmishIndex, List<Event> events) {
+        PSet<BattleSide> awaiting = HashTreePSet.empty();
+        CombatValueRules.CapabilityOverrides overrides = capabilityOverridesFor(state, catalog, frame, skirmish);
+
+        if (revealed.attacker().finalAttack() >= revealed.defender().finalHealth()) {
+            Set<UnitId> defenderSupport = ownSupportingUnits(state, skirmish, frame.defender());
+            CombatValueRules.TargetOutcome outcome = CombatValueRules.targetOutcome(
+                    catalog, skirmish.attackerUnit(), skirmish.defenderUnit(), defenderSupport, overrides);
+            if (outcome instanceof CombatValueRules.TargetOutcome.DestroyFrontLine) {
+                destroyOrCloak(
+                        state, catalog, frame, order, skirmishIndex, skirmish, BattleSide.DEFENDER,
+                        skirmish.defenderUnit(), events);
+            } else if (outcome instanceof CombatValueRules.TargetOutcome.ChooseAmongSupportingUnits) {
+                awaiting = awaiting.plus(BattleSide.DEFENDER);
+            }
+        }
+        if (revealed.defender().finalAttack() >= revealed.attacker().finalHealth()) {
+            Set<UnitId> attackerSupport = ownSupportingUnits(state, skirmish, frame.attacker());
+            CombatValueRules.TargetOutcome outcome = CombatValueRules.targetOutcome(
+                    catalog, skirmish.defenderUnit(), skirmish.attackerUnit(), attackerSupport, overrides);
+            if (outcome instanceof CombatValueRules.TargetOutcome.DestroyFrontLine) {
+                destroyOrCloak(
+                        state, catalog, frame, order, skirmishIndex, skirmish, BattleSide.ATTACKER,
+                        skirmish.attackerUnit(), events);
+            } else if (outcome instanceof CombatValueRules.TargetOutcome.ChooseAmongSupportingUnits) {
+                awaiting = awaiting.plus(BattleSide.ATTACKER);
+            }
+        }
+        return awaiting;
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_020}/{@code RuleId.KEY_BG_030}: {@code victim}, controlled by
+     * {@code victimSide}, would be destroyed — appends an ordinary {@link Event.UnitDestroyed}
+     * unless {@code victim} is cloaked and undetected ({@link #isCloakedAndUndetected}) and its
+     * controller has at least one legal withdrawal destination ({@link
+     * BattleOutcomeDecider#hasFriendlyOrEmptyAreaOtherThan}, the same existence check {@code
+     * BattleOutcomeDecider#hasAnyRetreatDestination} uses for {@code BTL-BG-300}), in which case it
+     * appends {@link Event.CloakWithdrawalAwaited} instead — his own {@code
+     * Command.WithdrawCloakedUnit}/{@code DeclineCloakWithdrawal} decides what actually happens to
+     * it. {@code RuleId.KEY_BG_030}: with no eligible destination anywhere, cloaking has nothing left
+     * to offer, so this destroys {@code victim} after all rather than opening a decision with no
+     * legal answer. {@code RuleId.KEY_BG_150}/{@code RuleId.KEY_BG_220}: either way, also credits
+     * the opposing side ({@code destroyingSide}) with {@link Event.SplashTriggerCredited} — a cloak
+     * withdrawal still triggers splash, per {@code KEY-BG-220}.
+     */
+    private static void destroyOrCloak(
+            GameState state, Catalog catalog, Frame.BattleFrame frame, OrderId order, int skirmishIndex,
+            Skirmish skirmish, BattleSide victimSide, UnitId victim, List<Event> events) {
+        PlayerId controller = victimSide == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
+        BattleSide destroyingSide = victimSide == BattleSide.ATTACKER ? BattleSide.DEFENDER : BattleSide.ATTACKER;
+        if (isCloakedAndUndetected(state, catalog, frame, skirmish, victimSide, victim)
+                && BattleOutcomeDecider.hasFriendlyOrEmptyAreaOtherThan(state, catalog, controller, frame.planet(), frame.areaIndex())) {
+            events.add(new Event.CloakWithdrawalAwaited(order, skirmishIndex, victimSide, victim));
+            events.add(new Event.SplashTriggerCredited(order, skirmishIndex, destroyingSide));
+            return;
+        }
+        events.add(new Event.UnitDestroyed(controller, victim));
+        events.add(new Event.SplashTriggerCredited(order, skirmishIndex, destroyingSide));
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_020}/{@code RuleId.KEY_BG_040}: whether {@code
+     * victim} currently has cloaking active — one of {@code victimSide}'s own active {@code
+     * Ability.GrantsCloaking} abilities names a matching unit type, or {@code
+     * Ability.GrantsCloakingIfSupportingUnitPresent} (Cloaking Field — Protoss) does and its own
+     * required supporting unit (an Arbiter) is present — and is not detected: the opposing side has
+     * no active {@code Ability.GrantsDetector} (one such ability anywhere on that side cancels every
+     * one of {@code victimSide}'s own cloaked units in this skirmish, {@code KEY-BG-040}'s own "one
+     * front-line or supporting unit with detector suffices"), no active {@code
+     * Ability.GrantsDetectorIfUnitPresent} (Parasite) whose own required unit (a Queen) is present,
+     * and hasn't triggered a whole-battle Detector grant ({@code Frame.BattleFrame.
+     * battleWideDetector}, Observers/Scanner Sweep).
+     */
+    private static boolean isCloakedAndUndetected(
+            GameState state, Catalog catalog, Frame.BattleFrame frame, Skirmish skirmish, BattleSide victimSide,
+            UnitId victim) {
+        PlayerId ownController = victimSide == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
+        Set<UnitId> ownSupport = ownSupportingUnits(state, skirmish, ownController);
+        PVector<Ability> own = activeAbilitiesFor(state, catalog, frame, skirmish, victimSide);
+        boolean cloaked = false;
+        for (Ability ability : HookRegistry.at(HookPoint.GRANT_KEYWORD, own)) {
+            if (ability instanceof Ability.GrantsCloaking grants && grants.targets().matches(victim.type())) {
+                cloaked = true;
+            } else if (ability instanceof Ability.GrantsCloakingIfSupportingUnitPresent grants
+                    && grants.targets().matches(victim.type())
+                    && hasUnitOfType(ownSupport, grants.requiredSupportingUnit())) {
+                cloaked = true;
+            }
+        }
+        if (!cloaked) {
+            return false;
+        }
+        BattleSide opposingSide = victimSide == BattleSide.ATTACKER ? BattleSide.DEFENDER : BattleSide.ATTACKER;
+        return !hasActiveDetector(state, catalog, frame, skirmish, opposingSide);
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_040}: whether {@code side} currently has Detector active in {@code
+     * skirmish} — a whole-battle grant ({@code Frame.BattleFrame.battleWideDetector}, {@code
+     * BTL-BG-030}'s Observers/Scanner Sweep) or one of {@code side}'s own currently-active {@code
+     * Ability.GrantsDetector}/{@code GrantsDetectorIfUnitPresent} (Parasite, gated on its own
+     * required unit's presence)/{@code GrantsDetectorIfOwnBaseInArea} ({@code RuleId.MOD_BG_040},
+     * Air Support's Cloaking Detector — gated on a base in the battle's own area, the only
+     * one of the three whose condition isn't itself part of {@code active}'s already-gated list).
+     * Shared by {@link #isCloakedAndUndetected}'s own opposing-side check and Spider Mines'
+     * own {@code Ability.Splash.requiresOpposingLacksDetector} gate.
+     */
+    static boolean hasActiveDetector(
+            GameState state, Catalog catalog, Frame.BattleFrame frame, Skirmish skirmish, BattleSide side) {
+        if (frame.battleWideDetector().contains(side)) {
+            return true;
+        }
+        PlayerId controller = side == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
+        UnitId frontLine = side == BattleSide.ATTACKER ? skirmish.attackerUnit() : skirmish.defenderUnit();
+        Set<UnitId> support = ownSupportingUnits(state, skirmish, controller);
+        PVector<Ability> active = activeAbilitiesFor(state, catalog, frame, skirmish, side);
+        for (Ability ability : HookRegistry.at(HookPoint.GRANT_KEYWORD, active)) {
+            if (ability instanceof Ability.GrantsDetector) {
+                return true;
+            }
+            if (ability instanceof Ability.GrantsDetectorIfUnitPresent grants
+                    && (grants.requiredUnit().matches(frontLine.type()) || anyUnitMatches(support, grants.requiredUnit()))) {
+                return true;
+            }
+            if (ability instanceof Ability.GrantsDetectorIfOwnBaseInArea
+                    && ConstructionQuery.hasFriendlyBaseInArea(state, controller, frame.planet(), frame.areaIndex())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Whether any unit in {@code units} is exactly {@code type} — Cloaking Field's own presence gate. */
+    private static boolean hasUnitOfType(Set<UnitId> units, UnitDefId type) {
+        return units.stream().anyMatch(unit -> unit.type().equals(type));
+    }
+
+    /** Whether any unit in {@code units} matches {@code icons} — Parasite's own presence gate. */
+    static boolean anyUnitMatches(Set<UnitId> units, UnitIconSet icons) {
+        return units.stream().anyMatch(unit -> icons.matches(unit.type()));
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_210}: once a skirmish's own destruction/target-choice/cloak-
+     * withdrawal decisions are all settled, continues into {@link
+     * #resolveEndOfDestroyUnitsThenFinalize}; otherwise returns {@code events} unchanged, still
+     * waiting. "Settled" means: no {@link Event.CloakWithdrawalAwaited} was just appended to {@code
+     * events} this call, and {@code frame}'s own (pre-this-call) {@code pending}'s
+     * {@code awaitingCloakWithdrawal} — minus {@code justResolvedCloakSide}, if this call is itself
+     * resolving one side's decision — is empty. Shared by {@link #continueSkirmishResolution}'s own
+     * tail, {@link #decideChooseSkirmishTarget}'s own {@code remaining.isEmpty()} tail, and {@code
+     * Command.WithdrawCloakedUnit}/{@code DeclineCloakWithdrawal}'s own tail — the one seam where
+     * every path that can possibly finish a skirmish's Step 7 resolution converges.
+     */
+    static List<Event> continueOrFinalize(
+            GameState state, Catalog catalog, Frame.BattleFrame frame, OrderId order, int skirmishIndex,
+            Skirmish skirmish, List<Event> events, Optional<BattleSide> justResolvedCloakSide) {
+        for (Event event : events) {
+            if (event instanceof Event.CloakWithdrawalAwaited) {
+                return events;
+            }
+        }
+        PMap<BattleSide, UnitId> stillPendingCloak = frame.resolvingSkirmish()
+                .map(PendingBattleDecision.SkirmishResolution::awaitingCloakWithdrawal).orElse(HashTreePMap.empty());
+        if (justResolvedCloakSide.isPresent()) {
+            stillPendingCloak = stillPendingCloak.minus(justResolvedCloakSide.get());
+        }
+        if (!stillPendingCloak.isEmpty()) {
+            return events;
+        }
+        Set<UnitId> destroyed = destroyedUnitsSoFar(events);
+        return resolveEndOfDestroyUnitsThenFinalize(
+                state, catalog, frame, order, skirmishIndex, skirmish, destroyed, BattleSide.ATTACKER, events);
+    }
+
+    /** {@code controller}'s own units among {@code skirmish.supportingUnits()} — both sides share the one unsplit set. */
+    static Set<UnitId> ownSupportingUnits(GameState state, Skirmish skirmish, PlayerId controller) {
+        Set<UnitId> result = new HashSet<>();
+        for (UnitId unit : skirmish.supportingUnits()) {
+            Unit entity = state.units().get(unit);
+            if (entity != null && entity.id().owner().equals(controller)) {
+                result.add(unit);
+            }
+        }
+        return result;
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_130}/{@code RuleId.BTL_BG_230} (sub-step c close-out): appends
+     * {@link Event.SkirmishResolved} to {@code events} and returns — does not itself check whether
+     * this was the battle's last unresolved skirmish. {@code Decider}'s own auto-transition loop's
+     * {@code BattleDecider.autoTransition} arm picks that up uniformly on its next iteration,
+     * re-reading {@code BattleQuery.unresolvedSkirmishIndices} against the now-applied state.
+     * {@code RuleId.BTL_BG_140}'s three sub-steps ((a) reveal, (b) compare values, (c) destroy units
+     * and discard cards) span {@link #decideResolveSkirmish}/{@link #decideChooseSkirmishTarget} as
+     * a whole: (a)/(b) are {@link #revealEvent}'s {@code Event.SkirmishCardsRevealed}, (c) is
+     * {@link #resolveDestruction}'s destruction plus this method's own {@code Event.SkirmishResolved}
+     * discard.
+     *
+     * <p>{@code RuleId.KEY_BG_150}/{@code RuleId.KEY_BG_160}: {@code skirmish} is the
+     * caller's own already-correct effective view (not re-derived from {@code state}, which a
+     * Cancel replacement's own local {@code effective} skirmish never gets folded back into before
+     * this runs) — the same "local view, not a fresh state read" treatment every other Step 7 helper
+     * in this class already gives it. Splash-trigger crediting reads {@code
+     * skirmish.splashTriggeredBy()} (accurate for a cross-call resume, e.g. Spawn Broodling's own
+     * pause) unioned with {@link #splashCreditedThisCall}'s own scan of {@code events} (accurate for
+     * same-call credits — a Cancel replacement's own local {@code effective} skirmish, like {@code
+     * state}, never gets one folded back in either).
+     */
+    private static List<Event> finalizeSkirmish(
+            Catalog catalog, GameState state, Frame.BattleFrame frame, Skirmish skirmish, OrderId order,
+            int skirmishIndex, List<Event> events) {
+        PSet<BattleSide> splashTriggeredBy =
+                skirmish.splashTriggeredBy().plusAll(splashCreditedThisCall(events, skirmishIndex));
+        PVector<TriggeredSplash> triggered =
+                evaluateSplashTriggers(state, catalog, frame, skirmish, splashTriggeredBy);
+        events.add(new Event.SkirmishResolved(
+                order, skirmishIndex, cardsReturningToTechnologyDeck(catalog, skirmish), triggered));
+        return events;
+    }
+
+    /** {@code Event.SplashTriggerCredited} entries in {@code events} naming {@code skirmishIndex} — this call's own same-skirmish splash credits. */
+    private static PSet<BattleSide> splashCreditedThisCall(List<Event> events, int skirmishIndex) {
+        PSet<BattleSide> sides = HashTreePSet.empty();
+        for (Event event : events) {
+            if (event instanceof Event.SplashTriggerCredited credited && credited.skirmishIndex() == skirmishIndex) {
+                sides = sides.plus(credited.side());
+            }
+        }
+        return sides;
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_150}/{@code RuleId.KEY_BG_160}/{@code RuleId.BTL_BG_180}: every
+     * {@code engine.state.TriggeredSplash.CardTriggered} entry {@code skirmish} triggers this call,
+     * both sides in turn.
+     */
+    private static PVector<TriggeredSplash> evaluateSplashTriggers(
+            GameState state, Catalog catalog, Frame.BattleFrame frame, Skirmish skirmish,
+            PSet<BattleSide> splashTriggeredBy) {
+        List<TriggeredSplash> triggered = new ArrayList<>();
+        triggered.addAll(splashTriggersFor(state, catalog, frame, skirmish, BattleSide.ATTACKER, splashTriggeredBy));
+        triggered.addAll(splashTriggersFor(state, catalog, frame, skirmish, BattleSide.DEFENDER, splashTriggeredBy));
+        return TreePVector.from(triggered);
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_150}/{@code RuleId.KEY_BG_220}: {@code side}'s own {@link
+     * #splashCandidatesFor} that actually trigger — {@code splash.triggersWithoutDestruction()}
+     * (Plague's own override) or {@code splashTriggeredBy.contains(side)} ({@code KEY-BG-150},
+     * crediting a cloak withdrawal per {@code KEY-BG-220} — see {@code
+     * engine.state.Skirmish.splashTriggeredBy}'s own Javadoc), every one of {@code splash}'s own
+     * {@code engine.catalog.GainCondition}s holds ({@code engine.effect.ValuePipeline#conditionsHold},
+     * the identical evaluator {@link Ability.Gain} uses), and — if {@code splash.
+     * requiresOpposingLacksDetector()} (Spider Mines) — the opposing side currently has no
+     * active Detector ({@link #hasActiveDetector}).
+     */
+    private static List<TriggeredSplash> splashTriggersFor(
+            GameState state, Catalog catalog, Frame.BattleFrame frame, Skirmish skirmish, BattleSide side,
+            PSet<BattleSide> splashTriggeredBy) {
+        boolean destroyedOpposingUnit = splashTriggeredBy.contains(side);
+        PlayerId controller = side == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
+        UnitId frontLine = side == BattleSide.ATTACKER ? skirmish.attackerUnit() : skirmish.defenderUnit();
+        UnitId opposingFrontLine = side == BattleSide.ATTACKER ? skirmish.defenderUnit() : skirmish.attackerUnit();
+        Set<UnitId> ownSupport = ownSupportingUnits(state, skirmish, controller);
+        UnitType opposingFrontLineType = catalog.units().get(opposingFrontLine.type()).type();
+        boolean ownBaseInBattleArea =
+                ConstructionQuery.hasFriendlyBaseInArea(state, controller, frame.planet(), frame.areaIndex());
+        boolean isAttacker = side == BattleSide.ATTACKER;
+        BattleSide opposingSide = side == BattleSide.ATTACKER ? BattleSide.DEFENDER : BattleSide.ATTACKER;
+
+        List<TriggeredSplash> triggered = new ArrayList<>();
+        for (SplashCandidate candidate : splashCandidatesFor(state, catalog, frame, skirmish, side)) {
+            Ability.Splash splash = candidate.ability();
+            if (!splash.triggersWithoutDestruction() && !destroyedOpposingUnit) {
+                continue;
+            }
+            if (!ValuePipeline.conditionsHold(catalog, splash.conditions(), frontLine, ownSupport,
+                    opposingFrontLineType, opposingFrontLine.type(), ownBaseInBattleArea, isAttacker)) {
+                continue;
+            }
+            if (splash.requiresOpposingLacksDetector() && hasActiveDetector(state, catalog, frame, skirmish, opposingSide)) {
+                continue;
+            }
+            triggered.add(new TriggeredSplash.CardTriggered(side, candidate.card()));
+        }
+        return triggered;
+    }
+
+    /** One of {@code side}'s own placed cards and its own {@code Ability.Splash} — see {@link #splashCandidatesFor}. */
+    private record SplashCandidate(CardId card, Ability.Splash ability) {
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_180}: {@code side}'s own currently-active {@code Ability.Splash}
+     * abilities this skirmish, paired with the card each came from — the standard card's own (gated
+     * by the icon match every other standard ability already needs) and the reinforcement's (gated
+     * by {@code CombatValueRules.reinforcementEligible}), mirroring {@link #activeAbilitiesFor}'s own
+     * gating exactly but keeping each ability's own {@code CardId} rather than merging into one flat
+     * list — {@code KEY-BG-210}'s own "goes to its owner's discard pile" needs the specific card.
+     * Play-area technologies are deliberately not scanned: no shipped one carries {@code
+     * Ability.Splash}, and {@code KEY-BG-210} presumes a card to discard, which a play-area ability
+     * (permanent, not placed into any one skirmish) does not have.
+     */
+    private static List<SplashCandidate> splashCandidatesFor(
+            GameState state, Catalog catalog, Frame.BattleFrame frame, Skirmish skirmish, BattleSide side) {
+        PlayerId controller = side == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
+        UnitId frontLine = side == BattleSide.ATTACKER ? skirmish.attackerUnit() : skirmish.defenderUnit();
+        Skirmish.CardPlacement placement = skirmish.cardsOf(side);
+
+        List<SplashCandidate> candidates = new ArrayList<>();
+        CardDef.CombatCard.Standard standard =
+                CombatCardQuery.asStandard(catalog, placement.standard().orElseThrow()).orElseThrow();
+        if (standard.matchingUnits().matches(frontLine.type())) {
+            addSplashCandidates(standard.abilities(), placement.standard().get(), candidates);
+        }
+        if (placement.reinforcement().isPresent()) {
+            CardDef.CombatCard.Reinforcement reinforcement =
+                    CombatCardQuery.asReinforcement(catalog, placement.reinforcement().get()).orElseThrow();
+            Set<UnitId> ownSupport = ownSupportingUnits(state, skirmish, controller);
+            if (CombatValueRules.reinforcementEligible(reinforcement, frontLine, ownSupport)) {
+                addSplashCandidates(reinforcement.abilities(), placement.reinforcement().get(), candidates);
+            }
+        }
+        return candidates;
+    }
+
+    /** Every {@code Ability.Splash} among {@code abilities}, paired with {@code card} — see {@link #splashCandidatesFor}. */
+    private static void addSplashCandidates(PVector<Ability> abilities, CardId card, List<SplashCandidate> candidates) {
+        for (Ability ability : abilities) {
+            if (ability instanceof Ability.Splash splash) {
+                candidates.add(new SplashCandidate(card, splash));
+            }
+        }
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_120}: among {@code skirmish}'s own placed standard/reinforcement
+     * cards (both sides), those carrying {@code Ability.ReturnsToTechnologyDeck} (Increased
+     * Carrier/Reaver Capacity, Nuke) — {@code Applier}'s own {@code Event.SkirmishResolved} fold
+     * files these into their owner's Technology deck instead of his discard pile. Checked directly
+     * against the card's own full ability list, not {@link ValuePipeline#activeAbilities}'s {@code
+     * BTL-BG-180} gate: the keyword fires whenever the card was genuinely used, regardless of
+     * whether its own major/minor ability applied that particular time.
+     */
+    static PSet<CardId> cardsReturningToTechnologyDeck(Catalog catalog, Skirmish skirmish) {
+        Set<CardId> result = new HashSet<>();
+        addIfReturnsToTechnologyDeck(catalog, skirmish.attackerCards(), result);
+        addIfReturnsToTechnologyDeck(catalog, skirmish.defenderCards(), result);
+        return HashTreePSet.from(result);
+    }
+
+    private static void addIfReturnsToTechnologyDeck(Catalog catalog, Skirmish.CardPlacement placement, Set<CardId> result) {
+        placement.standard().ifPresent(id -> addIfReturnsToTechnologyDeck(catalog, id, result));
+        placement.reinforcement().ifPresent(id -> addIfReturnsToTechnologyDeck(catalog, id, result));
+    }
+
+    private static void addIfReturnsToTechnologyDeck(Catalog catalog, CardId id, Set<CardId> result) {
+        PVector<Ability> abilities = CombatCardQuery.abilitiesOf(catalog, id);
+        if (abilities.stream().anyMatch(a -> a instanceof Ability.ReturnsToTechnologyDeck)) {
+            result.add(id);
+        }
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_050}/{@code RuleId.KEY_BG_060} (sub-step (a)): every card the
+     * skirmish's own attacker- or defender-placed cards cancel — {@code {@code Ability.Cancel}}
+     * abilities resolve before every other ability, attacker's before defender's ({@code
+     * KEY-BG-060}), evaluated strictly in that order against {@code skirmish}'s own placement as it
+     * stood when {@code Command.ResolveSkirmish} was submitted (before this call's own results are
+     * folded): a Cancel-bearing card the attacker's own Cancel just canceled never itself resolves,
+     * the natural consequence of evaluating the attacker's ability first and only then checking
+     * whether the defender's own Cancel-bearing slot survived. {@link #standardCanceledSides} names
+     * every side owing a replacement.
+     */
+    private record CancelResolution(PSet<BattleSide> standardCanceledSides, List<Event.CombatCardCanceled> events) {
+    }
+
+    /** Which {@code CombatCardSlot} carries a side's own eligible Cancel ability, and what it targets — see {@link #resolveCancels}. */
+    private record CancelSource(CombatCardSlot sourceSlot, CombatCardSlot target) {
+    }
+
+    private static CancelResolution resolveCancels(
+            GameState state, Catalog catalog, Frame.BattleFrame frame, int skirmishIndex, Skirmish skirmish) {
+        List<Event.CombatCardCanceled> events = new ArrayList<>();
+        PSet<BattleSide> standardCanceled = HashTreePSet.empty();
+        Set<CombatCardSlot> victimSlotsCanceledByAttacker = new HashSet<>();
+
+        Optional<CancelSource> attackerSource = eligibleCancelSource(
+                state, catalog, skirmish, BattleSide.ATTACKER, skirmish.attackerUnit(), frame.attacker());
+        if (attackerSource.isPresent()) {
+            CombatCardSlot target = attackerSource.get().target();
+            Optional<CardId> victim = cardIn(skirmish.cardsOf(BattleSide.DEFENDER), target);
+            if (victim.isPresent()) {
+                events.add(new Event.CombatCardCanceled(
+                        frame.order(), skirmishIndex, BattleSide.DEFENDER, target, victim.get()));
+                victimSlotsCanceledByAttacker.add(target);
+                if (target == CombatCardSlot.STANDARD) {
+                    standardCanceled = standardCanceled.plus(BattleSide.DEFENDER);
+                }
+            }
+        }
+
+        Optional<CancelSource> defenderSource = eligibleCancelSource(
+                state, catalog, skirmish, BattleSide.DEFENDER, skirmish.defenderUnit(), frame.defender());
+        if (defenderSource.isPresent() && !victimSlotsCanceledByAttacker.contains(defenderSource.get().sourceSlot())) {
+            CombatCardSlot target = defenderSource.get().target();
+            Optional<CardId> victim = cardIn(skirmish.cardsOf(BattleSide.ATTACKER), target);
+            if (victim.isPresent()) {
+                events.add(new Event.CombatCardCanceled(
+                        frame.order(), skirmishIndex, BattleSide.ATTACKER, target, victim.get()));
+                if (target == CombatCardSlot.STANDARD) {
+                    standardCanceled = standardCanceled.plus(BattleSide.ATTACKER);
+                }
+            }
+        }
+        return new CancelResolution(standardCanceled, events);
+    }
+
+    /**
+     * {@code side}'s own eligible {@code Ability.Cancel} source, if any: the standard card's own
+     * ability, gated by {@code RuleId.BTL_BG_180}'s icon match (no shipped card carries Cancel this
+     * way, but the gate is general); otherwise the reinforcement card's own ability, gated by {@code
+     * RuleId.BTL_BG_090}/{@code RuleId.BTL_BG_100}'s ordinary eligibility (Hallucination/EMP
+     * Shockwave both carry Cancel exactly this way) — an ineligible reinforcement's Cancel never
+     * fires, the same "discarded without further effect" treatment every other reinforcement
+     * ability already gets.
+     */
+    private static Optional<CancelSource> eligibleCancelSource(
+            GameState state, Catalog catalog, Skirmish skirmish, BattleSide side, UnitId ownFrontLine,
+            PlayerId controller) {
+        Skirmish.CardPlacement placement = skirmish.cardsOf(side);
+        Optional<CardDef.CombatCard.Standard> standardOpt = placement.standard().isPresent()
+                ? CombatCardQuery.asStandard(catalog, placement.standard().get()) : Optional.empty();
+        if (standardOpt.isPresent()) {
+            CardDef.CombatCard.Standard standard = standardOpt.get();
+            Optional<CombatCardSlot> target = cancelTargetOf(standard.abilities());
+            if (target.isPresent() && standard.matchingUnits().matches(ownFrontLine.type())) {
+                return Optional.of(new CancelSource(CombatCardSlot.STANDARD, target.get()));
+            }
+        }
+        Optional<CardDef.CombatCard.Reinforcement> reinforcementOpt = placement.reinforcement().isPresent()
+                ? CombatCardQuery.asReinforcement(catalog, placement.reinforcement().get()) : Optional.empty();
+        if (reinforcementOpt.isPresent()) {
+            CardDef.CombatCard.Reinforcement reinforcement = reinforcementOpt.get();
+            Optional<CombatCardSlot> target = cancelTargetOf(reinforcement.abilities());
+            if (target.isPresent()) {
+                Set<UnitId> ownSupport = ownSupportingUnits(state, skirmish, controller);
+                if (CombatValueRules.reinforcementEligible(reinforcement, ownFrontLine, ownSupport)) {
+                    return Optional.of(new CancelSource(CombatCardSlot.REINFORCEMENT, target.get()));
+                }
+            }
+        }
+        return Optional.empty();
+    }
+
+    /** The {@code Ability.Cancel} target among {@code abilities}, if any. */
+    private static Optional<CombatCardSlot> cancelTargetOf(PVector<Ability> abilities) {
+        for (Ability ability : abilities) {
+            if (ability instanceof Ability.Cancel cancel) {
+                return Optional.of(cancel.target());
+            }
+        }
+        return Optional.empty();
+    }
+
+    /** {@code placement}'s own card in {@code slot}, if any. */
+    private static Optional<CardId> cardIn(Skirmish.CardPlacement placement, CombatCardSlot slot) {
+        return slot == CombatCardSlot.STANDARD ? placement.standard() : placement.reinforcement();
+    }
+
+    /** {@code skirmish} with every {@code cancels}-named slot cleared back to empty — the local view {@link #continueSkirmishResolution} reveals against. */
+    private static Skirmish withCanceledSlotsCleared(Skirmish skirmish, CancelResolution cancels) {
+        Skirmish result = skirmish;
+        for (Event.CombatCardCanceled event : cancels.events()) {
+            result = clearSlot(result, event.side(), event.slot());
+        }
+        return result;
+    }
+
+    /** {@code skirmish} with {@code side}'s own {@code slot} cleared back to empty — mirrors {@code BattleApplier}'s own equivalent fold. */
+    private static Skirmish clearSlot(Skirmish skirmish, BattleSide side, CombatCardSlot slot) {
+        Skirmish.CardPlacement placement = skirmish.cardsOf(side);
+        Skirmish.CardPlacement updated = slot == CombatCardSlot.STANDARD
+                ? new Skirmish.CardPlacement(Optional.empty(), placement.reinforcement(), false, placement.faceUp())
+                : new Skirmish.CardPlacement(
+                        placement.standard(), Optional.empty(), placement.standardFromDeck(), placement.faceUp());
+        return withCardsOf(skirmish, side, updated);
+    }
+
+    /** {@code skirmish} with {@code side}'s own standard slot set to {@code card} — the local view a Cancel replacement's own continuation reveals against. */
+    static Skirmish withStandardCard(Skirmish skirmish, BattleSide side, CardId card, boolean fromDeck, boolean faceUp) {
+        Skirmish.CardPlacement placement = skirmish.cardsOf(side);
+        Skirmish.CardPlacement updated =
+                new Skirmish.CardPlacement(Optional.of(card), placement.reinforcement(), fromDeck, faceUp);
+        return withCardsOf(skirmish, side, updated);
+    }
+
+    private static Skirmish withCardsOf(Skirmish skirmish, BattleSide side, Skirmish.CardPlacement updated) {
+        return side == BattleSide.ATTACKER
+                ? new Skirmish(
+                        skirmish.attackerUnit(), skirmish.defenderUnit(), skirmish.supportingUnits(), updated,
+                        skirmish.defenderCards())
+                : new Skirmish(
+                        skirmish.attackerUnit(), skirmish.defenderUnit(), skirmish.supportingUnits(),
+                        skirmish.attackerCards(), updated);
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_050}: {@code side}'s own Cancel replacement standard card ({@code
+     * placementEvent}) is in — appends it plus {@link Event.CancelReplacementFulfilled}, and, once
+     * {@code frame}'s own {@code pending} names nobody else still owing one via {@code
+     * awaitingCancelReplacement}, continues this skirmish's Step 7 resolution in this same call
+     * against {@code effectiveSkirmish} (the local view reflecting {@code side}'s brand-new card).
+     */
+    static List<Event> fulfillCancelReplacement(
+            GameState state, Catalog catalog, Frame.BattleFrame frame, OrderId order, int skirmishIndex,
+            BattleSide side, Event placementEvent, Skirmish effectiveSkirmish) {
+        List<Event> events = new ArrayList<>();
+        events.add(placementEvent);
+        events.add(new Event.CancelReplacementFulfilled(order, skirmishIndex, side));
+        PendingBattleDecision.SkirmishResolution pending = frame.resolvingSkirmish().orElseThrow();
+        PSet<BattleSide> remaining = pending.awaitingCancelReplacement().minus(side);
+        if (remaining.isEmpty()) {
+            events.addAll(continueSkirmishResolution(state, catalog, frame, order, skirmishIndex, effectiveSkirmish));
+        }
+        return events;
+    }
+
+    /** Every {@link Event.UnitDestroyed}'s own {@code unit} already appended to {@code events} this call. */
+    private static Set<UnitId> destroyedUnitsSoFar(List<Event> events) {
+        Set<UnitId> destroyed = new HashSet<>();
+        for (Event event : events) {
+            if (event instanceof Event.UnitDestroyed destroyedEvent) {
+                destroyed.add(destroyedEvent.unit());
+            }
+        }
+        return destroyed;
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_210} ({@code endOfDestroyUnits} timing): resolves {@code skirmish}'s
+     * own end-of-Destroy-Units-step abilities (Scourge, Spawn Broodling, Nuke, {@code
+     * RuleId.KEY_BW_280} Sacrifice) in
+     * {@code startSide}-then-other order ({@code RuleId.BTL_BG_220}: attacker's abilities resolve
+     * before defender's — no more specific rule governs this pair, unlike {@code RuleId.KEY_BG_060}'s
+     * own Cancel-specific instance of the same principle), then finalizes —
+     * unless a Spawn Broodling trigger pauses this skirmish awaiting {@code
+     * Command.ChooseEndOfDestroyUnitsCasualty}, in which case this returns immediately with that
+     * pause as its own last event, to be resumed by that command with {@code startSide ==
+     * DEFENDER} once {@code startSide == ATTACKER}'s own trigger is the one that just paused (a
+     * defender's own trigger, resolved second, always has nothing left to hand off to). {@code
+     * destroyed} accumulates every unit removed so far this call (not yet reflected in {@code
+     * state}), fed by the caller's own already-built destruction events and grown here by Scourge's
+     * or Sacrifice's own self-destruct — {@code Ability.Sacrifice} mirrors {@code Ability.Scourge}'s
+     * own destroy call but is gated by {@code CombatValueRules#canTarget} (the printed "unless it is
+     * unable to attack the opposing front-line unit" carve-out) and carries no opposing-flying-
+     * destroy/splash-credit secondary clause. {@code Ability.NukeExtraCasualties}: if the card-playing side's own
+     * front-line unit survived, immediately emits {@link Event.ExtraCasualtiesScheduled} rather than
+     * destroying anything itself — this event, not a local accumulator, is what survives a possible
+     * Spawn Broodling pause on a later side in the very same call (an early {@code return} still
+     * carries every event appended so far). {@code events} is the caller's own accumulated
+     * list from the very start of this {@code decide} call — not a fresh one — appended to and
+     * returned in place: {@link #finalizeSkirmish}'s own {@link #splashCreditedThisCall} scan needs
+     * every {@code Event.SplashTriggerCredited} since {@code state} (card placements, the reveal,
+     * every destruction), not just whatever this one method call happens to add.
+     */
+    private static List<Event> resolveEndOfDestroyUnitsThenFinalize(
+            GameState state, Catalog catalog, Frame.BattleFrame frame, OrderId order, int skirmishIndex,
+            Skirmish skirmish, Set<UnitId> destroyed, BattleSide startSide, List<Event> events) {
+        List<BattleSide> sidesToProcess = startSide == BattleSide.ATTACKER
+                ? List.of(BattleSide.ATTACKER, BattleSide.DEFENDER) : List.of(BattleSide.DEFENDER);
+
+        for (BattleSide side : sidesToProcess) {
+            UnitId ownFrontLine = side == BattleSide.ATTACKER ? skirmish.attackerUnit() : skirmish.defenderUnit();
+            UnitId opposingFrontLine = side == BattleSide.ATTACKER ? skirmish.defenderUnit() : skirmish.attackerUnit();
+            PlayerId ownController = side == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
+            PlayerId opposingController = side == BattleSide.ATTACKER ? frame.defender() : frame.attacker();
+
+            PVector<Ability> endAbilities = endOfDestroyUnitsAbilities(state, catalog, frame, skirmish, side);
+            for (Ability ability : endAbilities) {
+                if (ability instanceof Ability.Scourge) {
+                    if (!isDestroyed(state, destroyed, ownFrontLine)) {
+                        events.add(new Event.UnitDestroyed(ownController, ownFrontLine));
+                        destroyed.add(ownFrontLine);
+                        UnitType opposingType = catalog.units().get(opposingFrontLine.type()).type();
+                        if (opposingType == UnitType.FLYING && !isDestroyed(state, destroyed, opposingFrontLine)) {
+                            events.add(new Event.UnitDestroyed(opposingController, opposingFrontLine));
+                            destroyed.add(opposingFrontLine);
+                            events.add(new Event.SplashTriggerCredited(order, skirmishIndex, side));
+                        }
+                    }
+                } else if (ability instanceof Ability.NukeExtraCasualties) {
+                    if (!isDestroyed(state, destroyed, ownFrontLine)) {
+                        events.add(new Event.ExtraCasualtiesScheduled(order, side, 2));
+                    }
+                } else if (ability instanceof Ability.SpawnBroodling spawnBroodling) {
+                    PSet<UnitId> candidates = spawnBroodlingCandidates(
+                            state, catalog, frame, skirmish, side, spawnBroodling, destroyed);
+                    if (!candidates.isEmpty()) {
+                        events.add(new Event.EndOfDestroyUnitsCasualtyAwaited(order, skirmishIndex, side));
+                        return events;
+                    }
+                } else if (ability instanceof Ability.MovesWorkerToUnavailablePool) {
+                    if (state.players().get(ownController).workerPool().available() > 0) {
+                        events.add(new Event.WorkerMovedToUnavailablePool(ownController, order, skirmishIndex));
+                    }
+                } else if (ability instanceof Ability.Sacrifice) {
+                    UnitDef ownDef = catalog.units().get(ownFrontLine.type());
+                    UnitType opposingType = catalog.units().get(opposingFrontLine.type()).type();
+                    if (!isDestroyed(state, destroyed, ownFrontLine) && CombatValueRules.canTarget(ownDef, opposingType)) {
+                        events.add(new Event.UnitDestroyed(ownController, ownFrontLine));
+                        destroyed.add(ownFrontLine);
+                    }
+                }
+            }
+        }
+        return finalizeSkirmish(catalog, state, frame, skirmish, order, skirmishIndex, events);
+    }
+
+    /** Whether {@code unit} is already gone — this call's own {@code destroyed} accumulator, or already removed from {@code state}. */
+    private static boolean isDestroyed(GameState state, Set<UnitId> destroyed, UnitId unit) {
+        return destroyed.contains(unit) || !state.units().containsKey(unit);
+    }
+
+    /**
+     * {@code side}'s own {@code HookPoint#END_OF_DESTROY_UNITS} abilities, recomputed fresh from
+     * {@code state} via {@link #activeAbilitiesFor} (mirrors {@code decideChooseSkirmishTarget}'s
+     * own "pure given nothing else touches a skirmish's cards or supporting units" recomputation,
+     * rather than threading {@code Event.SkirmishCardsRevealed} across a possible {@code
+     * Command.ChooseEndOfDestroyUnitsCasualty} pause boundary).
+     */
+    private static PVector<Ability> endOfDestroyUnitsAbilities(
+            GameState state, Catalog catalog, Frame.BattleFrame frame, Skirmish skirmish, BattleSide side) {
+        return HookRegistry.at(HookPoint.END_OF_DESTROY_UNITS, activeAbilitiesFor(state, catalog, frame, skirmish, side));
+    }
+
+    /**
+     * {@code ability}'s own eligible casualty pool: {@code abilityOwnerSide}'s opponent's front-line
+     * and supporting units present in {@code skirmish}, restricted to {@code UnitType.GROUND} and
+     * {@code ability.eligibleTargets()}'s own printed list, excluding anything already destroyed.
+     */
+    private static PSet<UnitId> spawnBroodlingCandidates(
+            GameState state, Catalog catalog, Frame.BattleFrame frame, Skirmish skirmish, BattleSide abilityOwnerSide,
+            Ability.SpawnBroodling ability, Set<UnitId> destroyed) {
+        BattleSide opponentSide = abilityOwnerSide == BattleSide.ATTACKER ? BattleSide.DEFENDER : BattleSide.ATTACKER;
+        UnitId opponentFrontLine = opponentSide == BattleSide.ATTACKER ? skirmish.attackerUnit() : skirmish.defenderUnit();
+        PlayerId opponentController = opponentSide == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
+
+        Set<UnitId> pool = new HashSet<>();
+        pool.add(opponentFrontLine);
+        pool.addAll(ownSupportingUnits(state, skirmish, opponentController));
+
+        PSet<UnitId> candidates = HashTreePSet.empty();
+        for (UnitId unit : pool) {
+            if (isDestroyed(state, destroyed, unit)) {
+                continue;
+            }
+            UnitDef def = catalog.units().get(unit.type());
+            if (def.type() != UnitType.GROUND || !ability.eligibleTargets().matches(unit.type())) {
+                continue;
+            }
+            candidates = candidates.plus(unit);
+        }
+        return candidates;
+    }
+
+    /**
+     * {@code BTL-BG-210} (Spawn Broodling): {@code choose.player()} must control the side
+     * opposing the open {@code Frame.BattleFrame.pending}'s own {@code
+     * awaitingEndOfDestroyChoice}; {@code choose.target()} must be one of {@link #spawnBroodlingCandidates}'s own
+     * recomputed candidates (pure given nothing else touches the skirmish between the trigger and
+     * this command). Destroys {@code choose.target()}, then continues resolving any remaining
+     * end-of-Destroy-Units abilities ({@code abilityOwner == ATTACKER} hands off to the defender's
+     * own; {@code abilityOwner == DEFENDER} finalizes directly, nothing left to process).
+     */
+    static Decider.DecideOutcome decideChooseEndOfDestroyUnitsCasualty(
+            GameState state, Catalog catalog, Command.ChooseEndOfDestroyUnitsCasualty choose) {
+        BattleDecider.BattleFrameCheck check = BattleDecider.currentBattleFrame(state, choose.order());
+        if (check instanceof BattleDecider.BattleFrameCheck.Refused refused) {
+            return new Decider.DecideOutcome.Refused(refused.rejection());
+        }
+        Frame.BattleFrame frame = ((BattleDecider.BattleFrameCheck.Ok) check).frame();
+        if (frame.resolvingSkirmish().isEmpty()
+                || frame.resolvingSkirmish().get().skirmishIndex() != choose.skirmishIndex()
+                || frame.resolvingSkirmish().get().awaitingEndOfDestroyChoice().isEmpty()) {
+            return new Decider.DecideOutcome.Refused(new Rejection.NoEndOfDestroyUnitsChoicePending(RuleId.BTL_BG_210));
+        }
+        BattleSide abilityOwner = frame.resolvingSkirmish().get().awaitingEndOfDestroyChoice().get();
+        BattleSide opponentSide = abilityOwner == BattleSide.ATTACKER ? BattleSide.DEFENDER : BattleSide.ATTACKER;
+        PlayerId expected = opponentSide == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
+        if (!choose.player().equals(expected)) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.NotYourTurn(expected, choose.player(), RuleId.BTL_BG_210));
+        }
+
+        Skirmish skirmish = frame.skirmishes().get(choose.skirmishIndex());
+        Ability.SpawnBroodling ability = spawnBroodlingAbility(state, catalog, frame, skirmish, abilityOwner);
+        Set<UnitId> destroyedSoFar = new HashSet<>();
+        PSet<UnitId> candidates = spawnBroodlingCandidates(
+                state, catalog, frame, skirmish, abilityOwner, ability, destroyedSoFar);
+        if (!candidates.contains(choose.target())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.UnitNotAnEligibleCasualty(choose.target(), RuleId.BTL_BG_210));
+        }
+
+        List<Event> events = new ArrayList<>();
+        events.add(new Event.UnitDestroyed(expected, choose.target()));
+        events.add(new Event.SplashTriggerCredited(choose.order(), choose.skirmishIndex(), abilityOwner));
+        if (abilityOwner == BattleSide.ATTACKER) {
+            Set<UnitId> destroyed = destroyedUnitsSoFar(events);
+            resolveEndOfDestroyUnitsThenFinalize(
+                    state, catalog, frame, choose.order(), choose.skirmishIndex(), skirmish, destroyed,
+                    BattleSide.DEFENDER, events);
+        } else {
+            finalizeSkirmish(catalog, state, frame, skirmish, choose.order(), choose.skirmishIndex(), events);
+        }
+        return new Decider.DecideOutcome.Decided(events);
+    }
+
+    /** The single {@code Ability.SpawnBroodling} among {@code abilityOwnerSide}'s own currently-active end-of-Destroy-Units abilities. */
+    private static Ability.SpawnBroodling spawnBroodlingAbility(
+            GameState state, Catalog catalog, Frame.BattleFrame frame, Skirmish skirmish, BattleSide abilityOwnerSide) {
+        for (Ability ability : endOfDestroyUnitsAbilities(state, catalog, frame, skirmish, abilityOwnerSide)) {
+            if (ability instanceof Ability.SpawnBroodling spawnBroodling) {
+                return spawnBroodling;
+            }
+        }
+        throw new IllegalStateException("awaitingEndOfDestroyChoice with no matching Ability.SpawnBroodling");
+    }
+}

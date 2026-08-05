@@ -171,7 +171,7 @@ class BattleDeciderStrategyTest {
         GameState state = cardPlacementState(
                 List.of(ZERG_REINFORCEMENT_1, ZERG_STANDARD_1, ZERG_STANDARD_2)).build();
 
-        DecideOutcome drawOutcome = BattleDecider.decideUseAdaptiveStrategy(
+        DecideOutcome drawOutcome = SkirmishArrangementDecider.decideUseAdaptiveStrategy(
                 state, CATALOG, new Command.UseAdaptiveStrategy(ATTACKER, ORDER, 0, ADAPTIVE_STRATEGY));
 
         DecideOutcome.Decided drawDecided = assertInstanceOf(DecideOutcome.Decided.class, drawOutcome);
@@ -188,7 +188,7 @@ class BattleDeciderStrategyTest {
         assertEquals(Optional.of(new engine.state.AdaptiveStrategyDraw(BattleSide.ATTACKER, 0, ZERG_STANDARD_1, ZERG_STANDARD_2)),
                 frameAfterDraw.pendingAdaptiveDraw());
 
-        DecideOutcome chooseOutcome = BattleDecider.decideChooseAdaptiveStrategyCard(
+        DecideOutcome chooseOutcome = SkirmishArrangementDecider.decideChooseAdaptiveStrategyCard(
                 afterDraw, CATALOG, new Command.ChooseAdaptiveStrategyCard(ATTACKER, ORDER, 0, ZERG_STANDARD_1));
 
         DecideOutcome.Decided chooseDecided = assertInstanceOf(DecideOutcome.Decided.class, chooseOutcome);
@@ -222,7 +222,7 @@ class BattleDeciderStrategyTest {
                         new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)))
                 .build();
 
-        DecideOutcome outcome = BattleDecider.decideUseAdaptiveStrategy(
+        DecideOutcome outcome = SkirmishArrangementDecider.decideUseAdaptiveStrategy(
                 state, CATALOG, new Command.UseAdaptiveStrategy(ATTACKER, ORDER, 0, ADAPTIVE_STRATEGY));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
@@ -240,7 +240,7 @@ class BattleDeciderStrategyTest {
     void useAdaptiveStrategySecondDrawIsRefusedWhenOnlyOneStandardCardIsReachableTotal() {
         GameState state = cardPlacementState(List.of(ZERG_STANDARD_1, ZERG_REINFORCEMENT_1)).build();
 
-        DecideOutcome outcome = BattleDecider.decideUseAdaptiveStrategy(
+        DecideOutcome outcome = SkirmishArrangementDecider.decideUseAdaptiveStrategy(
                 state, CATALOG, new Command.UseAdaptiveStrategy(ATTACKER, ORDER, 0, ADAPTIVE_STRATEGY));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);

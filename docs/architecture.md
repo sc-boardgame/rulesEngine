@@ -917,6 +917,9 @@ src/main/java/
     reduce/
       decider/     Decider (decide: rule evaluation -> events|rejection) + one per-phase sibling
                    per Frame-producing phase (PlanningDecider, ExecutionDecider, BuildDecider) (§3.1, §5)
+                   — an unusually large phase can split across several sibling files instead of one
+                   (Battle: BattleDecider's own shared plumbing plus BattleAbilityDecider/
+                   SkirmishArrangementDecider/SkirmishResolutionDecider/BattleOutcomeDecider)
       applier/     Applier (apply: the deterministic event fold -> state) + one per-phase sibling
                    mirroring decider/ (PlanningApplier, ExecutionApplier, BuildApplier), plus
                    ResourcePaymentApplier (a shared fold primitive, not tied to one phase)

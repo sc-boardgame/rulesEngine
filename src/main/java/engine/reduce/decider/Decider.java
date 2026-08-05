@@ -295,39 +295,47 @@ public final class Decider {
             case Command.TransportUnit transport -> MobilizeDecider.decideTransportUnit(state, catalog, transport);
             case Command.LiftBase lift -> MobilizeDecider.decideLiftBase(state, catalog, lift);
             case Command.PassMobilizeStep pass -> MobilizeDecider.decidePassMobilizeStep(state, catalog, pass);
-            case Command.PairSkirmish pair -> BattleDecider.decidePairSkirmish(state, catalog, pair);
-            case Command.UnpairSkirmish unpair -> BattleDecider.decideUnpairSkirmish(state, unpair);
-            case Command.ConfirmArrangement confirm -> BattleDecider.decideConfirmArrangement(state, catalog, confirm);
-            case Command.AssignSupport assign -> BattleDecider.decideAssignSupport(state, assign);
-            case Command.UnassignSupport unassign -> BattleDecider.decideUnassignSupport(state, unassign);
-            case Command.ConfirmSupport confirm -> BattleDecider.decideConfirmSupport(state, confirm);
-            case Command.UseDefensiveModule use -> BattleDecider.decideUseDefensiveModule(state, catalog, use);
-            case Command.PlaceStandardCard place -> BattleDecider.decidePlaceStandardCard(state, catalog, place);
+            case Command.PairSkirmish pair -> SkirmishArrangementDecider.decidePairSkirmish(state, catalog, pair);
+            case Command.UnpairSkirmish unpair -> SkirmishArrangementDecider.decideUnpairSkirmish(state, unpair);
+            case Command.ConfirmArrangement confirm ->
+                    SkirmishArrangementDecider.decideConfirmArrangement(state, catalog, confirm);
+            case Command.AssignSupport assign -> SkirmishArrangementDecider.decideAssignSupport(state, assign);
+            case Command.UnassignSupport unassign ->
+                    SkirmishArrangementDecider.decideUnassignSupport(state, unassign);
+            case Command.ConfirmSupport confirm -> SkirmishArrangementDecider.decideConfirmSupport(state, confirm);
+            case Command.UseDefensiveModule use ->
+                    SkirmishArrangementDecider.decideUseDefensiveModule(state, catalog, use);
+            case Command.PlaceStandardCard place ->
+                    SkirmishArrangementDecider.decidePlaceStandardCard(state, catalog, place);
             case Command.PlaceReinforcementCard place ->
-                    BattleDecider.decidePlaceReinforcementCard(state, catalog, place);
+                    SkirmishArrangementDecider.decidePlaceReinforcementCard(state, catalog, place);
             case Command.PlaceCombatCardFromDeck place ->
-                    BattleDecider.decidePlaceCombatCardFromDeck(state, catalog, place);
-            case Command.UnplaceCombatCard unplace -> BattleDecider.decideUnplaceCombatCard(state, unplace);
+                    SkirmishArrangementDecider.decidePlaceCombatCardFromDeck(state, catalog, place);
+            case Command.UnplaceCombatCard unplace ->
+                    SkirmishArrangementDecider.decideUnplaceCombatCard(state, unplace);
             case Command.ConfirmCardPlacement confirm ->
-                    BattleDecider.decideConfirmCardPlacement(state, catalog, confirm);
-            case Command.ResolveSkirmish resolve -> BattleDecider.decideResolveSkirmish(state, catalog, resolve);
+                    SkirmishArrangementDecider.decideConfirmCardPlacement(state, catalog, confirm);
+            case Command.ResolveSkirmish resolve ->
+                    SkirmishResolutionDecider.decideResolveSkirmish(state, catalog, resolve);
             case Command.ChooseSkirmishTarget choose ->
-                    BattleDecider.decideChooseSkirmishTarget(state, catalog, choose);
-            case Command.Retreat retreat -> BattleDecider.decideRetreat(state, catalog, retreat);
+                    SkirmishResolutionDecider.decideChooseSkirmishTarget(state, catalog, choose);
+            case Command.Retreat retreat -> BattleOutcomeDecider.decideRetreat(state, catalog, retreat);
             case Command.ChooseEndOfDestroyUnitsCasualty choose ->
-                    BattleDecider.decideChooseEndOfDestroyUnitsCasualty(state, catalog, choose);
+                    SkirmishResolutionDecider.decideChooseEndOfDestroyUnitsCasualty(state, catalog, choose);
             case Command.WithdrawCloakedUnit withdraw ->
-                    BattleDecider.decideWithdrawCloakedUnit(state, catalog, withdraw);
+                    BattleOutcomeDecider.decideWithdrawCloakedUnit(state, catalog, withdraw);
             case Command.DeclineCloakWithdrawal decline ->
-                    BattleDecider.decideDeclineCloakWithdrawal(state, catalog, decline);
-            case Command.UseStartOfBattleAbility use -> BattleDecider.decideUseStartOfBattleAbility(state, catalog, use);
-            case Command.UseConsume use -> BattleDecider.decideUseConsume(state, catalog, use);
+                    BattleOutcomeDecider.decideDeclineCloakWithdrawal(state, catalog, decline);
+            case Command.UseStartOfBattleAbility use ->
+                    BattleAbilityDecider.decideUseStartOfBattleAbility(state, catalog, use);
+            case Command.UseConsume use -> BattleAbilityDecider.decideUseConsume(state, catalog, use);
             case Command.PassStartOfBattleAbilities pass ->
-                    BattleDecider.decidePassStartOfBattleAbilities(state, catalog, pass);
+                    BattleAbilityDecider.decidePassStartOfBattleAbilities(state, catalog, pass);
             case Command.UseEventCardStartOfBattleAbility use ->
-                    BattleDecider.decideUseEventCardStartOfBattleAbility(state, catalog, use);
-            case Command.UseRetreatEventCard use -> BattleDecider.decideUseRetreatEventCard(state, catalog, use);
-            case Command.UseGuardToken use -> BattleDecider.decideUseGuardToken(state, catalog, use);
+                    BattleAbilityDecider.decideUseEventCardStartOfBattleAbility(state, catalog, use);
+            case Command.UseRetreatEventCard use ->
+                    BattleAbilityDecider.decideUseRetreatEventCard(state, catalog, use);
+            case Command.UseGuardToken use -> BattleAbilityDecider.decideUseGuardToken(state, catalog, use);
             case Command.UseRecall use -> MobilizeDecider.decideUseRecall(state, catalog, use);
             case Command.ChooseSplashCasualty choose -> BattleDecider.decideChooseSplashCasualty(state, catalog, choose);
             case Command.DestroyUnit destroy -> decideDestroyUnit(state, destroy);
@@ -343,9 +351,10 @@ public final class Decider {
             case Command.UseSpecializedStrategy use -> EventCardDecider.decideUseSpecializedStrategy(state, catalog, use);
             case Command.DeclineStrategyChoice decline ->
                     EventCardDecider.decideDeclineStrategyChoice(state, catalog, decline);
-            case Command.UseAdaptiveStrategy use -> BattleDecider.decideUseAdaptiveStrategy(state, catalog, use);
+            case Command.UseAdaptiveStrategy use ->
+                    SkirmishArrangementDecider.decideUseAdaptiveStrategy(state, catalog, use);
             case Command.ChooseAdaptiveStrategyCard choose ->
-                    BattleDecider.decideChooseAdaptiveStrategyCard(state, catalog, choose);
+                    SkirmishArrangementDecider.decideChooseAdaptiveStrategyCard(state, catalog, choose);
             case Command.UsePreemptiveAction use -> EventCardDecider.decideUsePreemptiveAction(state, catalog, use);
             case Command.DeclinePreemptiveAction decline ->
                     EventCardDecider.decideDeclinePreemptiveAction(state, decline);

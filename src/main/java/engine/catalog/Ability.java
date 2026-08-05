@@ -86,7 +86,7 @@ public sealed interface Ability extends Serializable {
      * printed-unit Cloaking trait (Zerg Lurker, Protoss Dark Templar, docs/brood-war-plan.md §3
      * Decision D4) via {@link Innate} — {@code targets} then names just the one printed unit
      * carrying the trait, the same self-referential shape a per-card grant would use for a
-     * single-unit icon list, so {@code engine.reduce.decider.BattleDecider#activeAbilitiesFor}'s
+     * single-unit icon list, so {@code engine.reduce.decider.SkirmishResolutionDecider#activeAbilitiesFor}'s
      * existing pooling needs no unit-vs-card branch to apply it.
      */
     record GrantsCloaking(UnitIconSet targets) implements Innate {
@@ -277,7 +277,7 @@ public sealed interface Ability extends Serializable {
      * {@code ConstructionQuery.hasFriendlyBaseInArea} gate {@code
      * GainCondition.OwnBaseInBattleArea} already reads for Bunker/Shield Battery/Sunken Colony's
      * own {@link Gain}, consulted directly by {@code
-     * engine.reduce.decider.BattleDecider#hasActiveDetector} since this ability carries no {@link
+     * engine.reduce.decider.SkirmishResolutionDecider#hasActiveDetector} since this ability carries no {@link
      * GainCondition} list of its own (it isn't a {@link Gain}). No fields: every faction's Air
      * Support module grants the same thing.
      */
@@ -350,7 +350,7 @@ public sealed interface Ability extends Serializable {
      * from this printed <em>unit</em> trait despite the shared name. An {@link Innate} rather than a
      * card grant (Decision D4) so {@code HERO-BW-070}'s future per-instance override (Sarah
      * Kerrigan's hero Infested Terran lacks it, F17) has {@link
-     * engine.reduce.decider.BattleDecider#activeAbilitiesFor}'s existing pooling seam to hook into.
+     * engine.reduce.decider.SkirmishResolutionDecider#activeAbilitiesFor}'s existing pooling seam to hook into.
      * No fields — every printed carrier behaves identically.
      */
     record Sacrifice() implements Ability, Innate {
