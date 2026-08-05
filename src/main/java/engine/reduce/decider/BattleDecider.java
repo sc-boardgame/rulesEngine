@@ -28,6 +28,7 @@ import engine.query.ConstructionQuery;
 import engine.query.EventCardTurnQuery;
 import engine.query.ResourcePaymentQuery.CardPayment;
 import engine.query.SpecialOrderQuery;
+import engine.query.UnitDefQuery;
 import engine.query.UnitLocationQuery;
 import engine.reduce.applier.Applier;
 import engine.rng.Prng;
@@ -1545,7 +1546,7 @@ final class BattleDecider {
         return ValuePipeline.activeAbilities(
                 standard, frontLine, standard.abilities(), reinforcementAbilities,
                 playAreaAbilitiesFor(state, catalog, frame, side))
-                .plusAll(innateAbilitiesFor(catalog, frontLine, ownSupport));
+                .plusAll(innateAbilitiesFor(state, catalog, frontLine, ownSupport));
     }
 
     /**
@@ -1557,11 +1558,18 @@ final class BattleDecider {
      * Templar's own printed Cloaking): this is the same pool, so a printed {@code
      * Ability.GrantsCloaking} entry reaches {@link #isCloakedAndUndetected} with no card in play at
      * all needed to grant it — no separate branch exists or is needed for the Brood War case.
+     * {@code RuleId.KEY_BW_280} (BW8.2, Zerg Scourge's own Sacrifice overlay): {@link UnitDefQuery
+     * #of} rather than a plain {@code catalog.units().get(...)} read, since Scourge's Sacrifice
+     * trait lives on its {@code broodWarUnitOverlays()} entry, not its base one — the one call site
+     * this milestone wires the overlay accessor into (see that class's own Javadoc).
      */
-    private static PVector<Ability> innateAbilitiesFor(Catalog catalog, UnitId frontLine, Set<UnitId> support) {
-        PVector<Ability> result = TreePVector.<Ability>from(catalog.units().get(frontLine.type()).abilities());
+    private static PVector<Ability> innateAbilitiesFor(
+            GameState state, Catalog catalog, UnitId frontLine, Set<UnitId> support) {
+        boolean broodWar = state.ruleset().broodWar();
+        PVector<Ability> result =
+                TreePVector.<Ability>from(UnitDefQuery.of(catalog, broodWar, frontLine.type()).abilities());
         for (UnitId unit : support) {
-            result = result.plusAll(TreePVector.<Ability>from(catalog.units().get(unit.type()).abilities()));
+            result = result.plusAll(TreePVector.<Ability>from(UnitDefQuery.of(catalog, broodWar, unit.type()).abilities()));
         }
         return result;
     }
@@ -2151,7 +2159,8 @@ final class BattleDecider {
 
     /**
      * {@code RuleId.BTL_BG_210} ({@code endOfDestroyUnits} timing): resolves {@code skirmish}'s
-     * own end-of-Destroy-Units-step abilities (Scourge, Spawn Broodling, Nuke) in
+     * own end-of-Destroy-Units-step abilities (Scourge, Spawn Broodling, Nuke, {@code
+     * RuleId.KEY_BW_280} Sacrifice) in
      * {@code startSide}-then-other order ({@code RuleId.BTL_BG_220}: attacker's abilities resolve
      * before defender's — no more specific rule governs this pair, unlike {@code RuleId.KEY_BG_060}'s
      * own Cancel-specific instance of the same principle), then finalizes —
@@ -2162,7 +2171,10 @@ final class BattleDecider {
      * defender's own trigger, resolved second, always has nothing left to hand off to). {@code
      * destroyed} accumulates every unit removed so far this call (not yet reflected in {@code
      * state}), fed by the caller's own already-built destruction events and grown here by Scourge's
-     * self-destruct. {@code Ability.NukeExtraCasualties}: if the card-playing side's own
+     * or Sacrifice's own self-destruct — {@code Ability.Sacrifice} mirrors {@code Ability.Scourge}'s
+     * own destroy call but is gated by {@code CombatValueRules#canTarget} (the printed "unless it is
+     * unable to attack the opposing front-line unit" carve-out) and carries no opposing-flying-
+     * destroy/splash-credit secondary clause. {@code Ability.NukeExtraCasualties}: if the card-playing side's own
      * front-line unit survived, immediately emits {@link Event.ExtraCasualtiesScheduled} rather than
      * destroying anything itself — this event, not a local accumulator, is what survives a possible
      * Spawn Broodling pause on a later side in the very same call (an early {@code return} still
@@ -2211,6 +2223,13 @@ final class BattleDecider {
                 } else if (ability instanceof Ability.MovesWorkerToUnavailablePool) {
                     if (state.players().get(ownController).workerPool().available() > 0) {
                         events.add(new Event.WorkerMovedToUnavailablePool(ownController, order, skirmishIndex));
+                    }
+                } else if (ability instanceof Ability.Sacrifice) {
+                    UnitDef ownDef = catalog.units().get(ownFrontLine.type());
+                    UnitType opposingType = catalog.units().get(opposingFrontLine.type()).type();
+                    if (!isDestroyed(state, destroyed, ownFrontLine) && CombatValueRules.canTarget(ownDef, opposingType)) {
+                        events.add(new Event.UnitDestroyed(ownController, ownFrontLine));
+                        destroyed.add(ownFrontLine);
                     }
                 }
             }

@@ -145,7 +145,13 @@ class BroodWarComponentDataTest {
         UnitDef devourer = units.get(CatalogFixtures.ZERG_DEVOURER);
         assertEquals(new Cost(1, 0), devourer.cost());
         assertEquals(UnitType.FLYING, devourer.type());
-        assertTrue(devourer.abilities().isEmpty(), "Sacrifice is deliberately not modeled on Scourge/Infested Terran yet (D4, BW8's call)");
+        assertTrue(devourer.abilities().isEmpty());
+
+        // BW8.2 (KEY-BW-280): Infested Terran carries Sacrifice directly on this base units()
+        // entry — no overlay needed, it's a Brood-War-only unit to begin with.
+        UnitDef infestedTerran = units.get(CatalogFixtures.ZERG_INFESTED_TERRAN);
+        assertEquals(new Ability.Sacrifice(), infestedTerran.abilities().get(0));
+        assertEquals(1, infestedTerran.abilities().size());
 
         UnitDef darkArchon = units.get(CatalogFixtures.PROTOSS_DARK_ARCHON);
         assertTrue(darkArchon.assist());
@@ -154,13 +160,14 @@ class BroodWarComponentDataTest {
 
     /**
      * {@code SET-BW-008}/Decision D2b's own two-unit stat overlay: Protoss Archon is restatted
-     * (support 2 → 1, cost 0/1 → 0/2 gas); Scourge carries no overlay entry at all since its only
-     * delta (Sacrifice) is deliberately deferred to BW8. Not cited as a covered {@code RuleId}
-     * here — {@code SET-BW-008} isn't fully honored until Leadership (BW3) supplies real Brood War
-     * starting units/workers/transports too.
+     * (support 2 → 1, cost 0/1 → 0/2 gas); Zerg Scourge's own overlay (BW8.2, {@code KEY-BW-280})
+     * changes only {@code abilities} — every other stat column is identical to its base entry, so
+     * this test asserts that identity rather than restating the shared fields. Not cited as a
+     * covered {@code RuleId} here — {@code SET-BW-008} isn't fully honored until Leadership (BW3)
+     * supplies real Brood War starting units/workers/transports too.
      */
     @Test
-    void archonCarriesABroodWarStatOverlayButScourgeDoesNot() {
+    void archonAndScourgeEachCarryABroodWarStatOverlay() {
         UnitDef archonOverlay = CATALOG.broodWarUnitOverlays().get(CatalogFixtures.PROTOSS_ARCHON);
         assertEquals(new Cost(0, 2), archonOverlay.cost());
         assertEquals(1, archonOverlay.supportValue());
@@ -168,7 +175,16 @@ class BroodWarComponentDataTest {
         assertEquals(new Cost(0, 1), archonBase.cost());
         assertEquals(2, archonBase.supportValue());
 
-        assertFalse(CATALOG.broodWarUnitOverlays().containsKey(CatalogFixtures.ZERG_SCOURGE));
+        UnitDef scourgeOverlay = CATALOG.broodWarUnitOverlays().get(CatalogFixtures.ZERG_SCOURGE);
+        UnitDef scourgeBase = CATALOG.units().get(CatalogFixtures.ZERG_SCOURGE);
+        assertEquals(new Ability.Sacrifice(), scourgeOverlay.abilities().get(0));
+        assertEquals(1, scourgeOverlay.abilities().size());
+        assertTrue(scourgeBase.abilities().isEmpty());
+        assertEquals(scourgeBase.cost(), scourgeOverlay.cost());
+        assertEquals(scourgeBase.type(), scourgeOverlay.type());
+        assertEquals(scourgeBase.canTargetGround(), scourgeOverlay.canTargetGround());
+        assertEquals(scourgeBase.canTargetFlying(), scourgeOverlay.canTargetFlying());
+        assertEquals(scourgeBase.supportValue(), scourgeOverlay.supportValue());
     }
 
     // -- Decision D9: AreaDef/AreaRestriction, the six Brood War planets --

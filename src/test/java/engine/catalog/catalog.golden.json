@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 42,
+  "schemaVersion": 43,
   "cards": [
     {
       "kind": "Standard",
@@ -7774,7 +7774,11 @@
       "canTargetFlying": false,
       "assist": false,
       "supportValue": 0,
-      "abilities": [],
+      "abilities": [
+        {
+          "kind": "Sacrifice"
+        }
+      ],
       "availability": "BROOD_WAR_ONLY"
     },
     {
@@ -11967,6 +11971,27 @@
       "assist": false,
       "supportValue": 1,
       "abilities": [],
+      "availability": "BOTH"
+    },
+    {
+      "id": "zerg_scourge",
+      "race": "ZERG",
+      "printedName": "Scourge",
+      "cost": {
+        "mineral": 0,
+        "gas": 2
+      },
+      "componentCount": 3,
+      "type": "FLYING",
+      "canTargetGround": false,
+      "canTargetFlying": true,
+      "assist": false,
+      "supportValue": 0,
+      "abilities": [
+        {
+          "kind": "Sacrifice"
+        }
+      ],
       "availability": "BOTH"
     }
   ],

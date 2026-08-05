@@ -24,11 +24,13 @@ import org.pcollections.TreePVector;
  * #activeAbilitiesFor} folds a present unit's own {@code abilities} into the same pooled,
  * {@code HookPoint}-classified list a card/module grant contributes to, so a consumer like {@code
  * hasActiveDetector} needs no unit-specific branch of its own. Brood War's own printed Cloaking
- * trait ({@code KEY-BW-250}, Zerg Lurker/Protoss Dark Templar) rides the same vehicle — {@link
- * Ability.GrantsCloaking} doubling as an {@link Ability.Innate} — per docs/brood-war-plan.md §3
- * Decision D4. (Brood War's Sacrifice trait, {@code KEY-BW-280}, is deliberately <em>not</em>
- * modeled here yet — D4 reserves its own vehicle decision for the milestone that consumes it,
- * BW8.)
+ * trait ({@code KEY-BW-250}, Zerg Lurker/Protoss Dark Templar) and Sacrifice trait ({@code
+ * KEY-BW-280}, Zerg Infested Terran) both ride the same vehicle — {@link Ability.GrantsCloaking}
+ * and {@link Ability.Sacrifice} both {@link Ability.Innate} — per docs/brood-war-plan.md §3
+ * Decision D4. Zerg Scourge's own Sacrifice trait is a Brood-War-only <em>overlay</em> on this
+ * unit's base entry instead ({@code Catalog#broodWarUnitOverlays}, resolved by {@code
+ * engine.query.UnitDefQuery#of}), since every other printed stat column is identical to its
+ * base-game entry.
  *
  * <p>{@code availability} is {@code SET-BW-005}'s per-component availability marker ({@link
  * ComponentAvailability}) — {@code BOTH} for every base-game unit, {@code BROOD_WAR_ONLY} for a

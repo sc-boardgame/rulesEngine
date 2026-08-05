@@ -50,6 +50,7 @@ public final class HookRegistry {
             case Ability.ForcesOpponentCardsFaceUpIfUnitPresent f -> HookPoint.CARD_PLAY_CONSTRAINTS;
             case Ability.CancelsBattleBeforeCombatCardsDrawn c -> HookPoint.START_OF_BATTLE;
             case Ability.MovesWorkerToUnavailablePool m -> HookPoint.END_OF_DESTROY_UNITS;
+            case Ability.Sacrifice s -> HookPoint.END_OF_DESTROY_UNITS;
         };
     }
 

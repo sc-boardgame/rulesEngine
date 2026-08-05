@@ -184,6 +184,81 @@ end-of-Destroy-Units regardless of the opponent's final attack; a Scourge unable
 opposing front-line unit (per `GVF-BG-*`) does not self-destruct; a base-game-ruleset battle never
 sees the ability at all (Scourge's overlay is Brood-War-only by construction).
 
+#### As implemented — BW8.2
+
+Landed exactly as scoped above, with no design deviations found during implementation.
+
+1. **`Ability.Sacrifice()`** added to `Ability.Innate`'s permits clause and implemented as
+   specified — a no-field record, `Ability, Innate`. Its Javadoc also records the "same name, two
+   different printed things" trap explicitly: `Ability.Scourge` is the Zerg Scourge *card's* own
+   end-of-Destroy-Units text (self-destruct, plus destroy an opposing flying front line), while
+   `Ability.Sacrifice` is the *unit* trait `KEY-BW-280` actually names — the two coexist on the same
+   `ZERG_SCOURGE` unit type without interacting (a Scourge front line with the Scourge card in play
+   still resolves both `else if` branches independently in `resolveEndOfDestroyUnitsThenFinalize`;
+   the `isDestroyed` guard on each branch means whichever runs first blocks the second from
+   double-destroying the same unit, never a double `Event.UnitDestroyed`).
+2. **Catalog wiring** exactly as planned: Zerg Infested Terran's `units()` entry gained
+   `TreePVector.from(List.of(new Ability.Sacrifice()))` (no overlay — Brood-War-only unit already);
+   Zerg Scourge got its first-ever `broodWarUnitOverlays()` entry, identical to its base entry in
+   every field but `abilities`.
+3. **`engine.query.UnitDefQuery.of(Catalog, boolean broodWar, UnitDefId)`** added, mirroring
+   `FactionSheetQuery.of` exactly. Wired into precisely the one call site the plan named —
+   `BattleDecider.innateAbilitiesFor` (the ability-pooling read `activeAbilitiesFor` and, downstream,
+   `resolveEndOfDestroyUnitsThenFinalize`'s own `endOfDestroyUnitsAbilities` call both depend on) —
+   which needed threading a `GameState` (for `state.ruleset().broodWar()`) into a method that
+   previously took only `Catalog`. No other call site touched, per the plan's own scoping decision;
+   Protoss Archon's overlay remains a tracked BW9 gap.
+4. **`resolveEndOfDestroyUnitsThenFinalize`'s new `else if (ability instanceof Ability.Sacrifice)`
+   branch** reads `ownDef`/`opposingType` off the *base* `catalog.units()` map directly (not
+   `UnitDefQuery.of`) for the `CombatValueRules.canTarget` gate — deliberate, matching the plan's
+   narrow-rollout decision, and safe because the new `BroodWarComponentDataTest` assertion
+   (`archonAndScourgeEachCarryABroodWarStatOverlay`) proves Scourge's overlay changes only
+   `abilities`; `canTargetGround`/`canTargetFlying` read identically from either map.
+5. **A test-writing correction found during the layered-test pass, not a production-code gap:** the
+   first draft of all four new `Decider` tests used a single-skirmish fixture, the same shape BW8.1's
+   Cloaking test used. That shape is wrong for an ability that can actually destroy the front line —
+   with only one skirmish open, `resolveEndOfDestroyUnitsThenFinalize`'s own `finalizeSkirmish` call
+   cascades straight through Steps 8/9 (`BattleStepAdvanced`×2, `BattleOutcomeDetermined`,
+   `RetreatPending`) in the same `decide` call once the last skirmish resolves, and — worse — the
+   Infested Terran/Scourge test fixtures gave the attacker exactly one unit on the whole board, so
+   destroying it tripped `WIN-BG-090` elimination (`PlayerEliminated`, `GameEnded`) on top of that.
+   Fixed by adopting the same "stillOpen" second-skirmish shape `scourgeSelfDestructsAndDestroysAFlyingOpposingFrontLineWhenItSurvivesCombat`
+   already uses (an untouched `ATTACKER_UNIT_2`/`DEFENDER_UNIT_2` skirmish), which both keeps the
+   battle from cascading past the resolved skirmish's own three events and keeps the attacker from
+   losing his last unit. Worth flagging for future `resolveEndOfDestroyUnitsThenFinalize` tests: a
+   single-skirmish fixture is only safe when the ability under test provably destroys nothing (as
+   BW8.1's Cloaking-withdrawal case was).
+6. **Four `Decider` tests** added to `BattleDeciderTest`, covering the exit criterion's three
+   clauses (the fourth clause splits Infested Terran's unconditional case from Scourge's own
+   ruleset-gated one, since they exercise different code paths — `units()` vs. `broodWarUnitOverlays()`):
+   `sacrificeSelfDestructsAPrintedInfestedTerranFrontLineRegardlessOfOpponentsFinalAttack`,
+   `sacrificeDoesNotTriggerWhenTheCarrierCannotTargetTheOpposingFrontLine`,
+   `sacrificeFromTheScourgeOverlayTriggersUnderABroodWarRuleset`,
+   `scourgesOverlayDoesNotApplyUnderABaseGameRuleset`. No new `Applier` fold test: `Event
+   .UnitDestroyed`'s fold is already exercised generically by unit id (not unit type or triggering
+   ability), the same reasoning BW8.1 gave for skipping one.
+7. **Two pre-existing tests updated, not just added to** — both were asserting the *absence* of what
+   this milestone now adds, so leaving them unchanged would have been a false negative, not
+   untouched coverage: `BroodWarComponentDataTest.archonCarriesABroodWarStatOverlayButScourgeDoesNot`
+   (renamed `archonAndScourgeEachCarryABroodWarStatOverlay`, now asserting Scourge's overlay content
+   and its field-for-field identity with its base entry instead of asserting no overlay exists) and
+   `theEightNewBroodWarUnitsAreRealComponentData` (Infested Terran's `abilities()` assertion added;
+   the stale "Sacrifice is deliberately not modeled yet" message on the unrelated Devourer assertion
+   removed).
+8. **Golden-file/schema-version housekeeping**, per this project's standing `CatalogExporterTest`
+   convention: `CatalogExporter.CATALOG_SCHEMA_VERSION` bumped 42→43 and
+   `src/test/java/engine/catalog/catalog.golden.json` regenerated (via `CatalogExporter.main`) to
+   include the new `Ability.Sacrifice` catalog entries — the drift test would otherwise fail on any
+   `Catalog` content change, not just a structural one.
+9. **`docs/api-reference.md` updated**: the `units`/`broodWarUnitOverlays` catalog rows, `UnitDef
+   .abilities`' own prose, the `Combat abilities` and `Ability.Innate` sections, and a new BW8.1/BW8.2
+   status paragraph replacing the old "BW8…BW14 not yet implemented" line. `RuleCoverageReportTest
+   .IMPLEMENTED_RULES` gained `KEY-BW-280`. `CLAUDE.md`'s status bullet is deliberately **not**
+   touched here — BW8 as a whole isn't done; that update is BW8.7's own close-out step.
+
+`./gradlew clean verify` green (four new tests, two rewritten); rule coverage BW
+41/82 implemented-and-tested (up from 40/82 after BW8.1).
+
 ### BW8.3 — Collateral Damage
 
 1. New `Ability` (card-granted only, D4 — never on `UnitDef`):

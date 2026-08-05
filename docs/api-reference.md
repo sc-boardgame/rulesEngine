@@ -378,7 +378,21 @@
 > additions above and the reused `Rejection.ModuleNotOwned`. **BW7 is complete: all three new module
 > types (`MOD-BW-110`…`140`) have a real, tested effect.**
 >
-> The rest of the expansion (BW8…BW14) is not yet implemented — commands/fields for it are noted
+> **BW8.1/BW8.2 — Cloaking closed the loop; Sacrifice landed.** BW8.1 added no new shape at all: the
+> existing `UnitDef.abilities`/`BattleDecider.activeAbilitiesFor` pooling already reached
+> `KEY-BW-250` Cloaking with no card in play, so it was a proof, not a change. BW8.2 (`KEY-BW-280`
+> Sacrifice) adds one new `Ability` variant, `Sacrifice()` (also `Ability.Innate`) — no new
+> `Command`/`Event`/`Rejection`/`PlayerView` field, since it reuses the existing `Event.UnitDestroyed`
+> and resolves inline in `BattleDecider.resolveEndOfDestroyUnitsThenFinalize` alongside `Scourge`.
+> Zerg Infested Terran carries it on its own `units()` entry; Zerg Scourge gets Brood War's second
+> `broodWarUnitOverlays()` entry (Protoss Archon was the first), resolved by the new
+> `engine.query.UnitDefQuery.of(catalog, broodWar, id)` — wired into exactly one call site so far
+> (`innateAbilitiesFor`'s ability pooling), not swept across every `catalog.units().get(...)` read
+> (Protoss Archon's own stat overlay stays unconsumed elsewhere until BW9 needs it). New `Ability`
+> variant + two catalog entries changing shape bumped `CatalogExporter.CATALOG_SCHEMA_VERSION`
+> 42→43.
+>
+> The rest of the expansion (BW8.3…BW14) is not yet implemented — commands/fields for it are noted
 > where relevant. Rule IDs like `PLAN-BG-040` reference [`rules.md`](rules.md).
 >
 > **Keeping this current:** this document has no build-time check keeping it honest — nothing
@@ -1792,11 +1806,16 @@ fields `normalOrderTokenCounts`/`specialOrderTokenCounts`/`combatCardHandLimit`/
 `factionSheets`/`broodWarFactionSheets` (two `FactionSheetDef` maps — one per `Ruleset`, since
 `engine.catalog` may not depend on `engine.rules.RuleSource`); `engine.query.FactionSheetQuery`
 resolves which map a call site reads. `broodWarUnitOverlays` and `installations` are new.
+`engine.query.UnitDefQuery.of(catalog, broodWar, id)` (BW8.2) is the same one-place-branches-on-
+`Ruleset.broodWar()` shape for `units`/`broodWarUnitOverlays` — wired so far into exactly one call
+site (`BattleDecider.innateAbilitiesFor`'s ability pooling), not swept across every
+`catalog.units().get(...)` read; Protoss Archon's own overlay stays unconsumed at its other ~30
+call sites until a milestone actually needs an Archon to have correct Brood War stats (BW9).
 
 | # | Component | Type | Holds |
 |---|---|---|---|
 | 1 | `cards` | `Map<CardId, CardDef>` | Every Combat/Technology card design, each now carrying a printed `ComponentAvailability`. |
-| 2 | `units` | `Map<UnitDefId, UnitDef>` | Every printed unit type (25 base-game + 8 Brood War), incl. combat stats, the Assist keyword (`KEY-BG-080`), and (Brood War) the printed Cloaking trait (`KEY-BW-250`) via `Ability.Innate`. |
+| 2 | `units` | `Map<UnitDefId, UnitDef>` | Every printed unit type (25 base-game + 8 Brood War), incl. combat stats, the Assist keyword (`KEY-BG-080`), and (Brood War) the printed Cloaking trait (`KEY-BW-250`) and Zerg Infested Terran's own printed Sacrifice trait (`KEY-BW-280`, BW8.2) via `Ability.Innate`. |
 | 3 | `planets` | `Map<PlanetDefId, PlanetDef>` | Each planet's printed layout (12 base-game + 6 Brood War), now via `areas: List<AreaDef>`. |
 | 4 | `buildings` | `Map<BuildingDefId, BuildingDef>` | Each race's building at each level, `unlocksUnits` now a list (Finding F3, `BLG-BW-095`). |
 | 5 | `workers` | `Map<Race, WorkerDef>` | Per-race worker facts. |
@@ -1812,7 +1831,7 @@ resolves which map a call site reads. `broodWarUnitOverlays` and `installations`
 | 15 | `specialVictoryObjectives` | `Map<Faction, SpecialVictoryObjective>` | Each of the 5 non-Aldaris factions' printed Special Victory objective (`WIN-BG-040`). No entry for `ALDARIS` — his own Faction Sheet text is entirely `WIN-BG-110`/`WIN-BG-120`'s already-enforced threshold/End-game-Victory exceptions, not a Step 7 objective of his own. |
 | 16 | `factionSheets` | `Map<Faction, FactionSheetDef>` | Each faction's base-game Faction Sheet — order token counts, hand limit, starting roster, module-space cap. |
 | 17 | `broodWarFactionSheets` | `Map<Faction, FactionSheetDef>` | Each faction's Brood War Faction Sheet (`SET-BW-008`) — replaces the core sheet wholesale, not a per-field overlay; `startingUnits`/`startingWorkers`/`startingTransports` are structurally empty/zero here (they move onto the player's Stage I Leadership card, not built until BW3). |
-| 18 | `broodWarUnitOverlays` | `Map<UnitDefId, UnitDef>` | The unit types Brood War re-stats wholesale under a Brood War ruleset — as of BW1, just Protoss Archon (support 2→1, cost 0/1→0/2 gas); Zerg Scourge carries no overlay entry (its only delta, Sacrifice, is deferred to BW8). |
+| 18 | `broodWarUnitOverlays` | `Map<UnitDefId, UnitDef>` | The unit types Brood War re-stats wholesale under a Brood War ruleset: Protoss Archon (support 2→1, cost 0/1→0/2 gas) and, since BW8.2, Zerg Scourge — its own overlay entry changes only `abilities` (gains `Ability.Sacrifice`, `KEY-BW-280`), every other field identical to its base entry. |
 | 19 | `installations` | `Map<InstallationDefId, InstallationDef>` | The installation component library (`INST-BW-010`…`050`) — the Infested Command Center (2 per Zerg faction, BW1) plus, as of BW4.4, The Overmind and Warp Gate (1 each, one-per-card by construction); the Cerebrate still has no entry (BW10). |
 | 20 | `leadershipCards` | `Map<LeadershipCardId, LeadershipCardDef>` | (BW3) All 42 real cards (6 factions × 3 Stage I + 2 Stage II + 2 Stage III) — every card's printed data is transcribed regardless of whether its mechanic is authored yet; `LeadershipCardDef.effects` is the one field left empty until it is (`engine.query.LeadershipCardOfferingQuery.isOffered` is the read-time gate `Command.ChooseLeadershipCard` checks). |
 | 21 | `guardTokenComponentLimit` | `int` | (BW6) The printed physical supply of 12 guard tokens, shared across every player — the same "genuinely separate ruleset-scoped scalar" role `ordersPerRound` already plays. |
@@ -1829,16 +1848,21 @@ public record UnitDef(
         int supportValue,
         PVector<Ability.Innate> abilities,  // printed unit-intrinsic traits, e.g. KEY-BG-040
                                              // Detector on Science Vessel, KEY-BW-250 Cloaking on
-                                             // Lurker/Dark Templar — see "Combat abilities" below
+                                             // Lurker/Dark Templar, KEY-BW-280 Sacrifice on Infested
+                                             // Terran — see "Combat abilities" below
         ComponentAvailability availability) // BW1: BOTH for every base-game unit, BROOD_WAR_ONLY
                                              // for the 8 Brood War additions
 ```
 
-`abilities` (gap-fix; BW1 adds Cloaking) is the unit's own printed, unconditional `Ability.Innate`
-traits — empty for every base-game unit except Terran's Science Vessel (`KEY-BG-040` Detector) and,
-under Brood War, Zerg Lurker/Protoss Dark Templar (`KEY-BW-250` Cloaking, via the same
-`Ability.GrantsCloaking` record now also marked `Innate`). See "Combat abilities" below for
-`Ability.Innate` itself. `availability` is BW1's own `ComponentAvailability` marker (§9.2 below).
+`abilities` (gap-fix; BW1 adds Cloaking, BW8.2 adds Sacrifice) is the unit's own printed,
+unconditional `Ability.Innate` traits — empty for every base-game unit except Terran's Science
+Vessel (`KEY-BG-040` Detector) and, under Brood War, Zerg Lurker/Protoss Dark Templar (`KEY-BW-250`
+Cloaking, via the same `Ability.GrantsCloaking` record now also marked `Innate`) and Zerg Infested
+Terran (`KEY-BW-280` Sacrifice, `Ability.Sacrifice`, also `Innate`). Zerg Scourge's own Sacrifice
+trait instead lives on its `Catalog.broodWarUnitOverlays()` entry (§9.1's `broodWarUnitOverlays`
+row) rather than here, since every other unit gaining an `Innate` trait does so on its one and only
+`units()` entry. See "Combat abilities" below for `Ability.Innate` itself. `availability` is BW1's
+own `ComponentAvailability` marker (§9.2 below).
 
 `sealed interface CardDef` — `CardId id(); String printedName(); String cardText(); ComponentAvailability availability();`:
 - `sealed interface CardDef.CombatCard` adds `UnitIconSet matchingUnits()`:
@@ -1873,7 +1897,9 @@ the only variant a `ModuleDef` rather than a `CardDef`/`TechnologyOutcome` carri
 `NukeExtraCasualties`, `RecallsOneUnit`, `GrantsBattleWideBonus`/`ForcesOpponentCardsFirstFaceUp`/
 `CancelsBattleBeforeCombatCardsDrawn` (M11.1 — the 4 battle-modifier Event cards' own printed
 start-of-battle abilities, carried on `EventCardDef.abilities` rather than a `CardDef`/
-`TechnologyOutcome`). `sealed interface GainCondition` (AND-combined, used by
+`TechnologyOutcome`), `Sacrifice` (BW8.2, `KEY-BW-280` — a front-line unit self-destructs at end of
+Destroy Units regardless of the opponent's final attack, unless unable to target the opposing
+front-line unit; no secondary "opposing flying unit also destroyed" clause, unlike `Scourge`). `sealed interface GainCondition` (AND-combined, used by
 both `Gain` and `Splash`): `OwnFrontLineIs`, `OpposingFrontLineType`, `OwnSupportingUnitPresent`,
 `OwnBaseInBattleArea`, `OwnSupportingUnitIs`, `IsAttacker`, `OpposingFrontLineIs`,
 `OpposingFrontLineRace`, `OpposingFrontLineIsNot` (the last three: EMP Shockwave's own "+3 attack
@@ -1894,7 +1920,10 @@ dedicated boolean, since the trait already has (or fits) an existing `Ability` s
 Protoss Dark Templar) implement it. `engine.reduce.decider
 .BattleDecider#activeAbilitiesFor` folds a present unit's own `abilities` into the same pooled,
 `HookPoint`-classified list a card/module grant contributes to, so consumers like
-`hasActiveDetector` need no unit-specific branch of their own.
+`hasActiveDetector` need no unit-specific branch of their own. `Sacrifice` (BW8.2, `KEY-BW-280`)
+implements it too — Zerg Infested Terran carries it directly; Zerg Scourge's own copy lives on its
+`broodWarUnitOverlays()` entry instead, resolved by `engine.query.UnitDefQuery.of` at that same
+pooling call site.
 
 **Event-card effects (M11.2–M11.6).** `sealed interface engine.catalog.EventCardEffect extends
 Serializable` — the typed vocabulary `EventCardDef.effects` draws from. The 8 Strategy designs'

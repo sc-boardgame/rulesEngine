@@ -24,7 +24,7 @@ public sealed interface Ability extends Serializable {
      * itself: most variants (e.g. {@link Splash}, {@link RecallsOneUnit}) only make sense as a
      * conditional card/module grant and must never be attachable to a unit type directly.
      */
-    sealed interface Innate extends Ability permits GrantsDetector, GrantsCloaking {
+    sealed interface Innate extends Ability permits GrantsDetector, GrantsCloaking, Sacrifice {
     }
 
     /**
@@ -339,5 +339,20 @@ public sealed interface Ability extends Serializable {
      * apply}.
      */
     record MovesWorkerToUnavailablePool() implements Ability {
+    }
+
+    /**
+     * {@code RuleId.KEY_BW_280} (Zerg Infested Terran, Scourge): a front-line unit with this trait
+     * self-destructs at the end of the Destroy Units step regardless of whether the opponent had
+     * sufficient strength, unless it is unable to attack the opposing front-line unit ({@code
+     * CombatValueRules#canTarget}). Doesn't share {@link Scourge}'s own secondary "opposing flying
+     * unit also destroyed" clause — that's the printed Scourge <em>card</em>'s own text, distinct
+     * from this printed <em>unit</em> trait despite the shared name. An {@link Innate} rather than a
+     * card grant (Decision D4) so {@code HERO-BW-070}'s future per-instance override (Sarah
+     * Kerrigan's hero Infested Terran lacks it, F17) has {@link
+     * engine.reduce.decider.BattleDecider#activeAbilitiesFor}'s existing pooling seam to hook into.
+     * No fields — every printed carrier behaves identically.
+     */
+    record Sacrifice() implements Ability, Innate {
     }
 }

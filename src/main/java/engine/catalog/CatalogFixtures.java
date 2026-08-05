@@ -347,16 +347,16 @@ public final class CatalogFixtures {
                 Map.entry(PROTOSS_ARCHON, new UnitDef(PROTOSS_ARCHON, Race.PROTOSS, "Archon", new Cost(0, 1), 3,
                         UnitType.GROUND, true, true, false, 2)),
                 // Brood War units (docs/data/bw_units.csv) — availability BROOD_WAR_ONLY.
-                // Cloaking (KEY-BW-250) rides Ability.Innate's existing GrantsCloaking vehicle
-                // (Decision D4); Sacrifice (KEY-BW-280) is deliberately not modeled on UnitDef yet
-                // — D4 reserves its own vehicle decision for BW8.
+                // Cloaking (KEY-BW-250) and Sacrifice (KEY-BW-280, Infested Terran only — Zerg
+                // Scourge's own Sacrifice trait is a broodWarUnitOverlays() entry instead, see
+                // below) both ride Ability.Innate's existing vehicle (Decision D4).
                 Map.entry(ZERG_LURKER, new UnitDef(ZERG_LURKER, Race.ZERG, "Lurker", new Cost(1, 1), 3,
                         UnitType.GROUND, true, false, false, 1,
                         TreePVector.from(List.of(new Ability.GrantsCloaking(UnitIconSet.of(ZERG_LURKER)))),
                         ComponentAvailability.BROOD_WAR_ONLY)),
                 Map.entry(ZERG_INFESTED_TERRAN, new UnitDef(ZERG_INFESTED_TERRAN, Race.ZERG, "Infested Terran",
                         new Cost(1, 0), 3, UnitType.GROUND, true, false, false, 0,
-                        TreePVector.empty(), ComponentAvailability.BROOD_WAR_ONLY)),
+                        TreePVector.from(List.of(new Ability.Sacrifice())), ComponentAvailability.BROOD_WAR_ONLY)),
                 Map.entry(ZERG_DEVOURER, new UnitDef(ZERG_DEVOURER, Race.ZERG, "Devourer", new Cost(1, 0), 3,
                         UnitType.FLYING, false, true, false, 2,
                         TreePVector.empty(), ComponentAvailability.BROOD_WAR_ONLY)),
@@ -382,16 +382,19 @@ public final class CatalogFixtures {
     /**
      * {@code SET-BW-008}/Decision D2b: the small number of existing base-game unit types Brood War
      * re-stats wholesale ({@code docs/data/bw_replaced_units.csv}) — a Brood War stat overlay on top
-     * of {@link #units()}, resolved by a Brood-War-aware reader (a future milestone's job; nothing
-     * consumes this yet). Zerg Scourge is deliberately <em>not</em> included here: its only printed
-     * delta is gaining the Sacrifice keyword (deferred to BW8, see {@link #units()}'s own note) —
-     * every stat column bw_replaced_units.csv prints for Scourge is identical to its base-game entry,
-     * so an overlay entry here would carry no new information until Sacrifice's own vehicle exists.
+     * of {@link #units()}, resolved by {@code engine.query.UnitDefQuery#of} (BW8.2's own narrow
+     * rollout — see that class's own Javadoc for why only one call site reads it so far). Zerg
+     * Scourge's only printed delta is gaining the Sacrifice keyword ({@code KEY-BW-280}) — every
+     * other stat column {@code bw_replaced_units.csv} prints for Scourge is identical to its
+     * base-game {@link #units()} entry, so {@code abilities} is the only field this overlay changes.
      */
     private static Map<UnitDefId, UnitDef> broodWarUnitOverlays() {
         return Map.of(
                 PROTOSS_ARCHON, new UnitDef(PROTOSS_ARCHON, Race.PROTOSS, "Archon", new Cost(0, 2), 3,
-                        UnitType.GROUND, true, true, false, 1)
+                        UnitType.GROUND, true, true, false, 1),
+                ZERG_SCOURGE, new UnitDef(ZERG_SCOURGE, Race.ZERG, "Scourge", new Cost(0, 2), 3,
+                        UnitType.FLYING, false, true, false, 0,
+                        TreePVector.from(List.of(new Ability.Sacrifice())))
         );
     }
 

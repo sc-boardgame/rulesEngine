@@ -3590,6 +3590,174 @@ class BattleDeciderTest {
     }
 
     /**
+     * {@code RuleId.KEY_BW_280} (BW8.2, {@code docs/plans/bw8-new-combat-keywords-plan.md}): the
+     * attacker's Infested Terran carries {@code Ability.Sacrifice} directly on its printed catalog
+     * entry (no overlay needed — it's a Brood-War-only unit). The defender's final attack (2) is
+     * insufficient to destroy the Infested Terran's final health (3) through ordinary combat, and
+     * the Infested Terran's own final attack (4) is insufficient against the Vulture's final health
+     * (5) either — proving the self-destruct comes from Sacrifice, not {@code GVF-BG-030}. A second,
+     * untouched skirmish keeps the attacker from losing his last unit (avoiding {@code
+     * RuleId.WIN_BG_090} elimination) and the battle from cascading past Step 7 within this same
+     * call, the same "stillOpen" shape {@code
+     * scourgeSelfDestructsAndDestroysAFlyingOpposingFrontLineWhenItSurvivesCombat} already uses.
+     */
+    @Test
+    void sacrificeSelfDestructsAPrintedInfestedTerranFrontLineRegardlessOfOpponentsFinalAttack() {
+        UnitId infestedTerran = new UnitId(ATTACKER, CatalogFixtures.ZERG_INFESTED_TERRAN, 0);
+        UnitId vulture = new UnitId(DEFENDER, CatalogFixtures.TERRAN_VULTURE, 0);
+        Skirmish resolvingThis = new Skirmish(
+                infestedTerran, vulture, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        Skirmish stillOpen = new Skirmish(
+                ATTACKER_UNIT_2, DEFENDER_UNIT_2, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        GameState state = resolveSkirmishesState(TreePVector.from(List.of(resolvingThis, stillOpen)), Optional.empty())
+                .unit(infestedTerran, PLANET, 0)
+                .unit(vulture, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, PLANET, 0)
+                .unit(DEFENDER_UNIT_2, PLANET, 0)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        Event.SkirmishCardsRevealed.SideResult attackerRevealed =
+                new Event.SkirmishCardsRevealed.SideResult(ZERG_STANDARD_1, Optional.empty(), false, false, 4, 3);
+        Event.SkirmishCardsRevealed.SideResult defenderRevealed =
+                new Event.SkirmishCardsRevealed.SideResult(TERRAN_STANDARD_1, Optional.empty(), false, false, 2, 5);
+        assertEquals(
+                List.of(
+                        new Event.SkirmishCardsRevealed(ORDER, 0, attackerRevealed, defenderRevealed),
+                        new Event.UnitDestroyed(ATTACKER, infestedTerran),
+                        new Event.SkirmishResolved(ORDER, 0)),
+                decided.events());
+    }
+
+    /**
+     * {@code RuleId.KEY_BW_280}'s own "unless it is unable to attack the opposing front-line unit"
+     * carve-out: the Infested Terran (ground-only, {@code canTargetFlying == false}) cannot target
+     * the defender's flying Wraith front line, so Sacrifice never triggers — and, since ordinary
+     * combat is insufficient on both sides too (defender's final attack 2 &lt; attacker's final
+     * health 3; attacker's final attack 4 &lt; defender's final health 5), nothing is destroyed at
+     * all.
+     */
+    @Test
+    void sacrificeDoesNotTriggerWhenTheCarrierCannotTargetTheOpposingFrontLine() {
+        UnitId infestedTerran = new UnitId(ATTACKER, CatalogFixtures.ZERG_INFESTED_TERRAN, 0);
+        Skirmish resolvingThis = new Skirmish(
+                infestedTerran, WRAITH_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        Skirmish stillOpen = new Skirmish(
+                ATTACKER_UNIT_2, DEFENDER_UNIT_2, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        GameState state = resolveSkirmishesState(TreePVector.from(List.of(resolvingThis, stillOpen)), Optional.empty())
+                .unit(infestedTerran, PLANET, 0)
+                .unit(WRAITH_UNIT, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, PLANET, 0)
+                .unit(DEFENDER_UNIT_2, PLANET, 0)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        Event.SkirmishCardsRevealed.SideResult attackerRevealed =
+                new Event.SkirmishCardsRevealed.SideResult(ZERG_STANDARD_1, Optional.empty(), false, false, 4, 3);
+        Event.SkirmishCardsRevealed.SideResult defenderRevealed =
+                new Event.SkirmishCardsRevealed.SideResult(TERRAN_STANDARD_1, Optional.empty(), false, false, 2, 5);
+        assertEquals(
+                List.of(
+                        new Event.SkirmishCardsRevealed(ORDER, 0, attackerRevealed, defenderRevealed),
+                        new Event.SkirmishResolved(ORDER, 0)),
+                decided.events(),
+                "unable to target the opposing front line: Sacrifice destroys nothing");
+    }
+
+    /**
+     * {@code RuleId.KEY_BW_280} (Zerg Scourge's own {@code broodWarUnitOverlays()} entry, resolved
+     * by {@code engine.query.UnitDefQuery#of}): under a Brood War ruleset the Scourge's own Combat
+     * card ({@code ZERG_STANDARD_1}, not the Scourge card itself — {@code Ability.Scourge} is
+     * deliberately absent from this skirmish's own cards) still self-destructs at the end of the
+     * Destroy Units step, purely off the printed overlay trait, with ordinary combat insufficient
+     * on both sides (identical values to {@link
+     * #sacrificeSelfDestructsAPrintedInfestedTerranFrontLineRegardlessOfOpponentsFinalAttack}).
+     */
+    @Test
+    void sacrificeFromTheScourgeOverlayTriggersUnderABroodWarRuleset() {
+        Skirmish resolvingThis = new Skirmish(
+                SCOURGE_UNIT, WRAITH_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        Skirmish stillOpen = new Skirmish(
+                ATTACKER_UNIT_2, DEFENDER_UNIT_2, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        GameState state = resolveSkirmishesState(TreePVector.from(List.of(resolvingThis, stillOpen)), Optional.empty())
+                .broodWar(true)
+                .unit(SCOURGE_UNIT, PLANET, 0)
+                .unit(WRAITH_UNIT, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, PLANET, 0)
+                .unit(DEFENDER_UNIT_2, PLANET, 0)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        Event.SkirmishCardsRevealed.SideResult attackerRevealed =
+                new Event.SkirmishCardsRevealed.SideResult(ZERG_STANDARD_1, Optional.empty(), false, false, 4, 3);
+        Event.SkirmishCardsRevealed.SideResult defenderRevealed =
+                new Event.SkirmishCardsRevealed.SideResult(TERRAN_STANDARD_1, Optional.empty(), false, false, 2, 5);
+        assertEquals(
+                List.of(
+                        new Event.SkirmishCardsRevealed(ORDER, 0, attackerRevealed, defenderRevealed),
+                        new Event.UnitDestroyed(ATTACKER, SCOURGE_UNIT),
+                        new Event.SkirmishResolved(ORDER, 0)),
+                decided.events());
+    }
+
+    /**
+     * {@code RuleId.KEY_BW_280}'s own Brood-War-only scope: the identical fixture to {@link
+     * #sacrificeFromTheScourgeOverlayTriggersUnderABroodWarRuleset} but under the base-game ruleset
+     * (no {@code .broodWar(true)}) — {@code UnitDefQuery#of} then resolves the Scourge to its
+     * unmodified {@code Catalog#units()} entry (empty {@code abilities}), so no Sacrifice ability is
+     * ever seen and nothing is destroyed.
+     */
+    @Test
+    void scourgesOverlayDoesNotApplyUnderABaseGameRuleset() {
+        Skirmish resolvingThis = new Skirmish(
+                SCOURGE_UNIT, WRAITH_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        Skirmish stillOpen = new Skirmish(
+                ATTACKER_UNIT_2, DEFENDER_UNIT_2, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        GameState state = resolveSkirmishesState(TreePVector.from(List.of(resolvingThis, stillOpen)), Optional.empty())
+                .unit(SCOURGE_UNIT, PLANET, 0)
+                .unit(WRAITH_UNIT, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, PLANET, 0)
+                .unit(DEFENDER_UNIT_2, PLANET, 0)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        Event.SkirmishCardsRevealed.SideResult attackerRevealed =
+                new Event.SkirmishCardsRevealed.SideResult(ZERG_STANDARD_1, Optional.empty(), false, false, 4, 3);
+        Event.SkirmishCardsRevealed.SideResult defenderRevealed =
+                new Event.SkirmishCardsRevealed.SideResult(TERRAN_STANDARD_1, Optional.empty(), false, false, 2, 5);
+        assertEquals(
+                List.of(
+                        new Event.SkirmishCardsRevealed(ORDER, 0, attackerRevealed, defenderRevealed),
+                        new Event.SkirmishResolved(ORDER, 0)),
+                decided.events(),
+                "base-game ruleset: the Scourge overlay (and its Sacrifice trait) is never consulted");
+    }
+
+    /**
      * {@code RuleId.KEY_BG_040}: the attacker's own active Detector cancels the defender's Wraith
      * cloaking for this skirmish entirely — the destruction proceeds as an ordinary {@code
      * Event.UnitDestroyed}, no pause. A second, untouched skirmish keeps the battle from closing

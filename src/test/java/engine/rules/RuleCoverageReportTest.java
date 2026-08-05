@@ -498,7 +498,13 @@ class RuleCoverageReportTest {
             // (Lurker, Dark Templar) — proven to reach BattleDecider.isCloakedAndUndetected via the
             // existing innateAbilitiesFor pooling with no card in play at all; no new production
             // branch, just the closed loop.
-            "KEY-BW-250");
+            "KEY-BW-250",
+            // BW8.2 (docs/plans/bw8-new-combat-keywords-plan.md): Sacrifice — Ability.Sacrifice
+            // (Zerg Infested Terran's own printed trait, Zerg Scourge's own broodWarUnitOverlays()
+            // entry resolved by the new engine.query.UnitDefQuery#of), BattleDecider
+            // .resolveEndOfDestroyUnitsThenFinalize's new self-destruct branch gated by
+            // CombatValueRules.canTarget.
+            "KEY-BW-280");
 
     @Test
     void m3ThroughM104AreImplementedAndTestedAndNothingElseIsYet() {
