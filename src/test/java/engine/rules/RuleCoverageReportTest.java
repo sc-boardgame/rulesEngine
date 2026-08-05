@@ -485,7 +485,15 @@ class RuleCoverageReportTest {
             // destination checks) and its attacking clause (MobilizeDecider.decideDestination's own
             // MOB-BG-090 branch, Frame.MobilizeFrame.assistModuleUsedThisOrder, Event.UnitMoved
             // .usedAssistModuleForAttack).
-            "MOD-BW-130");
+            "MOD-BW-130",
+            // BW7.3 (docs/plans/bw7-new-modules-plan.md): the Offensive module — MOD-BW-140/
+            // MOB-BW-135 (Command.TransportUnit.useOffensiveModule, ConstructionQuery
+            // .offensiveModuleOwned/ownTransportOnRoute, MobilizeDecider.decideTransportUnit's
+            // override of blockedByLimitedOrbitalDefense whenever the destination contains an enemy
+            // base, Frame.MobilizeFrame.offensiveModuleTransportsUsedThisOrder, Event.UnitMoved
+            // .offensiveModuleTransportUsed, and Command.PassMobilizeStep's mandatory batch
+            // Event.TransportDestroyed).
+            "MOD-BW-140", "MOB-BW-135");
 
     @Test
     void m3ThroughM104AreImplementedAndTestedAndNothingElseIsYet() {

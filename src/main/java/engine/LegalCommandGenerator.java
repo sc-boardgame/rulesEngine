@@ -1002,6 +1002,11 @@ final class LegalCommandGenerator {
     /**
      * {@code RuleId.MOB_BG_040}/{@code RuleId.MOB_BG_070}: tries every connected route against
      * every unit on other planets, against every area. Only legal combinations survive.
+     *
+     * <p>{@code RuleId.MOD_BW_140} (BW7.3): each candidate is additionally tried with {@code
+     * useOffensiveModule} both {@code false} and {@code true} — the same boolean cross product
+     * {@code legalExecuteOrders}' own Star-order enumeration already uses — letting {@code decide}
+     * keep only the combinations where the flag is actually legal to claim.
      */
     private List<Command> legalTransportUnits(GameState state, PlayerId player) {
         Optional<Frame.MobilizeFrame> frameOpt = openMobilizeFrame(state, player);
@@ -1025,9 +1030,12 @@ final class LegalCommandGenerator {
         for (RouteId route : candidateRoutes) {
             for (UnitId unitId : ownUnitsElsewhere) {
                 for (int area = 0; area < planetDef.areaCount(); area++) {
-                    Command candidate = new Command.TransportUnit(player, frame.order(), unitId, route, area);
-                    if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
-                        legal.add(candidate);
+                    for (boolean useOffensiveModule : List.of(false, true)) {
+                        Command candidate = new Command.TransportUnit(
+                                player, frame.order(), unitId, route, area, useOffensiveModule);
+                        if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                            legal.add(candidate);
+                        }
                     }
                 }
             }

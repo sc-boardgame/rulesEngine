@@ -657,10 +657,13 @@ public sealed interface RedactedEvent {
 
     /**
      * {@code CORE-BG-040}/{@code MOB-BG-030}: a unit's new location is always public.
-     * {@code usedAssistModuleForAttack} ({@code RuleId.MOD_BW_130}, BW7.2) is a public capability
-     * use, passed through verbatim.
+     * {@code usedAssistModuleForAttack} ({@code RuleId.MOD_BW_130}, BW7.2) and {@code
+     * offensiveModuleTransportUsed} ({@code RuleId.MOD_BW_140}, BW7.3) are both public capability
+     * facts, passed through verbatim.
      */
-    record UnitMoved(UnitId unit, PlanetId planet, int areaIndex, boolean usedAssistModuleForAttack) implements RedactedEvent {
+    record UnitMoved(
+            UnitId unit, PlanetId planet, int areaIndex, boolean usedAssistModuleForAttack,
+            Optional<TransportId> offensiveModuleTransportUsed) implements RedactedEvent {
     }
 
     /**

@@ -18,9 +18,12 @@ import engine.state.PlanetId;
 import engine.state.PlayerId;
 import engine.state.RouteEndpoint;
 import engine.state.RouteId;
+import engine.state.Transport;
+import engine.state.TransportId;
 import engine.state.Unit;
 import engine.state.UnitId;
 import engine.state.UnitLocation;
+import java.util.Comparator;
 import java.util.Optional;
 
 /**
@@ -116,6 +119,15 @@ public final class ConstructionQuery {
      */
     public static boolean assistModuleOwned(Player player) {
         Integer count = player.moduleCounts().get(ModuleType.ASSIST);
+        return count != null && count > 0;
+    }
+
+    /**
+     * {@code RuleId.MOD_BW_140}'s flat prerequisite: whether {@code player} has built an
+     * Offensive module at all.
+     */
+    public static boolean offensiveModuleOwned(Player player) {
+        Integer count = player.moduleCounts().get(ModuleType.OFFENSIVE);
         return count != null && count > 0;
     }
 
@@ -450,6 +462,22 @@ public final class ConstructionQuery {
     public static boolean hasOwnTransportOnRoute(GameState state, PlayerId player, RouteId route) {
         return state.transports().values().stream().anyMatch(transport ->
                 transport.id().owner().equals(player) && transport.route().equals(route));
+    }
+
+    /**
+     * {@code RuleId.MOD_BW_140}: {@code player}'s own transport on {@code route} that the
+     * Offensive module's mandatory destruction names, if {@link #hasOwnTransportOnRoute} holds —
+     * the lowest-index one when {@code player} owns more than one transport on the same route, an
+     * arbitrary-but-deterministic pick (never a player choice) since every transport is fungible:
+     * {@link Transport} carries no field besides its own {@code id}/{@code route}, the same "no
+     * player choice among fungible copies" precedent already applied to drawing Combat cards and
+     * {@code RCH-BG-050}'s multi-copy purchase.
+     */
+    public static Optional<TransportId> ownTransportOnRoute(GameState state, PlayerId player, RouteId route) {
+        return state.transports().values().stream()
+                .filter(transport -> transport.id().owner().equals(player) && transport.route().equals(route))
+                .map(Transport::id)
+                .min(Comparator.comparingInt(TransportId::index));
     }
 
     /**

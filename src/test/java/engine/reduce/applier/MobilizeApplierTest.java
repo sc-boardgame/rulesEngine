@@ -159,6 +159,38 @@ class MobilizeApplierTest {
     }
 
     /**
+     * {@code RuleId.MOD_BW_140} (BW7.3): with {@code
+     * Event.UnitMoved.offensiveModuleTransportUsed} present, the fold also adds that transport to
+     * the open {@code Frame.MobilizeFrame.offensiveModuleTransportsUsedThisOrder} — the event
+     * {@code is} the used-fact, mirroring {@link
+     * #unitMovedWithUsedAssistModuleForAttackFlipsTheOpenMobilizeFramesFlag} exactly.
+     */
+    @Test
+    void unitMovedWithOffensiveModuleTransportUsedAddsItToTheOpenMobilizeFramesSet() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansMobilizeFrameOpen();
+        UnitId zergling = new UnitId(GameStateFixtures.KERRIGAN, engine.catalog.CatalogFixtures.ZERG_ZERGLING, 0);
+        engine.state.TransportId transport = new engine.state.TransportId(GameStateFixtures.KERRIGAN, 0);
+
+        GameState next = Applier.apply(state, new Event.UnitMoved(
+                zergling, GameStateFixtures.PRIDEWATER, 2, false, java.util.Optional.of(transport)));
+
+        Frame.MobilizeFrame mobilizeFrame = assertInstanceOf(Frame.MobilizeFrame.class, next.flow().stack().get(0));
+        assertTrue(mobilizeFrame.offensiveModuleTransportsUsedThisOrder().contains(transport));
+    }
+
+    /** Mirrors {@link #unitMovedWithOffensiveModuleTransportUsedAddsItToTheOpenMobilizeFramesSet}: an empty {@code Optional} leaves the set empty. */
+    @Test
+    void unitMovedWithoutOffensiveModuleTransportUsedLeavesTheSetEmpty() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansMobilizeFrameOpen();
+        UnitId zergling = new UnitId(GameStateFixtures.KERRIGAN, engine.catalog.CatalogFixtures.ZERG_ZERGLING, 0);
+
+        GameState next = Applier.apply(state, new Event.UnitMoved(zergling, GameStateFixtures.PRIDEWATER, 2));
+
+        Frame.MobilizeFrame mobilizeFrame = assertInstanceOf(Frame.MobilizeFrame.class, next.flow().stack().get(0));
+        assertTrue(mobilizeFrame.offensiveModuleTransportsUsedThisOrder().isEmpty());
+    }
+
+    /**
      * Gap-fix: when the top of the stack is not a {@code Frame.MobilizeFrame} (e.g. mid-battle,
      * where {@code Frame.BattleFrame} sits above the still-open {@code Frame.MobilizeFrame} — the
      * shape Battle retreat/cloak-withdrawal's own {@code Event.UnitMoved} folds against), the new

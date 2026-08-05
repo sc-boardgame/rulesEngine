@@ -283,9 +283,26 @@ public sealed interface Command {
      * treat both route kinds identically, with no field anywhere naming a major/minor end or an
      * arrow color. Emits the same {@code Event.UnitMoved} {@code MoveUnit} does — nothing
      * downstream distinguishes how a unit joined Move Units.
+     *
+     * <p>{@code useOffensiveModule} ({@code RuleId.MOD_BW_140}/{@code RuleId.MOB_BW_135}, BW7.3): claims
+     * the Offensive module's override — legal only when {@code player} owns one ({@code
+     * Rejection.ModuleNotOwned}) — which, whenever {@code destAreaIndex} contains an enemy base,
+     * unconditionally lets this transport ignore an opponent's Limited Orbital Defense ({@code
+     * RuleId.MOD_BG_060}) for this move, at the mandatory cost of destroying the transport actually
+     * used ({@code Frame.MobilizeFrame} accumulates it; {@code Command.PassMobilizeStep} emits the
+     * batch {@code Event.TransportDestroyed} before closing the order). A destination with no enemy
+     * base never engages the flag at all, since nothing there could be blocking the move in the
+     * first place — no dedicated "used but nothing was blocked" rejection exists.
      */
-    record TransportUnit(PlayerId player, OrderId order, UnitId unit, RouteId route, int destAreaIndex)
+    record TransportUnit(
+            PlayerId player, OrderId order, UnitId unit, RouteId route, int destAreaIndex,
+            boolean useOffensiveModule)
             implements Command {
+
+        /** {@code useOffensiveModule} false — every caller except the Offensive module's own use. */
+        public TransportUnit(PlayerId player, OrderId order, UnitId unit, RouteId route, int destAreaIndex) {
+            this(player, order, unit, route, destAreaIndex, false);
+        }
     }
 
     /**

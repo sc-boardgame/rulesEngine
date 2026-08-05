@@ -15,6 +15,8 @@ import engine.state.InstallationId;
 import engine.state.ModuleType;
 import engine.state.PlayerId;
 import engine.state.PlaytestFixtures;
+import engine.state.RouteId;
+import engine.state.TransportId;
 import engine.state.UnitId;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -225,5 +227,77 @@ class ConstructionQueryTest {
         // Excluding an unrelated unit not in the area at all: 2 raw - 0 excluded - 1 discount = 1.
         assertEquals(1, ConstructionQuery.effectiveOwnUnitCountInAreaExcluding(
                 state, CATALOG, KERRIGAN, GameStateFixtures.PRIDEWATER, 0, secondZealot));
+    }
+
+    /**
+     * {@code RuleId.MOD_BW_140} (BW7.3, Offensive module): direct unit tests of {@link
+     * ConstructionQuery#offensiveModuleOwned}/{@link ConstructionQuery#ownTransportOnRoute} —
+     * mirrors the Assist module's own standalone style above.
+     */
+    @Test
+    void offensiveModuleOwnedIsFalseWithoutTheModuleBuilt() {
+        assertFalse(ConstructionQuery.offensiveModuleOwned(PlaytestFixtures.minimalPlayer(KERRIGAN, Faction.TASSADAR)));
+    }
+
+    @Test
+    void offensiveModuleOwnedIsTrueWithTheModuleBuilt() {
+        assertTrue(ConstructionQuery.offensiveModuleOwned(PlaytestFixtures.withModule(
+                PlaytestFixtures.minimalPlayer(KERRIGAN, Faction.TASSADAR), ModuleType.OFFENSIVE)));
+    }
+
+    @Test
+    void ownTransportOnRouteIsEmptyWithNoTransportThere() {
+        RouteId route = new RouteId(0);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, RAYNOR)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .build();
+
+        assertEquals(Optional.empty(), ConstructionQuery.ownTransportOnRoute(state, KERRIGAN, route));
+    }
+
+    @Test
+    void ownTransportOnRouteFindsTheSingleOwnedTransport() {
+        RouteId route = new RouteId(0);
+        TransportId transport = new TransportId(KERRIGAN, 0);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, RAYNOR)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .transport(transport, route)
+                .build();
+
+        assertEquals(Optional.of(transport), ConstructionQuery.ownTransportOnRoute(state, KERRIGAN, route));
+    }
+
+    /**
+     * Two of {@code KERRIGAN}'s own transports share {@code route} — fungible tokens with nothing
+     * distinguishing them, so the pick is deterministic (lowest index) rather than a player choice.
+     */
+    @Test
+    void ownTransportOnRoutePicksTheLowestIndexAmongSeveralOwnedTransports() {
+        RouteId route = new RouteId(0);
+        TransportId first = new TransportId(KERRIGAN, 0);
+        TransportId second = new TransportId(KERRIGAN, 1);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, RAYNOR)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .transport(second, route)
+                .transport(first, route)
+                .build();
+
+        assertEquals(Optional.of(first), ConstructionQuery.ownTransportOnRoute(state, KERRIGAN, route));
+    }
+
+    @Test
+    void ownTransportOnRouteIgnoresAnotherPlayersTransportOnTheSameRoute() {
+        RouteId route = new RouteId(0);
+        TransportId raynorTransport = new TransportId(RAYNOR, 0);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, RAYNOR)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .transport(raynorTransport, route)
+                .build();
+
+        assertEquals(Optional.empty(), ConstructionQuery.ownTransportOnRoute(state, KERRIGAN, route));
     }
 }

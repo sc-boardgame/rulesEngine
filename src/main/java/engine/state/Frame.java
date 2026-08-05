@@ -482,27 +482,49 @@ public sealed interface Frame extends Serializable {
      * whether {@code MOB-BG-090}'s attacker allowance has already exempted one arriving Assist
      * unit from the destination's unit limit this order — usable at most once per order, the same
      * shape {@code recallUsed} already gives Recall's own once-per-order cap.
+     *
+     * <p>{@code offensiveModuleTransportsUsedThisOrder} ({@code RuleId.MOD_BW_140}/{@code
+     * RuleId.MOB_BW_135}, BW7.3): the transports the Offensive module's override has spent so far this
+     * order — {@code Event.UnitMoved#offensiveModuleTransportUsed} folds each one in as it arrives
+     * (a set, not a count, so reusing the same physical transport more than once this order still
+     * destroys it only once); {@code Command.PassMobilizeStep} destroys every member of this set
+     * before closing the order out.
      */
     record MobilizeFrame(
             OrderId order, PlanetId planet, boolean recallUsed, PSet<UnitId> movedThisOrder,
-            boolean assistModuleUsedThisOrder) implements Frame {
+            boolean assistModuleUsedThisOrder, PSet<TransportId> offensiveModuleTransportsUsedThisOrder)
+            implements Frame {
 
-        /** {@code recallUsed} false, {@code movedThisOrder} empty, {@code assistModuleUsedThisOrder} false. */
+        /**
+         * {@code recallUsed} false, {@code movedThisOrder} empty, {@code assistModuleUsedThisOrder}
+         * false, {@code offensiveModuleTransportsUsedThisOrder} empty.
+         */
         public MobilizeFrame(OrderId order, PlanetId planet) {
-            this(order, planet, false, HashTreePSet.empty(), false);
+            this(order, planet, false, HashTreePSet.empty(), false, HashTreePSet.empty());
         }
 
-        /** {@code movedThisOrder} starts empty, {@code assistModuleUsedThisOrder} false. */
+        /**
+         * {@code movedThisOrder} starts empty, {@code assistModuleUsedThisOrder} false, {@code
+         * offensiveModuleTransportsUsedThisOrder} empty.
+         */
         public MobilizeFrame(OrderId order, PlanetId planet, boolean recallUsed) {
-            this(order, planet, recallUsed, HashTreePSet.empty(), false);
+            this(order, planet, recallUsed, HashTreePSet.empty(), false, HashTreePSet.empty());
         }
 
         public MobilizeFrame withMovedThisOrder(PSet<UnitId> movedThisOrder) {
-            return new MobilizeFrame(order, planet, recallUsed, movedThisOrder, assistModuleUsedThisOrder);
+            return new MobilizeFrame(order, planet, recallUsed, movedThisOrder, assistModuleUsedThisOrder,
+                    offensiveModuleTransportsUsedThisOrder);
         }
 
         public MobilizeFrame withAssistModuleUsedThisOrder(boolean assistModuleUsedThisOrder) {
-            return new MobilizeFrame(order, planet, recallUsed, movedThisOrder, assistModuleUsedThisOrder);
+            return new MobilizeFrame(order, planet, recallUsed, movedThisOrder, assistModuleUsedThisOrder,
+                    offensiveModuleTransportsUsedThisOrder);
+        }
+
+        public MobilizeFrame withOffensiveModuleTransportsUsedThisOrder(
+                PSet<TransportId> offensiveModuleTransportsUsedThisOrder) {
+            return new MobilizeFrame(order, planet, recallUsed, movedThisOrder, assistModuleUsedThisOrder,
+                    offensiveModuleTransportsUsedThisOrder);
         }
     }
 

@@ -334,6 +334,27 @@ class GameStateSerializationTest {
         assertEquals(withStack, restored);
     }
 
+    /** {@code Frame.MobilizeFrame.offensiveModuleTransportsUsedThisOrder} (Brood War, {@code MOD-BW-140}, BW7.3). */
+    @Test
+    void mobilizeFrameWithOffensiveModuleTransportsUsedThisOrderRoundTripsThroughSerialization() {
+        GameState original = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansMobilizeFrameOpen();
+        Frame.MobilizeFrame frame = (Frame.MobilizeFrame) original.flow().stack().get(0);
+        engine.state.TransportId transport = new engine.state.TransportId(GameStateFixtures.KERRIGAN, 0);
+        Frame.MobilizeFrame withOffensiveModuleTransportUsed = frame.withOffensiveModuleTransportsUsedThisOrder(
+                org.pcollections.HashTreePSet.singleton(transport));
+        Flow flow = original.flow();
+        GameState withStack = new GameState(
+                new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), flow.stack().with(0, withOffensiveModuleTransportUsed)),
+                original.rng(), original.ruleset(), original.players(), original.planets(), original.routes(),
+                original.units(), original.orders(), original.orderStacks(), original.bases(), original.installations(), original.transports(),
+                original.resourceCards(), original.eventCards(), original.eventDeck(), original.guardTokens());
+
+        GameState restored = roundTrip(withStack);
+
+        assertNotSame(withStack, restored);
+        assertEquals(withStack, restored);
+    }
+
     /** {@code Frame.ResearchFrame} (M10.2): every new state shape gets this treatment. */
     @Test
     void researchFrameRoundTripsThroughSerialization() {

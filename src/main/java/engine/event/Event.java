@@ -1687,12 +1687,28 @@ public sealed interface Event {
      * it onto {@code Frame.MobilizeFrame.assistModuleUsedThisOrder}, mirroring {@code
      * Event.RecallUsed}'s own used-fact shape. {@code false} for every other producer (ordinary
      * movement, Recall, retreat, cloak withdrawal, Event-/Leadership-card grants).
+     *
+     * <p>{@code offensiveModuleTransportUsed} ({@code RuleId.MOD_BW_140}/{@code RuleId.MOB_BW_135}, BW7.3):
+     * present only for {@code MobilizeDecider.decideTransportUnit}'s own Offensive-module override
+     * branch, naming the specific transport whose destruction this arrival now mandates — {@code
+     * decide} already resolved which fungible transport ({@code
+     * engine.query.ConstructionQuery.ownTransportOnRoute}); {@code Applier} only ever folds it onto
+     * {@code Frame.MobilizeFrame.offensiveModuleTransportsUsedThisOrder}, the same used-fact shape
+     * {@code usedAssistModuleForAttack} already gives the sibling module. Empty for every other
+     * producer.
      */
-    record UnitMoved(UnitId unit, PlanetId planet, int areaIndex, boolean usedAssistModuleForAttack) implements Event {
+    record UnitMoved(
+            UnitId unit, PlanetId planet, int areaIndex, boolean usedAssistModuleForAttack,
+            Optional<TransportId> offensiveModuleTransportUsed) implements Event {
 
-        /** {@code usedAssistModuleForAttack} false — every producer except {@code MobilizeDecider.decideDestination}'s own attacking-clause branch. */
+        /** {@code usedAssistModuleForAttack} false, {@code offensiveModuleTransportUsed} empty. */
         public UnitMoved(UnitId unit, PlanetId planet, int areaIndex) {
-            this(unit, planet, areaIndex, false);
+            this(unit, planet, areaIndex, false, Optional.empty());
+        }
+
+        /** {@code offensiveModuleTransportUsed} empty — every producer except {@code MobilizeDecider.decideTransportUnit}'s own Offensive-module branch. */
+        public UnitMoved(UnitId unit, PlanetId planet, int areaIndex, boolean usedAssistModuleForAttack) {
+            this(unit, planet, areaIndex, usedAssistModuleForAttack, Optional.empty());
         }
     }
 

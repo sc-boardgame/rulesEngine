@@ -221,7 +221,8 @@ public final class EventRedactor {
             case Event.MobilizationStarted started -> new RedactedEvent.MobilizationStarted(
                     started.order().owner(), started.planet());
             case Event.UnitMoved moved -> new RedactedEvent.UnitMoved(
-                    moved.unit(), moved.planet(), moved.areaIndex(), moved.usedAssistModuleForAttack());
+                    moved.unit(), moved.planet(), moved.areaIndex(), moved.usedAssistModuleForAttack(),
+                    moved.offensiveModuleTransportUsed());
             case Event.BaseMoved moved -> new RedactedEvent.BaseMoved(moved.base(), moved.planet(), moved.areaIndex());
             case Event.OrderTokenPlacedInBattle started -> new RedactedEvent.OrderTokenPlacedInBattle(
                     started.planet(), started.areaIndex(), started.attacker(), started.defender());

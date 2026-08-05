@@ -353,3 +353,84 @@ blockquote BW7.2 paragraph).
 **Next:** BW7.3 (the Offensive module — `Command.TransportUnit`'s trailing flag and the mandatory
 per-order transport destruction), BW7.4 (verify/review/close-out — the `CLAUDE.md` "Current status"
 bullet for the whole BW7 milestone).
+
+## As implemented — BW7.3
+
+Landed as scoped, resolving both open questions the plan flagged along the way.
+
+**Schema/query work:** `ConstructionQuery` gained `offensiveModuleOwned(Player)` (mirroring
+`assistModuleOwned` exactly) and `ownTransportOnRoute(state, player, route): Optional<TransportId>`
+— the lowest-index transport among however many of `player`'s own share `route`, a deterministic
+pick since every transport is fungible (same "no player choice among fungible copies" precedent
+`RCH-BG-050`'s multi-copy purchase already established). The catalog data itself needed no work at
+all: BW7.1 had already minted all 9 module entries including the 3 Offensive ones (`componentCount
+= 1`, `BROOD_WAR_ONLY`, printed gas cost per race), confirmed unchanged here.
+
+**Command:** `Command.TransportUnit` gained a trailing `boolean useOffensiveModule` field (6th
+field; the pre-existing 5-arg shape survives as a convenience overload defaulting `false`,
+mirroring `Event.UnitMoved`'s own `usedAssistModuleForAttack`/`Skirmish.CardPlacement.faceUp`
+precedent) rather than a standalone command — the module modifies one specific move, not a
+free-standing decision.
+
+**Decider:** `MobilizeDecider.decideTransportUnit` — resolved the plan's own open scoping question
+in the "no case to adjudicate" direction it predicted: `useOffensiveModule` requires the module
+owned (`Rejection.ModuleNotOwned(OFFENSIVE, MOD_BW_140)`) unconditionally, regardless of the
+destination; then, if and only if `destAreaIndex` genuinely contains an enemy base
+(`ConstructionQuery.hasEnemyBaseInArea` — the printed trigger, read independent of whether Air
+Support is actually built there), the ordinary `blockedByLimitedOrbitalDefense` check is skipped
+outright and `ownTransportOnRoute` resolves the transport now mandated for destruction. A
+destination with no enemy base leaves the flag inert — nothing there could have blocked the move,
+so nothing is named — confirmed by a dedicated test alongside a second proving the override still
+fires (and still destroys a transport) even when the enemy base has no Air Support built at all,
+exactly the "no case to adjudicate" reading. `decideDestination` gained a trailing
+`Optional<TransportId> offensiveModuleTransportUsed` parameter (every other caller — `decideMoveUnit`,
+`decideUseRecall`'s inline path, both `DefendDecider` call sites — passes `Optional.empty()`),
+bundled directly onto the `Event.UnitMoved` it returns on success.
+
+**Event/Applier:** `Event.UnitMoved` gained a trailing `Optional<TransportId>
+offensiveModuleTransportUsed` field (5th field; both existing 3-/4-arg convenience constructors
+default it empty) — bundled onto the same event that already reports the arrival, the same
+"intrinsically tied to this arrival" reasoning BW7.2's `usedAssistModuleForAttack` boolean already
+established, rather than a sibling `RecallUsed`-style event. `Frame.MobilizeFrame` gained a
+trailing `PSet<TransportId> offensiveModuleTransportsUsedThisOrder` (6th field; 2-/3-arg convenience
+constructors default it empty), folded by `MobilizeApplier.applyUnitMoved` whenever the field is
+present and a `Frame.MobilizeFrame` sits on top — a set, not a count, so the plan's own predicted
+dedup (reusing the same physical transport twice in one order destroys it only once) falls out for
+free from `PSet.plus`'s own idempotence, proven by a dedicated two-`TransportUnit` test. Fully
+public: `RedactedEvent.UnitMoved` gained the same 5th field, `EventRedactor`/`PlayerView` pass it
+through verbatim.
+
+**`Command.PassMobilizeStep`:** prepends one `Event.TransportDestroyed(pass.player(), transport)`
+per member of `frame.offensiveModuleTransportsUsedThisOrder()` ahead of either the battle-init
+events or the ordinary `Event.OrderReturned` tail — the mandatory, order-scoped batch consequence
+the plan called for, reusing `Event.TransportDestroyed`/`Command.DestroyTransport`'s existing
+voluntary-destruction shape verbatim rather than a new entity/event.
+
+**No new `Command`/`Rejection` shape beyond the one field addition and the reused
+`Rejection.ModuleNotOwned`** (already established by BW7.1's Defensive module).
+`LegalCommandGenerator.legalTransportUnits` gained a `useOffensiveModule ∈ {false, true}` cross
+product alongside its existing route/unit/area enumeration, mirroring BW5.4's own Star-order
+boolean cross product.
+
+**Tests:** `ConstructionQueryTest` (direct unit tests of `offensiveModuleOwned`/
+`ownTransportOnRoute`, including the multi-transport lowest-index pick and cross-player exclusion);
+`MobilizeDeciderTest` (module-not-owned rejection, flag-not-set regression, the override succeeding
+against a genuine Air-Support block, the override firing with no Air Support built at all, the
+no-enemy-base inert case, a full `TransportUnit`-then-`PassMobilizeStep` cycle proving the mandatory
+destruction, and the same-transport-twice dedup case); `MobilizeApplierTest` (fold tests for both
+the present and empty cases); `EventRedactorTest` (pass-through); `GameStateSerializationTest` (a
+new `MobilizeFrame` round trip); `OffensiveModuleLegalCommandsTest` (the `legalCommands` property
+layer, mirroring `AssistModuleLegalCommandsTest`'s own style); `DeciderTest
+.offensiveModuleIsNotPurchasableUnderTheBaseGameRuleset` (the BG/BW no-op purchase proof, mirroring
+the Defensive/Assist modules' own). `RuleCoverageReportTest.IMPLEMENTED_RULES` gained
+`MOD-BW-140`/`MOB-BW-135`.
+
+**Verified:** clean `./gradlew verify` (1458 tests, 0 failures); no catalog schema change;
+`docs/data/wire-manifest.json` regenerated for `Command.TransportUnit`/`Event.UnitMoved`'s new
+fields; `docs/api-reference.md` updated throughout (§3.5 `TransportUnit` row, §4 `ModuleNotOwned`
+row, §5 `UnitMoved` row, §8 `MobilizeFrame` shape, §9 `ModuleType`/`modules` rows, a new intro
+blockquote BW7.3 paragraph closing out BW7).
+
+**Next:** BW7.4 (verify/review/close-out — the `CLAUDE.md` "Current status" bullet for the whole
+BW7 milestone). **BW7 itself is functionally complete: all three new module types (`MOD-BW-110`…
+`140`) have a real, tested effect** — BW7.4 is a review/documentation pass, not new behavior.

@@ -248,6 +248,33 @@ class MobilizeDeciderTest {
                 .order(order, ABADDON);
     }
 
+    /**
+     * Same shape as {@link #mobilizeFrameStateWithRaynorAirSupportBase}, but Kerrigan additionally
+     * owns an Offensive module ({@code RuleId.MOD_BW_140}), and Raynor's base at {@code
+     * raynorBaseArea} only carries an Air Support module when {@code raynorHasAirSupport} — the
+     * Offensive module's own fixture, letting each test isolate whether the override actually
+     * needed to defeat a real Limited Orbital Defense block or not.
+     */
+    private static GameStateBuilder mobilizeFrameStateWithRaynorBaseAndKerriganOffensiveModule(
+            OrderId order, int raynorBaseArea, boolean raynorHasAirSupport) {
+        PMap<ModuleType, Integer> raynorModuleCounts = raynorHasAirSupport
+                ? HashTreePMap.<ModuleType, Integer>empty().plus(ModuleType.AIR_SUPPORT, 1)
+                : HashTreePMap.empty();
+        return new GameStateBuilder()
+                .firstPlayer(KERRIGAN)
+                .turnOrder(KERRIGAN, RAYNOR)
+                .player(playerWithModuleCounts(KERRIGAN, Faction.OVERMIND,
+                        HashTreePMap.<ModuleType, Integer>empty().plus(ModuleType.OFFENSIVE, 1)))
+                .player(playerWithModuleCounts(RAYNOR, Faction.RAYNOR, raynorModuleCounts))
+                .planet(ABADDON, 2)
+                .planet(TARSONIS, 3)
+                .base(new BaseId(RAYNOR, 0), ABADDON, raynorBaseArea)
+                .stack(
+                        new Frame.MobilizeFrame(order, ABADDON),
+                        new Frame.ExecutionFrame(KERRIGAN, Optional.of(order)))
+                .order(order, ABADDON);
+    }
+
     /** Same shape as {@link #mobilizeFrameState}, but for an arbitrary {@code planet}/{@code areaCount}. */
     private static GameStateBuilder mobilizeFrameStateOn(PlanetId planet, int areaCount, OrderId order) {
         return new GameStateBuilder()
@@ -278,7 +305,8 @@ class MobilizeDeciderTest {
                 .player(player(RAYNOR, Faction.RAYNOR))
                 .planet(planet, areaCount)
                 .stack(
-                        new Frame.MobilizeFrame(order, planet, false, HashTreePSet.empty(), assistModuleUsedThisOrder),
+                        new Frame.MobilizeFrame(
+                                order, planet, false, HashTreePSet.empty(), assistModuleUsedThisOrder, HashTreePSet.empty()),
                         new Frame.ExecutionFrame(KERRIGAN, Optional.of(order)))
                 .order(order, planet);
     }
@@ -1212,6 +1240,194 @@ class MobilizeDeciderTest {
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.UnitAlreadyMovedThisOrder(ZERGLING_0, RuleId.MOB_BG_030), refused.rejection());
+    }
+
+    // -- MOD-BW-140/MOB-BW-135 (BW7.3, Offensive module): Command.TransportUnit's own override --
+
+    /**
+     * {@code RuleId.MOD_BW_140}: {@code useOffensiveModule} is refused outright when Kerrigan
+     * doesn't own an Offensive module at all — checked regardless of whether the destination even
+     * contains an enemy base.
+     */
+    @Test
+    void transportUnitUsingOffensiveModuleWithoutOwningItIsRefused() {
+        OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
+        GameState state = mobilizeFrameStateWithRaynorAirSupportBase(order, 1)
+                .route(ROUTE, new RouteEndpoint(ABADDON, Side.EAST), new RouteEndpoint(TARSONIS, Side.WEST))
+                .transport(KERRIGAN_TRANSPORT, ROUTE)
+                .unit(ZERGLING_0, TARSONIS, 0)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.TransportUnit(KERRIGAN, order, ZERGLING_0, ROUTE, 1, true));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.ModuleNotOwned(ModuleType.OFFENSIVE, RuleId.MOD_BW_140), refused.rejection());
+    }
+
+    /**
+     * {@code RuleId.MOD_BW_140}: owning the module alone changes nothing without the flag —
+     * {@code useOffensiveModule} defaults {@code false}, so this is refused exactly like {@link
+     * #transportUnitBlockedByLimitedOrbitalDefenseIsRefused}.
+     */
+    @Test
+    void transportUnitWithOffensiveModuleOwnedButFlagNotSetIsStillBlocked() {
+        OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
+        GameState state = mobilizeFrameStateWithRaynorBaseAndKerriganOffensiveModule(order, 1, true)
+                .route(ROUTE, new RouteEndpoint(ABADDON, Side.EAST), new RouteEndpoint(TARSONIS, Side.WEST))
+                .transport(KERRIGAN_TRANSPORT, ROUTE)
+                .unit(ZERGLING_0, TARSONIS, 0)
+                .build();
+
+        DecideOutcome outcome =
+                Decider.decide(state, CATALOG, new Command.TransportUnit(KERRIGAN, order, ZERGLING_0, ROUTE, 1));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.BlockedByLimitedOrbitalDefense(ABADDON, 1, RuleId.MOD_BG_060), refused.rejection());
+    }
+
+    /**
+     * {@code RuleId.MOD_BW_140}/{@code RuleId.MOB_BW_135}: Raynor's base at area 1 has a real Air Support
+     * module, so this move would otherwise be blocked — the Offensive module overrides it, and
+     * {@link Event.UnitMoved#offensiveModuleTransportUsed} names {@code KERRIGAN_TRANSPORT} as the
+     * transport now mandated for destruction.
+     */
+    @Test
+    void transportUnitUsingOffensiveModuleOverridesLimitedOrbitalDefense() {
+        OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
+        GameState state = mobilizeFrameStateWithRaynorBaseAndKerriganOffensiveModule(order, 1, true)
+                .route(ROUTE, new RouteEndpoint(ABADDON, Side.EAST), new RouteEndpoint(TARSONIS, Side.WEST))
+                .transport(KERRIGAN_TRANSPORT, ROUTE)
+                .unit(ZERGLING_0, TARSONIS, 0)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.TransportUnit(KERRIGAN, order, ZERGLING_0, ROUTE, 1, true));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(new Event.UnitMoved(ZERGLING_0, ABADDON, 1, false, Optional.of(KERRIGAN_TRANSPORT))),
+                decided.events());
+    }
+
+    /**
+     * {@code RuleId.MOD_BW_140}'s own "no case to adjudicate" reading: the override — and its
+     * mandatory transport destruction — applies whenever the destination contains an enemy base,
+     * even when that base never actually had Air Support built (nothing was blocking this move in
+     * the first place).
+     */
+    @Test
+    void transportUnitUsingOffensiveModuleIntoEnemyBaseAreaWithoutAirSupportStillDestroysTransport() {
+        OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
+        GameState state = mobilizeFrameStateWithRaynorBaseAndKerriganOffensiveModule(order, 1, false)
+                .route(ROUTE, new RouteEndpoint(ABADDON, Side.EAST), new RouteEndpoint(TARSONIS, Side.WEST))
+                .transport(KERRIGAN_TRANSPORT, ROUTE)
+                .unit(ZERGLING_0, TARSONIS, 0)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.TransportUnit(KERRIGAN, order, ZERGLING_0, ROUTE, 1, true));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(new Event.UnitMoved(ZERGLING_0, ABADDON, 1, false, Optional.of(KERRIGAN_TRANSPORT))),
+                decided.events());
+    }
+
+    /**
+     * {@code RuleId.MOD_BW_140}: a destination with no enemy base at all leaves the flag inert —
+     * nothing there could have blocked the move, so no transport is named for destruction.
+     */
+    @Test
+    void transportUnitUsingOffensiveModuleWithNoEnemyBaseAtDestinationIsInert() {
+        OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
+        GameState state = mobilizeFrameState(order)
+                .player(playerWithModuleCounts(KERRIGAN, Faction.OVERMIND,
+                        HashTreePMap.<ModuleType, Integer>empty().plus(ModuleType.OFFENSIVE, 1)))
+                .route(ROUTE, new RouteEndpoint(ABADDON, Side.EAST), new RouteEndpoint(TARSONIS, Side.WEST))
+                .transport(KERRIGAN_TRANSPORT, ROUTE)
+                .unit(ZERGLING_0, TARSONIS, 0)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.TransportUnit(KERRIGAN, order, ZERGLING_0, ROUTE, 1, true));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(List.of(new Event.UnitMoved(ZERGLING_0, ABADDON, 1)), decided.events());
+    }
+
+    /**
+     * End-to-end: after the Offensive module override names {@code KERRIGAN_TRANSPORT}, closing
+     * out Move Units via {@code Command.PassMobilizeStep} destroys it before returning the order —
+     * the area holds no enemy unit (only Raynor's base), so no battle starts either.
+     */
+    @Test
+    void passMobilizeStepDestroysTheTransportUsedByTheOffensiveModule() {
+        OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
+        OrderId raynorOrder = new OrderId(RAYNOR, OrderType.MOBILIZE, false, 0);
+        GameState state = mobilizeFrameStateWithRaynorBaseAndKerriganOffensiveModule(order, 1, true)
+                .route(ROUTE, new RouteEndpoint(ABADDON, Side.EAST), new RouteEndpoint(TARSONIS, Side.WEST))
+                .transport(KERRIGAN_TRANSPORT, ROUTE)
+                .unit(ZERGLING_0, TARSONIS, 0)
+                .order(raynorOrder, TARSONIS)
+                .build();
+
+        DecideOutcome.Decided transportDecided = assertInstanceOf(
+                DecideOutcome.Decided.class,
+                Decider.decide(state, CATALOG, new Command.TransportUnit(KERRIGAN, order, ZERGLING_0, ROUTE, 1, true)));
+        GameState afterTransport = Applier.applyAll(state, transportDecided.events());
+        Frame.MobilizeFrame frameAfterTransport = (Frame.MobilizeFrame) afterTransport.flow().stack().get(0);
+        assertEquals(HashTreePSet.singleton(KERRIGAN_TRANSPORT), frameAfterTransport.offensiveModuleTransportsUsedThisOrder());
+
+        DecideOutcome.Decided passDecided = assertInstanceOf(
+                DecideOutcome.Decided.class,
+                Decider.decide(afterTransport, CATALOG, new Command.PassMobilizeStep(KERRIGAN, order)));
+        assertEquals(
+                List.of(
+                        new Event.TransportDestroyed(KERRIGAN, KERRIGAN_TRANSPORT),
+                        new Event.OrderReturned(order, ABADDON),
+                        new Event.ExecutionTurnAdvanced(RAYNOR)),
+                passDecided.events());
+    }
+
+    /**
+     * Reusing the same fungible transport twice in one order — two different units, same route —
+     * destroys it only once: {@code Frame.MobilizeFrame.offensiveModuleTransportsUsedThisOrder} is
+     * a set, not a count.
+     */
+    @Test
+    void offensiveModuleUsedTwiceInOneOrderDestroysTheSameTransportOnlyOnce() {
+        OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
+        OrderId raynorOrder = new OrderId(RAYNOR, OrderType.MOBILIZE, false, 0);
+        GameState state = mobilizeFrameStateWithRaynorBaseAndKerriganOffensiveModule(order, 1, true)
+                .route(ROUTE, new RouteEndpoint(ABADDON, Side.EAST), new RouteEndpoint(TARSONIS, Side.WEST))
+                .transport(KERRIGAN_TRANSPORT, ROUTE)
+                .unit(ZERGLING_0, TARSONIS, 0)
+                .unit(ZERGLING_1, TARSONIS, 0)
+                .order(raynorOrder, TARSONIS)
+                .build();
+
+        DecideOutcome.Decided firstDecided = assertInstanceOf(
+                DecideOutcome.Decided.class,
+                Decider.decide(state, CATALOG, new Command.TransportUnit(KERRIGAN, order, ZERGLING_0, ROUTE, 1, true)));
+        GameState afterFirst = Applier.applyAll(state, firstDecided.events());
+
+        DecideOutcome.Decided secondDecided = assertInstanceOf(
+                DecideOutcome.Decided.class,
+                Decider.decide(afterFirst, CATALOG, new Command.TransportUnit(KERRIGAN, order, ZERGLING_1, ROUTE, 1, true)));
+        GameState afterSecond = Applier.applyAll(afterFirst, secondDecided.events());
+        Frame.MobilizeFrame frameAfterSecond = (Frame.MobilizeFrame) afterSecond.flow().stack().get(0);
+        assertEquals(HashTreePSet.singleton(KERRIGAN_TRANSPORT), frameAfterSecond.offensiveModuleTransportsUsedThisOrder());
+
+        DecideOutcome.Decided passDecided = assertInstanceOf(
+                DecideOutcome.Decided.class,
+                Decider.decide(afterSecond, CATALOG, new Command.PassMobilizeStep(KERRIGAN, order)));
+        assertEquals(
+                List.of(
+                        new Event.TransportDestroyed(KERRIGAN, KERRIGAN_TRANSPORT),
+                        new Event.OrderReturned(order, ABADDON),
+                        new Event.ExecutionTurnAdvanced(RAYNOR)),
+                passDecided.events());
     }
 
     // -- MOB-BG-130 (Terran Liftoff): Command.LiftBase legality --

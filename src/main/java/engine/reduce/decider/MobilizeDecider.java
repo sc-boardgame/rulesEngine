@@ -22,13 +22,16 @@ import engine.state.Base;
 import engine.state.CardId;
 import engine.state.Frame;
 import engine.state.GameState;
+import engine.state.ModuleType;
 import engine.state.OrderId;
 import engine.state.PlanetId;
 import engine.state.Player;
 import engine.state.PlayerId;
+import engine.state.TransportId;
 import engine.state.Unit;
 import engine.state.UnitId;
 import engine.state.UnitLocation;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import org.pcollections.PSet;
@@ -73,7 +76,7 @@ final class MobilizeDecider {
 
         return decideDestination(
                 state, catalog, move.player(), frame.planet(), frame.movedThisOrder(), move.unit(),
-                move.destAreaIndex(), RuleId.MOB_BG_030, frame.assistModuleUsedThisOrder());
+                move.destAreaIndex(), RuleId.MOB_BG_030, frame.assistModuleUsedThisOrder(), Optional.empty());
     }
 
     /**
@@ -88,7 +91,18 @@ final class MobilizeDecider {
      * — {@code Rejection.NoFriendlyTransportOnRoute}); and {@code transport.destAreaIndex()} must
      * not be blocked by an opponent's Air Support Limited Orbital Defense ({@code RuleId.MOD_BG_060},
      * {@code ConstructionQuery.blockedByLimitedOrbitalDefense} — {@code
-     * Rejection.BlockedByLimitedOrbitalDefense}). The destination is then checked by {@link
+     * Rejection.BlockedByLimitedOrbitalDefense}), unless {@code transport.useOffensiveModule()}
+     * overrides it ({@code RuleId.MOD_BW_140}/{@code RuleId.MOB_BW_135}, BW7.3): the flag requires {@code
+     * transport.player()} to own an Offensive module ({@code ConstructionQuery.offensiveModuleOwned}
+     * — {@code Rejection.ModuleNotOwned}, checked regardless of the destination), and, only when
+     * {@code destAreaIndex} genuinely contains an enemy base ({@code
+     * ConstructionQuery.hasEnemyBaseInArea} — the printed trigger, independent of whether Air
+     * Support would actually have blocked this move), unconditionally skips the Limited Orbital
+     * Defense check and resolves the fungible transport actually used ({@code
+     * ConstructionQuery.ownTransportOnRoute}) onto {@link #decideDestination}'s own trailing
+     * parameter, for {@code Command.PassMobilizeStep} to destroy later. A destination with no enemy
+     * base leaves the flag inert — nothing there could have blocked the move in the first place, so
+     * no transport is ever named for destruction. The destination is then checked by {@link
      * #decideDestination}, identically to {@code Command.MoveUnit}'s own.
      */
     static Decider.DecideOutcome decideTransportUnit(GameState state, Catalog catalog, Command.TransportUnit transport) {
@@ -121,15 +135,26 @@ final class MobilizeDecider {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.NoFriendlyTransportOnRoute(transport.route(), RuleId.MOB_BG_070));
         }
-        if (ConstructionQuery.blockedByLimitedOrbitalDefense(
+        if (transport.useOffensiveModule()
+                && !ConstructionQuery.offensiveModuleOwned(state.players().get(transport.player()))) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.ModuleNotOwned(ModuleType.OFFENSIVE, RuleId.MOD_BW_140));
+        }
+        boolean overridesLimitedOrbitalDefense = transport.useOffensiveModule() && ConstructionQuery.hasEnemyBaseInArea(
+                state, transport.player(), frame.planet(), transport.destAreaIndex());
+        if (!overridesLimitedOrbitalDefense && ConstructionQuery.blockedByLimitedOrbitalDefense(
                 state, transport.player(), frame.planet(), transport.destAreaIndex())) {
             return new Decider.DecideOutcome.Refused(new Rejection.BlockedByLimitedOrbitalDefense(
                     frame.planet(), transport.destAreaIndex(), RuleId.MOD_BG_060));
         }
+        Optional<TransportId> offensiveModuleTransportUsed = overridesLimitedOrbitalDefense
+                ? ConstructionQuery.ownTransportOnRoute(state, transport.player(), transport.route())
+                : Optional.empty();
 
         return decideDestination(
                 state, catalog, transport.player(), frame.planet(), frame.movedThisOrder(), transport.unit(),
-                transport.destAreaIndex(), RuleId.MOB_BG_040, frame.assistModuleUsedThisOrder());
+                transport.destAreaIndex(), RuleId.MOB_BG_040, frame.assistModuleUsedThisOrder(),
+                offensiveModuleTransportUsed);
     }
 
     /**
@@ -174,10 +199,17 @@ final class MobilizeDecider {
      * pass {@code false} — DEF-BW-020's destination is always friendly, so this branch is
      * structurally unreachable there, same reasoning as the Limited Orbital Defense check above).
      * {@link Event.UnitMoved#usedAssistModuleForAttack} carries whichever {@code decide} judged.
+     *
+     * <p>{@code offensiveModuleTransportUsed} ({@code RuleId.MOD_BW_140}, BW7.3): passed straight
+     * through onto the returned {@link Event.UnitMoved} when the move succeeds — {@code
+     * MobilizeDecider.decideTransportUnit} is the only caller that ever resolves a non-empty value;
+     * every other caller (this class's own {@code Command.MoveUnit}, {@code
+     * Command.UseRecall}, {@code DefendDecider}'s both callers) passes {@code Optional.empty()}.
      */
     static Decider.DecideOutcome decideDestination(
             GameState state, Catalog catalog, PlayerId player, PlanetId planet, PSet<UnitId> movedThisOrder,
-            UnitId unit, int destAreaIndex, RuleId rule, boolean assistModuleUsedThisOrder) {
+            UnitId unit, int destAreaIndex, RuleId rule, boolean assistModuleUsedThisOrder,
+            Optional<TransportId> offensiveModuleTransportUsed) {
         Optional<Rejection> alreadyMoved = alreadyMovedRejection(movedThisOrder, unit, rule);
         if (alreadyMoved.isPresent()) {
             return new Decider.DecideOutcome.Refused(alreadyMoved.get());
@@ -215,8 +247,8 @@ final class MobilizeDecider {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.AreaUnitLimitExceeded(planet, destAreaIndex, limit, limitRule));
         }
-        return new Decider.DecideOutcome.Decided(
-                List.of(new Event.UnitMoved(unit, planet, destAreaIndex, usedAssistModuleForAttack)));
+        return new Decider.DecideOutcome.Decided(List.of(new Event.UnitMoved(
+                unit, planet, destAreaIndex, usedAssistModuleForAttack, offensiveModuleTransportUsed)));
     }
 
     /**
@@ -393,6 +425,12 @@ final class MobilizeDecider {
      * battle itself concludes ({@code BattleDecider.autoTransition}). Otherwise (no engagement)
      * this emits a bare {@code Event.OrderReturned}, exactly like ordinary order resolution does —
      * {@code Decider.closeOrderTail} supplies the turn-advance-or-phase-end tail.
+     *
+     * <p>{@code RuleId.MOD_BW_140}/{@code RuleId.MOB_BW_135} (BW7.3): whichever transports the Offensive
+     * module spent this order ({@code frame.offensiveModuleTransportsUsedThisOrder()}) are
+     * destroyed first, via one {@code Event.TransportDestroyed} per transport — a mandatory,
+     * order-scoped consequence of the whole maneuver rather than of each individual {@code
+     * Command.TransportUnit}, prepended ahead of either branch below.
      */
     static Decider.DecideOutcome decidePassMobilizeStep(GameState state, Catalog catalog, Command.PassMobilizeStep pass) {
         MobilizeFrameCheck check = currentMobilizeFrame(state, pass.player(), pass.order());
@@ -400,12 +438,18 @@ final class MobilizeDecider {
             return new Decider.DecideOutcome.Refused(refused.rejection());
         }
         Frame.MobilizeFrame frame = ((MobilizeFrameCheck.Ok) check).frame();
+        List<Event> events = new ArrayList<>();
+        for (TransportId transport : frame.offensiveModuleTransportsUsedThisOrder()) {
+            events.add(new Event.TransportDestroyed(pass.player(), transport));
+        }
         List<Event> battleInit = BattleDecider.battleInitEvents(state, pass.order(), pass.player(), frame.planet());
         if (!battleInit.isEmpty()) {
-            return new Decider.DecideOutcome.Decided(battleInit);
+            events.addAll(battleInit);
+            return new Decider.DecideOutcome.Decided(events);
         }
-        return new Decider.DecideOutcome.Decided(List.of(new Event.OrderReturned(pass.order(), frame.planet(),
-                SpecialOrderQuery.returnsToSpecialOrderPool(state, catalog, pass.order(), frame.planet()))));
+        events.add(new Event.OrderReturned(pass.order(), frame.planet(),
+                SpecialOrderQuery.returnsToSpecialOrderPool(state, catalog, pass.order(), frame.planet())));
+        return new Decider.DecideOutcome.Decided(events);
     }
 
     /** Rule evaluation's result for locating the open mobilize frame: the frame itself, or why there isn't one. */

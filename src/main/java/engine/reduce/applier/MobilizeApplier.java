@@ -31,8 +31,10 @@ final class MobilizeApplier {
      * Installs a unit's new location. Also folds the unit into {@code MobilizeFrame.movedThisOrder}
      * / {@code DefendFrame.movedThisOrder} (BW6) if either sits on top; other frame types ignore
      * this tracking. {@code event.usedAssistModuleForAttack()} (BW7.2) additionally sets {@code
-     * MobilizeFrame.assistModuleUsedThisOrder} — the event {@code is} the used-fact, mirroring
-     * {@code Event.RecallUsed}'s own applier.
+     * MobilizeFrame.assistModuleUsedThisOrder}; {@code event.offensiveModuleTransportUsed()}
+     * (BW7.3) folds the named transport into {@code
+     * MobilizeFrame.offensiveModuleTransportsUsedThisOrder} — the event {@code is} the used-fact
+     * either way, mirroring {@code Event.RecallUsed}'s own applier.
      */
     static GameState applyUnitMoved(GameState state, Event.UnitMoved event) {
         Unit unit = state.units().get(event.unit());
@@ -44,6 +46,10 @@ final class MobilizeApplier {
             Frame.MobilizeFrame updated = frame.withMovedThisOrder(frame.movedThisOrder().plus(event.unit()));
             if (event.usedAssistModuleForAttack()) {
                 updated = updated.withAssistModuleUsedThisOrder(true);
+            }
+            if (event.offensiveModuleTransportUsed().isPresent()) {
+                updated = updated.withOffensiveModuleTransportsUsedThisOrder(
+                        updated.offensiveModuleTransportsUsedThisOrder().plus(event.offensiveModuleTransportUsed().get()));
             }
             Flow flow = next.flow();
             next = Applier.withFlow(next, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), stack.with(0, updated)));
@@ -71,7 +77,8 @@ final class MobilizeApplier {
         PVector<Frame> stack = state.flow().stack();
         Frame.MobilizeFrame frame = (Frame.MobilizeFrame) stack.get(0);
         Frame.MobilizeFrame updated = new Frame.MobilizeFrame(
-                frame.order(), frame.planet(), true, frame.movedThisOrder(), frame.assistModuleUsedThisOrder());
+                frame.order(), frame.planet(), true, frame.movedThisOrder(), frame.assistModuleUsedThisOrder(),
+                frame.offensiveModuleTransportsUsedThisOrder());
         PVector<Frame> newStack = stack.with(0, updated);
         Flow flow = state.flow();
         return Applier.withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));

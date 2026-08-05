@@ -220,7 +220,8 @@ class EventRedactorTest {
         RedactedEvent forOwner = EventRedactor.redact(moved, GameStateFixtures.KERRIGAN);
 
         RedactedEvent.UnitMoved expected = new RedactedEvent.UnitMoved(
-                new UnitId(GameStateFixtures.KERRIGAN, new UnitDefId("zerg_zergling"), 0), GameStateFixtures.PRIDEWATER, 1, false);
+                new UnitId(GameStateFixtures.KERRIGAN, new UnitDefId("zerg_zergling"), 0), GameStateFixtures.PRIDEWATER, 1,
+                false, java.util.Optional.empty());
         assertEquals(expected, forNonOwner);
         assertEquals(expected, forOwner);
     }
@@ -238,7 +239,29 @@ class EventRedactorTest {
         RedactedEvent forOwner = EventRedactor.redact(moved, GameStateFixtures.KERRIGAN);
 
         RedactedEvent.UnitMoved expected = new RedactedEvent.UnitMoved(
-                new UnitId(GameStateFixtures.KERRIGAN, new UnitDefId("zerg_queen"), 0), GameStateFixtures.PRIDEWATER, 1, true);
+                new UnitId(GameStateFixtures.KERRIGAN, new UnitDefId("zerg_queen"), 0), GameStateFixtures.PRIDEWATER, 1,
+                true, java.util.Optional.empty());
+        assertEquals(expected, forNonOwner);
+        assertEquals(expected, forOwner);
+    }
+
+    /**
+     * {@code RuleId.MOD_BW_140} (BW7.3): {@code offensiveModuleTransportUsed} is a public capability
+     * fact, passed through verbatim just like the rest of {@link Event.UnitMoved}.
+     */
+    @Test
+    void unitMovedOffensiveModuleTransportUsedIsPassedThroughVerbatim() {
+        engine.state.TransportId transport = new engine.state.TransportId(GameStateFixtures.KERRIGAN, 0);
+        Event.UnitMoved moved = new Event.UnitMoved(
+                new UnitId(GameStateFixtures.KERRIGAN, new UnitDefId("zerg_zergling"), 0), GameStateFixtures.PRIDEWATER, 1,
+                false, java.util.Optional.of(transport));
+
+        RedactedEvent forNonOwner = EventRedactor.redact(moved, GameStateFixtures.RAYNOR);
+        RedactedEvent forOwner = EventRedactor.redact(moved, GameStateFixtures.KERRIGAN);
+
+        RedactedEvent.UnitMoved expected = new RedactedEvent.UnitMoved(
+                new UnitId(GameStateFixtures.KERRIGAN, new UnitDefId("zerg_zergling"), 0), GameStateFixtures.PRIDEWATER, 1,
+                false, java.util.Optional.of(transport));
         assertEquals(expected, forNonOwner);
         assertEquals(expected, forOwner);
     }

@@ -90,7 +90,7 @@ final class DefendDecider {
         }
         return MobilizeDecider.decideDestination(
                 state, catalog, move.player(), frame.planet(), frame.movedThisOrder(), move.unit(), frame.areaIndex(),
-                RuleId.DEF_BW_030, false);
+                RuleId.DEF_BW_030, false, Optional.empty());
     }
 
     /**
@@ -142,7 +142,7 @@ final class DefendDecider {
 
         return MobilizeDecider.decideDestination(
                 state, catalog, transport.player(), frame.planet(), frame.movedThisOrder(), transport.unit(),
-                frame.areaIndex(), RuleId.DEF_BW_030, false);
+                frame.areaIndex(), RuleId.DEF_BW_030, false, Optional.empty());
     }
 
     /**
