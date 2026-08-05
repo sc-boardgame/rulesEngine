@@ -1553,7 +1553,10 @@ final class BattleDecider {
      * and each of {@code support}'s own catalog-printed {@code UnitDef.abilities} — unconditional
      * and ungated the same way {@link #playAreaAbilitiesFor}'s abilities are, since a unit's own
      * printed trait needs no {@code BTL-BG-180} icon match or reinforcement-eligibility check the
-     * way a Combat card's own {@code abilities()} do.
+     * way a Combat card's own {@code abilities()} do. {@code RuleId.KEY_BW_250} (BW8.1, Lurker/Dark
+     * Templar's own printed Cloaking): this is the same pool, so a printed {@code
+     * Ability.GrantsCloaking} entry reaches {@link #isCloakedAndUndetected} with no card in play at
+     * all needed to grant it — no separate branch exists or is needed for the Brood War case.
      */
     private static PVector<Ability> innateAbilitiesFor(Catalog catalog, UnitId frontLine, Set<UnitId> support) {
         PVector<Ability> result = TreePVector.<Ability>from(catalog.units().get(frontLine.type()).abilities());

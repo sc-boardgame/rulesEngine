@@ -493,7 +493,12 @@ class RuleCoverageReportTest {
             // base, Frame.MobilizeFrame.offensiveModuleTransportsUsedThisOrder, Event.UnitMoved
             // .offensiveModuleTransportUsed, and Command.PassMobilizeStep's mandatory batch
             // Event.TransportDestroyed).
-            "MOD-BW-140", "MOB-BW-135");
+            "MOD-BW-140", "MOB-BW-135",
+            // BW8.1 (docs/plans/bw8-new-combat-keywords-plan.md): Cloaking as a printed unit trait
+            // (Lurker, Dark Templar) — proven to reach BattleDecider.isCloakedAndUndetected via the
+            // existing innateAbilitiesFor pooling with no card in play at all; no new production
+            // branch, just the closed loop.
+            "KEY-BW-250");
 
     @Test
     void m3ThroughM104AreImplementedAndTestedAndNothingElseIsYet() {

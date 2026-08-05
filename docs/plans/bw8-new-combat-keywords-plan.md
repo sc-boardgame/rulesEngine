@@ -120,6 +120,27 @@ tooling still needs a test citing `KEY-BW-250` regardless of whether any source 
 
 **Rules:** `KEY-BW-250`. **Exit:** a `Decider` test proves withdrawal with no card in play.
 
+#### As implemented — BW8.1
+
+Genuinely a no-op, exactly as predicted: `BattleDecider.activeAbilitiesFor`'s existing
+`innateAbilitiesFor` pooling already folds a front-line unit's own catalog-printed `UnitDef
+.abilities` in unconditionally, and `isCloakedAndUndetected` already reads that same pool without
+caring whether a `Ability.GrantsCloaking` entry came from a card or a unit. Added one `Decider` test,
+`BattleDeciderTest.printedCloakingTraitDivertsDestructionIntoAWithdrawalPauseWithNoCardInPlay` —
+a Lurker front-line defender, no reinforcement card at all, an attacker with sufficient final attack
+to destroy it — asserting `Event.CloakWithdrawalAwaited` fires in place of `Event.UnitDestroyed`.
+No `Applier` fold test was added: `Event.CloakWithdrawalAwaited`'s fold is already exercised
+generically (by unit id, not unit type) in `BattleApplierTest`, and this event's shape carries no
+Brood-War-specific field, so the base-game fold tests already cover it.
+
+Only production-code touch: `BattleDecider.innateAbilitiesFor`'s own Javadoc gained a `RuleId
+.KEY_BW_250` citation noting this is the same pool Detector's own printed-trait case
+(`RuleId.KEY_BG_040`) already proved — needed so the rule-ID coverage scanner (which counts
+`RuleId.<CONST>` tokens in both main and test sources) reports this rule as both implemented and
+tested, per `RuleCoverageReportTest`'s `IMPLEMENTED_RULES` whitelist (updated here too). No `Unit`,
+`Command`, `Event`, or `Rejection` shape changed, so `docs/api-reference.md` needs no update for
+this sub-milestone.
+
 ### BW8.2 — Sacrifice
 
 1. **Vehicle: `Ability.Innate`, not a plain `boolean`.** Recommended over a bare field for two

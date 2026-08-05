@@ -3552,6 +3552,44 @@ class BattleDeciderTest {
     }
 
     /**
+     * {@code RuleId.KEY_BW_250} (BW8.1, {@code docs/plans/bw8-new-combat-keywords-plan.md}): the
+     * defender's Lurker withdraws instead of being destroyed with <em>no card in play at all</em> —
+     * cloaking here comes purely from {@code UnitDef.abilities}' own printed {@code
+     * Ability.GrantsCloaking} entry (Decision D4 reused {@code KEY_BG_020}/{@code KEY_BG_030}'s
+     * existing {@code Ability.Innate} vehicle rather than inventing a new one), the same pooling
+     * {@link #innateDetectorFromAPrintedUnitTraitCancelsOpposingCloakingWithNoCardInvolved} already
+     * proved for Detector. Otherwise identical to {@link
+     * #resolveSkirmishDivertsACloakedUndetectedFrontLineDestructionIntoAWithdrawalPause}, minus the
+     * {@code GRANTS_CLOAKING_CARD} reinforcement.
+     */
+    @Test
+    void printedCloakingTraitDivertsDestructionIntoAWithdrawalPauseWithNoCardInPlay() {
+        UnitId lurker = new UnitId(DEFENDER, CatalogFixtures.ZERG_LURKER, 0);
+        Skirmish skirmish = new Skirmish(
+                HYDRALISK_UNIT, lurker, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_HYDRALISK), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        GameState state = resolveSkirmishesState(TreePVector.singleton(skirmish), Optional.empty())
+                .unit(HYDRALISK_UNIT, PLANET, 0)
+                .unit(lurker, PLANET, 0)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        Event.SkirmishCardsRevealed.SideResult attackerRevealed =
+                new Event.SkirmishCardsRevealed.SideResult(ZERG_STANDARD_HYDRALISK, Optional.empty(), false, true, 5, 5);
+        Event.SkirmishCardsRevealed.SideResult defenderRevealed = new Event.SkirmishCardsRevealed.SideResult(
+                TERRAN_STANDARD_1, Optional.empty(), false, false, 2, 5);
+        assertEquals(
+                List.of(
+                        new Event.SkirmishCardsRevealed(ORDER, 0, attackerRevealed, defenderRevealed),
+                        new Event.CloakWithdrawalAwaited(ORDER, 0, BattleSide.DEFENDER, lurker),
+                        new Event.SplashTriggerCredited(ORDER, 0, BattleSide.ATTACKER)),
+                decided.events());
+    }
+
+    /**
      * {@code RuleId.KEY_BG_040}: the attacker's own active Detector cancels the defender's Wraith
      * cloaking for this skirmish entirely — the destruction proceeds as an ordinary {@code
      * Event.UnitDestroyed}, no pause. A second, untouched skirmish keeps the battle from closing
