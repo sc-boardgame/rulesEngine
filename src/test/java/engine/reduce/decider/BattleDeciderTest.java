@@ -802,6 +802,27 @@ class BattleDeciderTest {
         assertEquals(List.of(new Event.SkirmishPaired(ORDER, ATTACKER_UNIT, DEFENDER_UNIT)), decided.events());
     }
 
+    /**
+     * {@code RuleId.KEY_BW_260} (Mind Control): a unit owned by {@code DEFENDER} but currently
+     * mind-controlled by {@code ATTACKER} may be paired as {@code ATTACKER}'s own front-line unit —
+     * {@code checkUnpaired}'s ownership gate reads {@code UnitQuery.controllerOf}, not {@code
+     * id().owner()}, exactly like every other "your own unit" check `KEY-BW-260` widens.
+     */
+    @Test
+    void pairSkirmishAcceptsAMindControlledUnitAsItsControllersOwnFrontLine() {
+        UnitId stolenUnit = new UnitId(DEFENDER, CatalogFixtures.TERRAN_MARINE, 5);
+        GameState state = battleState(BattleStep.ESTABLISH_SKIRMISHES, Optional.empty(), TreePVector.empty())
+                .mindControlledUnit(stolenUnit, PLANET, 0, ATTACKER)
+                .unit(DEFENDER_UNIT, PLANET, 0)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.PairSkirmish(ATTACKER, ORDER, stolenUnit, DEFENDER_UNIT));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(List.of(new Event.SkirmishPaired(ORDER, stolenUnit, DEFENDER_UNIT)), decided.events());
+    }
+
     @Test
     void pairSkirmishRefusesWhenSubmittedByTheDefender() {
         GameState state = battleState(BattleStep.ESTABLISH_SKIRMISHES, Optional.empty(), TreePVector.empty())
@@ -984,6 +1005,29 @@ class BattleDeciderTest {
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(List.of(new Event.SupportAssigned(ORDER, ATTACKER_UNIT_2, 0)), decided.events());
+    }
+
+    /**
+     * {@code RuleId.KEY_BW_260} (Mind Control): a unit owned by {@code DEFENDER} but currently
+     * mind-controlled by {@code ATTACKER} may be assigned as {@code ATTACKER}'s own support unit —
+     * mirrors {@link #pairSkirmishAcceptsAMindControlledUnitAsItsControllersOwnFrontLine} for Step 5.
+     */
+    @Test
+    void assignSupportAcceptsAMindControlledUnitAsItsControllersOwnLeftoverUnit() {
+        UnitId stolenUnit = new UnitId(DEFENDER, CatalogFixtures.TERRAN_MARINE, 5);
+        GameState state = battleState(
+                        BattleStep.ASSIGN_SUPPORT, Optional.of(BattleSide.ATTACKER),
+                        TreePVector.singleton(new Skirmish(ATTACKER_UNIT, DEFENDER_UNIT)))
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .mindControlledUnit(stolenUnit, PLANET, 0, ATTACKER)
+                .unit(DEFENDER_UNIT, PLANET, 0)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.AssignSupport(ATTACKER, ORDER, stolenUnit, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(List.of(new Event.SupportAssigned(ORDER, stolenUnit, 0)), decided.events());
     }
 
     @Test

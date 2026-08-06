@@ -13,6 +13,7 @@ import engine.query.BattleQuery;
 import engine.query.CombatCardQuery;
 import engine.query.EventCardTurnQuery;
 import engine.query.UnitLocationQuery;
+import engine.query.UnitQuery;
 import engine.rules.CombatValueRules;
 import engine.rules.RuleId;
 import engine.state.AdaptiveStrategyDraw;
@@ -102,7 +103,7 @@ final class SkirmishArrangementDecider {
             GameState state, Catalog catalog, Frame.BattleFrame frame, PlayerId controller, UnitId unit,
             Set<UnitId> frontLine) {
         Unit entity = state.units().get(unit);
-        if (entity == null || !entity.id().owner().equals(controller)
+        if (entity == null || !UnitQuery.controllerOf(entity).equals(controller)
                 || !UnitLocationQuery.isInArea(entity, frame.planet(), frame.areaIndex())) {
             return Optional.of(new Decider.DecideOutcome.Refused(
                     new Rejection.UnitNotInContestedArea(unit, frame.planet(), frame.areaIndex(), RuleId.CBT_BG_040)));
@@ -188,7 +189,7 @@ final class SkirmishArrangementDecider {
         Frame.BattleFrame frame = ((BattleDecider.AwaitedStepCheck.Ok) check).frame();
 
         Unit entity = state.units().get(assign.supportingUnit());
-        if (entity == null || !entity.id().owner().equals(assign.player())
+        if (entity == null || !UnitQuery.controllerOf(entity).equals(assign.player())
                 || !UnitLocationQuery.isInArea(entity, frame.planet(), frame.areaIndex())) {
             return new Decider.DecideOutcome.Refused(new Rejection.UnitNotInContestedArea(
                     assign.supportingUnit(), frame.planet(), frame.areaIndex(), RuleId.CBT_BG_090));
@@ -346,7 +347,7 @@ final class SkirmishArrangementDecider {
     private static Rejection ineligibleDefensiveModuleUnit(
             GameState state, Catalog catalog, Frame.BattleFrame frame, PlayerId controller, UnitId unit) {
         Unit entity = state.units().get(unit);
-        if (entity == null || !entity.id().owner().equals(controller)
+        if (entity == null || !UnitQuery.controllerOf(entity).equals(controller)
                 || !UnitLocationQuery.isInArea(entity, frame.planet(), frame.areaIndex())) {
             return new Rejection.UnitNotInContestedArea(unit, frame.planet(), frame.areaIndex(), RuleId.MOD_BW_120);
         }

@@ -17,6 +17,7 @@ import engine.query.BattleQuery;
 import engine.query.ConstructionQuery;
 import engine.query.SpecialOrderQuery;
 import engine.query.UnitLocationQuery;
+import engine.query.UnitQuery;
 import engine.reduce.applier.Applier;
 import engine.rules.RuleId;
 import engine.state.BattleSide;
@@ -145,7 +146,7 @@ final class BattleAbilityDecider {
         if (use.unitToDestroy().isPresent()) {
             UnitId unit = use.unitToDestroy().get();
             Unit entity = state.units().get(unit);
-            if (entity == null || !entity.id().owner().equals(use.player())
+            if (entity == null || !UnitQuery.controllerOf(entity).equals(use.player())
                     || !UnitLocationQuery.isInArea(entity, frame.planet(), frame.areaIndex())) {
                 return new Decider.DecideOutcome.Refused(
                         new Rejection.UnitNotInContestedArea(unit, frame.planet(), frame.areaIndex(), RuleId.BTL_BG_030));

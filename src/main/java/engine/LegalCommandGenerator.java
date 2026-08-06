@@ -36,6 +36,7 @@ import engine.query.ResourcePaymentQuery.PaymentOutcome;
 import engine.query.SetupQuery;
 import engine.query.SpecialOrderQuery;
 import engine.query.UnitLocationQuery;
+import engine.query.UnitQuery;
 import engine.reduce.applier.Applier;
 import engine.reduce.decider.Decider;
 import engine.reduce.decider.Decider.DecideOutcome;
@@ -484,7 +485,7 @@ final class LegalCommandGenerator {
         }
         Frame.DefendFrame frame = frameOpt.get();
         List<UnitId> ownUnitsOnPlanet = state.units().values().stream()
-                .filter(unit -> unit.id().owner().equals(player) && UnitLocationQuery.isOnPlanet(unit, frame.planet()))
+                .filter(unit -> UnitQuery.controllerOf(unit).equals(player) && UnitLocationQuery.isOnPlanet(unit, frame.planet()))
                 .map(Unit::id)
                 .sorted(Comparator.comparing((UnitId id) -> id.type().key()).thenComparingInt(UnitId::index))
                 .toList();
@@ -514,7 +515,7 @@ final class LegalCommandGenerator {
                 .sorted(Comparator.comparingInt(RouteId::index))
                 .toList();
         List<UnitId> ownUnitsElsewhere = state.units().values().stream()
-                .filter(unit -> unit.id().owner().equals(player)
+                .filter(unit -> UnitQuery.controllerOf(unit).equals(player)
                         && unit.inArea().filter(loc -> !loc.planet().equals(frame.planet())).isPresent())
                 .map(Unit::id)
                 .sorted(Comparator.comparing((UnitId id) -> id.type().key()).thenComparingInt(UnitId::index))
@@ -790,7 +791,7 @@ final class LegalCommandGenerator {
                 for (int area = 0; area < planetDef.areaCount(); area++) {
                     int areaIndex = area;
                     List<UnitId> candidates = state.units().values().stream()
-                            .filter(u -> u.id().owner().equals(player)
+                            .filter(u -> UnitQuery.controllerOf(u).equals(player)
                                     && UnitLocationQuery.isInArea(u, frame.planet(), areaIndex)
                                     && u.id().type().equals(unlock.destroys()))
                             .map(Unit::id)
@@ -984,7 +985,7 @@ final class LegalCommandGenerator {
         Frame.MobilizeFrame frame = frameOpt.get();
         PlanetDef planetDef = catalog.planets().get(new PlanetDefId(frame.planet().name()));
         List<UnitId> ownUnitsOnPlanet = state.units().values().stream()
-                .filter(unit -> unit.id().owner().equals(player) && UnitLocationQuery.isOnPlanet(unit, frame.planet()))
+                .filter(unit -> UnitQuery.controllerOf(unit).equals(player) && UnitLocationQuery.isOnPlanet(unit, frame.planet()))
                 .map(Unit::id)
                 .sorted(Comparator.comparing((UnitId id) -> id.type().key()).thenComparingInt(UnitId::index))
                 .toList();
@@ -1022,7 +1023,7 @@ final class LegalCommandGenerator {
                 .sorted(Comparator.comparingInt(RouteId::index))
                 .toList();
         List<UnitId> ownUnitsElsewhere = state.units().values().stream()
-                .filter(unit -> unit.id().owner().equals(player)
+                .filter(unit -> UnitQuery.controllerOf(unit).equals(player)
                         && unit.inArea().filter(loc -> !loc.planet().equals(frame.planet())).isPresent())
                 .map(Unit::id)
                 .sorted(Comparator.comparing((UnitId id) -> id.type().key()).thenComparingInt(UnitId::index))
@@ -1275,7 +1276,7 @@ final class LegalCommandGenerator {
         Frame.MobilizeFrame frame = frameOpt.get();
         PlanetDef planetDef = catalog.planets().get(new PlanetDefId(frame.planet().name()));
         List<UnitId> ownUnits = state.units().values().stream()
-                .filter(unit -> unit.id().owner().equals(player))
+                .filter(unit -> UnitQuery.controllerOf(unit).equals(player))
                 .map(Unit::id)
                 .sorted(Comparator.comparing((UnitId id) -> id.type().key()).thenComparingInt(UnitId::index))
                 .toList();
@@ -1400,7 +1401,7 @@ final class LegalCommandGenerator {
         List<UnitId> ownSupporting = BattleQuery.supportingUnits(frame).stream()
                 .filter(id -> {
                     Unit unit = state.units().get(id);
-                    return unit != null && unit.id().owner().equals(player);
+                    return unit != null && UnitQuery.controllerOf(unit).equals(player);
                 })
                 .sorted(Comparator.comparing((UnitId id) -> id.type().key()).thenComparingInt(UnitId::index))
                 .toList();
@@ -2001,7 +2002,7 @@ final class LegalCommandGenerator {
      */
     private List<Command> legalDestroyUnits(GameState state, PlayerId player) {
         List<UnitId> candidateIds = state.units().values().stream()
-                .filter(unit -> unit.id().owner().equals(player))
+                .filter(unit -> UnitQuery.controllerOf(unit).equals(player))
                 .map(Unit::id)
                 .sorted(Comparator.comparing((UnitId id) -> id.type().key()).thenComparingInt(UnitId::index))
                 .toList();
@@ -2583,7 +2584,7 @@ final class LegalCommandGenerator {
         }
         Map<List<Object>, List<UnitId>> byArea = new LinkedHashMap<>();
         for (Unit unit : state.units().values()) {
-            if (unit.id().owner().equals(player) && unit.inArea().isPresent()) {
+            if (UnitQuery.controllerOf(unit).equals(player) && unit.inArea().isPresent()) {
                 UnitLocation.InArea location = unit.inArea().get();
                 byArea.computeIfAbsent(List.of(location.planet(), location.areaIndex()), k -> new ArrayList<>()).add(unit.id());
             }
@@ -2808,7 +2809,7 @@ final class LegalCommandGenerator {
         }
         Set<UnitId> held = new LinkedHashSet<>();
         for (Unit unit : state.units().values()) {
-            if (unit.id().owner().equals(player)
+            if (UnitQuery.controllerOf(unit).equals(player)
                     && UnitLocationQuery.isInArea(unit, installation.get().planet(), installation.get().areaIndex())) {
                 held.add(unit.id());
             }

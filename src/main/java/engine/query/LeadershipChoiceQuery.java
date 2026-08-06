@@ -406,7 +406,7 @@ public final class LeadershipChoiceQuery {
             return List.of();
         }
         boolean anyUnitThere = state.units().values().stream().anyMatch(unit ->
-                unit.id().owner().equals(holder.get())
+                UnitQuery.controllerOf(unit).equals(holder.get())
                         && UnitLocationQuery.isInArea(unit, installation.get().planet(), installation.get().areaIndex()));
         return anyUnitThere ? List.of(holder.get()) : List.of();
     }

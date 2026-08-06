@@ -2971,6 +2971,30 @@ class DeciderTest {
         assertEquals(List.of(new Event.UnitDestroyed(GameStateFixtures.KERRIGAN, zergling)), decided.events());
     }
 
+    /**
+     * {@code RuleId.KEY_BW_260} (Mind Control): "it may voluntarily destroy units under its
+     * control" is the printed rule's own sole stated way to free Mind Control capacity — {@code
+     * UNIT-BG-070}'s destroy command must accept a unit the acting player currently controls even
+     * though {@code RAYNOR}, not {@code KERRIGAN}, still permanently owns it.
+     */
+    @Test
+    void destroyUnitByItsMindControllerIsAccepted() {
+        UnitId stolenMarine = new UnitId(GameStateFixtures.RAYNOR, CatalogFixtures.TERRAN_MARINE, 0);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .stack(new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.empty()))
+                .planet(GameStateFixtures.PRIDEWATER, 1)
+                .mindControlledUnit(stolenMarine, GameStateFixtures.PRIDEWATER, 0, GameStateFixtures.KERRIGAN)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CatalogFixtures.m1Stub(), new Command.DestroyUnit(GameStateFixtures.KERRIGAN, stolenMarine));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(List.of(new Event.UnitDestroyed(GameStateFixtures.KERRIGAN, stolenMarine)), decided.events());
+    }
+
     /** {@code RuleId.UNIT_BG_070}: the active player may voluntarily destroy his own base. */
     @Test
     void destroyBaseByItsOwnerIsAccepted() {

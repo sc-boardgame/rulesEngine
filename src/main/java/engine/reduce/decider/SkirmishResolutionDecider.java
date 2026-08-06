@@ -564,7 +564,7 @@ final class SkirmishResolutionDecider {
         Set<UnitId> result = new HashSet<>();
         for (UnitId unit : skirmish.supportingUnits()) {
             Unit entity = state.units().get(unit);
-            if (entity != null && entity.id().owner().equals(controller)) {
+            if (entity != null && UnitQuery.controllerOf(entity).equals(controller)) {
                 result.add(unit);
             }
         }

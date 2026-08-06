@@ -405,7 +405,9 @@ this section is the commit-boundary summary.
 
 #### As implemented — BW8.4
 
-Landed exactly as scoped above, with two shape notes not fully pinned down by the plan text:
+Landed as scoped above, with two shape notes not fully pinned down by the plan text, plus a
+significant post-commit correction to item 4's own call-site audit (see below) that a review
+question caught before the milestone closed:
 
 1. **`Unit.mindControlledBy: Optional<PlayerId>`** added as the record's third component, plus a
    `SerialProxy` (`java.util.Optional` isn't `Serializable`, so `Unit` needed one the same way
@@ -423,14 +425,59 @@ Landed exactly as scoped above, with two shape notes not fully pinned down by th
 3. **`engine.query.UnitQuery`** added with `controllerOf(Unit)` exactly as specified, plus one
    method the plan's code-design section named but didn't formally scope into the class list:
    `isHero(Unit)`, the HERO-BW-070 stub (item 7) — unconditionally `false`, a named seam for BW10.
-4. **The full call-site audit landed exactly as tabulated** in the plan's "Mind Control: code
-   design" section — all nine files it names (`ConstructionQuery`, `RegroupingQuery`, `WinQuery`,
+4. **The call-site audit landed exactly as tabulated** in the plan's "Mind Control: code design"
+   section — all nine files it names (`ConstructionQuery`, `RegroupingQuery`, `WinQuery`,
    `BattleQuery`, `MobilizeDecider`, `DefendDecider`, `LeadershipDecider`, `EventCardDecider`,
-   `BuildDecider`), every method the table lists — plus one call site the table didn't separately
-   enumerate: `MobilizeDecider.hasFriendlyUnitOfTypeInArea` (Recall's own destination-arbiter check,
-   a private helper `decideUseRecall` calls), switched for the same "your own unit" reasoning as
-   every other row. `ComponentLimitQuery.unitsInPlay` and the Combat-deck draw's owner read are the
-   only two reads left on `id().owner()`, exactly as designed.
+   `BuildDecider`), every method the table lists — plus `MobilizeDecider.hasFriendlyUnitOfTypeInArea`
+   (Recall's own destination-arbiter check, a private helper `decideUseRecall` calls), which the
+   table didn't separately enumerate.
+
+   **This table was not actually exhaustive, and the first commit of this sub-milestone said it was
+   — wrong.** A post-commit review (prompted by a direct question: "does pairing a mind-controlled
+   unit into a skirmish work?") found the plan's own audit had scoped itself to area-control/
+   movement/build-cost call sites and missed the entire in-battle skirmish-arrangement layer, plus
+   two more categories. Confirmed and fixed in a follow-up commit, all via the same `UnitQuery
+   .controllerOf` swap:
+   - `SkirmishArrangementDecider.checkUnpaired` (Step 4 front-line pairing — the exact case the
+     review question named; a mind-controlled unit could not have been paired as its controller's
+     own front line at all before this fix),
+   - `SkirmishArrangementDecider.decideAssignSupport` (Step 5 support assignment),
+   - `SkirmishArrangementDecider.ineligibleDefensiveModuleUnit` (BW7.1 Defensive Module swap
+     eligibility, `MOD-BW-120`),
+   - `SkirmishResolutionDecider.ownSupportingUnits` (the shared "which of this skirmish's supporting
+     units belong to this controller" read every `GainCondition.OwnSupportingUnitPresent`/Parasite
+     face-up/Spawn-Broodling-candidate check funnels through — the highest-blast-radius miss, since
+     it silently misattributed a mind-controlled supporting unit's side for every ability that reads
+     it),
+   - `BattleAbilityDecider`'s Consume destroy-cost gate (Step 2, `BTL-BG-030`),
+   - `LeadershipChoiceQuery.pendingWarpGateRelocationChoiceRoster` (the roster-eligibility
+     precomputation `LeadershipDecider.decideUseWarpGateRelocation`'s own fixed gate depends on —
+     fixing only the gate and not this upstream roster check would have left an eligible player
+     never asked the choice in the first place),
+   - `OrderPlacementQuery.hasFriendlyUnit` (`PLAN-BG-040` order-placement legality — the same
+     `CORE-BG-030` friendly-presence category several already-fixed `ConstructionQuery` methods
+     cover, just in a different package), and
+   - **`Decider.decideDestroyUnit`** (`UNIT-BG-070`, voluntary destruction) — this one matters most:
+     it is the printed rule's own *sole stated way* to free Mind Control capacity ("it may
+     voluntarily destroy units under its control"), and the "Mind Control: code design" section's
+     own prose asserted this command "is already legal today since `controllerOf` now includes
+     mind-controlled units" — a claim that was simply false, since `Decider.decideDestroyUnit` had
+     never been switched. Fixed alongside everything else above.
+
+   `LegalCommandGenerator` (the `legalCommands` brute-force enumerator, `docs/implementation-plan.md
+   §2`'s "testing instrument, not an afterthought") mirrors every one of `Decider`'s own ownership
+   gates one-for-one, so it carried the identical staleness at ten call sites — `legalMoveUnitsForDefend`/
+   `legalTransportUnitsForDefend`'s own unit candidates, the tech-required-unit destroy-cost
+   candidates, `legalMoveUnits`/`legalTransportUnits`'s own candidates, `legalUseRecall`'s
+   candidates, `legalUnassignSupport`'s candidates, `legalDestroyUnits`'s candidates, Surprise
+   Assault's `relocateUnitsChoices` grouping, and `legalUseWarpGateRelocation`'s held-unit set. All
+   ten switched to `UnitQuery.controllerOf` too, so `legalCommands` and `decide` agree again (per
+   `docs/implementation-plan.md §2`'s own "every offered command is accepted and every accepted
+   command was offered" property).
+
+   `ComponentLimitQuery.unitsInPlay` and the Combat-deck draw's owner read remain the only two
+   reads left on `id().owner()`, exactly as designed — everything else in the engine that asks "is
+   this the player's own unit" now reads `controllerOf`.
 5. **A production-code null-guard the plan didn't anticipate:** `decidePlaceCombatCardFromDeck`'s
    new mind-control check reads `state.units().get(frontLineUnitId)`, which several pre-existing
    `Command.PlaceCombatCardFromDeck` tests leave unregistered (those fixtures only ever cared about
@@ -497,8 +544,22 @@ Landed exactly as scoped above, with two shape notes not fully pinned down by th
     textual `RuleId\.[A-Z_]+` regex over comments too and BW10, not BW8.4, is the milestone that
     actually implements-and-tests that rule. `CLAUDE.md`'s status bullet is deliberately **not**
     touched here — BW8 as a whole isn't done; that update is BW8.7's own close-out step.
+13. **Five more tests from the post-commit audit fix (item 4's addendum)**: `BattleDeciderTest`
+    gained `pairSkirmishAcceptsAMindControlledUnitAsItsControllersOwnFrontLine` (Step 4) and
+    `assignSupportAcceptsAMindControlledUnitAsItsControllersOwnLeftoverUnit` (Step 5) — the two cases
+    the prompting review question named; `DeciderTest` gained
+    `destroyUnitByItsMindControllerIsAccepted` (`UNIT-BG-070`, proving the printed rule's own stated
+    capacity-release mechanism actually works); and a new `engine.MindControlLegalCommandsTest`
+    (mirroring `AssistModuleLegalCommandsTest`'s own "generator surfaces exactly what decide now
+    accepts" style) proves `Engine.legalCommands` offers both `Command.PairSkirmish` and `Command
+    .DestroyUnit` for a mind-controlled unit, closing the loop on the `LegalCommandGenerator` fix
+    too. `ownSupportingUnits`, the Defensive Module swap, Consume's destroy-cost, and the Warp Gate
+    roster fix are not separately tested — each is a one-line `id().owner()` → `controllerOf` swap in
+    a method a pre-existing test already exercises for the ordinary (non-mind-controlled) case, and
+    no BW8.4 test fixture builds a mind-controlled unit through any of those four paths specifically;
+    left as a named, tracked gap rather than a false claim of coverage.
 
-`./gradlew clean verify` green (12 new tests); rule coverage BW 43/82 implemented-and-tested (up
+`./gradlew clean verify` green (17 new tests); rule coverage BW 43/82 implemented-and-tested (up
 from 42/82 after BW8.3).
 
 ### BW8.5 — Recharge

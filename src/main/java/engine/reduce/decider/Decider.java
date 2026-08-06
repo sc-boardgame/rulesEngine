@@ -7,6 +7,7 @@ import engine.event.Event;
 import engine.query.ExecutionTurnQuery;
 import engine.query.LeadershipChoiceQuery;
 import engine.query.RoundQuery;
+import engine.query.UnitQuery;
 import engine.query.WinQuery;
 import engine.reduce.applier.Applier;
 import engine.rules.RuleId;
@@ -570,7 +571,7 @@ public final class Decider {
             return new DecideOutcome.Refused(precondition.get());
         }
         Unit unit = state.units().get(destroy.unit());
-        if (unit == null || !unit.id().owner().equals(destroy.player())) {
+        if (unit == null || !UnitQuery.controllerOf(unit).equals(destroy.player())) {
             return new DecideOutcome.Refused(
                     new Rejection.UnitNotOwnedByPlayer(destroy.unit(), RuleId.UNIT_BG_070));
         }

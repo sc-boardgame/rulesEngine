@@ -421,12 +421,24 @@
 > needed a change), plus a `withLocation` wither that carries it over verbatim across a relocation.
 > A new `engine.query.UnitQuery.controllerOf(Unit)` (`mindControlledBy` if present, else
 > `id().owner()`) is now the one read every control-flavored rule uses instead of `id().owner()`
-> directly — `ConstructionQuery`/`RegroupingQuery`'s area-control reads, `WinQuery.isEliminated`,
-> `BattleQuery.unitsInContestedArea` (the read that actually makes a mind-controlled unit fight for
-> its new side), `MobilizeDecider`/`DefendDecider`'s move/transport ownership gates,
-> `LeadershipDecider`'s Warp Gate relocation, `EventCardDecider`'s Event-card unit relocation, and
-> `BuildDecider`'s tech-required-unit destroy-cost all switched. The two exceptions the printed
-> rules themselves carve out stayed on `id().owner()`: `ComponentLimitQuery.unitsInPlay`'s
+> directly — every "is this the player's own unit" check in the ruleset, engine-wide:
+> `ConstructionQuery`/`RegroupingQuery`'s area-control reads, `OrderPlacementQuery.hasFriendlyUnit`
+> (`PLAN-BG-040`), `WinQuery.isEliminated`, `BattleQuery.unitsInContestedArea` (the read that
+> actually makes a mind-controlled unit fight for its new side), `MobilizeDecider`/`DefendDecider`'s
+> move/transport ownership gates, `LeadershipDecider`'s Warp Gate relocation gate and
+> `LeadershipChoiceQuery`'s own upstream roster-eligibility precomputation for it,
+> `EventCardDecider`'s Event-card unit relocation, `BuildDecider`'s tech-required-unit destroy-cost,
+> `Decider.decideDestroyUnit` (`UNIT-BG-070` voluntary destruction — the printed rule's own *sole
+> stated way* to free Mind Control capacity, "it may voluntarily destroy units under its control"),
+> and the whole in-battle skirmish-arrangement layer: `SkirmishArrangementDecider`'s front-line
+> pairing (`checkUnpaired`), support assignment, and Defensive Module swap eligibility (`MOD-BW-120`),
+> `SkirmishResolutionDecider.ownSupportingUnits` (the shared read every `GainCondition
+> .OwnSupportingUnitPresent`/Parasite-face-up/Spawn-Broodling-candidate check funnels through), and
+> `BattleAbilityDecider`'s Consume destroy-cost gate. `LegalCommandGenerator` — the `legalCommands`
+> brute-force enumerator — mirrors ten of these gates one-for-one and switched alongside them, so
+> `legalCommands` and `decide` stay in agreement per this project's own "every offered command is
+> accepted and every accepted command was offered" property. The two exceptions the printed rules
+> themselves carve out stayed on `id().owner()`: `ComponentLimitQuery.unitsInPlay`'s
 > physical-component count (a new `mindControlledUnitsInPlay(state, controller)` sibling, plus the
 > printed `MIND_CONTROL_TOKEN_LIMIT = 2` cap, count the *controller's* side of the same fact), and
 > the Combat-deck draw below. One new card-granted `Ability` variant, `MindControlsOpponentFrontLine()`
