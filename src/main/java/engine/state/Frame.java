@@ -253,43 +253,71 @@ public sealed interface Frame extends Serializable {
      * {@code Event.StarOrderTreatedAsSpecial}'s own fold, and it is never read once {@code
      * Event.OrderReturned} pops this frame's own order back out — a fresh {@code ExecutionFrame} is
      * constructed for the next reveal either way.
+     *
+     * <p>{@code rechargeDepletedThisPhase} ({@code RuleId.KEY_BW_270}, BW8.5): the play-area
+     * Technology {@code CardId}s whose {@code Ability.GrantsRecharge} has already returned a
+     * matching discarded card to its owner's hand once this Action (Execution) Phase — unlike
+     * {@code pendingOrderRevealReactions}/{@code starTreatedAsSpecial}, this fact spans the whole
+     * phase, not just the order currently mid-execution, so — unlike those two — it is deliberately
+     * <em>not</em> reset by either producer below that reconstructs this frame for a narrower
+     * reason (a fresh order reveal, a turn advancing to the next player): both thread the prior
+     * frame's own {@code rechargeDepletedThisPhase} through unchanged via {@link
+     * #withRechargeDepletedThisPhase}, the same "must preserve" discipline {@code Unit
+     * #mindControlledBy} needed across its own relocation call sites. It only ever actually starts
+     * empty when {@code Event.ExecutionPhaseBegan} mints a brand-new {@code ExecutionFrame} for the
+     * next round's Execution Phase — which is what makes "remove the depletion token at the end of
+     * the Action Phase" hold by construction.
      */
     record ExecutionFrame(
             PlayerId current, Optional<OrderId> revealed, PSet<PlayerId> pendingOrderRevealReactions,
-            boolean starTreatedAsSpecial)
+            boolean starTreatedAsSpecial, PSet<CardId> rechargeDepletedThisPhase)
             implements Frame {
 
-        /** {@code pendingOrderRevealReactions} starts empty, {@code starTreatedAsSpecial} starts {@code false}. */
+        /** {@code pendingOrderRevealReactions} starts empty, {@code starTreatedAsSpecial} starts {@code false}, {@code rechargeDepletedThisPhase} starts empty. */
         public ExecutionFrame(PlayerId current, Optional<OrderId> revealed) {
-            this(current, revealed, HashTreePSet.empty(), false);
+            this(current, revealed, HashTreePSet.empty(), false, HashTreePSet.empty());
         }
 
-        /** {@code starTreatedAsSpecial} starts {@code false}. */
+        /** {@code starTreatedAsSpecial} starts {@code false}, {@code rechargeDepletedThisPhase} starts empty. */
         public ExecutionFrame(PlayerId current, Optional<OrderId> revealed, PSet<PlayerId> pendingOrderRevealReactions) {
-            this(current, revealed, pendingOrderRevealReactions, false);
+            this(current, revealed, pendingOrderRevealReactions, false, HashTreePSet.empty());
+        }
+
+        /** {@code rechargeDepletedThisPhase} starts empty — the pre-BW8.5 4-arg shape. */
+        public ExecutionFrame(
+                PlayerId current, Optional<OrderId> revealed, PSet<PlayerId> pendingOrderRevealReactions,
+                boolean starTreatedAsSpecial) {
+            this(current, revealed, pendingOrderRevealReactions, starTreatedAsSpecial, HashTreePSet.empty());
         }
 
         /** {@code this} with {@code pendingOrderRevealReactions} replaced — every other field carried over verbatim. */
         public ExecutionFrame withPendingOrderRevealReactions(PSet<PlayerId> pendingOrderRevealReactions) {
-            return new ExecutionFrame(current, revealed, pendingOrderRevealReactions, starTreatedAsSpecial);
+            return new ExecutionFrame(current, revealed, pendingOrderRevealReactions, starTreatedAsSpecial, rechargeDepletedThisPhase);
         }
 
         /** {@code this} with {@code starTreatedAsSpecial} replaced — every other field carried over verbatim. */
         public ExecutionFrame withStarTreatedAsSpecial(boolean starTreatedAsSpecial) {
-            return new ExecutionFrame(current, revealed, pendingOrderRevealReactions, starTreatedAsSpecial);
+            return new ExecutionFrame(current, revealed, pendingOrderRevealReactions, starTreatedAsSpecial, rechargeDepletedThisPhase);
+        }
+
+        /** {@code this} with {@code rechargeDepletedThisPhase} replaced — every other field carried over verbatim. */
+        public ExecutionFrame withRechargeDepletedThisPhase(PSet<CardId> rechargeDepletedThisPhase) {
+            return new ExecutionFrame(current, revealed, pendingOrderRevealReactions, starTreatedAsSpecial, rechargeDepletedThisPhase);
         }
 
         private Object writeReplace() {
-            return new SerialProxy(current, revealed.orElse(null), pendingOrderRevealReactions, starTreatedAsSpecial);
+            return new SerialProxy(
+                    current, revealed.orElse(null), pendingOrderRevealReactions, starTreatedAsSpecial,
+                    rechargeDepletedThisPhase);
         }
 
         private record SerialProxy(
                 PlayerId current, OrderId revealed, PSet<PlayerId> pendingOrderRevealReactions,
-                boolean starTreatedAsSpecial)
+                boolean starTreatedAsSpecial, PSet<CardId> rechargeDepletedThisPhase)
                 implements Serializable {
             private Object readResolve() {
                 return new ExecutionFrame(current, Optional.ofNullable(revealed), pendingOrderRevealReactions,
-                        starTreatedAsSpecial);
+                        starTreatedAsSpecial, rechargeDepletedThisPhase);
             }
         }
     }

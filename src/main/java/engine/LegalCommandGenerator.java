@@ -174,6 +174,8 @@ final class LegalCommandGenerator {
         legal.addAll(legalChooseCollateralDamageTargets(state, player));
         legal.addAll(legalWithdrawCloakedUnits(state, player));
         legal.addAll(legalDeclineCloakWithdrawals(state, player));
+        legal.addAll(legalUseRecharges(state, player));
+        legal.addAll(legalDeclineRecharges(state, player));
         legal.addAll(legalRetreats(state, player));
         legal.addAll(legalChooseSplashCasualties(state, player));
         legal.addAll(legalDestroyUnits(state, player));
@@ -1727,6 +1729,40 @@ final class LegalCommandGenerator {
             return List.of();
         }
         Command candidate = new Command.DeclineCloakWithdrawal(player, frame.order(), frame.resolvingSkirmish().get().skirmishIndex());
+        return Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided ? List.of(candidate) : List.of();
+    }
+
+    /**
+     * {@code RuleId.KEY_BW_270} (Recharge, BW8.5): at most one candidate, for {@code player} named
+     * by the open {@code Frame.BattleFrame.pending}'s own {@code awaitingRechargeChoice}.
+     */
+    private List<Command> legalUseRecharges(GameState state, PlayerId player) {
+        Optional<Frame.BattleFrame> frameOpt = openBattleFrame(state);
+        if (frameOpt.isEmpty()) {
+            return List.of();
+        }
+        Frame.BattleFrame frame = frameOpt.get();
+        if (frame.resolvingSkirmish().isEmpty()) {
+            return List.of();
+        }
+        Command candidate = new Command.UseRecharge(player, frame.order(), frame.resolvingSkirmish().get().skirmishIndex());
+        return Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided ? List.of(candidate) : List.of();
+    }
+
+    /**
+     * {@code RuleId.KEY_BW_270} (Recharge, BW8.5): at most one candidate, for {@code player} named
+     * by the open {@code Frame.BattleFrame.pending}'s own {@code awaitingRechargeChoice}.
+     */
+    private List<Command> legalDeclineRecharges(GameState state, PlayerId player) {
+        Optional<Frame.BattleFrame> frameOpt = openBattleFrame(state);
+        if (frameOpt.isEmpty()) {
+            return List.of();
+        }
+        Frame.BattleFrame frame = frameOpt.get();
+        if (frame.resolvingSkirmish().isEmpty()) {
+            return List.of();
+        }
+        Command candidate = new Command.DeclineRecharge(player, frame.order(), frame.resolvingSkirmish().get().skirmishIndex());
         return Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided ? List.of(candidate) : List.of();
     }
 

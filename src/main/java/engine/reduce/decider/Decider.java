@@ -329,6 +329,9 @@ public final class Decider {
                     BattleOutcomeDecider.decideWithdrawCloakedUnit(state, catalog, withdraw);
             case Command.DeclineCloakWithdrawal decline ->
                     BattleOutcomeDecider.decideDeclineCloakWithdrawal(state, catalog, decline);
+            case Command.UseRecharge use -> SkirmishResolutionDecider.decideUseRecharge(state, catalog, use);
+            case Command.DeclineRecharge decline ->
+                    SkirmishResolutionDecider.decideDeclineRecharge(state, catalog, decline);
             case Command.UseStartOfBattleAbility use ->
                     BattleAbilityDecider.decideUseStartOfBattleAbility(state, catalog, use);
             case Command.UseConsume use -> BattleAbilityDecider.decideUseConsume(state, catalog, use);

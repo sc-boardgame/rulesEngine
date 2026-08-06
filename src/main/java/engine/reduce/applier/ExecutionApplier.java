@@ -34,7 +34,9 @@ final class ExecutionApplier {
     static GameState applyOrderRevealed(GameState state, Event.OrderRevealed event) {
         PVector<Frame> stack = state.flow().stack();
         Frame.ExecutionFrame frame = (Frame.ExecutionFrame) stack.get(0);
-        PVector<Frame> newStack = stack.with(0, new Frame.ExecutionFrame(frame.current(), Optional.of(event.order())));
+        Frame.ExecutionFrame fresh = new Frame.ExecutionFrame(frame.current(), Optional.of(event.order()))
+                .withRechargeDepletedThisPhase(frame.rechargeDepletedThisPhase());
+        PVector<Frame> newStack = stack.with(0, fresh);
         Flow flow = state.flow();
         return Applier.withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
     }
@@ -164,10 +166,16 @@ final class ExecutionApplier {
     }
 
     /**
-     * Installs the next player on the ExecutionFrame, clearing revealed.
+     * Installs the next player on the ExecutionFrame, clearing revealed. {@code
+     * rechargeDepletedThisPhase} ({@code RuleId.KEY_BW_270}) survives the turn advance verbatim —
+     * see {@code Frame.ExecutionFrame}'s own Javadoc: it spans the whole Action Phase, not just one
+     * player's turn.
      */
     private static GameState withExecutionFrameCurrent(GameState state, PlayerId next) {
-        PVector<Frame> newStack = state.flow().stack().with(0, new Frame.ExecutionFrame(next, Optional.empty()));
+        Frame.ExecutionFrame current = (Frame.ExecutionFrame) state.flow().stack().get(0);
+        Frame.ExecutionFrame fresh = new Frame.ExecutionFrame(next, Optional.empty())
+                .withRechargeDepletedThisPhase(current.rechargeDepletedThisPhase());
+        PVector<Frame> newStack = state.flow().stack().with(0, fresh);
         Flow flow = state.flow();
         return Applier.withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
     }

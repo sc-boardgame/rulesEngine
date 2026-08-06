@@ -1178,6 +1178,15 @@ public sealed interface Rejection {
     }
 
     /**
+     * {@code Command.UseRecharge}/{@code DeclineRecharge} ({@code RuleId.KEY_BW_270}, BW8.5) named
+     * a {@code skirmishIndex} with no pending Recharge choice at all, or one whose {@code
+     * Frame.BattleFrame.resolvingSkirmish}'s own {@code awaitingRechargeChoice} names a different
+     * skirmish index.
+     */
+    record NoRechargeChoicePending(RuleId rule) implements Rejection {
+    }
+
+    /**
      * {@code Command.UseStartOfBattleAbility}/{@code UseConsume} ({@code BTL-BG-030}) named
      * {@code card}, but it isn't currently in the acting player's own {@code
      * Player.playAreaTechnologies}.

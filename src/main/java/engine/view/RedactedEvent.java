@@ -931,6 +931,22 @@ public sealed interface RedactedEvent {
             implements RedactedEvent {
     }
 
+    /** {@code RuleId.KEY_BW_270} (BW8.5): a Recharge choice awaiting its owner — fully public (the card is already revealed). */
+    record RechargeChoiceAwaited(
+            int skirmishIndex, BattleSide side, CombatCardSlot slot, CardId card, CardId grantingTechnology)
+            implements RedactedEvent {
+    }
+
+    /** {@code RuleId.KEY_BW_270} (BW8.5): a Recharge choice is settled — a bare event means declined. */
+    record RechargeChoiceResolved(int skirmishIndex, BattleSide side) implements RedactedEvent {
+    }
+
+    /** {@code RuleId.KEY_BW_270} (BW8.5): a card recharging to its owner's hand — fully public, the same as an ordinary discard. */
+    record CardRecharged(
+            int skirmishIndex, BattleSide side, CombatCardSlot slot, CardId card, CardId grantingTechnology)
+            implements RedactedEvent {
+    }
+
     /** {@code KEY-BG-050}: which side(s) owe a Cancel replacement is public. */
     record CancelReplacementAwaited(int skirmishIndex, PSet<BattleSide> awaiting) implements RedactedEvent {
     }

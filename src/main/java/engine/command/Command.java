@@ -1113,6 +1113,27 @@ public sealed interface Command {
     }
 
     /**
+     * {@code RuleId.KEY_BW_270} (Recharge, BW8.5): {@code player} — named by the open {@code
+     * Frame.BattleFrame.pending}'s own {@code awaitingRechargeChoice} for his side, the grant's own
+     * owner — accepts the recharge {@code engine.event.Event.RechargeChoiceAwaited} named: the
+     * about-to-be-discarded card returns to his hand instead, and the granting play-area
+     * Technology's depletion token is spent for the rest of this Action Phase. Mirrors {@code
+     * Command.WithdrawCloakedUnit}'s own accept/decline resolution-continuation shape.
+     */
+    record UseRecharge(PlayerId player, OrderId order, int skirmishIndex) implements Command {
+    }
+
+    /**
+     * {@code RuleId.KEY_BW_270} (Recharge, BW8.5): {@code player} declines the recharge {@code
+     * engine.event.Event.RechargeChoiceAwaited} named; the card simply discards normally once
+     * {@code Event.SkirmishResolved} folds, and the granting Technology's depletion token is left
+     * unspent — free to trigger again later the same Action Phase. Mirrors {@code
+     * Command.DeclineCloakWithdrawal}'s own shape.
+     */
+    record DeclineRecharge(PlayerId player, OrderId order, int skirmishIndex) implements Command {
+    }
+
+    /**
      * {@code RuleId.BTL_BG_030} (Step 2, Observers/Scanner Sweep): {@code player} — whichever
      * side the open {@code Frame.BattleFrame.awaiting} currently names — uses the start-of-battle
      * ability on {@code ability}, one of his own owned {@code Player.playAreaTechnologies}. {@code

@@ -1,5 +1,6 @@
 package engine.query;
 
+import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.Order;
 import engine.state.OrderId;
@@ -76,5 +77,24 @@ public final class ExecutionTurnQuery {
             }
         }
         return current;
+    }
+
+    /**
+     * {@code RuleId.KEY_BW_270}: the {@code Frame.ExecutionFrame} for the order currently
+     * mid-execution, found by scanning {@code state.flow().stack()} rather than assuming a fixed
+     * depth — a {@code Frame.BuildFrame}/{@code MobilizeFrame}/{@code ResearchFrame}/{@code
+     * BattleFrame} (and, for a battle triggered by a Mobilize order's own Move Units step, both a
+     * {@code MobilizeFrame} and a {@code BattleFrame} at once) may sit above it, so its depth
+     * varies by caller. Mirrors {@code SpecialOrderQuery}'s own {@code starOrderTreatedAsSpecial}
+     * scan for exactly the same reason: at most one order is ever mid-execution at a time, so this
+     * one frame is always present exactly once, wherever the stack currently sits.
+     */
+    public static Frame.ExecutionFrame currentExecutionFrame(GameState state) {
+        for (Frame frame : state.flow().stack()) {
+            if (frame instanceof Frame.ExecutionFrame executionFrame) {
+                return executionFrame;
+            }
+        }
+        throw new IllegalStateException("No Frame.ExecutionFrame on the stack");
     }
 }

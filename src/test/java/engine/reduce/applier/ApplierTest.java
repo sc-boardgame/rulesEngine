@@ -22,6 +22,7 @@ import engine.state.Depletion;
 import engine.state.EventCard;
 import engine.state.EventCardId;
 import engine.state.EventCardLocation;
+import engine.state.Flow;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.GameStateBuilder;
@@ -57,6 +58,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.pcollections.HashTreePMap;
 import org.pcollections.HashTreePSet;
+import org.pcollections.PSet;
 import org.pcollections.PVector;
 import org.pcollections.TreePVector;
 
@@ -231,6 +233,30 @@ class ApplierTest {
         Frame.ExecutionFrame executionFrame = assertInstanceOf(Frame.ExecutionFrame.class, next.flow().stack().get(0));
         assertEquals(GameStateFixtures.KERRIGAN, executionFrame.current());
         assertEquals(Optional.of(id), executionFrame.revealed());
+    }
+
+    /**
+     * {@code RuleId.KEY_BW_270}: a fresh order reveal resets {@code pendingOrderRevealReactions}/
+     * {@code starTreatedAsSpecial} (both genuinely order-scoped), but must carry {@code
+     * rechargeDepletedThisPhase} forward unchanged — it spans the whole Action Phase, not one
+     * order's own execution. See {@link #executionTurnAdvancedPreservesRechargeDepletedThisPhaseAcrossTheAdvance}
+     * for the sibling reconstruction site this same fact needs preserved at.
+     */
+    @Test
+    void orderRevealedPreservesRechargeDepletedThisPhase() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhase();
+        Frame.ExecutionFrame frame = (Frame.ExecutionFrame) state.flow().stack().get(0);
+        PSet<CardId> depleted = HashTreePSet.singleton(new CardId(9998));
+        Flow flow = state.flow();
+        GameState withDepletion = Applier.withFlow(state, new Flow(
+                flow.round(), flow.firstPlayer(), flow.turnOrder(),
+                flow.stack().with(0, frame.withRechargeDepletedThisPhase(depleted))));
+        OrderId id = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3);
+
+        GameState next = Applier.apply(withDepletion, new Event.OrderRevealed(id, GameStateFixtures.PRIDEWATER));
+
+        Frame.ExecutionFrame nextFrame = assertInstanceOf(Frame.ExecutionFrame.class, next.flow().stack().get(0));
+        assertEquals(depleted, nextFrame.rechargeDepletedThisPhase());
     }
 
     /**
@@ -452,6 +478,31 @@ class ApplierTest {
         Applier.apply(state, new Event.ExecutionTurnAdvanced(GameStateFixtures.RAYNOR));
 
         assertEquals(originalFrame, state.flow().stack().get(0));
+    }
+
+    /**
+     * {@code RuleId.KEY_BW_270}: {@code Frame.ExecutionFrame.rechargeDepletedThisPhase} spans the
+     * whole Action Phase, not just the order currently mid-execution — unlike {@code revealed}
+     * (deliberately cleared here), a turn advance must carry it forward unchanged. The same "must
+     * preserve across a frame reconstructed for an unrelated reason" trap {@code
+     * Unit.mindControlledBy} needed at its own relocation call sites (BW8.4); this is {@code
+     * Frame.ExecutionFrame}'s own instance of it.
+     */
+    @Test
+    void executionTurnAdvancedPreservesRechargeDepletedThisPhaseAcrossTheAdvance() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhase();
+        Frame.ExecutionFrame frame = (Frame.ExecutionFrame) state.flow().stack().get(0);
+        PSet<CardId> depleted = HashTreePSet.singleton(new CardId(9999));
+        Flow flow = state.flow();
+        GameState withDepletion = Applier.withFlow(state, new Flow(
+                flow.round(), flow.firstPlayer(), flow.turnOrder(),
+                flow.stack().with(0, frame.withRechargeDepletedThisPhase(depleted))));
+
+        GameState next = Applier.apply(withDepletion, new Event.ExecutionTurnAdvanced(GameStateFixtures.RAYNOR));
+
+        Frame.ExecutionFrame nextFrame = assertInstanceOf(Frame.ExecutionFrame.class, next.flow().stack().get(0));
+        assertEquals(depleted, nextFrame.rechargeDepletedThisPhase());
+        assertEquals(Optional.empty(), nextFrame.revealed(), "revealed still clears, unlike the depletion set");
     }
 
     /**

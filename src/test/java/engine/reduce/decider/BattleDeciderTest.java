@@ -232,6 +232,42 @@ class BattleDeciderTest {
                     GRANTS_MIND_CONTROL_CARD, "Test Mind Control", UnitIconSet.any(), true, "",
                     TreePVector.<Ability>empty().plus(new Ability.MindControlsOpponentFrontLine()));
 
+    // BW8.5 (RuleId.KEY_BW_270): Recharge — no real card wires this yet (BW9's job). Unlike
+    // Collateral Damage/Mind Control above, its ability lives on a play-area Technology card, never
+    // placed into a Skirmish.CardPlacement, so the test double is a CardDef.TechnologyCard whose
+    // outcome is a PermanentPlayAreaEffect — the same real-card shape KEY-BG-130's own
+    // Observers/Cloaking Field/Parasite/Defense Matrix fixtures use, just synthetic since no
+    // printed card carries GrantsRecharge yet.
+    private static final CardId GRANTS_RECHARGE_STANDARD_CARD = new CardId(9042);
+    private static final CardDef.TechnologyCard GRANTS_RECHARGE_STANDARD_TECH = new CardDef.TechnologyCard(
+            GRANTS_RECHARGE_STANDARD_CARD, "Test Recharge (Standard)", "Test Recharge (Standard)", new Cost(0, 0),
+            new TechnologyOutcome.PermanentPlayAreaEffect(
+                    TreePVector.<Ability>empty().plus(new Ability.GrantsRecharge(CombatCardSlot.STANDARD))),
+            "");
+    private static final CardId GRANTS_RECHARGE_REINFORCEMENT_CARD = new CardId(9043);
+    private static final CardDef.TechnologyCard GRANTS_RECHARGE_REINFORCEMENT_TECH = new CardDef.TechnologyCard(
+            GRANTS_RECHARGE_REINFORCEMENT_CARD, "Test Recharge (Reinforcement)", "Test Recharge (Reinforcement)",
+            new Cost(0, 0),
+            new TechnologyOutcome.PermanentPlayAreaEffect(
+                    TreePVector.<Ability>empty().plus(new Ability.GrantsRecharge(CombatCardSlot.REINFORCEMENT))),
+            "");
+    // BW8.5's own two skirmishes need their own zero-attack pairs (M9.6's own precedent), distinct
+    // from ZERO_ATTACK_ATTACKER_STANDARD/ZERO_ATTACK_DEFENDER_STANDARD (used elsewhere) so the two
+    // skirmishes never share a CardId: with ZERG_STANDARD_1/TERRAN_STANDARD_1 the real front-line
+    // units mutually destroy each other, triggering Splash noise these tests don't want.
+    private static final CardId RECHARGE_ATTACKER_CARD = new CardId(9044);
+    private static final CardDef.CombatCard.Standard RECHARGE_ATTACKER_STANDARD = new CardDef.CombatCard.Standard(
+            RECHARGE_ATTACKER_CARD, "Test Zero Attack", 0, 5, 0, 5, UnitIconSet.any(), "", TreePVector.empty());
+    private static final CardId RECHARGE_DEFENDER_CARD = new CardId(9045);
+    private static final CardDef.CombatCard.Standard RECHARGE_DEFENDER_STANDARD = new CardDef.CombatCard.Standard(
+            RECHARGE_DEFENDER_CARD, "Test Zero Attack", 0, 5, 0, 5, UnitIconSet.any(), "", TreePVector.empty());
+    private static final CardId RECHARGE_ATTACKER_CARD_2 = new CardId(9046);
+    private static final CardDef.CombatCard.Standard RECHARGE_ATTACKER_STANDARD_2 = new CardDef.CombatCard.Standard(
+            RECHARGE_ATTACKER_CARD_2, "Test Zero Attack", 0, 5, 0, 5, UnitIconSet.any(), "", TreePVector.empty());
+    private static final CardId RECHARGE_DEFENDER_CARD_2 = new CardId(9047);
+    private static final CardDef.CombatCard.Standard RECHARGE_DEFENDER_STANDARD_2 = new CardDef.CombatCard.Standard(
+            RECHARGE_DEFENDER_CARD_2, "Test Zero Attack", 0, 5, 0, 5, UnitIconSet.any(), "", TreePVector.empty());
+
     // M9.7: Splash damage test doubles — a standard and a reinforcement both carrying the keyword
     // (KEY-BG-160's own "both trigger"), plus a type-restricted/unrestricted pair for Step 8's own
     // ordering (KEY-BG-200), and an always-triggers one (Plague's own KEY-BG-150 override).
@@ -4243,6 +4279,228 @@ class BattleDeciderTest {
         Unit updated = next.units().get(marine);
         assertEquals(Optional.of(GameStateFixtures.KERRIGAN), updated.mindControlledBy());
         assertEquals(state.units().get(marine).location(), updated.location());
+    }
+
+    // -- BW8.5 (RuleId.KEY_BW_270): Recharge --
+
+    /**
+     * Two-skirmish fixture shared by the Recharge tests below: {@code resolvingThis} is the one
+     * under test, {@code stillOpen} keeps the battle from cascading to its own conclusion within a
+     * single {@code decide} call once the first resolves — the same "stillOpen" shape the
+     * Sacrifice/Scourge/Collateral Damage tests already use.
+     */
+    private static GameState rechargeState(Player attacker) {
+        Skirmish resolvingThis = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(RECHARGE_ATTACKER_CARD), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(RECHARGE_DEFENDER_CARD), Optional.empty(), false));
+        Skirmish stillOpen = new Skirmish(
+                ATTACKER_UNIT_2, DEFENDER_UNIT_2, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(RECHARGE_ATTACKER_CARD_2), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(RECHARGE_DEFENDER_CARD_2), Optional.empty(), false));
+        return resolveSkirmishesStateWithAttacker(
+                        attacker, TreePVector.from(List.of(resolvingThis, stillOpen)), Optional.empty())
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, PLANET, 0)
+                .unit(DEFENDER_UNIT_2, PLANET, 0)
+                .order(ORDER, PLANET)
+                .build();
+    }
+
+    /**
+     * {@code RuleId.KEY_BW_270}: the printed "may" is a genuine choice, not automatic — the
+     * attacker's own active {@code Ability.GrantsRecharge(STANDARD)} matching his about-to-be-
+     * discarded standard card pauses for {@code Command.UseRecharge}/{@code DeclineRecharge}
+     * instead of resolving the card's fate on its own. No {@code Event.SkirmishResolved} yet: the
+     * skirmish stays open until the choice settles.
+     */
+    @Test
+    void rechargeAwaitsAChoiceWhenAnActiveGrantMatchesTheDiscardedCard() {
+        Player attacker = playerWithPlayAreaTech(
+                ATTACKER, Faction.OVERMIND, List.of(), HashTreePSet.singleton(GRANTS_RECHARGE_STANDARD_CARD));
+        Catalog testCatalog = withExtraCards(
+                GRANTS_RECHARGE_STANDARD_TECH, RECHARGE_ATTACKER_STANDARD, RECHARGE_DEFENDER_STANDARD,
+                RECHARGE_ATTACKER_STANDARD_2, RECHARGE_DEFENDER_STANDARD_2);
+        GameState state = rechargeState(attacker);
+
+        DecideOutcome outcome = Decider.decide(state, testCatalog, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(new Event.RechargeChoiceAwaited(
+                        ORDER, 0, BattleSide.ATTACKER, CombatCardSlot.STANDARD, RECHARGE_ATTACKER_CARD,
+                        GRANTS_RECHARGE_STANDARD_CARD)),
+                decided.events().subList(1, decided.events().size()));
+        assertTrue(decided.events().stream().noneMatch(Event.SkirmishResolved.class::isInstance),
+                "the skirmish stays open until the Recharge choice settles");
+    }
+
+    /**
+     * {@code RuleId.KEY_BW_270}: accepting the pause ({@code Command.UseRecharge}) emits {@code
+     * Event.CardRecharged} alongside the bare {@code Event.RechargeChoiceResolved}, then — since
+     * only the attacker had an opportunity — proceeds straight through to {@code
+     * Event.SkirmishResolved}. Folding moves the card to hand (not the discard pile) and spends the
+     * granting Technology's own depletion token.
+     */
+    @Test
+    void useRechargeReturnsTheCardToHandAndDepletesTheGrant() {
+        Player attacker = playerWithPlayAreaTech(
+                ATTACKER, Faction.OVERMIND, List.of(), HashTreePSet.singleton(GRANTS_RECHARGE_STANDARD_CARD));
+        Catalog testCatalog = withExtraCards(
+                GRANTS_RECHARGE_STANDARD_TECH, RECHARGE_ATTACKER_STANDARD, RECHARGE_DEFENDER_STANDARD,
+                RECHARGE_ATTACKER_STANDARD_2, RECHARGE_DEFENDER_STANDARD_2);
+        GameState state = rechargeState(attacker);
+        DecideOutcome.Decided awaited = assertInstanceOf(DecideOutcome.Decided.class,
+                Decider.decide(state, testCatalog, new Command.ResolveSkirmish(ATTACKER, ORDER, 0)));
+        GameState awaitingChoice = Applier.applyAll(state, awaited.events());
+
+        DecideOutcome outcome =
+                Decider.decide(awaitingChoice, testCatalog, new Command.UseRecharge(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                new Event.RechargeChoiceResolved(ORDER, 0, BattleSide.ATTACKER), decided.events().get(0));
+        assertEquals(
+                new Event.CardRecharged(
+                        ORDER, 0, BattleSide.ATTACKER, CombatCardSlot.STANDARD, RECHARGE_ATTACKER_CARD,
+                        GRANTS_RECHARGE_STANDARD_CARD),
+                decided.events().get(1));
+        assertInstanceOf(Event.SkirmishResolved.class, decided.events().get(decided.events().size() - 1));
+
+        GameState folded = Applier.applyAll(awaitingChoice, decided.events());
+        assertTrue(folded.players().get(ATTACKER).hand().contains(RECHARGE_ATTACKER_CARD));
+        assertFalse(folded.players().get(ATTACKER).discardPile().contains(RECHARGE_ATTACKER_CARD));
+        assertTrue(folded.players().get(DEFENDER).discardPile().contains(RECHARGE_DEFENDER_CARD),
+                "an ordinary card with no active Recharge grant still discards normally");
+    }
+
+    /**
+     * {@code RuleId.KEY_BW_270}: declining the pause ({@code Command.DeclineRecharge}) emits only
+     * the bare {@code Event.RechargeChoiceResolved} — the card discards normally once {@code
+     * Event.SkirmishResolved} folds, and, critically, the granting Technology's own depletion token
+     * is <em>not</em> spent: a later matching discard the very same Action Phase is offered the
+     * choice again. This is the property that makes Recharge a genuine choice rather than an
+     * always-take freebie — declining preserves the grant for a card the owner might value more.
+     */
+    @Test
+    void declineRechargeDiscardsNormallyAndLeavesTheGrantAvailableForALaterDiscard() {
+        Player attacker = playerWithPlayAreaTech(
+                ATTACKER, Faction.OVERMIND, List.of(), HashTreePSet.singleton(GRANTS_RECHARGE_STANDARD_CARD));
+        Catalog testCatalog = withExtraCards(
+                GRANTS_RECHARGE_STANDARD_TECH, RECHARGE_ATTACKER_STANDARD, RECHARGE_DEFENDER_STANDARD,
+                RECHARGE_ATTACKER_STANDARD_2, RECHARGE_DEFENDER_STANDARD_2);
+        GameState state = rechargeState(attacker);
+        DecideOutcome.Decided awaited = assertInstanceOf(DecideOutcome.Decided.class,
+                Decider.decide(state, testCatalog, new Command.ResolveSkirmish(ATTACKER, ORDER, 0)));
+        GameState awaitingChoice = Applier.applyAll(state, awaited.events());
+
+        DecideOutcome outcome =
+                Decider.decide(awaitingChoice, testCatalog, new Command.DeclineRecharge(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(new Event.RechargeChoiceResolved(ORDER, 0, BattleSide.ATTACKER)),
+                decided.events().subList(0, 1));
+        assertTrue(decided.events().stream().noneMatch(Event.CardRecharged.class::isInstance));
+
+        GameState folded = Applier.applyAll(awaitingChoice, decided.events());
+        assertTrue(folded.players().get(ATTACKER).discardPile().contains(RECHARGE_ATTACKER_CARD),
+                "declined: the card discards normally");
+        assertFalse(folded.players().get(ATTACKER).hand().contains(RECHARGE_ATTACKER_CARD));
+
+        DecideOutcome secondOutcome =
+                Decider.decide(folded, testCatalog, new Command.ResolveSkirmish(ATTACKER, ORDER, 1));
+        DecideOutcome.Decided secondDecided = assertInstanceOf(DecideOutcome.Decided.class, secondOutcome);
+        assertTrue(secondDecided.events().stream().anyMatch(Event.RechargeChoiceAwaited.class::isInstance),
+                "declining spent no depletion token, so the grant offers the choice again");
+    }
+
+    /**
+     * {@code RuleId.KEY_BW_270}'s own slot match: the attacker's active grant only covers {@code
+     * CombatCardSlot.REINFORCEMENT}, so his discarded standard card is never offered a choice at
+     * all and discards normally, even though the same player owns an active Recharge grant of the
+     * other slot.
+     */
+    @Test
+    void rechargeIsNeverOfferedWhenTheActiveGrantsSlotDoesNotMatchTheDiscardedCard() {
+        Player attacker = playerWithPlayAreaTech(
+                ATTACKER, Faction.OVERMIND, List.of(), HashTreePSet.singleton(GRANTS_RECHARGE_REINFORCEMENT_CARD));
+        Catalog testCatalog = withExtraCards(
+                GRANTS_RECHARGE_REINFORCEMENT_TECH, RECHARGE_ATTACKER_STANDARD, RECHARGE_DEFENDER_STANDARD,
+                RECHARGE_ATTACKER_STANDARD_2, RECHARGE_DEFENDER_STANDARD_2);
+        GameState state = rechargeState(attacker);
+
+        DecideOutcome outcome = Decider.decide(state, testCatalog, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertTrue(decided.events().stream().noneMatch(Event.RechargeChoiceAwaited.class::isInstance));
+        assertInstanceOf(Event.SkirmishResolved.class, decided.events().get(decided.events().size() - 1));
+
+        GameState folded = Applier.applyAll(state, decided.events());
+        assertTrue(folded.players().get(ATTACKER).discardPile().contains(RECHARGE_ATTACKER_CARD));
+        assertFalse(folded.players().get(ATTACKER).hand().contains(RECHARGE_ATTACKER_CARD));
+    }
+
+    /**
+     * {@code RuleId.KEY_BW_270}'s own once-per-Action-Phase limit: once the grant has actually
+     * recharged a card (accepted, not merely offered), a second matching discard in a later
+     * skirmish of the very same battle is never offered the choice at all — it just discards.
+     */
+    @Test
+    void rechargeIsNotOfferedASecondTimeInTheSameActionPhaseOnceItHasActuallyRecharged() {
+        Player attacker = playerWithPlayAreaTech(
+                ATTACKER, Faction.OVERMIND, List.of(), HashTreePSet.singleton(GRANTS_RECHARGE_STANDARD_CARD));
+        Catalog testCatalog = withExtraCards(
+                GRANTS_RECHARGE_STANDARD_TECH, RECHARGE_ATTACKER_STANDARD, RECHARGE_DEFENDER_STANDARD,
+                RECHARGE_ATTACKER_STANDARD_2, RECHARGE_DEFENDER_STANDARD_2);
+        GameState state = rechargeState(attacker);
+        DecideOutcome.Decided awaited = assertInstanceOf(DecideOutcome.Decided.class,
+                Decider.decide(state, testCatalog, new Command.ResolveSkirmish(ATTACKER, ORDER, 0)));
+        GameState awaitingChoice = Applier.applyAll(state, awaited.events());
+        DecideOutcome.Decided accepted = assertInstanceOf(DecideOutcome.Decided.class,
+                Decider.decide(awaitingChoice, testCatalog, new Command.UseRecharge(ATTACKER, ORDER, 0)));
+        GameState afterFirst = Applier.applyAll(awaitingChoice, accepted.events());
+
+        DecideOutcome secondOutcome =
+                Decider.decide(afterFirst, testCatalog, new Command.ResolveSkirmish(ATTACKER, ORDER, 1));
+
+        DecideOutcome.Decided secondDecided = assertInstanceOf(DecideOutcome.Decided.class, secondOutcome);
+        assertTrue(secondDecided.events().stream().noneMatch(Event.RechargeChoiceAwaited.class::isInstance),
+                "the grant's own depletion token is already spent this Action Phase");
+        GameState afterSecond = Applier.applyAll(afterFirst, secondDecided.events());
+        assertTrue(afterSecond.players().get(ATTACKER).discardPile().contains(RECHARGE_ATTACKER_CARD_2),
+                "a second matching discard, same phase, discards normally instead of pausing again");
+    }
+
+    /**
+     * {@code RuleId.KEY_BW_270}: {@code Command.UseRecharge}/{@code DeclineRecharge} refuse outside
+     * a pending Recharge choice, and refuse the opposing player even when one is pending.
+     */
+    @Test
+    void useRechargeRejectionsCoverNoPendingChoiceAndTheWrongPlayer() {
+        Player attacker = playerWithPlayAreaTech(
+                ATTACKER, Faction.OVERMIND, List.of(), HashTreePSet.singleton(GRANTS_RECHARGE_STANDARD_CARD));
+        Catalog testCatalog = withExtraCards(
+                GRANTS_RECHARGE_STANDARD_TECH, RECHARGE_ATTACKER_STANDARD, RECHARGE_DEFENDER_STANDARD,
+                RECHARGE_ATTACKER_STANDARD_2, RECHARGE_DEFENDER_STANDARD_2);
+        GameState state = rechargeState(attacker);
+
+        DecideOutcome noPending =
+                Decider.decide(state, testCatalog, new Command.UseRecharge(ATTACKER, ORDER, 0));
+        assertEquals(
+                new Rejection.NoRechargeChoicePending(RuleId.KEY_BW_270),
+                assertInstanceOf(DecideOutcome.Refused.class, noPending).rejection());
+
+        DecideOutcome.Decided awaited = assertInstanceOf(DecideOutcome.Decided.class,
+                Decider.decide(state, testCatalog, new Command.ResolveSkirmish(ATTACKER, ORDER, 0)));
+        GameState awaitingChoice = Applier.applyAll(state, awaited.events());
+
+        DecideOutcome wrongPlayer =
+                Decider.decide(awaitingChoice, testCatalog, new Command.UseRecharge(DEFENDER, ORDER, 0));
+        assertEquals(
+                new Rejection.NotYourTurn(ATTACKER, DEFENDER, RuleId.KEY_BW_270),
+                assertInstanceOf(DecideOutcome.Refused.class, wrongPlayer).rejection());
     }
 
     /**

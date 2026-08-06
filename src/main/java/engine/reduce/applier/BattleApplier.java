@@ -277,7 +277,10 @@ final class BattleApplier {
 
     /**
      * Moves placed cards to discard pile or Technology deck per {@code RuleId.KEY_BG_120}.
-     * Triggered splash cards are skipped; their fate is resolved later.
+     * Triggered splash cards are skipped; their fate is resolved later. A card that recharged
+     * ({@code RuleId.KEY_BW_270}, BW8.5) is skipped too — it already left this {@code
+     * Skirmish.CardPlacement} via {@code Event.CardRecharged}'s own earlier fold, so it is never in
+     * {@code placement} by the time this event fires at all.
      */
     private static GameState discardSkirmishCards(
             GameState state, PlayerId owner, Skirmish.CardPlacement placement, PSet<CardId> returnedToTechnologyDeck,
@@ -301,6 +304,72 @@ final class BattleApplier {
         Player updated = Applier.withDiscardPileAndTechnologyDeck(
                 player, player.discardPile().plusAll(discarded), player.technologyDeck().plusAll(returned));
         return Applier.withPlayers(state, state.players().plus(owner, updated));
+    }
+
+    /**
+     * {@code RuleId.KEY_BW_270} (BW8.5): installs the side awaiting a Recharge choice.
+     */
+    static GameState applyRechargeChoiceAwaited(GameState state, Event.RechargeChoiceAwaited event) {
+        return replaceBattleFrame(state, frame -> frame.withPending(Optional.of(skirmishResolution(
+                frame, event.skirmishIndex()).withAwaitingRechargeChoice(Optional.of(event.side())))));
+    }
+
+    /**
+     * {@code RuleId.KEY_BW_270} (BW8.5): a no-op fold — {@code Event.CardRecharged} (fired
+     * alongside this one when accepted) carries the actual effect. A bare {@code
+     * RechargeChoiceResolved} (declined) closes the loop with no state change of its own, the same
+     * shape {@code Event.CloakWithdrawalResolved}'s own decline case already uses — a fresh {@code
+     * Event.RechargeChoiceAwaited} for the other side (if any) or {@code Event.SkirmishResolved}
+     * (if not) follows in the very same {@code decide} call either way, so nothing here needs to
+     * clear {@code awaitingRechargeChoice} itself.
+     */
+    static GameState applyRechargeChoiceResolved(GameState state, Event.RechargeChoiceResolved event) {
+        return state;
+    }
+
+    /**
+     * {@code RuleId.KEY_BW_270} (BW8.5): {@code event.card()} leaves the skirmish's own {@code
+     * Skirmish.CardPlacement} for {@code event.side()} entirely — mirrors {@code
+     * applyCombatCardCanceled}'s own early-removal precedent — so {@code Event.SkirmishResolved}'s
+     * later discard fold never sees it. Moves the card to its owner's hand and marks {@code
+     * event.grantingTechnology()}'s own depletion token on {@code Frame.ExecutionFrame
+     * .rechargeDepletedThisPhase} for the rest of this Action Phase.
+     */
+    static GameState applyCardRecharged(GameState state, Event.CardRecharged event) {
+        Frame.BattleFrame frame = (Frame.BattleFrame) state.flow().stack().get(0);
+        PlayerId owner = event.side() == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
+        GameState withSlotCleared = updateCardPlacement(state, event.side(), event.skirmishIndex(), placement ->
+                switch (event.slot()) {
+                    case STANDARD -> new Skirmish.CardPlacement(
+                            Optional.empty(), placement.reinforcement(), false, placement.faceUp());
+                    case REINFORCEMENT -> new Skirmish.CardPlacement(
+                            placement.standard(), Optional.empty(), placement.standardFromDeck(), placement.faceUp());
+                });
+        Player player = withSlotCleared.players().get(owner);
+        Player updated = Applier.withHand(player, player.hand().plus(event.card()));
+        GameState withHand = Applier.withPlayers(withSlotCleared, withSlotCleared.players().plus(owner, updated));
+        return withRechargeDepleted(withHand, Set.of(event.grantingTechnology()));
+    }
+
+    /**
+     * {@code RuleId.KEY_BW_270}: folds {@code depletedGrants} onto whichever {@code Frame
+     * .ExecutionFrame} is currently on the stack, found by scanning rather than assuming a fixed
+     * depth — a battle sits above at least a {@code Frame.BattleFrame} and, when triggered from a
+     * Mobilize order's own Move Units step, a {@code MobilizeFrame} too, the same variable-depth
+     * fact {@code engine.query.SpecialOrderQuery}'s own stack scan already documents.
+     */
+    private static GameState withRechargeDepleted(GameState state, Set<CardId> depletedGrants) {
+        PVector<Frame> stack = state.flow().stack();
+        for (int i = 0; i < stack.size(); i++) {
+            if (stack.get(i) instanceof Frame.ExecutionFrame executionFrame) {
+                Frame.ExecutionFrame updated = executionFrame.withRechargeDepletedThisPhase(
+                        executionFrame.rechargeDepletedThisPhase().plusAll(depletedGrants));
+                PVector<Frame> newStack = stack.with(i, updated);
+                Flow flow = state.flow();
+                return Applier.withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
+            }
+        }
+        throw new IllegalStateException("No Frame.ExecutionFrame on the stack");
     }
 
     /**

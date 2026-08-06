@@ -596,6 +596,127 @@ from 42/82 after BW8.3).
 its owner's hand instead of his discard pile, once per Action Phase; a second matching discard in
 the same phase discards normally.
 
+#### As implemented — BW8.5
+
+Landed with one real gap in the plan's own reasoning found and fixed *before* the first commit
+(caught by the repo owner reviewing the first pass, not by a test), plus the same "verify F7's own
+lifetime claim against the real code" correction BW8.2/8.4 each needed for their own inherited
+plan assumptions:
+
+1. **The plan's own dispatch design — "add a second read... alongside the existing self-referential
+   `ReturnsToTechnologyDeck` read," with no `Command`/pause at all — was wrong, and the first
+   implementation pass built exactly that wrong design before it was caught.** Recharge fires at
+   most once per Action Phase, so an automatic "recharge the first matching card unconditionally"
+   design burns the phase's one use on whatever discards first — even if the owner would rather
+   have saved it for a stronger card discarded later, in a different battle, the same phase. That
+   scarcity is exactly what makes the printed "may" a real choice, not a costless freebie like
+   Recall/Consume (this project's own precedent for an automatic "may"): declining costs nothing,
+   and a genuine choice needs a real pause. Corrected to mirror `Command.WithdrawCloakedUnit`/
+   `DeclineCloakWithdrawal`'s own accept/decline shape instead — see the redesigned steps below,
+   which fully replace the plan's own dispatch/tracking design (steps 2–3 above) rather than
+   supplementing it. `SkirmishResolved` never gained a `recharged` field at all in the shipped
+   design (an earlier draft of this note said it did; that draft's own commit was corrected before
+   landing) — a recharged card leaves its skirmish's `Skirmish.CardPlacement` *before*
+   `SkirmishResolved` ever fires, via its own dedicated event, so that event needs no new field.
+2. **F7's own claim that `Frame.ExecutionFrame` "is constructed fresh each Execution Phase and
+   discarded at its end" is false.** `ExecutionApplier.applyOrderRevealed` and its private
+   `withExecutionFrameCurrent` (the turn-advance fold) *both* reconstruct a brand-new
+   `Frame.ExecutionFrame` via the 2-arg convenience constructor every time an order is revealed or
+   a turn advances to the next player — i.e., potentially several times within one Execution Phase,
+   not just once at phase start. A depletion set living directly on this frame with no further
+   handling would have been silently wiped the instant a second order was revealed or the turn
+   passed to another player — the same "quiet field nobody preserves" failure mode BW8.4's own
+   `Unit.mindControlledBy` table was written to catch, just missed here because F7 asserted the
+   frame's lifetime without checking it. Fixed by adding `Frame.ExecutionFrame
+   .withRechargeDepletedThisPhase` and threading the prior frame's own value through explicitly at
+   both reconstruction sites — `Event.ExecutionPhaseBegan`'s own fresh-frame mint (once per round)
+   remains the *only* site that actually starts it empty.
+3. **`Ability.GrantsRecharge(CombatCardSlot cardType)`** added exactly as planned — a play-area-only
+   `Ability` (never `Innate`), reusing `engine.state.CombatCardSlot` per `Ability.Cancel`'s own
+   precedent. `HookRegistry` classifies it at `HookPoint.ON_CARD_DISCARDED`, alongside
+   `ReturnsToTechnologyDeck`.
+4. **`Frame.ExecutionFrame` gained a fifth field, `PSet<CardId> rechargeDepletedThisPhase`** (plus
+   a `SerialProxy` update and a 4-arg convenience constructor preserving the pre-BW8.5 shape for
+   existing test call sites) — the play-area Technology cards that have already *actually recharged
+   a card* this Action Phase (not merely offered the choice — declining spends no token).
+5. **`engine.query.ExecutionTurnQuery.currentExecutionFrame(GameState)`** (new): finds the
+   `Frame.ExecutionFrame` by scanning `state.flow().stack()` rather than assuming a fixed depth —
+   mirrors `SpecialOrderQuery.starOrderTreatedAsSpecial`'s own scan, needed here because a battle
+   triggered by a Mobilize order's own Move Units step sits under *both* a `Frame.BattleFrame` and
+   a `MobilizeFrame`, not just one frame above the `ExecutionFrame`.
+6. **`engine.query.BattleQuery.activeRechargeGrant(state, catalog, owner, slot, alreadyDepleted)`**
+   (new): `owner`'s own active, not-yet-depleted `Ability.GrantsRecharge` matching `slot`, scanning
+   `Player.playAreaTechnologies()` the same way `playAreaAbilitiesFor` already does, but returning
+   the granting `CardId` (not just the ability) since both the pause check and the eventual choice
+   resolution need to know exactly which card's own depletion token is at stake.
+7. **The real mechanism, replacing the plan's own automatic-swap design: a pause, resolved by two
+   new `Command`s.** `SkirmishResolutionDecider.finalizeSkirmish` no longer goes straight to
+   splash-evaluation-and-`SkirmishResolved` (renamed `finishSkirmish` for that tail); it first calls
+   new `checkRechargeOpportunities`, which checks attacker-then-defender (mirroring
+   `resolveEndOfDestroyUnitsThenFinalize`'s own `sidesToProcess` resumption shape) for a card
+   matching `BattleQuery.activeRechargeGrant`, and on the first match emits `Event
+   .RechargeChoiceAwaited(order, skirmishIndex, side, slot, card, grantingTechnology)` and returns —
+   no `SkirmishResolved` yet. New `Command.UseRecharge`/`DeclineRecharge(player, order,
+   skirmishIndex)`, resolved by `SkirmishResolutionDecider.decideRechargeChoice` (mirroring
+   `decideChooseCollateralDamageTarget`'s own "validate the pending side, then continue" shape,
+   reusing `Rejection.NotYourTurn` for the wrong-player case and a new `Rejection
+   .NoRechargeChoicePending` for no-pause-at-all): both emit a bare `Event.RechargeChoiceResolved`
+   (the same "bare event means declined" shape `Event.CloakWithdrawalResolved` already uses);
+   accepting also emits `Event.CardRecharged(order, skirmishIndex, side, slot, card,
+   grantingTechnology)`. Either way, resolution continues into `checkRechargeOpportunities` for the
+   *other* side (if the resolved side was the attacker) or straight to `finishSkirmish` (if it was
+   the defender) — so a decline is never re-offered the same card within this same skirmish, and a
+   fresh grant can still pause for the *other* side or a *later* skirmish.
+8. **`Event.CardRecharged`'s own `Applier` fold removes the card from its skirmish's `Skirmish
+   .CardPlacement` outright** (mirroring `Event.CombatCardCanceled`'s own early-removal precedent
+   exactly, switch-on-`slot` included) — so by the time `Event.SkirmishResolved` fires, the card is
+   already gone from `placement` and that event's own discard fold needs zero changes from its
+   pre-BW8.5 shape. The fold also adds the card to hand and folds the granting card into
+   `rechargeDepletedThisPhase` via a new private `BattleApplier.withRechargeDepleted` (the same
+   stack-scanning shape as point 5). `Event.RechargeChoiceAwaited`'s own fold installs the new
+   `PendingBattleDecision.SkirmishResolution.awaitingRechargeChoice: Optional<BattleSide>` facet;
+   `Event.RechargeChoiceResolved`'s fold is a deliberate no-op (a fresh `RechargeChoiceAwaited` for
+   the other side, or `SkirmishResolved`'s own full-pending clear, always follows in the same
+   `decide` call either way, so nothing needs to explicitly narrow this facet).
+9. **`RedactedEvent`/`EventRedactor`** gained the three new events verbatim — fully public, the same
+   treatment Collateral Damage's own new events already got (a card recharging to hand is exactly
+   as visible as an ordinary discard).
+10. **`LegalCommandGenerator`** gained `legalUseRecharges`/`legalDeclineRecharges`, mirroring
+    `legalWithdrawCloakedUnits`/`legalDeclineCloakWithdrawals`'s own single-candidate shape exactly.
+11. **Nine new tests**, all `BattleDeciderTest` `Decider` cases except two `ApplierTest` fold cases:
+    a pause fires on a matching discard (`rechargeAwaitsAChoiceWhenAnActiveGrantMatchesTheDiscardedCard`);
+    accepting moves the card to hand and depletes the grant
+    (`useRechargeReturnsTheCardToHandAndDepletesTheGrant`); declining discards normally *and* leaves
+    the grant available for a later matching discard the same phase
+    (`declineRechargeDiscardsNormallyAndLeavesTheGrantAvailableForALaterDiscard` — the test that
+    directly proves point 1's correction); a slot mismatch never pauses at all
+    (`rechargeIsNeverOfferedWhenTheActiveGrantsSlotDoesNotMatchTheDiscardedCard`); an *accepted*
+    recharge is not offered again the same phase
+    (`rechargeIsNotOfferedASecondTimeInTheSameActionPhaseOnceItHasActuallyRecharged`); both
+    rejections (`useRechargeRejectionsCoverNoPendingChoiceAndTheWrongPlayer`); plus the two
+    `ApplierTest` cases proving point 2's fix directly
+    (`orderRevealedPreservesRechargeDepletedThisPhase`,
+    `executionTurnAdvancedPreservesRechargeDepletedThisPhaseAcrossTheAdvance`). The Recharge
+    fixtures needed their own dedicated zero-attack card pair per skirmish (`RECHARGE_ATTACKER
+    _CARD`/`RECHARGE_DEFENDER_CARD`, `..._2`) rather than reusing `ZERG_STANDARD_1`/
+    `TERRAN_STANDARD_1`: those two real cards' own printed values mutually destroy `ATTACKER_UNIT`/
+    `DEFENDER_UNIT`, triggering Splash noise unrelated to what these tests check. A synthetic
+    `CardDef.TechnologyCard` fixture (two variants, one per `CombatCardSlot`) stands in for the real
+    Recharge card, mirroring `GRANTS_COLLATERAL_DAMAGE_REINFORCEMENT`/
+    `GRANTS_MIND_CONTROL_REINFORCEMENT`'s own precedent.
+12. **No `Catalog`/`CatalogExporter` schema change, no golden-file regeneration** — like BW8.3/8.4,
+    `GrantsRecharge` is exercised only by the synthetic fixture above, no real catalog data changed.
+13. **`docs/data/wire-manifest.json` regenerated** (`WireManifestTest`): the two new `Command`s,
+    three new `RedactedEvent`s, and the new `Rejection` all needed the committed manifest refreshed.
+    `docs/api-reference.md` updated: the new `Command`/`Event`/`Rejection`/pending-facet rows,
+    `Frame.ExecutionFrame`'s own row, the `Ability` catalog prose, and a new BW8.5 status paragraph
+    replacing the old "BW8.5…BW14 not yet implemented" line. `RuleCoverageReportTest
+    .IMPLEMENTED_RULES` gained `KEY-BW-270`. `CLAUDE.md`'s status bullet is deliberately **not**
+    touched here — BW8 as a whole isn't done; that update is BW8.7's own close-out step.
+
+`./gradlew clean verify` green (nine new tests); rule coverage BW 44/82 implemented-and-tested (up
+from 43/82 after BW8.4).
+
 ### BW8.6 — Supporting `Ability` infrastructure for BW9/BW10 (F12, F13)
 
 1. **F13 — the opponent-must-destroy `Ability`.** New variant, closest in shape to

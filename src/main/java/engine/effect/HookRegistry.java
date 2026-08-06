@@ -53,6 +53,7 @@ public final class HookRegistry {
             case Ability.Sacrifice s -> HookPoint.END_OF_DESTROY_UNITS;
             case Ability.GrantsCollateralDamage g -> HookPoint.END_OF_DESTROY_UNITS;
             case Ability.MindControlsOpponentFrontLine m -> HookPoint.END_OF_DESTROY_UNITS;
+            case Ability.GrantsRecharge g -> HookPoint.ON_CARD_DISCARDED;
         };
     }
 

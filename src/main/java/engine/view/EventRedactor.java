@@ -326,6 +326,13 @@ public final class EventRedactor {
                     scheduled.side(), scheduled.count());
             case Event.SplashCasualtyResolved resolved -> new RedactedEvent.SplashCasualtyResolved(
                     resolved.resolved(), resolved.returnedToTechnologyDeck());
+            case Event.RechargeChoiceAwaited awaited -> new RedactedEvent.RechargeChoiceAwaited(
+                    awaited.skirmishIndex(), awaited.side(), awaited.slot(), awaited.card(), awaited.grantingTechnology());
+            case Event.RechargeChoiceResolved resolved -> new RedactedEvent.RechargeChoiceResolved(
+                    resolved.skirmishIndex(), resolved.side());
+            case Event.CardRecharged recharged -> new RedactedEvent.CardRecharged(
+                    recharged.skirmishIndex(), recharged.side(), recharged.slot(), recharged.card(),
+                    recharged.grantingTechnology());
         };
     }
 

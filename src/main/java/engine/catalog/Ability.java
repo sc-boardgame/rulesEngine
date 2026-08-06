@@ -394,4 +394,18 @@ public sealed interface Ability extends Serializable {
      */
     record MindControlsOpponentFrontLine() implements Ability {
     }
+
+    /**
+     * {@code RuleId.KEY_BW_270} (Recharge — Zerg Gamete Meiosis, Terran Improved Reactors, Protoss
+     * Khaydarin Core): while this play-area Technology is active, whenever its owner would discard
+     * a Combat card occupying a {@code cardType} slot, the card returns to his hand instead of his
+     * discard pile — at most once per Action (Execution) Phase, tracked by a depletion token on
+     * this card's own {@code CardId} ({@code Frame.ExecutionFrame#rechargeDepletedThisPhase}).
+     * {@code cardType} reuses {@code engine.state.CombatCardSlot} rather than a duplicate
+     * catalog-local enum, the same choice {@link Cancel} already made for its own per-slot target.
+     * A play-area grant only, like {@link GrantsCollateralDamage}/{@link
+     * MindControlsOpponentFrontLine} — no printed unit carries this trait.
+     */
+    record GrantsRecharge(CombatCardSlot cardType) implements Ability {
+    }
 }

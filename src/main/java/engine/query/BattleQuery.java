@@ -11,6 +11,7 @@ import engine.catalog.UnitDef;
 import engine.catalog.UnitIconSet;
 import engine.state.BattleSide;
 import engine.state.CardId;
+import engine.state.CombatCardSlot;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.ModuleType;
@@ -170,6 +171,35 @@ public final class BattleQuery {
             }
         }
         return TreePVector.from(abilities);
+    }
+
+    /**
+     * {@code RuleId.KEY_BW_270}: {@code owner}'s own currently-active, not-yet-depleted {@code
+     * Ability.GrantsRecharge} whose {@code cardType} matches {@code slot} — the play-area
+     * Technology card carrying it, if any (deterministic {@code Player.playAreaTechnologies}
+     * index order breaks a tie, though no shipped data grants one player two Recharge cards of the
+     * same slot at once). {@code alreadyDepleted} names the granting cards already credited with a
+     * use this Action Phase ({@code Frame.ExecutionFrame#rechargeDepletedThisPhase}, read via
+     * {@code engine.query.ExecutionTurnQuery#currentExecutionFrame}) — a card in that set reads as
+     * no active grant at all, exactly like a second matching discard in the same phase.
+     */
+    public static Optional<CardId> activeRechargeGrant(
+            GameState state, Catalog catalog, PlayerId owner, CombatCardSlot slot, PSet<CardId> alreadyDepleted) {
+        Player controller = state.players().get(owner);
+        for (CardId card : controller.playAreaTechnologies()) {
+            if (alreadyDepleted.contains(card)) {
+                continue;
+            }
+            if (catalog.cards().get(card) instanceof CardDef.TechnologyCard tech
+                    && tech.outcome() instanceof TechnologyOutcome.PermanentPlayAreaEffect effect) {
+                for (Ability ability : effect.abilities()) {
+                    if (ability instanceof Ability.GrantsRecharge grant && grant.cardType() == slot) {
+                        return Optional.of(card);
+                    }
+                }
+            }
+        }
+        return Optional.empty();
     }
 
     /**

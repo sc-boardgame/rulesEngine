@@ -134,6 +134,9 @@ public final class Applier {
                     BattleApplier.applyCollateralDamageChoiceAwaited(state, awaited);
             case Event.CloakWithdrawalAwaited awaited -> BattleApplier.applyCloakWithdrawalAwaited(state, awaited);
             case Event.CloakWithdrawalResolved resolved -> BattleApplier.applyCloakWithdrawalResolved(state, resolved);
+            case Event.RechargeChoiceAwaited awaited -> BattleApplier.applyRechargeChoiceAwaited(state, awaited);
+            case Event.RechargeChoiceResolved resolved -> BattleApplier.applyRechargeChoiceResolved(state, resolved);
+            case Event.CardRecharged recharged -> BattleApplier.applyCardRecharged(state, recharged);
             case Event.BattleWideDetectorGranted granted -> BattleApplier.applyBattleWideDetectorGranted(state, granted);
             case Event.PlayAreaTechnologyReturnedToDeck returned ->
                     BattleApplier.applyPlayAreaTechnologyReturnedToDeck(state, returned);

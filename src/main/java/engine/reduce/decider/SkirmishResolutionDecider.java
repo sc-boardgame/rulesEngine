@@ -18,6 +18,7 @@ import engine.query.BattleQuery;
 import engine.query.CombatCardQuery;
 import engine.query.ComponentLimitQuery;
 import engine.query.ConstructionQuery;
+import engine.query.ExecutionTurnQuery;
 import engine.query.SpecialOrderQuery;
 import engine.query.UnitDefQuery;
 import engine.query.UnitQuery;
@@ -592,6 +593,137 @@ final class SkirmishResolutionDecider {
      * state}, never gets one folded back in either).
      */
     private static List<Event> finalizeSkirmish(
+            Catalog catalog, GameState state, Frame.BattleFrame frame, Skirmish skirmish, OrderId order,
+            int skirmishIndex, List<Event> events) {
+        return checkRechargeOpportunities(
+                state, catalog, frame, order, skirmishIndex, skirmish, BattleSide.ATTACKER, events);
+    }
+
+    /**
+     * {@code RuleId.KEY_BW_270} (Recharge, BW8.5): checks {@code startSide} then (if {@code
+     * startSide} is {@code ATTACKER}) the other side for an active, not-yet-depleted Recharge grant
+     * matching a card either side is about to discard — pausing with {@link Event
+     * .RechargeChoiceAwaited} on the first one found, since the printed "may" is a genuine choice
+     * (this Action Phase's one use might be worth more on a card discarded later) rather than an
+     * automatic effect. Mirrors {@link #resolveEndOfDestroyUnitsThenFinalize}'s own {@code
+     * sidesToProcess} resumption shape: {@code Command.UseRecharge}/{@code DeclineRecharge}'s own
+     * continuation re-enters here with {@code startSide = DEFENDER} once the attacker's own choice
+     * settles, so a decline is never re-offered the same card. Proceeds to {@link #finishSkirmish}
+     * once neither side (from {@code startSide} onward) has an outstanding opportunity.
+     */
+    private static List<Event> checkRechargeOpportunities(
+            GameState state, Catalog catalog, Frame.BattleFrame frame, OrderId order, int skirmishIndex,
+            Skirmish skirmish, BattleSide startSide, List<Event> events) {
+        List<BattleSide> sidesToProcess = startSide == BattleSide.ATTACKER
+                ? List.of(BattleSide.ATTACKER, BattleSide.DEFENDER) : List.of(BattleSide.DEFENDER);
+        for (BattleSide side : sidesToProcess) {
+            Optional<RechargeCandidate> candidate = rechargeCandidateFor(state, catalog, frame, skirmish, side);
+            if (candidate.isPresent()) {
+                events.add(new Event.RechargeChoiceAwaited(
+                        order, skirmishIndex, side, candidate.get().slot(), candidate.get().card(),
+                        candidate.get().grantingTechnology()));
+                return events;
+            }
+        }
+        return finishSkirmish(catalog, state, frame, skirmish, order, skirmishIndex, events);
+    }
+
+    /** {@code side}'s own placed card, if any, matching an active, not-yet-depleted {@code Ability.GrantsRecharge} — see {@link #checkRechargeOpportunities}. */
+    private record RechargeCandidate(CombatCardSlot slot, CardId card, CardId grantingTechnology) {
+    }
+
+    private static Optional<RechargeCandidate> rechargeCandidateFor(
+            GameState state, Catalog catalog, Frame.BattleFrame frame, Skirmish skirmish, BattleSide side) {
+        PlayerId owner = side == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
+        Skirmish.CardPlacement placement = side == BattleSide.ATTACKER ? skirmish.attackerCards() : skirmish.defenderCards();
+        PSet<CardId> depleted = ExecutionTurnQuery.currentExecutionFrame(state).rechargeDepletedThisPhase();
+        for (CombatCardSlot slot : CombatCardSlot.values()) {
+            Optional<CardId> card = slot == CombatCardSlot.STANDARD ? placement.standard() : placement.reinforcement();
+            if (card.isEmpty()) {
+                continue;
+            }
+            Optional<CardId> grant = BattleQuery.activeRechargeGrant(state, catalog, owner, slot, depleted);
+            if (grant.isPresent()) {
+                return Optional.of(new RechargeCandidate(slot, card.get(), grant.get()));
+            }
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * {@code RuleId.KEY_BW_270} (Recharge, BW8.5): {@code player} — named by {@code
+     * Frame.BattleFrame.pending}'s own {@code awaitingRechargeChoice} for his side, the grant's own
+     * owner — settles that choice. {@code accept} true is {@code Command.UseRecharge} (also emits
+     * {@code Event.CardRecharged}); false is {@code Command.DeclineRecharge} (bare {@code
+     * Event.RechargeChoiceResolved} only). Continues into {@link #checkRechargeOpportunities} for
+     * the other side, or straight to {@link #finishSkirmish}, exactly like {@code
+     * decideChooseCollateralDamageTarget}'s own tail.
+     */
+    private static Decider.DecideOutcome decideRechargeChoice(
+            GameState state, Catalog catalog, PlayerId player, OrderId order, int skirmishIndex, boolean accept) {
+        BattleDecider.FrameTurn turn = BattleDecider.battleFrameTurn(state, order);
+        if (!(turn instanceof BattleDecider.FrameTurn.Ready(Frame.BattleFrame frame))) {
+            return ((BattleDecider.FrameTurn.Refused) turn).outcome();
+        }
+        if (frame.resolvingSkirmish().isEmpty() || frame.resolvingSkirmish().get().skirmishIndex() != skirmishIndex
+                || frame.resolvingSkirmish().get().awaitingRechargeChoice().isEmpty()) {
+            return new Decider.DecideOutcome.Refused(new Rejection.NoRechargeChoicePending(RuleId.KEY_BW_270));
+        }
+        BattleSide side = frame.resolvingSkirmish().get().awaitingRechargeChoice().get();
+        PlayerId expected = side == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
+        if (!player.equals(expected)) {
+            return new Decider.DecideOutcome.Refused(new Rejection.NotYourTurn(expected, player, RuleId.KEY_BW_270));
+        }
+
+        Skirmish skirmish = frame.skirmishes().get(skirmishIndex);
+        List<Event> events = new ArrayList<>();
+        events.add(new Event.RechargeChoiceResolved(order, skirmishIndex, side));
+        if (accept) {
+            RechargeCandidate candidate = rechargeCandidateFor(state, catalog, frame, skirmish, side).orElseThrow();
+            events.add(new Event.CardRecharged(
+                    order, skirmishIndex, side, candidate.slot(), candidate.card(), candidate.grantingTechnology()));
+        }
+        if (side == BattleSide.ATTACKER) {
+            checkRechargeOpportunities(state, catalog, frame, order, skirmishIndex, skirmish, BattleSide.DEFENDER, events);
+        } else {
+            finishSkirmish(catalog, state, frame, skirmish, order, skirmishIndex, events);
+        }
+        return new Decider.DecideOutcome.Decided(events);
+    }
+
+    /** {@code Command.UseRecharge}: see {@link #decideRechargeChoice}. */
+    static Decider.DecideOutcome decideUseRecharge(GameState state, Catalog catalog, Command.UseRecharge use) {
+        return decideRechargeChoice(state, catalog, use.player(), use.order(), use.skirmishIndex(), true);
+    }
+
+    /** {@code Command.DeclineRecharge}: see {@link #decideRechargeChoice}. */
+    static Decider.DecideOutcome decideDeclineRecharge(GameState state, Catalog catalog, Command.DeclineRecharge decline) {
+        return decideRechargeChoice(state, catalog, decline.player(), decline.order(), decline.skirmishIndex(), false);
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_130}/{@code RuleId.BTL_BG_230} (sub-step c close-out): appends
+     * {@link Event.SkirmishResolved} to {@code events} and returns — does not itself check whether
+     * this was the battle's last unresolved skirmish. {@code Decider}'s own auto-transition loop's
+     * {@code BattleDecider.autoTransition} arm picks that up uniformly on its next iteration,
+     * re-reading {@code BattleQuery.unresolvedSkirmishIndices} against the now-applied state.
+     * {@code RuleId.BTL_BG_140}'s three sub-steps ((a) reveal, (b) compare values, (c) destroy units
+     * and discard cards) span {@link #decideResolveSkirmish}/{@link #decideChooseSkirmishTarget} as
+     * a whole: (a)/(b) are {@link #revealEvent}'s {@code Event.SkirmishCardsRevealed}, (c) is
+     * {@link #resolveDestruction}'s destruction plus this method's own {@code Event.SkirmishResolved}
+     * discard.
+     *
+     * <p>{@code RuleId.KEY_BG_150}/{@code RuleId.KEY_BG_160}: {@code skirmish} is the
+     * caller's own already-correct effective view (not re-derived from {@code state}, which a
+     * Cancel replacement's own local {@code effective} skirmish never gets folded back into before
+     * this runs) — the same "local view, not a fresh state read" treatment every other Step 7 helper
+     * in this class already gives it. Splash-trigger crediting reads {@code
+     * skirmish.splashTriggeredBy()} (accurate for a cross-call resume, e.g. Spawn Broodling's own
+     * pause) unioned with {@link #splashCreditedThisCall}'s own scan of {@code events} (accurate for
+     * same-call credits — a Cancel replacement's own local {@code effective} skirmish, like {@code
+     * state}, never gets one folded back in either).
+     */
+    private static List<Event> finishSkirmish(
             Catalog catalog, GameState state, Frame.BattleFrame frame, Skirmish skirmish, OrderId order,
             int skirmishIndex, List<Event> events) {
         PSet<BattleSide> splashTriggeredBy =

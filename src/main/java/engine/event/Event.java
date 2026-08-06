@@ -2203,6 +2203,12 @@ public sealed interface Event {
      * {@code returnedToTechnologyDeck} (a triggered card's own eventual fate, discard pile or
      * Technology deck, is decided later, at {@code BTL-BG-240}'s own Step 8 resolution) and instead
      * appended to the open {@code Frame.BattleFrame.triggeredSplash} accumulator.
+     *
+     * <p>{@code RuleId.KEY_BW_270} Recharge (BW8.5) is deliberately <em>not</em> a field here: a
+     * recharged card leaves its skirmish's own {@code Skirmish.CardPlacement} earlier, via {@code
+     * Event.CardRecharged}'s own fold, before this event ever fires — so by the time {@code
+     * Applier} folds this event, that card is no longer among the cards it discards at all. See
+     * {@code Event.RechargeChoiceAwaited}/{@code RechargeChoiceResolved}/{@code CardRecharged}.
      */
     record SkirmishResolved(
             OrderId order, int skirmishIndex, PSet<CardId> returnedToTechnologyDeck,
@@ -2218,6 +2224,46 @@ public sealed interface Event {
         public SkirmishResolved(OrderId order, int skirmishIndex) {
             this(order, skirmishIndex, HashTreePSet.empty(), TreePVector.empty());
         }
+    }
+
+    /**
+     * {@code RuleId.KEY_BW_270} (Recharge, BW8.5, Step 7): {@code side}'s own {@code card} (in
+     * {@code slot}) would otherwise be discarded, and {@code grantingTechnology} — one of {@code
+     * side}'s own controller's play-area Technologies — has an active, not-yet-depleted {@code
+     * Ability.GrantsRecharge} matching {@code slot}; his controller now owes {@code
+     * Command.UseRecharge}/{@code DeclineRecharge}. The printed rule's own "may" is a genuine
+     * choice, not automatic: {@code GrantsRecharge} is usable only once per Action Phase, so
+     * recharging <em>this</em> card forecloses recharging a possibly more valuable one discarded
+     * later the same phase — declining costs nothing and simply lets this card discard normally.
+     */
+    record RechargeChoiceAwaited(
+            OrderId order, int skirmishIndex, BattleSide side, CombatCardSlot slot, CardId card,
+            CardId grantingTechnology)
+            implements Event {
+    }
+
+    /**
+     * {@code RuleId.KEY_BW_270}: {@code side}'s own Recharge choice ({@code Event
+     * .RechargeChoiceAwaited}) is settled — a bare event means declined (the card simply discards
+     * normally once {@code Event.SkirmishResolved} folds); an accepted choice also emits {@code
+     * Event.CardRecharged}. Mirrors {@code Event.CloakWithdrawalResolved}'s own "bare event means
+     * declined" shape for the same reason: declining has no state effect of its own to carry.
+     */
+    record RechargeChoiceResolved(OrderId order, int skirmishIndex, BattleSide side) implements Event {
+    }
+
+    /**
+     * {@code RuleId.KEY_BW_270}: {@code card} (in {@code slot}, {@code side}'s own placement)
+     * returns to its owner's hand instead of his discard pile — {@code Applier} removes it from the
+     * skirmish's own {@code Skirmish.CardPlacement} (so {@code Event.SkirmishResolved}'s later
+     * discard fold never sees it), adds it to the owner's hand, and marks {@code
+     * grantingTechnology}'s own depletion token on {@code Frame.ExecutionFrame
+     * .rechargeDepletedThisPhase} for the rest of this Action Phase.
+     */
+    record CardRecharged(
+            OrderId order, int skirmishIndex, BattleSide side, CombatCardSlot slot, CardId card,
+            CardId grantingTechnology)
+            implements Event {
     }
 
     /**

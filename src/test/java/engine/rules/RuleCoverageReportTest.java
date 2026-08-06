@@ -518,7 +518,14 @@ class RuleCoverageReportTest {
             // Ability.MindControlsOpponentFrontLine's new end-of-Destroy-Units branch and
             // Event.UnitMindControlled, and the original-owner Combat-deck draw in
             // SkirmishArrangementDecider.decidePlaceCombatCardFromDeck.
-            "KEY-BW-260");
+            "KEY-BW-260",
+            // BW8.5 (docs/plans/bw8-new-combat-keywords-plan.md): Recharge — Ability.GrantsRecharge
+            // (play-area Technology grant only), BattleQuery#activeRechargeGrant/
+            // SkirmishResolutionDecider#cardsRechargedToHand computing Event.SkirmishResolved
+            // .Recharged pairs, BattleApplier's hand-instead-of-discard fold and its
+            // Frame.ExecutionFrame#rechargeDepletedThisPhase depletion tracking (preserved, not
+            // reset, across ExecutionApplier's own order-reveal/turn-advance frame reconstructions).
+            "KEY-BW-270");
 
     @Test
     void m3ThroughM104AreImplementedAndTestedAndNothingElseIsYet() {
