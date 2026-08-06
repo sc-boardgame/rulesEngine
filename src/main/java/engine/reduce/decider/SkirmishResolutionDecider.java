@@ -16,9 +16,11 @@ import engine.effect.ValuePipeline;
 import engine.event.Event;
 import engine.query.BattleQuery;
 import engine.query.CombatCardQuery;
+import engine.query.ComponentLimitQuery;
 import engine.query.ConstructionQuery;
 import engine.query.SpecialOrderQuery;
 import engine.query.UnitDefQuery;
+import engine.query.UnitQuery;
 import engine.rules.CombatValueRules;
 import engine.rules.RuleId;
 import engine.state.Base;
@@ -925,7 +927,8 @@ final class SkirmishResolutionDecider {
     /**
      * {@code RuleId.BTL_BG_210} ({@code endOfDestroyUnits} timing): resolves {@code skirmish}'s
      * own end-of-Destroy-Units-step abilities (Scourge, Spawn Broodling, Nuke, {@code
-     * RuleId.KEY_BW_280} Sacrifice, {@code RuleId.KEY_BW_240} Collateral Damage) in
+     * RuleId.KEY_BW_280} Sacrifice, {@code RuleId.KEY_BW_240} Collateral Damage, {@code
+     * RuleId.KEY_BW_260} Mind Control) in
      * {@code startSide}-then-other order ({@code RuleId.BTL_BG_220}: attacker's abilities resolve
      * before defender's — no more specific rule governs this pair, unlike {@code RuleId.KEY_BG_060}'s
      * own Cancel-specific instance of the same principle), then finalizes —
@@ -1002,6 +1005,13 @@ final class SkirmishResolutionDecider {
                             && !collateralDamageCandidates(state, frame, side).isEmpty()) {
                         events.add(new Event.CollateralDamageChoiceAwaited(order, skirmishIndex, side));
                         return events;
+                    }
+                } else if (ability instanceof Ability.MindControlsOpponentFrontLine) {
+                    if (!isDestroyed(state, destroyed, opposingFrontLine)
+                            && ComponentLimitQuery.mindControlledUnitsInPlay(state, ownController)
+                                    < ComponentLimitQuery.MIND_CONTROL_TOKEN_LIMIT
+                            && !UnitQuery.isHero(state.units().get(opposingFrontLine))) {
+                        events.add(new Event.UnitMindControlled(opposingFrontLine, ownController));
                     }
                 }
             }

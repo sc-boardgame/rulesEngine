@@ -510,7 +510,15 @@ class RuleCoverageReportTest {
             // awaitingCollateralDamageChoice pause facet and Command.ChooseCollateralDamageTarget,
             // resolving one of CollateralDamageChoice's three variants (destroy the area's enemy
             // base/installation, or Event.WorkersDestroyedOnResourceCard for its own workers).
-            "KEY-BW-240");
+            "KEY-BW-240",
+            // BW8.4 (docs/plans/bw8-new-combat-keywords-plan.md): Mind Control —
+            // Unit.mindControlledBy, engine.query.UnitQuery#controllerOf (the one reading every
+            // control-flavored rule now uses), the two-token cap
+            // (ComponentLimitQuery#mindControlledUnitsInPlay/MIND_CONTROL_TOKEN_LIMIT),
+            // Ability.MindControlsOpponentFrontLine's new end-of-Destroy-Units branch and
+            // Event.UnitMindControlled, and the original-owner Combat-deck draw in
+            // SkirmishArrangementDecider.decidePlaceCombatCardFromDeck.
+            "KEY-BW-260");
 
     @Test
     void m3ThroughM104AreImplementedAndTestedAndNothingElseIsYet() {

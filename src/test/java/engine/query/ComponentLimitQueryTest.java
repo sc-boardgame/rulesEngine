@@ -234,4 +234,42 @@ class ComponentLimitQueryTest {
                 CATALOG.installations().get(CatalogFixtures.INFESTED_COMMAND_CENTER).componentCount(),
                 ComponentLimitQuery.installationComponentLimit(CATALOG, CatalogFixtures.INFESTED_COMMAND_CENTER));
     }
+
+    /** {@code RuleId.KEY_BW_260}: a derived count, keyed on the current controller, not the original owner. */
+    @Test
+    void mindControlledUnitsInPlayCountsOnlyThisControllersMindControlledUnits() {
+        PlayerId raynor = GameStateFixtures.RAYNOR;
+        GameState state = new GameStateBuilder()
+                .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, raynor)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .mindControlledUnit(
+                        new UnitId(raynor, CatalogFixtures.TERRAN_MARINE, 0), GameStateFixtures.PRIDEWATER, 0, KERRIGAN)
+                .mindControlledUnit(
+                        new UnitId(raynor, CatalogFixtures.TERRAN_MARINE, 1), GameStateFixtures.PRIDEWATER, 1, KERRIGAN)
+                .unit(new UnitId(KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.PRIDEWATER, 2)
+                .build();
+
+        assertEquals(2, ComponentLimitQuery.mindControlledUnitsInPlay(state, KERRIGAN));
+        assertEquals(0, ComponentLimitQuery.mindControlledUnitsInPlay(state, raynor));
+    }
+
+    /**
+     * {@code RuleId.KEY_BW_260}/{@code UNIT_BG_050}: {@link ComponentLimitQuery#unitsInPlay} is the
+     * one physical-component count that stays keyed on the <em>original</em> owner even once a unit
+     * is mind-controlled — the mirror image of {@link
+     * #mindControlledUnitsInPlayCountsOnlyThisControllersMindControlledUnits}'s controller-keyed count.
+     */
+    @Test
+    void unitsInPlayStillCountsAMindControlledUnitForItsOriginalOwner() {
+        PlayerId raynor = GameStateFixtures.RAYNOR;
+        GameState state = new GameStateBuilder()
+                .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, raynor)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .mindControlledUnit(
+                        new UnitId(raynor, CatalogFixtures.TERRAN_MARINE, 0), GameStateFixtures.PRIDEWATER, 0, KERRIGAN)
+                .build();
+
+        assertEquals(1, ComponentLimitQuery.unitsInPlay(state, raynor, CatalogFixtures.TERRAN_MARINE));
+        assertEquals(0, ComponentLimitQuery.unitsInPlay(state, KERRIGAN, CatalogFixtures.TERRAN_MARINE));
+    }
 }

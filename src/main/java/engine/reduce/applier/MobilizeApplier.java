@@ -6,6 +6,7 @@ import engine.state.Flow;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.Unit;
+import engine.state.UnitLocation;
 import org.pcollections.PVector;
 
 /**
@@ -38,7 +39,7 @@ final class MobilizeApplier {
      */
     static GameState applyUnitMoved(GameState state, Event.UnitMoved event) {
         Unit unit = state.units().get(event.unit());
-        Unit moved = new Unit(unit.id(), event.planet(), event.areaIndex());
+        Unit moved = unit.withLocation(new UnitLocation.InArea(event.planet(), event.areaIndex()));
         GameState next = Applier.withUnits(state, state.units().plus(event.unit(), moved));
 
         PVector<Frame> stack = next.flow().stack();

@@ -465,6 +465,15 @@ final class SkirmishArrangementDecider {
      * runs out mid-cascade. {@code RCH-BG-080} gap-fix: refused up front via {@code
      * Rejection.NoStandardCombatCardRemaining} if no standard card exists anywhere in his combined
      * draw/discard pool, rather than reshuffling forever looking for one that isn't there.
+     *
+     * <p>{@code RuleId.KEY_BW_260} (Mind Control): "in battle a mind-controlled unit uses the top
+     * card of its <em>original</em> owner's Combat deck" — when {@code side}'s own front-line unit
+     * is mind-controlled, the deck actually drawn from (and redealt into) belongs to {@code
+     * frontLine.id().owner()}, not {@code place.player()}. {@code place.player()} still names the
+     * controller for every other purpose (it is still his turn to place a card in his own
+     * skirmish) — only the deck identity changes, so {@code Event.CombatCardPlacedFromDeck.player()}
+     * carries the deck owner, the one player whose {@code combatCardDrawPile}/{@code discardPile}
+     * this event's own {@code Applier} fold actually updates.
      */
     static Decider.DecideOutcome decidePlaceCombatCardFromDeck(
             GameState state, Catalog catalog, Command.PlaceCombatCardFromDeck place) {
@@ -486,7 +495,13 @@ final class SkirmishArrangementDecider {
                     new Rejection.SkirmishAlreadyHasStandardCard(place.skirmishIndex(), RuleId.BTL_BG_080));
         }
 
-        Player player = state.players().get(place.player());
+        Skirmish targetSkirmish = frame.skirmishes().get(place.skirmishIndex());
+        UnitId frontLineUnitId = side == BattleSide.ATTACKER ? targetSkirmish.attackerUnit() : targetSkirmish.defenderUnit();
+        Unit frontLineUnit = state.units().get(frontLineUnitId);
+        boolean mindControlled = frontLineUnit != null && frontLineUnit.mindControlledBy().isPresent();
+        PlayerId deckOwner = mindControlled ? frontLineUnitId.owner() : place.player();
+
+        Player player = state.players().get(deckOwner);
         List<CardId> drawPile = new ArrayList<>(player.combatCardDrawPile());
         List<CardId> discardPile = new ArrayList<>(player.discardPile());
         if (!BattleDecider.anyStandardCardReachable(catalog, drawPile, discardPile)) {
@@ -509,9 +524,8 @@ final class SkirmishArrangementDecider {
                 discardPile.add(drawn);
             }
         }
-        Skirmish targetSkirmish = frame.skirmishes().get(place.skirmishIndex());
         Event.CombatCardPlacedFromDeck placed = new Event.CombatCardPlacedFromDeck(
-                place.order(), place.player(), side, place.skirmishIndex(), standard,
+                place.order(), deckOwner, side, place.skirmishIndex(), standard,
                 TreePVector.from(drawPile), HashTreePSet.from(discardPile), rng,
                 mustPlayFaceUp(state, catalog, frame, targetSkirmish, side));
         if (!ok.replacement()) {

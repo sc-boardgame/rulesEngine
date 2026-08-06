@@ -415,7 +415,44 @@
 > resolve the concrete target for each of the first two choices. No `Catalog`/`CatalogExporter`
 > schema change: no real card wires `GrantsCollateralDamage` in yet (BW9's own job).
 >
-> The rest of the expansion (BW8.4…BW14) is not yet implemented — commands/fields for it are noted
+> **BW8.4 — Mind Control.** `KEY-BW-260` is the milestone's one state-invariant change (Decision
+> D5): `Unit` gains a trailing `Optional<PlayerId> mindControlledBy` field (empty for every
+> ordinary unit; both existing constructors keep defaulting it to empty, so no other call site
+> needed a change), plus a `withLocation` wither that carries it over verbatim across a relocation.
+> A new `engine.query.UnitQuery.controllerOf(Unit)` (`mindControlledBy` if present, else
+> `id().owner()`) is now the one read every control-flavored rule uses instead of `id().owner()`
+> directly — `ConstructionQuery`/`RegroupingQuery`'s area-control reads, `WinQuery.isEliminated`,
+> `BattleQuery.unitsInContestedArea` (the read that actually makes a mind-controlled unit fight for
+> its new side), `MobilizeDecider`/`DefendDecider`'s move/transport ownership gates,
+> `LeadershipDecider`'s Warp Gate relocation, `EventCardDecider`'s Event-card unit relocation, and
+> `BuildDecider`'s tech-required-unit destroy-cost all switched. The two exceptions the printed
+> rules themselves carve out stayed on `id().owner()`: `ComponentLimitQuery.unitsInPlay`'s
+> physical-component count (a new `mindControlledUnitsInPlay(state, controller)` sibling, plus the
+> printed `MIND_CONTROL_TOKEN_LIMIT = 2` cap, count the *controller's* side of the same fact), and
+> the Combat-deck draw below. One new card-granted `Ability` variant, `MindControlsOpponentFrontLine()`
+> (never `Innate` — no printed unit carries it), classified at `HookPoint.END_OF_DESTROY_UNITS`
+> alongside `Sacrifice`/`GrantsCollateralDamage`; unlike Collateral Damage's own "if not destroyed"
+> gate on the *caster's* front line, Mind Control's printed text names no such condition — it
+> fizzles silently (no event) only if the *opposing* front-line unit is already destroyed this same
+> call, if the ability owner already controls `MIND_CONTROL_TOKEN_LIMIT` mind-controlled units, or
+> if the opposing front-line unit is a hero (`HERO-BW-070`, asserted via a new
+> `UnitQuery.isHero(Unit)` that is unconditionally `false` until BW10 gives `Unit` a hero marker —
+> no player-facing effect changes here, just a named seam for BW10 to fill in). One new `Event`:
+> `UnitMindControlled(UnitId unit, PlayerId newController)`, fully public (`RedactedEvent
+> .UnitMindControlled` passes both fields through verbatim — stealing a plastic figure is a physical,
+> public act) — `Applier` sets `Unit.mindControlledBy` to `newController`, leaving `location`
+> untouched. No new `Command`/`Rejection`. `KEY-BW-260`'s own printed exception — "in battle a
+> mind-controlled unit uses the top card of its **original** owner's Combat deck" — is a narrow
+> change inside `Command.PlaceCombatCardFromDeck`'s existing decider: when the placing side's own
+> front-line unit is mind-controlled, the deck actually drawn from (and redealt into) belongs to
+> that unit's `id().owner()`, not the issuing `player()`; the issuing player is still the one whose
+> turn it is to act, so `Event.CombatCardPlacedFromDeck.player()` now names *the deck owner* — the
+> one player whose `combatCardDrawPile`/`discardPile` this event's own `Applier` fold updates —
+> which in every other (non-mind-controlled) case is still the same player who issued the command,
+> so no existing behavior changes. No `Catalog`/`CatalogExporter` schema change: no real card wires
+> `MindControlsOpponentFrontLine` in yet (BW9's own job).
+>
+> The rest of the expansion (BW8.5…BW14) is not yet implemented — commands/fields for it are noted
 > where relevant. Rule IDs like `PLAN-BG-040` reference [`rules.md`](rules.md).
 >
 > **Keeping this current:** this document has no build-time check keeping it honest — nothing
@@ -729,7 +766,7 @@ voluntary destroy commands ([§3.9](#39-voluntary-destruction-unit-bg-070)) are 
 | `UseDefensiveModule` | `(PlayerId player, OrderId order, UnitId unitA, UnitId unitB)` | 5 | (`MOD-BW-120`/`BTL-BW-065`, Brood War, BW7.1) The battle's own defender, while genuinely defending and owning a built Defensive module not yet spent this battle, switches two of his own non-Assist units — each currently front-line or supporting in a *different* skirmish — into each other's position. Entering a front-line is refused unless that skirmish's own opposing front-line unit can target the entering unit's type (`CombatValueRules.canTarget`). Doesn't advance `awaiting`/`step` — usable, once, alongside `AssignSupport`/`UnassignSupport` for as long as Step 5 still awaits the defender. | `DefensiveModuleDefenderOnly`, `ModuleNotOwned`, `DefensiveModuleAlreadyUsed`, `UnitNotInContestedArea`, `UnitHasAssist`, `UnitNotFrontLineOrSupport`, `DefensiveModuleUnitsMustDifferSkirmishes`, `DefensiveModuleTargetIneligible` |
 | `PlaceStandardCard` | `(PlayerId player, OrderId order, int skirmishIndex, CardId card)` | 6 Place cards | Place a Standard combat card (from hand) as a skirmish's mandatory base card. Also reused outside Step 6 to fulfill a Cancel replacement (`KEY-BG-050`, see below). | `CardNotInHand`, `CardNotStandardCard`, `SkirmishAlreadyHasStandardCard`, `NoCancelReplacementPending`, `NotAwaitingCancelReplacement` |
 | `PlaceReinforcementCard` | `(PlayerId player, OrderId order, int skirmishIndex, CardId card)` | 6 | Add a Reinforcement card (from hand) alongside a standard card. | `CardNotInHand`, `CardNotReinforcementCard`, `SkirmishStandardCardMissing`, `SkirmishStandardCardFromDeck`, `SkirmishAlreadyHasReinforcementCard` |
-| `PlaceCombatCardFromDeck` | `(PlayerId player, OrderId order, int skirmishIndex)` | 6 | Play the top of your Combat deck face-down as a skirmish's standard card (auto-redraws through reinforcements). Also reused for a Cancel replacement, same as `PlaceStandardCard`. | `SkirmishAlreadyHasStandardCard`, `NoCancelReplacementPending`, `NotAwaitingCancelReplacement`, `NoStandardCombatCardRemaining` |
+| `PlaceCombatCardFromDeck` | `(PlayerId player, OrderId order, int skirmishIndex)` | 6 | Play the top of your Combat deck face-down as a skirmish's standard card (auto-redraws through reinforcements). Also reused for a Cancel replacement, same as `PlaceStandardCard`. (Brood War, BW8.4, `KEY-BW-260`) if your own front-line unit in this skirmish is mind-controlled, the deck actually drawn from is that unit's original owner's, not yours — see `Event.CombatCardPlacedFromDeck`'s own row, §5.9. | `SkirmishAlreadyHasStandardCard`, `NoCancelReplacementPending`, `NotAwaitingCancelReplacement`, `NoStandardCombatCardRemaining` |
 | `UseAdaptiveStrategy` | `(PlayerId player, OrderId order, int skirmishIndex, EventCardId card)` | 6 | (M11.2) In place of `PlaceCombatCardFromDeck`: `player`, holding an active Adaptive Strategy `card`, draws two standard cards (same reinforcement-skip cascade, run twice) into `Frame.BattleFrame.pendingAdaptiveDraw`, awaiting `ChooseAdaptiveStrategyCard`. Not usable for a Cancel replacement. | `SkirmishAlreadyHasStandardCard`, `EventCardNotHeld`, `NoAdaptiveStrategyChoicePending`, `NoStandardCombatCardRemaining` |
 | `ChooseAdaptiveStrategyCard` | `(PlayerId player, OrderId order, int skirmishIndex, CardId chosen)` | 6 | (M11.2) Names one of `pendingAdaptiveDraw`'s two candidates to place; the other moves to `player`'s discard pile. | `NoAdaptiveStrategyChoicePending` |
 | `UnplaceCombatCard` | `(PlayerId player, OrderId order, int skirmishIndex, CombatCardSlot slot)` | 6 | Pull a hand-placed card back out. Cannot undo a deck-played standard. | `CombatCardSlotEmpty`, `CannotUnplaceCardPlayedFromDeck` |
@@ -1392,7 +1429,7 @@ Units) — is documented in [§5.5](#55-mobilize--voluntary-destruction) instead
 | `StandardCardPlaced` | `(OrderId order, PlayerId player, BattleSide side, int skirmishIndex, CardId card, boolean faceUp)` | Step 6 (or a Cancel replacement, M9.3): standard card placed (hidden until reveal, unless `faceUp` — M11.1's Advanced Reconnaissance forces `side` to place face-up for the whole battle, or Parasite forces it for just this one skirmish where the opposing defender has a Queen). |
 | `ReinforcementCardPlaced` | `(OrderId order, PlayerId player, BattleSide side, int skirmishIndex, CardId card, boolean faceUp)` | Step 6: reinforcement placed (hidden unless `faceUp`, same as `StandardCardPlaced`). |
 | `CombatCardUnplaced` | `(OrderId order, PlayerId player, BattleSide side, int skirmishIndex, CombatCardSlot slot, CardId card)` | Step 6: card pulled back to hand. |
-| `CombatCardPlacedFromDeck` **[rng]** | `(OrderId order, PlayerId player, BattleSide side, int skirmishIndex, CardId standardCard, PVector<CardId> combatCardDrawPile, PSet<CardId> discardPile, Rng rng, boolean faceUp)` | Step 6 (or a Cancel replacement): standard played off the deck — a blind draw (`BTL-BG-080`, "face-down, unseen"), so `standardCard` is hidden from every viewer, including `player` himself, unless `faceUp` (same two sources as `StandardCardPlaced`), until reveal. |
+| `CombatCardPlacedFromDeck` **[rng]** | `(OrderId order, PlayerId player, BattleSide side, int skirmishIndex, CardId standardCard, PVector<CardId> combatCardDrawPile, PSet<CardId> discardPile, Rng rng, boolean faceUp)` | Step 6 (or a Cancel replacement): standard played off the deck — a blind draw (`BTL-BG-080`, "face-down, unseen"), so `standardCard` is hidden from every viewer, including `player` himself, unless `faceUp` (same two sources as `StandardCardPlaced`), until reveal. `player` names **the deck this card is drawn from and dealt back into** — ordinarily the command's own issuer, but (Brood War, BW8.4, `KEY-BW-260`) when `side`'s own front-line unit is mind-controlled, `player` is that unit's *original* owner instead, per Mind Control's own printed "uses the top card of its original owner's Combat deck" clause; the issuing controller is unchanged (still whoever's turn it is to act), only whose deck the draw/reshuffle updates. |
 | `AdaptiveStrategyCardsDrawn` **[rng]** | `(OrderId order, PlayerId player, BattleSide side, int skirmishIndex, EventCardId card, CardId candidateA, CardId candidateB, PVector<CardId> combatCardDrawPile, PSet<CardId> discardPile, Rng rng)` | (M11.2) `Command.UseAdaptiveStrategy`'s own draw; both candidates visible to `player` (Adaptive Strategy's own printed "look at them" text is a deliberate exception to `CombatCardPlacedFromDeck`'s blind-draw default), hidden from everyone else until `AdaptiveStrategyCardChosen`/reveal. |
 | `AdaptiveStrategyCardChosen` | `(OrderId order, PlayerId player, BattleSide side, int skirmishIndex, CardId chosen, CardId discarded, boolean faceUp)` | (M11.2) `chosen` placed (hidden unless `faceUp`); `discarded` always public (face-up discard pile). |
 | `SkirmishCardsRevealed` | `(OrderId order, int skirmishIndex, SideResult attacker, SideResult defender)` | Step 7: cards flipped, final values frozen (public). |
@@ -1406,6 +1443,7 @@ Units) — is documented in [§5.5](#55-mobilize--voluntary-destruction) instead
 | `EndOfDestroyUnitsCasualtyAwaited` | `(OrderId order, int skirmishIndex, BattleSide abilityOwner)` | Step 7 (M9.3, `BTL-BG-210`): `abilityOwner`'s placed card triggered a forced casualty (Spawn Broodling); the opposing side owes `ChooseEndOfDestroyUnitsCasualty`. |
 | `CollateralDamageChoiceAwaited` | `(OrderId order, int skirmishIndex, BattleSide side)` | Step 7 (Brood War, BW8.3, `KEY-BW-240`): `side`'s own surviving front-line unit's card grants Collateral Damage; `side`'s own controller owes `ChooseCollateralDamageTarget`. |
 | `WorkersDestroyedOnResourceCard` | `(PlayerId player, ResourceCardId.AreaResourceCardId card)` | (Brood War, BW8.3, `KEY-BW-240`) Collateral Damage's "destroy all enemy workers" branch: every one of `player`'s own workers assigned to `card` is destroyed — removed from `WorkerPool.working()` without moving anywhere (mirrors `ResourceCardLost`'s own worker-removal shape); `card`'s own ownership is untouched. |
+| `UnitMindControlled` | `(UnitId unit, PlayerId newController)` | Step 7 (Brood War, BW8.4, `KEY-BW-260`): `unit` — the opposing front-line unit relative to the Mind Control card's own owner — is stolen by `newController`. `Applier` sets `Unit.mindControlledBy` to `newController`; `unit`'s permanent `id().owner()` and its location are unchanged. Fully public (stealing a plastic figure and placing a mind control token beneath it is a physical, public act). |
 | `SplashTriggerCredited` | `(OrderId order, int skirmishIndex, BattleSide side)` | Step 7 (M9.7, `KEY-BG-150`/`220`): `side` destroyed — or cloak-withdrew — at least one opposing unit, crediting the splash trigger condition independent of `UnitDestroyed`/`CloakWithdrawalAwaited`. |
 | `ExtraCasualtiesScheduled` | `(OrderId order, BattleSide side, int count)` | Step 7 (M9.7, Nuke, `BTL-BG-210`): `side`'s front line survived, so his opponent owes `count` extra unrestricted casualties at Step 8. |
 | `WorkerMovedToUnavailablePool` | `(PlayerId player, OrderId order, int skirmishIndex)` | Step 7 (Terran Combat 17/18, `KEY-BG-290`): `player` moves one worker from his Worker Pool to his Unavailable Pool, resolved once at the end of Destroy Units alongside Scourge/Nuke — only emitted when `decide` already confirmed a worker was available ("if able"). |
@@ -1466,7 +1504,7 @@ events:
 | `TechnologyCardMovedToHand` | `(PlayerId owner, PSet<CardId> hand, int combatCardDrawPileSize)` — unlike `TechnologyPurchased`, follows the ordinary `CombatCardsDrawn` hand treatment: `hand` **only for `owner`**, empty otherwise; `combatCardDrawPileSize` an opaque count for everyone (a card in hand redacts the same way regardless of how it arrived there). |
 | `StandardCardPlaced` / `ReinforcementCardPlaced` | `(..., Optional<CardId> card, boolean faceUp)` — `card` is **present only for its owner** until `BTL-BG-150` reveal, **or for every viewer once `faceUp` is `true`** (M11.1's Advanced Reconnaissance, or Parasite). `faceUp` itself (post-M11.6 gap-fix) is carried through **for every viewer, including the owner** — unlike `card`, it is never itself a hidden fact, and is the one signal the owner's own client needs to tell "still secret" from "already known to my opponent" (`card` being populated can't tell you that on its own, since the owner always sees his own choice regardless). |
 | `CombatCardUnplaced` | `card` is `Optional<CardId>` — present only for its owner (a card returning to a private hand was never exposed to begin with; no `faceUp` field). |
-| `CombatCardPlacedFromDeck` | `(PlayerId player, BattleSide side, int skirmishIndex, Optional<CardId> standardCard, PSet<CardId> discardPile)` — `standardCard` hidden from **every** viewer, including `player` himself (`BTL-BG-080`'s deck-play is a blind draw he never saw), unless the raw event's `faceUp` is `true`; `discardPile` public. No separate `faceUp` field: presence already *is* `faceUp` for every viewer here, so one would be pure redundancy. |
+| `CombatCardPlacedFromDeck` | `(PlayerId player, BattleSide side, int skirmishIndex, Optional<CardId> standardCard, PSet<CardId> discardPile)` — `standardCard` hidden from **every** viewer, including `player` himself (`BTL-BG-080`'s deck-play is a blind draw he never saw), unless the raw event's `faceUp` is `true`; `discardPile` public. No separate `faceUp` field: presence already *is* `faceUp` for every viewer here, so one would be pure redundancy. `player` is the deck owner (see the raw event's own row, §5.9 — usually the issuing controller, but the mind-controlled unit's original owner under `KEY-BW-260`), passed through verbatim. |
 | `AdaptiveStrategyCardsDrawn` (M11.2) | `(PlayerId player, BattleSide side, int skirmishIndex, EventCardId card, Optional<CardId> candidateA, Optional<CardId> candidateB, int combatCardDrawPileSize, PSet<CardId> discardPile)` — both candidates owner-only (Adaptive Strategy's own printed "look at them" text is a deliberate exception to `CombatCardPlacedFromDeck`'s blind-draw hiding); `discardPile` public. |
 | `AdaptiveStrategyCardChosen` (M11.2) | `(..., Optional<CardId> chosen, Optional<CardId> discarded, boolean faceUp)` — `chosen` gets `StandardCardPlaced`'s own owner-only/`faceUp` treatment (a knowing choice between two already-seen candidates), not `CombatCardPlacedFromDeck`'s blind one; `discarded` always public (a discarded card is face-up). |
 | `SkirmishCardsRevealed` | public to everyone (this *is* the reveal) — `SideResult(CardId standard, Optional<CardId> reinforcement, boolean reinforcementEligible, boolean majorUsed, int finalAttack, int finalHealth)`. |
@@ -1668,7 +1706,7 @@ board state, the same treatment `resourceTokens` gets — and stays empty for ev
 and for a Brood War player who hasn't yet executed a special order off a non-strategic-area planet.
 
 ```java
-public record Unit(UnitId id, UnitLocation location)
+public record Unit(UnitId id, UnitLocation location, Optional<PlayerId> mindControlledBy)
 public record Order(OrderId id, PlanetId planet)              // no type field — redacted structurally
 public record Base(BaseId id, PlanetId planet, int areaIndex)
 public record Installation(InstallationId id, PlanetId planet, int areaIndex)  // (BW4.1) mirrors Base's own shape
@@ -1681,9 +1719,20 @@ public record EventCard(EventCardId id, EventCardLocation location)
 public record WorkerPool(int available, int unavailable, PMap<ResourceCardId, Integer> working)
 ```
 
-`Unit.id().owner()` is a permanent, mint-time fact (base-game engine scope has no Mind Control-style
-mutable-controller mechanic — `BW-` scope may add one later as its own explicit field, not a change
-to this one). `Unit.location` (Brood War, BW3, Decision D11) is a sealed type — `InArea(PlanetId
+`Unit.id().owner()` is a permanent, mint-time fact that never changes. `Unit.mindControlledBy`
+(Brood War, BW8.4, `KEY-BW-260`, Decision D5) is the mutable-controller field: empty for every
+ordinary unit, set to a player other than `id().owner()` once that player's Mind Control ability
+steals the unit. Both existing constructors (2-arg `Unit(id, location)` and the 3-arg convenience
+one below) keep defaulting it to empty, so no other call site needed a change; `Unit.withLocation`
+(new) is the one wither every relocation-folding `Applier` method uses instead of reconstructing a
+`Unit` directly, so a mind-controlled unit doesn't silently lose its captor the next time it moves.
+`engine.query.UnitQuery.controllerOf(Unit)` — `mindControlledBy` if present, else `id().owner()` —
+is the one read every control-flavored rule (area control, movement/build ownership gates, win
+elimination, which side a unit fights for) uses; `id().owner()` stays the read for the two things
+the printed rules keep tied to the *original* owner: `ComponentLimitQuery.unitsInPlay`'s
+physical-component count, and Mind Control's own "draws from its original owner's Combat deck"
+clause (`Command.PlaceCombatCardFromDeck`, §3.7 below). `Unit.location` (Brood War, BW3, Decision
+D11) is a sealed type — `InArea(PlanetId
 planet, int areaIndex)` (the old shape; `Unit`'s own 3-arg convenience constructor `Unit(UnitId,
 PlanetId, int)` still builds this directly) or `HeldOnLeadershipCard(LeadershipCardId card)` (Covert
 Operations/Conclave Fleet). Every ordinary (on-planet-only) rule reads it through
@@ -1937,7 +1986,12 @@ front-line unit; no secondary "opposing flying unit also destroyed" clause, unli
 if the card-playing side's own front-line unit isn't destroyed during Resolve Skirmishes, its owner
 immediately chooses one of `engine.command.CollateralDamageChoice`'s three variants; resolved by
 `SkirmishResolutionDecider.decideChooseCollateralDamageTarget` via `Command.
-ChooseCollateralDamageTarget`). `sealed interface GainCondition` (AND-combined, used by
+ChooseCollateralDamageTarget`), `MindControlsOpponentFrontLine` (BW8.4, `KEY-BW-260` — also
+card-granted-only, never `Ability.Innate`: at end of Destroy Units, steals the opposing front-line
+unit via `Event.UnitMindControlled`, unless it was already destroyed this same call, the ability
+owner already controls `ComponentLimitQuery.MIND_CONTROL_TOKEN_LIMIT` mind-controlled units, or the
+target is a hero — no player choice, so it resolves inline like `Sacrifice`/`Scourge` rather than
+pausing). `sealed interface GainCondition` (AND-combined, used by
 both `Gain` and `Splash`): `OwnFrontLineIs`, `OpposingFrontLineType`, `OwnSupportingUnitPresent`,
 `OwnBaseInBattleArea`, `OwnSupportingUnitIs`, `IsAttacker`, `OpposingFrontLineIs`,
 `OpposingFrontLineRace`, `OpposingFrontLineIsNot` (the last three: EMP Shockwave's own "+3 attack

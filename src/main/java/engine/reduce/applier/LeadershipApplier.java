@@ -132,7 +132,8 @@ final class LeadershipApplier {
     static GameState applyUnitsRelocatedByWarpGate(GameState state, Event.UnitsRelocatedByWarpGate event) {
         var units = state.units();
         for (UnitId id : event.units()) {
-            units = units.plus(id, new Unit(id, new UnitLocation.InArea(event.planet(), event.areaIndex())));
+            units = units.plus(id, units.get(id).withLocation(
+                    new UnitLocation.InArea(event.planet(), event.areaIndex())));
         }
         GameState withUnits = Applier.withUnits(state, units);
         Frame.RegroupingFrame frame = (Frame.RegroupingFrame) withUnits.flow().stack().get(0);
@@ -168,7 +169,8 @@ final class LeadershipApplier {
     static GameState applyUnitsMovedFromLeadershipCard(GameState state, Event.UnitsMovedFromLeadershipCard event) {
         var units = state.units();
         for (UnitId id : event.units()) {
-            units = units.plus(id, new Unit(id, new UnitLocation.InArea(event.planet(), event.areaIndex())));
+            units = units.plus(id, units.get(id).withLocation(
+                    new UnitLocation.InArea(event.planet(), event.areaIndex())));
         }
         GameState withUnits = Applier.withUnits(state, units);
 

@@ -6,6 +6,7 @@ import engine.command.Rejection;
 import engine.event.Event;
 import engine.query.ConstructionQuery;
 import engine.query.UnitLocationQuery;
+import engine.query.UnitQuery;
 import engine.rules.RuleId;
 import engine.state.Frame;
 import engine.state.GameState;
@@ -80,7 +81,7 @@ final class DefendDecider {
         Frame.DefendFrame frame = ((DefendFrameCheck.Ok) check).frame();
 
         Unit unit = state.units().get(move.unit());
-        if (unit == null || !unit.id().owner().equals(move.player())) {
+        if (unit == null || !UnitQuery.controllerOf(unit).equals(move.player())) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.UnitNotOwnedByPlayer(move.unit(), RuleId.DEF_BW_030));
         }
@@ -112,7 +113,7 @@ final class DefendDecider {
         Frame.DefendFrame frame = ((DefendFrameCheck.Ok) check).frame();
 
         Unit unit = state.units().get(transport.unit());
-        if (unit == null || !unit.id().owner().equals(transport.player())) {
+        if (unit == null || !UnitQuery.controllerOf(unit).equals(transport.player())) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.UnitNotOwnedByPlayer(transport.unit(), RuleId.DEF_BW_030));
         }

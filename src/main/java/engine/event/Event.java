@@ -2292,6 +2292,17 @@ public sealed interface Event {
     }
 
     /**
+     * {@code RuleId.KEY_BW_260} (Mind Control, {@code BTL-BW-205}): {@code unit} — the opposing
+     * front-line unit relative to the ability's own owner — is stolen by {@code newController}.
+     * {@code Applier} sets {@code Unit.mindControlledBy} to {@code Optional.of(newController)};
+     * every other fact about {@code unit} (its permanent {@code id.owner()}, its location) is
+     * unchanged. Docs/brood-war-plan.md §3 Decision D5: {@code engine.query.UnitQuery#controllerOf}
+     * is the one place every control-flavored rule reads this field back.
+     */
+    record UnitMindControlled(UnitId unit, PlayerId newController) implements Event {
+    }
+
+    /**
      * {@code RuleId.KEY_BG_020} (Cloaking): the open {@code Frame.BattleFrame}'s skirmish at
      * {@code skirmishIndex} would have destroyed {@code side}'s own {@code unit}, but {@code unit}
      * is cloaked and undetected — {@code side}'s controller now owes {@code Command.

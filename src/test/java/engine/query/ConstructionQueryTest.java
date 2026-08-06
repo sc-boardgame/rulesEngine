@@ -128,6 +128,27 @@ class ConstructionQueryTest {
     }
 
     /**
+     * {@code RuleId.KEY_BW_260} (Mind Control, docs/brood-war-plan.md §3 Decision D5): a unit
+     * mind-controlled by {@code KERRIGAN} counts as {@code KERRIGAN}'s own for area control — its
+     * original owner, {@code RAYNOR}, sees the same area as enemy-occupied, exactly the mirror
+     * image {@link ConstructionQuery#controllerOf} (via {@code engine.query.UnitQuery}) exists for.
+     */
+    @Test
+    void aMindControlledUnitCountsForItsControllerNotItsOriginalOwnerInAreaControl() {
+        UnitId stolenMarine = new UnitId(RAYNOR, CatalogFixtures.TERRAN_MARINE, 0);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, RAYNOR)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .mindControlledUnit(stolenMarine, GameStateFixtures.PRIDEWATER, 0, KERRIGAN)
+                .build();
+
+        assertTrue(ConstructionQuery.hasFriendlyUnitInArea(state, KERRIGAN, GameStateFixtures.PRIDEWATER, 0));
+        assertFalse(ConstructionQuery.hasFriendlyUnitInArea(state, RAYNOR, GameStateFixtures.PRIDEWATER, 0));
+        assertFalse(ConstructionQuery.isEnemyArea(state, KERRIGAN, GameStateFixtures.PRIDEWATER, 0));
+        assertTrue(ConstructionQuery.isEnemyArea(state, RAYNOR, GameStateFixtures.PRIDEWATER, 0));
+    }
+
+    /**
      * {@code RuleId.MOD_BW_130} (BW7.2, Assist module): direct unit tests of {@link
      * ConstructionQuery#assistModuleOwned}/{@link ConstructionQuery#assistModuleDiscount}/{@link
      * ConstructionQuery#effectiveUnitCountInArea}/{@link

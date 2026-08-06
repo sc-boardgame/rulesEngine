@@ -27,6 +27,7 @@ import engine.query.EventCardTurnQuery;
 import engine.query.LeadershipChoiceQuery;
 import engine.query.ResourcePaymentQuery.CardPayment;
 import engine.query.RoundQuery;
+import engine.query.UnitQuery;
 import engine.query.WinQuery;
 import engine.reduce.applier.Applier;
 import engine.rules.RuleId;
@@ -928,7 +929,7 @@ final class EventCardDecider {
         int sourceArea = -1;
         for (UnitId unitId : units) {
             Unit unit = state.units().get(unitId);
-            if (unit == null || !unit.id().owner().equals(player)) {
+            if (unit == null || !UnitQuery.controllerOf(unit).equals(player)) {
                 return new Decider.DecideOutcome.Refused(new Rejection.UnitNotOwnedByPlayer(unitId, RuleId.REGR_BG_140));
             }
             Optional<UnitLocation.InArea> location = unit.inArea();

@@ -403,6 +403,104 @@ this section is the commit-boundary summary.
 
 **Rules:** `KEY-BW-260`. **Exit:** per the milestone's own exit criterion above.
 
+#### As implemented — BW8.4
+
+Landed exactly as scoped above, with two shape notes not fully pinned down by the plan text:
+
+1. **`Unit.mindControlledBy: Optional<PlayerId>`** added as the record's third component, plus a
+   `SerialProxy` (`java.util.Optional` isn't `Serializable`, so `Unit` needed one the same way
+   `PendingBattleDecision.SkirmishResolution` already does for its own `Optional<BattleSide>`
+   fields — the plan's own D5 write-up didn't call this out, but it's the same trap `Unit` avoided
+   for `location` only because `UnitLocation` is a plain sealed `Serializable` type). Both legacy
+   constructors (`Unit(id, location)`, `Unit(id, planet, areaIndex)`) keep defaulting it to empty.
+   `withLocation` (new) carries `mindControlledBy` over verbatim across a relocation; a
+   `withMindControlledBy` wither (not named in the plan, added for symmetry and used by `Applier`)
+   does the reverse.
+2. **The three "must preserve" relocation call sites** (`MobilizeApplier.applyUnitMoved`,
+   `LeadershipApplier.applyUnitsRelocatedByWarpGate`, `applyUnitsMovedFromLeadershipCard`) switched
+   to `unit.withLocation(...)`/`units.get(id).withLocation(...)` exactly per the plan's own table;
+   the five "genuinely new" sites were left untouched, also as planned.
+3. **`engine.query.UnitQuery`** added with `controllerOf(Unit)` exactly as specified, plus one
+   method the plan's code-design section named but didn't formally scope into the class list:
+   `isHero(Unit)`, the HERO-BW-070 stub (item 7) — unconditionally `false`, a named seam for BW10.
+4. **The full call-site audit landed exactly as tabulated** in the plan's "Mind Control: code
+   design" section — all nine files it names (`ConstructionQuery`, `RegroupingQuery`, `WinQuery`,
+   `BattleQuery`, `MobilizeDecider`, `DefendDecider`, `LeadershipDecider`, `EventCardDecider`,
+   `BuildDecider`), every method the table lists — plus one call site the table didn't separately
+   enumerate: `MobilizeDecider.hasFriendlyUnitOfTypeInArea` (Recall's own destination-arbiter check,
+   a private helper `decideUseRecall` calls), switched for the same "your own unit" reasoning as
+   every other row. `ComponentLimitQuery.unitsInPlay` and the Combat-deck draw's owner read are the
+   only two reads left on `id().owner()`, exactly as designed.
+5. **A production-code null-guard the plan didn't anticipate:** `decidePlaceCombatCardFromDeck`'s
+   new mind-control check reads `state.units().get(frontLineUnitId)`, which several pre-existing
+   `Command.PlaceCombatCardFromDeck` tests leave unregistered (those fixtures only ever cared about
+   the skirmish's own card-placement state, never `state.units()`, since nothing read it before this
+   milestone). Rather than retrofit `.unit(...)` calls onto every unrelated pre-existing fixture,
+   the read treats a missing unit as "not mind-controlled" (`frontLineUnit != null &&
+   frontLineUnit.mindControlledBy().isPresent()`) — harmless for a real reachable game state, where
+   a front-line unit's own id always names a real `Unit` (it had to exist to be paired at Step 4).
+6. **`Ability.MindControlsOpponentFrontLine`'s own trigger condition is narrower than a first
+   reading of the plan's Javadoc draft suggested.** The printed rule (`KEY-BW-260`) names no
+   condition on the card-playing side's own front-line unit surviving — unlike `GrantsCollateralDamage`'s
+   own "if not destroyed" printed gate — so the implemented branch does **not** check `ownFrontLine`
+   at all. It gates on three things only: the *opposing* front-line unit not already destroyed this
+   same call (nothing to steal otherwise — can happen if a same-side ability, e.g. Scourge's own
+   splash-style secondary destroy, resolved first), the two-token cap
+   (`ComponentLimitQuery.mindControlledUnitsInPlay(state, ownController) <
+   ComponentLimitQuery.MIND_CONTROL_TOKEN_LIMIT`), and `!UnitQuery.isHero(...)`. No player choice
+   either way, so — like `Sacrifice`/`Scourge` — it resolves inline in
+   `SkirmishResolutionDecider.resolveEndOfDestroyUnitsThenFinalize`'s own `else if` chain rather than
+   pausing.
+7. **The original-owner Combat-deck draw** landed in
+   `SkirmishArrangementDecider.decidePlaceCombatCardFromDeck` (the plan's own file references
+   predate the BW8.3-noted `BattleDecider` split): the skirmish's own front-line unit for `side` is
+   read once, up front, and `Event.CombatCardPlacedFromDeck`'s own `player` field — previously
+   always `place.player()` — now carries the resolved deck owner (`frontLineUnitId.owner()` when
+   mind-controlled, else `place.player()` unchanged). `place.player()` itself still gates legality
+   (the controller, unchanged) — only which deck the draw/reshuffle reads from and writes back to
+   changed. This is a narrow *semantic* widening of an existing field, not a new one: every
+   non-mind-controlled placement (100% of games until BW9 authors a real Mind Control card) sees
+   `player` unchanged from today.
+8. **`Event.UnitMindControlled(UnitId unit, PlayerId newController)`** added, folded by a new
+   `BattleApplier.applyUnitMindControlled` (`unit.withMindControlledBy(Optional.of(newController))`,
+   installed via `Applier.withUnits`). Fully public: `RedactedEvent.UnitMindControlled` (new, same
+   two fields) and `EventRedactor`'s new case pass both fields through verbatim — no hiding, the
+   same treatment `UnitDestroyed` already gets.
+9. **Twelve new tests**: four `BattleDeciderTest` `Decider` cases covering the trigger, the
+   two-token-cap fizzle, the already-destroyed fizzle, and the original-owner Combat-deck draw; one
+   `BattleDeciderTest` `Applier` fold case for `Event.UnitMindControlled`; a new
+   `engine.query.UnitQueryTest` (three cases: `controllerOf` with/without a mind controller,
+   `isHero`'s BW10 stub); two new `ComponentLimitQueryTest` cases (`mindControlledUnitsInPlay`
+   counts by controller; `unitsInPlay` still counts by original owner); one new
+   `ConstructionQueryTest` case (area control follows the controller, not the original owner); one
+   new `WinQueryTest` case (`isEliminated` treats a mind-controlled unit as its controller's, per
+   D5's own explicit `WIN-BG-090` call-out, including rewriting that method's own stale Javadoc,
+   which asserted an owner-based read the new behavior makes false). No `Applier` fold test beyond
+   the one above was needed for anything else — every other new/changed read is a pure query, tested
+   directly.
+10. **A new `GameStateBuilder.mindControlledUnit(UnitId, PlanetId, int, PlayerId)` test-fixture
+    method** (mirrors `.unit(...)`'s own shape) — needed since the existing builder had no way to
+    mint a unit with `mindControlledBy` already set; used by all of the new tests above that need
+    one.
+11. **No `Catalog`/`CatalogExporter` schema change, no golden-file regeneration** — like BW8.3,
+    `MindControlsOpponentFrontLine` is exercised only by a synthetic test reinforcement
+    (`GRANTS_MIND_CONTROL_REINFORCEMENT`), no printed card wires it in yet (BW9's own job).
+12. **`docs/data/wire-manifest.json` regenerated** (`WireManifestTest`): the new `Event`
+    (`UnitMindControlled`) and its `RedactedEvent` mirror needed the committed manifest refreshed —
+    no new `Command`/`Rejection` this sub-milestone. `docs/api-reference.md` updated: `Unit`'s own
+    record shape and prose (§8.3), the new `Event`/`RedactedEvent` rows and the widened
+    `CombatCardPlacedFromDeck` row (§5.9/§6), `PlaceCombatCardFromDeck`'s own command row (§3.7),
+    the `Ability` catalog prose (§9.2), and a new BW8.4 status paragraph replacing the old
+    "BW8.4…BW14 not yet implemented" line. `RuleCoverageReportTest.IMPLEMENTED_RULES` gained
+    `KEY-BW-260` — care was taken to cite `HERO-BW-070` only as plain text, never as the typed
+    `RuleId.HERO_BW_070` constant, in every new comment/Javadoc, since the coverage scanner is a
+    textual `RuleId\.[A-Z_]+` regex over comments too and BW10, not BW8.4, is the milestone that
+    actually implements-and-tests that rule. `CLAUDE.md`'s status bullet is deliberately **not**
+    touched here — BW8 as a whole isn't done; that update is BW8.7's own close-out step.
+
+`./gradlew clean verify` green (12 new tests); rule coverage BW 43/82 implemented-and-tested (up
+from 42/82 after BW8.3).
+
 ### BW8.5 — Recharge
 
 1. New `Ability`:

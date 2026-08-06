@@ -47,16 +47,25 @@ public final class WinQuery {
      * installations()} — {@code WIN-BG-090} counts bases and units alone, so a player holding an
      * installation but no base and no unit anywhere is <em>not</em> thereby saved from
      * elimination, the mirror image of Decision D11's off-board-unit table (an off-board unit
-     * held on a Leadership card still counts here, via the plain {@code units()} owner filter
-     * below, since {@code UnitLocation} never gates this method at all — only area-scoped queries
-     * like {@link ConstructionQuery#isEnemyArea} care where a unit sits).
+     * held on a Leadership card still counts here, via the plain {@code units()} filter below,
+     * since {@code UnitLocation} never gates this method at all — only area-scoped queries like
+     * {@link ConstructionQuery#isEnemyArea} care where a unit sits).
+     *
+     * <p>{@code RuleId.KEY_BW_260} (Mind Control, docs/brood-war-plan.md §3 Decision D5): the unit
+     * filter reads {@link UnitQuery#controllerOf}, not {@code unit.id().owner()} — Mind Control
+     * treats a stolen figure as the controller's own for every control-flavored purpose, so a
+     * player who has lost every unit and base of his own but currently controls someone else's
+     * mind-controlled figures is <em>not</em> eliminated, while the player those figures were taken
+     * from is one step closer to elimination for having fewer of his own. {@link
+     * ComponentLimitQuery#unitsInPlay}'s physical-component count is the one place that still
+     * counts a mind-controlled unit for its <em>original</em> owner instead.
      */
     public static boolean isEliminated(GameState state, PlayerId player) {
         boolean hasBase = state.bases().keySet().stream().anyMatch(id -> id.owner().equals(player));
         if (hasBase) {
             return false;
         }
-        return state.units().values().stream().noneMatch(unit -> unit.id().owner().equals(player));
+        return state.units().values().stream().noneMatch(unit -> UnitQuery.controllerOf(unit).equals(player));
     }
 
     /**

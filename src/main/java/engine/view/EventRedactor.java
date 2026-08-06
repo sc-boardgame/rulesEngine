@@ -257,6 +257,8 @@ public final class EventRedactor {
                     moved.player(), moved.skirmishIndex());
             case Event.WorkersDestroyedOnResourceCard destroyed -> new RedactedEvent.WorkersDestroyedOnResourceCard(
                     destroyed.player(), destroyed.card());
+            case Event.UnitMindControlled mindControlled -> new RedactedEvent.UnitMindControlled(
+                    mindControlled.unit(), mindControlled.newController());
             case Event.RecallUsed used -> new RedactedEvent.RecallUsed();
             case Event.DefendOrderBegan began -> new RedactedEvent.DefendOrderBegan(
                     began.player(), began.planet(), began.areaIndex());

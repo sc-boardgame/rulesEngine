@@ -816,6 +816,14 @@ public sealed interface RedactedEvent {
             implements RedactedEvent {
     }
 
+    /**
+     * {@code RuleId.KEY_BW_260} (Mind Control): stealing a plastic figure and placing a mind
+     * control token beneath it is a physical, public act — always public, the same visibility
+     * {@link UnitDestroyed} already gives a unit's removal.
+     */
+    record UnitMindControlled(UnitId unit, PlayerId newController) implements RedactedEvent {
+    }
+
     /** {@code CBT-BG-080}/{@code CBT-BG-090}: a support assignment is a physical, public act. */
     record SupportAssigned(UnitId supportingUnit, int skirmishIndex) implements RedactedEvent {
     }

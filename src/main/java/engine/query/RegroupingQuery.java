@@ -36,7 +36,7 @@ public final class RegroupingQuery {
      */
     public static boolean hasEnemyUnitInArea(GameState state, PlayerId owner, PlanetId planet, int areaIndex) {
         for (Unit unit : state.units().values()) {
-            if (UnitLocationQuery.isInArea(unit, planet, areaIndex) && !unit.id().owner().equals(owner)) {
+            if (UnitLocationQuery.isInArea(unit, planet, areaIndex) && !UnitQuery.controllerOf(unit).equals(owner)) {
                 return true;
             }
         }
@@ -87,7 +87,7 @@ public final class RegroupingQuery {
      */
     public static boolean hasFriendlyPresenceInArea(GameState state, PlayerId owner, PlanetId planet, int areaIndex) {
         for (Unit unit : state.units().values()) {
-            if (UnitLocationQuery.isInArea(unit, planet, areaIndex) && unit.id().owner().equals(owner)) {
+            if (UnitLocationQuery.isInArea(unit, planet, areaIndex) && UnitQuery.controllerOf(unit).equals(owner)) {
                 return true;
             }
         }

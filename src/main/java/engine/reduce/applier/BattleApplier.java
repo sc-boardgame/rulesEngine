@@ -16,6 +16,7 @@ import engine.state.Player;
 import engine.state.PlayerId;
 import engine.state.Skirmish;
 import engine.state.TriggeredSplash;
+import engine.state.Unit;
 import engine.state.UnitId;
 import engine.state.WorkerPool;
 import java.util.HashSet;
@@ -505,6 +506,17 @@ final class BattleApplier {
         WorkerPool updated = new WorkerPool(pool.available(), pool.unavailable(), pool.working().minus(event.card()));
         Player withPool = Applier.withWorkerPool(player, updated);
         return Applier.withPlayers(state, state.players().plus(event.player(), withPool));
+    }
+
+    /**
+     * {@code RuleId.KEY_BW_260} (Mind Control): sets {@code event.unit()}'s {@code
+     * Unit.mindControlledBy} to {@code event.newController()} — its permanent {@code id.owner()}
+     * and its {@code location} are untouched.
+     */
+    static GameState applyUnitMindControlled(GameState state, Event.UnitMindControlled event) {
+        Unit unit = state.units().get(event.unit());
+        Unit updated = unit.withMindControlledBy(Optional.of(event.newController()));
+        return Applier.withUnits(state, state.units().plus(event.unit(), updated));
     }
 
     /**

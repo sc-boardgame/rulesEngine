@@ -17,6 +17,7 @@ import engine.query.BattleQuery;
 import engine.query.ConstructionQuery;
 import engine.query.SpecialOrderQuery;
 import engine.query.UnitLocationQuery;
+import engine.query.UnitQuery;
 import engine.rules.RuleId;
 import engine.state.Base;
 import engine.state.CardId;
@@ -65,7 +66,7 @@ final class MobilizeDecider {
         Frame.MobilizeFrame frame = ((MobilizeFrameCheck.Ok) check).frame();
 
         Unit unit = state.units().get(move.unit());
-        if (unit == null || !unit.id().owner().equals(move.player())) {
+        if (unit == null || !UnitQuery.controllerOf(unit).equals(move.player())) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.UnitNotOwnedByPlayer(move.unit(), RuleId.MOB_BG_030));
         }
@@ -113,7 +114,7 @@ final class MobilizeDecider {
         Frame.MobilizeFrame frame = ((MobilizeFrameCheck.Ok) check).frame();
 
         Unit unit = state.units().get(transport.unit());
-        if (unit == null || !unit.id().owner().equals(transport.player())) {
+        if (unit == null || !UnitQuery.controllerOf(unit).equals(transport.player())) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.UnitNotOwnedByPlayer(transport.unit(), RuleId.MOB_BG_040));
         }
@@ -353,7 +354,7 @@ final class MobilizeDecider {
         }
 
         Unit unit = state.units().get(use.unit());
-        if (unit == null || !unit.id().owner().equals(use.player())) {
+        if (unit == null || !UnitQuery.controllerOf(unit).equals(use.player())) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.UnitNotOwnedByPlayer(use.unit(), RuleId.KEY_BG_130));
         }
@@ -405,7 +406,7 @@ final class MobilizeDecider {
     private static boolean hasFriendlyUnitOfTypeInArea(
             GameState state, PlayerId player, PlanetId planet, int areaIndex, UnitDefId type) {
         for (Unit unit : state.units().values()) {
-            if (unit.id().owner().equals(player) && UnitLocationQuery.isInArea(unit, planet, areaIndex)
+            if (UnitQuery.controllerOf(unit).equals(player) && UnitLocationQuery.isInArea(unit, planet, areaIndex)
                     && unit.id().type().equals(type)) {
                 return true;
             }

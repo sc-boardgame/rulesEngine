@@ -38,6 +38,7 @@ import engine.state.EventCardLocation;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.GameStateBuilder;
+import engine.state.GameStateFixtures;
 import engine.state.Installation;
 import engine.state.InstallationId;
 import engine.state.ModuleType;
@@ -53,6 +54,7 @@ import engine.state.RouteId;
 import engine.state.Skirmish;
 import engine.state.TransportId;
 import engine.state.TriggeredSplash;
+import engine.state.Unit;
 import engine.state.UnitId;
 import engine.state.WorkerPool;
 import engine.catalog.Side;
@@ -221,6 +223,14 @@ class BattleDeciderTest {
             new CardDef.CombatCard.Reinforcement(
                     GRANTS_COLLATERAL_DAMAGE_CARD, "Test Collateral Damage", UnitIconSet.any(), true, "",
                     TreePVector.<Ability>empty().plus(new Ability.GrantsCollateralDamage()));
+
+    // BW8.4 (RuleId.KEY_BW_260): Mind Control — no real card wires this yet (BW9's job), so a
+    // synthetic reinforcement grants it, mirroring GRANTS_COLLATERAL_DAMAGE_REINFORCEMENT's own precedent.
+    private static final CardId GRANTS_MIND_CONTROL_CARD = new CardId(9041);
+    private static final CardDef.CombatCard.Reinforcement GRANTS_MIND_CONTROL_REINFORCEMENT =
+            new CardDef.CombatCard.Reinforcement(
+                    GRANTS_MIND_CONTROL_CARD, "Test Mind Control", UnitIconSet.any(), true, "",
+                    TreePVector.<Ability>empty().plus(new Ability.MindControlsOpponentFrontLine()));
 
     // M9.7: Splash damage test doubles — a standard and a reinforcement both carrying the keyword
     // (KEY-BG-160's own "both trigger"), plus a type-restricted/unrestricted pair for Step 8's own
@@ -4024,6 +4034,171 @@ class BattleDeciderTest {
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.NotYourTurn(ATTACKER, DEFENDER, RuleId.KEY_BW_240), refused.rejection());
+    }
+
+    // -- BW8.4 (RuleId.KEY_BW_260): Mind Control --
+
+    /**
+     * {@code RuleId.KEY_BW_260}: the attacker's Mind Control grant steals the defender's surviving
+     * front-line unit at end-of-Destroy-Units — no player choice, so it resolves inline (like
+     * {@code Ability.Scourge}/{@code Sacrifice}) straight into {@code Event.SkirmishResolved}, no
+     * pause. A second, untouched skirmish keeps the battle from also cascading to its own
+     * conclusion within this call, the same "stillOpen" shape the Sacrifice/Collateral Damage tests
+     * already use.
+     */
+    @Test
+    void mindControlStealsTheOpposingFrontLineUnitAtEndOfDestroyUnits() {
+        Skirmish resolvingThis = new Skirmish(
+                SCOURGE_UNIT, WRAITH_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.of(GRANTS_MIND_CONTROL_CARD), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        Skirmish stillOpen = new Skirmish(
+                ATTACKER_UNIT_2, DEFENDER_UNIT_2, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        Catalog testCatalog = withExtraCards(GRANTS_MIND_CONTROL_REINFORCEMENT);
+        GameState state = resolveSkirmishesState(
+                        TreePVector.from(List.of(resolvingThis, stillOpen)), Optional.empty())
+                .unit(SCOURGE_UNIT, PLANET, 0)
+                .unit(WRAITH_UNIT, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, PLANET, 0)
+                .unit(DEFENDER_UNIT_2, PLANET, 0)
+                .order(ORDER, PLANET)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, testCatalog, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertInstanceOf(Event.SkirmishCardsRevealed.class, decided.events().get(0));
+        assertEquals(
+                List.of(new Event.UnitMindControlled(WRAITH_UNIT, ATTACKER), new Event.SkirmishResolved(ORDER, 0)),
+                decided.events().subList(1, decided.events().size()));
+    }
+
+    /**
+     * {@code A9}/{@code A15}: once the attacker already controls {@code
+     * ComponentLimitQuery#MIND_CONTROL_TOKEN_LIMIT} mind-controlled units, a further trigger is a
+     * silent no-op — no event, no error — mirroring Collateral Damage's own "no legal candidate"
+     * fizzle. The two pre-existing mind-controlled units sit off the battle entirely, on an
+     * unrelated area, purely to fill the cap.
+     */
+    @Test
+    void mindControlDoesNotTriggerWhenTheControllerAlreadyHoldsTwoMindControlledUnits() {
+        Skirmish resolvingThis = new Skirmish(
+                SCOURGE_UNIT, WRAITH_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.of(GRANTS_MIND_CONTROL_CARD), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        Skirmish stillOpen = new Skirmish(
+                ATTACKER_UNIT_2, DEFENDER_UNIT_2, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        Catalog testCatalog = withExtraCards(GRANTS_MIND_CONTROL_REINFORCEMENT);
+        GameState state = resolveSkirmishesState(
+                        TreePVector.from(List.of(resolvingThis, stillOpen)), Optional.empty())
+                .unit(SCOURGE_UNIT, PLANET, 0)
+                .unit(WRAITH_UNIT, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, PLANET, 0)
+                .unit(DEFENDER_UNIT_2, PLANET, 0)
+                .mindControlledUnit(new UnitId(DEFENDER, CatalogFixtures.TERRAN_MARINE, 90), PLANET, 1, ATTACKER)
+                .mindControlledUnit(new UnitId(DEFENDER, CatalogFixtures.TERRAN_MARINE, 91), PLANET, 1, ATTACKER)
+                .order(ORDER, PLANET)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, testCatalog, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertInstanceOf(Event.SkirmishCardsRevealed.class, decided.events().get(0));
+        assertEquals(
+                List.of(new Event.SkirmishResolved(ORDER, 0)),
+                decided.events().subList(1, decided.events().size()));
+    }
+
+    /**
+     * {@code RuleId.KEY_BW_260}: an opposing front-line unit already destroyed this same call (by
+     * ordinary combat/splash) can't also be mind-controlled — there's nothing left to steal. Reuses
+     * {@link #collateralDamageDoesNotTriggerWhenTheGrantingFrontLineWasDestroyed}'s own mutual-
+     * destruction fixture, since the splash-driven double destruction there is independent of
+     * either reinforcement's own ability.
+     */
+    @Test
+    void mindControlDoesNotTriggerWhenTheOpposingFrontLineWasAlreadyDestroyed() {
+        Skirmish resolvingThis = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.of(GRANTS_MIND_CONTROL_CARD), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        Skirmish stillOpen = new Skirmish(
+                ATTACKER_UNIT_2, DEFENDER_UNIT_2, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        Catalog testCatalog = withExtraCards(GRANTS_MIND_CONTROL_REINFORCEMENT);
+        GameState state = resolveSkirmishesState(
+                        TreePVector.from(List.of(resolvingThis, stillOpen)), Optional.empty())
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, PLANET, 0)
+                .unit(DEFENDER_UNIT_2, PLANET, 0)
+                .base(new BaseId(DEFENDER, 0), PLANET, 0)
+                .order(ORDER, PLANET)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, testCatalog, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertInstanceOf(Event.SkirmishCardsRevealed.class, decided.events().get(0));
+        assertEquals(
+                List.of(
+                        new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT),
+                        new Event.SplashTriggerCredited(ORDER, 0, BattleSide.ATTACKER),
+                        new Event.UnitDestroyed(ATTACKER, ATTACKER_UNIT),
+                        new Event.SplashTriggerCredited(ORDER, 0, BattleSide.DEFENDER),
+                        new Event.SkirmishResolved(ORDER, 0)),
+                decided.events().subList(1, decided.events().size()),
+                "no Event.UnitMindControlled: the opposing front line didn't survive to be stolen");
+    }
+
+    /**
+     * {@code RuleId.KEY_BW_260}'s own printed exception: "in battle a mind-controlled unit uses the
+     * top card of its original owner's Combat deck." {@code SCOURGE_UNIT} — owned by {@code
+     * ATTACKER} — is mind-controlled by {@code DEFENDER} and sits as {@code DEFENDER}'s own
+     * front-line unit in this skirmish; {@code Command.PlaceCombatCardFromDeck} issued by {@code
+     * DEFENDER} (the controller, still the one whose turn it is to place) must draw from {@code
+     * ATTACKER}'s own deck, not {@code DEFENDER}'s.
+     */
+    @Test
+    void placeCombatCardFromDeckDrawsFromTheOriginalOwnersDeckForAMindControlledFrontLineUnit() {
+        GameState state = cardPlacementState(
+                        Optional.of(BattleSide.DEFENDER), TreePVector.singleton(new Skirmish(ATTACKER_UNIT, SCOURGE_UNIT)),
+                        HashTreePSet.empty(), HashTreePSet.empty())
+                .player(player(ATTACKER, Faction.OVERMIND, HashTreePSet.empty(), List.of(ZERG_STANDARD_1)))
+                .player(player(DEFENDER, Faction.RAYNOR, HashTreePSet.empty(), List.of(TERRAN_STANDARD_1)))
+                .mindControlledUnit(SCOURGE_UNIT, PLANET, 0, DEFENDER)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.PlaceCombatCardFromDeck(DEFENDER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        Event.CombatCardPlacedFromDeck placed =
+                assertInstanceOf(Event.CombatCardPlacedFromDeck.class, decided.events().get(0));
+        assertEquals(ATTACKER, placed.player(), "drawn from the original owner's deck, not the controller's");
+        assertEquals(BattleSide.DEFENDER, placed.side());
+        assertEquals(ZERG_STANDARD_1, placed.standardCard());
+    }
+
+    /**
+     * {@code RuleId.KEY_BW_260}: {@code Applier} installs {@code event.newController()} onto {@code
+     * Unit.mindControlledBy}, leaving {@code location} and every other fact about the unit
+     * untouched.
+     */
+    @Test
+    void unitMindControlledSetsMindControlledByAndPreservesLocation() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhase();
+        UnitId marine = new UnitId(GameStateFixtures.RAYNOR, CatalogFixtures.TERRAN_MARINE, 0);
+
+        GameState next = Applier.apply(state, new Event.UnitMindControlled(marine, GameStateFixtures.KERRIGAN));
+
+        Unit updated = next.units().get(marine);
+        assertEquals(Optional.of(GameStateFixtures.KERRIGAN), updated.mindControlledBy());
+        assertEquals(state.units().get(marine).location(), updated.location());
     }
 
     /**

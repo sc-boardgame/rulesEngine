@@ -130,6 +130,12 @@ public final class GameStateBuilder {
         return this;
     }
 
+    /** {@code RuleId.KEY_BW_260}: same as {@link #unit}, but already mind-controlled by {@code controller}. */
+    public GameStateBuilder mindControlledUnit(UnitId id, PlanetId planet, int areaIndex, PlayerId controller) {
+        units.put(id, new Unit(id, new UnitLocation.InArea(planet, areaIndex), Optional.of(controller)));
+        return this;
+    }
+
     public GameStateBuilder base(BaseId id, PlanetId planet, int areaIndex) {
         bases.put(id, new Base(id, planet, areaIndex));
         return this;

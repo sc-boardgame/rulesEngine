@@ -334,6 +334,28 @@ class WinQueryTest {
     }
 
     /**
+     * {@code RuleId.KEY_BW_260} (Mind Control, docs/brood-war-plan.md §3 Decision D5): a player
+     * with no base and no unit of his own, but who currently controls another player's
+     * mind-controlled unit, is <em>not</em> eliminated — "treats the figure as his own" applies to
+     * {@code WIN-BG-090} exactly like every other control-flavored rule. The player those figures
+     * were taken from still has zero of his own here too, so if he also has no base he <em>is</em>
+     * eliminated despite the figure still existing on the board under his name.
+     */
+    @Test
+    void isEliminatedTreatsAMindControlledUnitAsItsControllersNotItsOriginalOwners() {
+        UnitId stolenMarine = new UnitId(RAYNOR, CatalogFixtures.TERRAN_MARINE, 0);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, RAYNOR)
+                .player(player(KERRIGAN, 0)).player(player(RAYNOR, 0))
+                .planet(PRIDEWATER, 1)
+                .mindControlledUnit(stolenMarine, PRIDEWATER, 0, KERRIGAN)
+                .build();
+
+        assertFalse(WinQuery.isEliminated(state, KERRIGAN));
+        assertTrue(WinQuery.isEliminated(state, RAYNOR));
+    }
+
+    /**
      * Decision D11 (BW3.11): a unit held off-board on a Leadership card ({@code
      * UnitLocation.HeldOnLeadershipCard}) still counts toward {@code WIN-BG-090} — {@code
      * isEliminated} reads {@code state.units()}' owner filter alone, never gated on {@code

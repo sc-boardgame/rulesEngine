@@ -370,4 +370,28 @@ public sealed interface Ability extends Serializable {
      */
     record GrantsCollateralDamage() implements Ability {
     }
+
+    /**
+     * {@code RuleId.KEY_BW_260} (Mind Control): at end-of-Destroy-Units, the opposing front-line
+     * unit is stolen — its {@code engine.state.Unit#mindControlledBy} is set to this ability's
+     * owner ({@code Event.UnitMindControlled}), treating it as that player's own for every
+     * control-flavored rule ({@code engine.query.UnitQuery#controllerOf}, docs/brood-war-plan.md §3
+     * Decision D5) except the two the printed rules themselves carve out: {@code
+     * engine.query.ComponentLimitQuery#unitsInPlay}'s physical-component count, and this ability's
+     * own "draws from its original owner's Combat deck" clause. Unlike {@link
+     * GrantsCollateralDamage}'s own "if the card-playing side's own front-line unit is not
+     * destroyed" gate, the printed text names no such condition on the caster's own survival — only
+     * that the opposing front-line unit must still exist to be stolen (fizzles silently if it was
+     * already destroyed this same call, e.g. by a same-side ability resolving first). Also does not
+     * trigger at all if the owner already controls {@code
+     * engine.query.ComponentLimitQuery#MIND_CONTROL_TOKEN_LIMIT} mind-controlled units ({@code A9}/
+     * {@code A15}: the card's own printed two-token cap) — silently, with no event, the same
+     * "printed condition with no legal effect fizzles" shape {@link GrantsCollateralDamage} uses
+     * for an empty candidate set — or if the opposing front-line unit is a hero (HERO-BW-070,
+     * asserted here and satisfied once {@code Unit} gains a hero marker in BW10). A card grant only,
+     * like {@link GrantsCollateralDamage} — no printed unit carries this as a trait. No fields:
+     * every printed carrier grants the same steal.
+     */
+    record MindControlsOpponentFrontLine() implements Ability {
+    }
 }

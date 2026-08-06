@@ -22,6 +22,7 @@ import engine.query.OrderPlacementQuery;
 import engine.query.RoundQuery;
 import engine.query.SpecialOrderQuery;
 import engine.query.UnitLocationQuery;
+import engine.query.UnitQuery;
 import engine.reduce.applier.Applier;
 import engine.rules.RuleId;
 import engine.state.Base;
@@ -482,7 +483,7 @@ final class LeadershipDecider {
         Installation installation =
                 LeadershipChoiceQuery.installationOf(state, command.player(), effect.installation()).orElseThrow();
         Set<UnitId> inWarpGateArea = state.units().values().stream()
-                .filter(unit -> unit.id().owner().equals(command.player())
+                .filter(unit -> UnitQuery.controllerOf(unit).equals(command.player())
                         && UnitLocationQuery.isInArea(unit, installation.planet(), installation.areaIndex()))
                 .map(Unit::id)
                 .collect(Collectors.toSet());

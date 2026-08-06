@@ -8,6 +8,7 @@ import engine.state.GameState;
 import engine.state.ModuleType;
 import engine.state.Player;
 import engine.state.PlayerId;
+import java.util.Optional;
 
 /**
  * Pure reads over {@link GameState}/{@link Catalog} for {@code RuleId.UNIT_BG_050}'s physical
@@ -99,4 +100,20 @@ public final class ComponentLimitQuery {
     public static int guardTokensInPlay(GameState state) {
         return state.guardTokens().size();
     }
+
+    /**
+     * {@code RuleId.KEY_BW_260}: {@code controller}'s live count of units he currently
+     * mind-controls — a derived scan, mirroring every other {@code *InPlay} count above. Physical
+     * component counts ({@link #unitsInPlay}) stay keyed on {@code id.owner()}; this one is keyed
+     * on the opposite fact (who currently controls the unit), since the two-token cap below is a
+     * cap on how many *other* players' units a controller may hold, not on his own figures.
+     */
+    public static int mindControlledUnitsInPlay(GameState state, PlayerId controller) {
+        return (int) state.units().values().stream()
+                .filter(u -> u.mindControlledBy().equals(Optional.of(controller)))
+                .count();
+    }
+
+    /** {@code A9}/{@code A15}: Mind Control's own printed cap — Protoss-specific, not a race-wide rule. */
+    public static final int MIND_CONTROL_TOKEN_LIMIT = 2;
 }

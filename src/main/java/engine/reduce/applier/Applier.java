@@ -146,6 +146,8 @@ public final class Applier {
                     BattleApplier.applyWorkerMovedToUnavailablePool(state, moved);
             case Event.WorkersDestroyedOnResourceCard destroyed ->
                     BattleApplier.applyWorkersDestroyedOnResourceCard(state, destroyed);
+            case Event.UnitMindControlled mindControlled ->
+                    BattleApplier.applyUnitMindControlled(state, mindControlled);
             case Event.SplashTriggerCredited credited -> BattleApplier.applySplashTriggerCredited(state, credited);
             case Event.ExtraCasualtiesScheduled scheduled -> BattleApplier.applyExtraCasualtiesScheduled(state, scheduled);
             case Event.SplashCasualtyResolved resolved -> BattleApplier.applySplashCasualtyResolved(state, resolved);
