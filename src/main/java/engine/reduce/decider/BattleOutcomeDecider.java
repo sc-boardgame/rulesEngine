@@ -239,11 +239,10 @@ final class BattleOutcomeDecider {
      * that capacity are destroyed instead ({@code BTL-BG-310}). Closes the battle once resolved.
      */
     static Decider.DecideOutcome decideRetreat(GameState state, Catalog catalog, Command.Retreat retreat) {
-        BattleDecider.BattleFrameCheck check = BattleDecider.currentBattleFrame(state, retreat.order());
-        if (check instanceof BattleDecider.BattleFrameCheck.Refused refused) {
-            return new Decider.DecideOutcome.Refused(refused.rejection());
+        BattleDecider.FrameTurn turn = BattleDecider.battleFrameTurn(state, retreat.order());
+        if (!(turn instanceof BattleDecider.FrameTurn.Ready(Frame.BattleFrame frame))) {
+            return ((BattleDecider.FrameTurn.Refused) turn).outcome();
         }
-        Frame.BattleFrame frame = ((BattleDecider.BattleFrameCheck.Ok) check).frame();
         if (frame.step() != BattleStep.RESOLVE_RETREATS) {
             return new Decider.DecideOutcome.Refused(new Rejection.WrongBattleStep(frame.step(), RuleId.BTL_BG_300));
         }

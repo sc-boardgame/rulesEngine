@@ -80,11 +80,10 @@ final class SkirmishResolutionDecider {
      * {@link #continueSkirmishResolution}.
      */
     static Decider.DecideOutcome decideResolveSkirmish(GameState state, Catalog catalog, Command.ResolveSkirmish resolve) {
-        BattleDecider.BattleFrameCheck check = BattleDecider.currentBattleFrame(state, resolve.order());
-        if (check instanceof BattleDecider.BattleFrameCheck.Refused refused) {
-            return new Decider.DecideOutcome.Refused(refused.rejection());
+        BattleDecider.FrameTurn turn = BattleDecider.battleFrameTurn(state, resolve.order());
+        if (!(turn instanceof BattleDecider.FrameTurn.Ready(Frame.BattleFrame frame))) {
+            return ((BattleDecider.FrameTurn.Refused) turn).outcome();
         }
-        Frame.BattleFrame frame = ((BattleDecider.BattleFrameCheck.Ok) check).frame();
         if (frame.step() != BattleStep.RESOLVE_SKIRMISHES) {
             return new Decider.DecideOutcome.Refused(new Rejection.WrongBattleStep(frame.step(), RuleId.BTL_BG_130));
         }
@@ -157,11 +156,10 @@ final class SkirmishResolutionDecider {
      */
     static Decider.DecideOutcome decideChooseSkirmishTarget(
             GameState state, Catalog catalog, Command.ChooseSkirmishTarget choose) {
-        BattleDecider.BattleFrameCheck check = BattleDecider.currentBattleFrame(state, choose.order());
-        if (check instanceof BattleDecider.BattleFrameCheck.Refused refused) {
-            return new Decider.DecideOutcome.Refused(refused.rejection());
+        BattleDecider.FrameTurn turn = BattleDecider.battleFrameTurn(state, choose.order());
+        if (!(turn instanceof BattleDecider.FrameTurn.Ready(Frame.BattleFrame frame))) {
+            return ((BattleDecider.FrameTurn.Refused) turn).outcome();
         }
-        Frame.BattleFrame frame = ((BattleDecider.BattleFrameCheck.Ok) check).frame();
         if (frame.step() != BattleStep.RESOLVE_SKIRMISHES) {
             return new Decider.DecideOutcome.Refused(new Rejection.WrongBattleStep(frame.step(), RuleId.GVF_BG_040));
         }
@@ -1077,11 +1075,10 @@ final class SkirmishResolutionDecider {
      */
     static Decider.DecideOutcome decideChooseEndOfDestroyUnitsCasualty(
             GameState state, Catalog catalog, Command.ChooseEndOfDestroyUnitsCasualty choose) {
-        BattleDecider.BattleFrameCheck check = BattleDecider.currentBattleFrame(state, choose.order());
-        if (check instanceof BattleDecider.BattleFrameCheck.Refused refused) {
-            return new Decider.DecideOutcome.Refused(refused.rejection());
+        BattleDecider.FrameTurn turn = BattleDecider.battleFrameTurn(state, choose.order());
+        if (!(turn instanceof BattleDecider.FrameTurn.Ready(Frame.BattleFrame frame))) {
+            return ((BattleDecider.FrameTurn.Refused) turn).outcome();
         }
-        Frame.BattleFrame frame = ((BattleDecider.BattleFrameCheck.Ok) check).frame();
         if (frame.resolvingSkirmish().isEmpty()
                 || frame.resolvingSkirmish().get().skirmishIndex() != choose.skirmishIndex()
                 || frame.resolvingSkirmish().get().awaitingEndOfDestroyChoice().isEmpty()) {
@@ -1172,11 +1169,10 @@ final class SkirmishResolutionDecider {
      */
     static Decider.DecideOutcome decideChooseCollateralDamageTarget(
             GameState state, Catalog catalog, Command.ChooseCollateralDamageTarget choose) {
-        BattleDecider.BattleFrameCheck check = BattleDecider.currentBattleFrame(state, choose.order());
-        if (check instanceof BattleDecider.BattleFrameCheck.Refused refused) {
-            return new Decider.DecideOutcome.Refused(refused.rejection());
+        BattleDecider.FrameTurn turn = BattleDecider.battleFrameTurn(state, choose.order());
+        if (!(turn instanceof BattleDecider.FrameTurn.Ready(Frame.BattleFrame frame))) {
+            return ((BattleDecider.FrameTurn.Refused) turn).outcome();
         }
-        Frame.BattleFrame frame = ((BattleDecider.BattleFrameCheck.Ok) check).frame();
         if (frame.resolvingSkirmish().isEmpty()
                 || frame.resolvingSkirmish().get().skirmishIndex() != choose.skirmishIndex()
                 || frame.resolvingSkirmish().get().awaitingCollateralDamageChoice().isEmpty()) {

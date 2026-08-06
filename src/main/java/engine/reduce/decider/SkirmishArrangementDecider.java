@@ -62,11 +62,10 @@ final class SkirmishArrangementDecider {
      * KEY-BG-100}'s all-Assist exception applies).
      */
     static Decider.DecideOutcome decidePairSkirmish(GameState state, Catalog catalog, Command.PairSkirmish pair) {
-        BattleDecider.BattleFrameCheck check = BattleDecider.currentBattleFrame(state, pair.order());
-        if (check instanceof BattleDecider.BattleFrameCheck.Refused refused) {
-            return new Decider.DecideOutcome.Refused(refused.rejection());
+        BattleDecider.FrameTurn turn = BattleDecider.battleFrameTurn(state, pair.order());
+        if (!(turn instanceof BattleDecider.FrameTurn.Ready(Frame.BattleFrame frame))) {
+            return ((BattleDecider.FrameTurn.Refused) turn).outcome();
         }
-        Frame.BattleFrame frame = ((BattleDecider.BattleFrameCheck.Ok) check).frame();
         if (frame.step() != BattleStep.ESTABLISH_SKIRMISHES) {
             return new Decider.DecideOutcome.Refused(new Rejection.WrongBattleStep(frame.step(), RuleId.BTL_BG_050));
         }
@@ -125,11 +124,10 @@ final class SkirmishArrangementDecider {
      * into {@code frame.skirmishes()}.
      */
     static Decider.DecideOutcome decideUnpairSkirmish(GameState state, Command.UnpairSkirmish unpair) {
-        BattleDecider.BattleFrameCheck check = BattleDecider.currentBattleFrame(state, unpair.order());
-        if (check instanceof BattleDecider.BattleFrameCheck.Refused refused) {
-            return new Decider.DecideOutcome.Refused(refused.rejection());
+        BattleDecider.FrameTurn turn = BattleDecider.battleFrameTurn(state, unpair.order());
+        if (!(turn instanceof BattleDecider.FrameTurn.Ready(Frame.BattleFrame frame))) {
+            return ((BattleDecider.FrameTurn.Refused) turn).outcome();
         }
-        Frame.BattleFrame frame = ((BattleDecider.BattleFrameCheck.Ok) check).frame();
         if (frame.step() != BattleStep.ESTABLISH_SKIRMISHES) {
             return new Decider.DecideOutcome.Refused(new Rejection.WrongBattleStep(frame.step(), RuleId.BTL_BG_050));
         }
@@ -153,11 +151,10 @@ final class SkirmishArrangementDecider {
      */
     static Decider.DecideOutcome decideConfirmArrangement(
             GameState state, Catalog catalog, Command.ConfirmArrangement confirm) {
-        BattleDecider.BattleFrameCheck check = BattleDecider.currentBattleFrame(state, confirm.order());
-        if (check instanceof BattleDecider.BattleFrameCheck.Refused refused) {
-            return new Decider.DecideOutcome.Refused(refused.rejection());
+        BattleDecider.FrameTurn turn = BattleDecider.battleFrameTurn(state, confirm.order());
+        if (!(turn instanceof BattleDecider.FrameTurn.Ready(Frame.BattleFrame frame))) {
+            return ((BattleDecider.FrameTurn.Refused) turn).outcome();
         }
-        Frame.BattleFrame frame = ((BattleDecider.BattleFrameCheck.Ok) check).frame();
         if (frame.step() != BattleStep.ESTABLISH_SKIRMISHES) {
             return new Decider.DecideOutcome.Refused(new Rejection.WrongBattleStep(frame.step(), RuleId.CBT_BG_050));
         }
@@ -181,12 +178,10 @@ final class SkirmishArrangementDecider {
      * valid — {@code CBT-BG-090} places no further restriction on which skirmish.
      */
     static Decider.DecideOutcome decideAssignSupport(GameState state, Command.AssignSupport assign) {
-        BattleDecider.AwaitedStepCheck check =
-                BattleDecider.currentAwaitedStep(state, assign.order(), assign.player(), BattleStep.ASSIGN_SUPPORT, RuleId.CBT_BG_090);
-        if (check instanceof BattleDecider.AwaitedStepCheck.Refused refused) {
-            return new Decider.DecideOutcome.Refused(refused.rejection());
+        BattleDecider.AwaitedTurn turn = BattleDecider.awaitedTurn(state, assign.order(), assign.player(), BattleStep.ASSIGN_SUPPORT, RuleId.CBT_BG_090);
+        if (!(turn instanceof BattleDecider.AwaitedTurn.Ready(Frame.BattleFrame frame, BattleSide _))) {
+            return ((BattleDecider.AwaitedTurn.Refused) turn).outcome();
         }
-        Frame.BattleFrame frame = ((BattleDecider.AwaitedStepCheck.Ok) check).frame();
 
         Unit entity = state.units().get(assign.supportingUnit());
         if (entity == null || !UnitQuery.controllerOf(entity).equals(assign.player())
@@ -216,12 +211,11 @@ final class SkirmishArrangementDecider {
      * assigned to some skirmish — {@code BattleQuery.skirmishIndexOfSupportingUnit} locates it.
      */
     static Decider.DecideOutcome decideUnassignSupport(GameState state, Command.UnassignSupport unassign) {
-        BattleDecider.AwaitedStepCheck check = BattleDecider.currentAwaitedStep(
+        BattleDecider.AwaitedTurn turn = BattleDecider.awaitedTurn(
                 state, unassign.order(), unassign.player(), BattleStep.ASSIGN_SUPPORT, RuleId.CBT_BG_090);
-        if (check instanceof BattleDecider.AwaitedStepCheck.Refused refused) {
-            return new Decider.DecideOutcome.Refused(refused.rejection());
+        if (!(turn instanceof BattleDecider.AwaitedTurn.Ready(Frame.BattleFrame frame, BattleSide _))) {
+            return ((BattleDecider.AwaitedTurn.Refused) turn).outcome();
         }
-        Frame.BattleFrame frame = ((BattleDecider.AwaitedStepCheck.Ok) check).frame();
 
         Optional<Integer> skirmishIndex = BattleQuery.skirmishIndexOfSupportingUnit(frame, unassign.supportingUnit());
         if (skirmishIndex.isEmpty()) {
@@ -241,13 +235,10 @@ final class SkirmishArrangementDecider {
      * frame.mustPlayCardsFirstFaceUp} names (Advanced Reconnaissance) or the attacker by default.
      */
     static Decider.DecideOutcome decideConfirmSupport(GameState state, Command.ConfirmSupport confirm) {
-        BattleDecider.AwaitedStepCheck check =
-                BattleDecider.currentAwaitedStep(state, confirm.order(), confirm.player(), BattleStep.ASSIGN_SUPPORT, RuleId.BTL_BG_060);
-        if (check instanceof BattleDecider.AwaitedStepCheck.Refused refused) {
-            return new Decider.DecideOutcome.Refused(refused.rejection());
+        BattleDecider.AwaitedTurn turn = BattleDecider.awaitedTurn(state, confirm.order(), confirm.player(), BattleStep.ASSIGN_SUPPORT, RuleId.BTL_BG_060);
+        if (!(turn instanceof BattleDecider.AwaitedTurn.Ready(Frame.BattleFrame frame, BattleSide side))) {
+            return ((BattleDecider.AwaitedTurn.Refused) turn).outcome();
         }
-        Frame.BattleFrame frame = ((BattleDecider.AwaitedStepCheck.Ok) check).frame();
-        BattleSide side = ((BattleDecider.AwaitedStepCheck.Ok) check).side();
 
         if (!BattleQuery.supportAssignmentComplete(state, frame, confirm.player())) {
             return new Decider.DecideOutcome.Refused(new Rejection.SupportAssignmentIncomplete(RuleId.CBT_BG_070));
@@ -279,13 +270,11 @@ final class SkirmishArrangementDecider {
      * Javadoc.
      */
     static Decider.DecideOutcome decideUseDefensiveModule(GameState state, Catalog catalog, Command.UseDefensiveModule use) {
-        BattleDecider.AwaitedStepCheck check = BattleDecider.currentAwaitedStep(
+        BattleDecider.AwaitedTurn turn = BattleDecider.awaitedTurn(
                 state, use.order(), use.player(), BattleStep.ASSIGN_SUPPORT, RuleId.MOD_BW_120);
-        if (check instanceof BattleDecider.AwaitedStepCheck.Refused refused) {
-            return new Decider.DecideOutcome.Refused(refused.rejection());
+        if (!(turn instanceof BattleDecider.AwaitedTurn.Ready(Frame.BattleFrame frame, BattleSide side))) {
+            return ((BattleDecider.AwaitedTurn.Refused) turn).outcome();
         }
-        Frame.BattleFrame frame = ((BattleDecider.AwaitedStepCheck.Ok) check).frame();
-        BattleSide side = ((BattleDecider.AwaitedStepCheck.Ok) check).side();
         if (side != BattleSide.DEFENDER) {
             return new Decider.DecideOutcome.Refused(new Rejection.DefensiveModuleDefenderOnly(RuleId.MOD_BW_120));
         }
@@ -371,14 +360,11 @@ final class SkirmishArrangementDecider {
      * continues in this same call ({@link SkirmishResolutionDecider#fulfillCancelReplacement}).
      */
     static Decider.DecideOutcome decidePlaceStandardCard(GameState state, Catalog catalog, Command.PlaceStandardCard place) {
-        BattleDecider.PlacementContext check = BattleDecider.currentCardPlacementContext(
+        BattleDecider.PlacementTurn turn = BattleDecider.cardPlacementTurn(
                 state, place.order(), place.player(), place.skirmishIndex(), RuleId.BTL_BG_070);
-        if (check instanceof BattleDecider.PlacementContext.Refused refused) {
-            return new Decider.DecideOutcome.Refused(refused.rejection());
+        if (!(turn instanceof BattleDecider.PlacementTurn.Ready(Frame.BattleFrame frame, BattleSide side, boolean replacement))) {
+            return ((BattleDecider.PlacementTurn.Refused) turn).outcome();
         }
-        BattleDecider.PlacementContext.Ok ok = (BattleDecider.PlacementContext.Ok) check;
-        Frame.BattleFrame frame = ok.frame();
-        BattleSide side = ok.side();
 
         if (place.skirmishIndex() < 0 || place.skirmishIndex() >= frame.skirmishes().size()) {
             return new Decider.DecideOutcome.Refused(
@@ -400,7 +386,7 @@ final class SkirmishArrangementDecider {
         Event.StandardCardPlaced placed = new Event.StandardCardPlaced(
                 place.order(), place.player(), side, place.skirmishIndex(), place.card(),
                 mustPlayFaceUp(state, catalog, frame, targetSkirmish, side));
-        if (!ok.replacement()) {
+        if (!replacement) {
             return new Decider.DecideOutcome.Decided(List.of(placed));
         }
         Skirmish effective = SkirmishResolutionDecider.withStandardCard(targetSkirmish, side, place.card(), false, placed.faceUp());
@@ -417,13 +403,11 @@ final class SkirmishArrangementDecider {
      */
     static Decider.DecideOutcome decidePlaceReinforcementCard(
             GameState state, Catalog catalog, Command.PlaceReinforcementCard place) {
-        BattleDecider.AwaitedStepCheck check = BattleDecider.currentAwaitedStep(
+        BattleDecider.AwaitedTurn turn = BattleDecider.awaitedTurn(
                 state, place.order(), place.player(), BattleStep.PLACE_COMBAT_CARDS, RuleId.BTL_BG_070);
-        if (check instanceof BattleDecider.AwaitedStepCheck.Refused refused) {
-            return new Decider.DecideOutcome.Refused(refused.rejection());
+        if (!(turn instanceof BattleDecider.AwaitedTurn.Ready(Frame.BattleFrame frame, BattleSide side))) {
+            return ((BattleDecider.AwaitedTurn.Refused) turn).outcome();
         }
-        Frame.BattleFrame frame = ((BattleDecider.AwaitedStepCheck.Ok) check).frame();
-        BattleSide side = ((BattleDecider.AwaitedStepCheck.Ok) check).side();
 
         if (place.skirmishIndex() < 0 || place.skirmishIndex() >= frame.skirmishes().size()) {
             return new Decider.DecideOutcome.Refused(
@@ -478,14 +462,11 @@ final class SkirmishArrangementDecider {
      */
     static Decider.DecideOutcome decidePlaceCombatCardFromDeck(
             GameState state, Catalog catalog, Command.PlaceCombatCardFromDeck place) {
-        BattleDecider.PlacementContext check = BattleDecider.currentCardPlacementContext(
+        BattleDecider.PlacementTurn turn = BattleDecider.cardPlacementTurn(
                 state, place.order(), place.player(), place.skirmishIndex(), RuleId.BTL_BG_080);
-        if (check instanceof BattleDecider.PlacementContext.Refused refused) {
-            return new Decider.DecideOutcome.Refused(refused.rejection());
+        if (!(turn instanceof BattleDecider.PlacementTurn.Ready(Frame.BattleFrame frame, BattleSide side, boolean replacement))) {
+            return ((BattleDecider.PlacementTurn.Refused) turn).outcome();
         }
-        BattleDecider.PlacementContext.Ok ok = (BattleDecider.PlacementContext.Ok) check;
-        Frame.BattleFrame frame = ok.frame();
-        BattleSide side = ok.side();
 
         if (place.skirmishIndex() < 0 || place.skirmishIndex() >= frame.skirmishes().size()) {
             return new Decider.DecideOutcome.Refused(
@@ -529,7 +510,7 @@ final class SkirmishArrangementDecider {
                 place.order(), deckOwner, side, place.skirmishIndex(), standard,
                 TreePVector.from(drawPile), HashTreePSet.from(discardPile), rng,
                 mustPlayFaceUp(state, catalog, frame, targetSkirmish, side));
-        if (!ok.replacement()) {
+        if (!replacement) {
             return new Decider.DecideOutcome.Decided(List.of(placed));
         }
         Skirmish effective = SkirmishResolutionDecider.withStandardCard(targetSkirmish, side, standard, true, placed.faceUp());
@@ -552,18 +533,15 @@ final class SkirmishArrangementDecider {
      * real standard card from the pool the second draw searches next.
      */
     static Decider.DecideOutcome decideUseAdaptiveStrategy(GameState state, Catalog catalog, Command.UseAdaptiveStrategy use) {
-        BattleDecider.PlacementContext check = BattleDecider.currentCardPlacementContext(
+        BattleDecider.PlacementTurn turn = BattleDecider.cardPlacementTurn(
                 state, use.order(), use.player(), use.skirmishIndex(), RuleId.BTL_BG_080);
-        if (check instanceof BattleDecider.PlacementContext.Refused refused) {
-            return new Decider.DecideOutcome.Refused(refused.rejection());
+        if (!(turn instanceof BattleDecider.PlacementTurn.Ready(Frame.BattleFrame frame, BattleSide side, boolean replacement))) {
+            return ((BattleDecider.PlacementTurn.Refused) turn).outcome();
         }
-        BattleDecider.PlacementContext.Ok ok = (BattleDecider.PlacementContext.Ok) check;
-        if (ok.replacement()) {
+        if (replacement) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.EventCardNotHeld(use.card(), RuleId.BTL_BG_080));
         }
-        Frame.BattleFrame frame = ok.frame();
-        BattleSide side = ok.side();
 
         if (use.skirmishIndex() < 0 || use.skirmishIndex() >= frame.skirmishes().size()) {
             return new Decider.DecideOutcome.Refused(
@@ -626,11 +604,10 @@ final class SkirmishArrangementDecider {
      */
     static Decider.DecideOutcome decideChooseAdaptiveStrategyCard(
             GameState state, Catalog catalog, Command.ChooseAdaptiveStrategyCard choose) {
-        BattleDecider.BattleFrameCheck battleCheck = BattleDecider.currentBattleFrame(state, choose.order());
-        if (battleCheck instanceof BattleDecider.BattleFrameCheck.Refused refused) {
-            return new Decider.DecideOutcome.Refused(refused.rejection());
+        BattleDecider.FrameTurn turn = BattleDecider.battleFrameTurn(state, choose.order());
+        if (!(turn instanceof BattleDecider.FrameTurn.Ready(Frame.BattleFrame frame))) {
+            return ((BattleDecider.FrameTurn.Refused) turn).outcome();
         }
-        Frame.BattleFrame frame = ((BattleDecider.BattleFrameCheck.Ok) battleCheck).frame();
         Optional<BattleSide> side = BattleDecider.sideOf(frame, choose.player());
         if (side.isEmpty()) {
             return new Decider.DecideOutcome.Refused(
@@ -659,13 +636,11 @@ final class SkirmishArrangementDecider {
      * Command.PlaceCombatCardFromDeck} (Decision 11: committed the moment it's drawn).
      */
     static Decider.DecideOutcome decideUnplaceCombatCard(GameState state, Command.UnplaceCombatCard unplace) {
-        BattleDecider.AwaitedStepCheck check = BattleDecider.currentAwaitedStep(
+        BattleDecider.AwaitedTurn turn = BattleDecider.awaitedTurn(
                 state, unplace.order(), unplace.player(), BattleStep.PLACE_COMBAT_CARDS, RuleId.BTL_BG_070);
-        if (check instanceof BattleDecider.AwaitedStepCheck.Refused refused) {
-            return new Decider.DecideOutcome.Refused(refused.rejection());
+        if (!(turn instanceof BattleDecider.AwaitedTurn.Ready(Frame.BattleFrame frame, BattleSide side))) {
+            return ((BattleDecider.AwaitedTurn.Refused) turn).outcome();
         }
-        Frame.BattleFrame frame = ((BattleDecider.AwaitedStepCheck.Ok) check).frame();
-        BattleSide side = ((BattleDecider.AwaitedStepCheck.Ok) check).side();
 
         if (unplace.skirmishIndex() < 0 || unplace.skirmishIndex() >= frame.skirmishes().size()) {
             return new Decider.DecideOutcome.Refused(
@@ -700,13 +675,11 @@ final class SkirmishArrangementDecider {
      * after any genuinely last skirmish resolves.
      */
     static Decider.DecideOutcome decideConfirmCardPlacement(GameState state, Catalog catalog, Command.ConfirmCardPlacement confirm) {
-        BattleDecider.AwaitedStepCheck check = BattleDecider.currentAwaitedStep(
+        BattleDecider.AwaitedTurn turn = BattleDecider.awaitedTurn(
                 state, confirm.order(), confirm.player(), BattleStep.PLACE_COMBAT_CARDS, RuleId.BTL_BG_070);
-        if (check instanceof BattleDecider.AwaitedStepCheck.Refused refused) {
-            return new Decider.DecideOutcome.Refused(refused.rejection());
+        if (!(turn instanceof BattleDecider.AwaitedTurn.Ready(Frame.BattleFrame frame, BattleSide side))) {
+            return ((BattleDecider.AwaitedTurn.Refused) turn).outcome();
         }
-        Frame.BattleFrame frame = ((BattleDecider.AwaitedStepCheck.Ok) check).frame();
-        BattleSide side = ((BattleDecider.AwaitedStepCheck.Ok) check).side();
 
         if (!BattleQuery.cardPlacementComplete(frame, side)) {
             return new Decider.DecideOutcome.Refused(new Rejection.CardPlacementIncomplete(RuleId.CBT_BG_120));

@@ -195,11 +195,10 @@ final class BattleDecider {
      */
     static Decider.DecideOutcome decideChooseSplashCasualty(
             GameState state, Catalog catalog, Command.ChooseSplashCasualty choose) {
-        BattleFrameCheck check = currentBattleFrame(state, choose.order());
-        if (check instanceof BattleFrameCheck.Refused refused) {
-            return new Decider.DecideOutcome.Refused(refused.rejection());
+        FrameTurn turn = battleFrameTurn(state, choose.order());
+        if (!(turn instanceof FrameTurn.Ready(Frame.BattleFrame frame))) {
+            return ((FrameTurn.Refused) turn).outcome();
         }
-        Frame.BattleFrame frame = ((BattleFrameCheck.Ok) check).frame();
         if (frame.step() != BattleStep.RESOLVE_SPLASH_DAMAGE) {
             return new Decider.DecideOutcome.Refused(new Rejection.WrongBattleStep(frame.step(), RuleId.KEY_BG_190));
         }
@@ -246,6 +245,31 @@ final class BattleDecider {
         return new BattleFrameCheck.Ok(battleFrame);
     }
 
+    /**
+     * {@link #currentBattleFrame} resolved straight to a decide-method result: either the frame to
+     * proceed with, or the {@code Decider.DecideOutcome.Refused} to return immediately. Every
+     * decide method that only needs {@code currentBattleFrame}'s frame (not
+     * {@code currentAwaitedStep}'s side, nor {@code currentCardPlacementContext}'s
+     * side-plus-replacement) unwraps through this single call instead of repeating the
+     * check-then-cast boilerplate at each call site, so a future change to how a refusal is
+     * reported only has to happen here.
+     */
+    sealed interface FrameTurn {
+        record Ready(Frame.BattleFrame frame) implements FrameTurn {
+        }
+
+        record Refused(Decider.DecideOutcome.Refused outcome) implements FrameTurn {
+        }
+    }
+
+    static FrameTurn battleFrameTurn(GameState state, OrderId order) {
+        BattleFrameCheck check = currentBattleFrame(state, order);
+        if (check instanceof BattleFrameCheck.Refused refused) {
+            return new FrameTurn.Refused(new Decider.DecideOutcome.Refused(refused.rejection()));
+        }
+        return new FrameTurn.Ready(((BattleFrameCheck.Ok) check).frame());
+    }
+
     /** Rule evaluation's result for a Step-5/Step-6 command: the frame and the acting side, or why it's refused. */
     sealed interface AwaitedStepCheck {
         record Ok(Frame.BattleFrame frame, BattleSide side) implements AwaitedStepCheck {
@@ -280,6 +304,28 @@ final class BattleDecider {
             return new AwaitedStepCheck.Refused(new Rejection.NotYourTurn(awaitedPlayer(frame), player, rule));
         }
         return new AwaitedStepCheck.Ok(frame, side.get());
+    }
+
+    /**
+     * {@link #currentAwaitedStep} resolved straight to a decide-method result: either the frame
+     * and acting side to proceed with, or the {@code Decider.DecideOutcome.Refused} to return
+     * immediately. See {@link #battleFrameTurn}'s own Javadoc for why this exists.
+     */
+    sealed interface AwaitedTurn {
+        record Ready(Frame.BattleFrame frame, BattleSide side) implements AwaitedTurn {
+        }
+
+        record Refused(Decider.DecideOutcome.Refused outcome) implements AwaitedTurn {
+        }
+    }
+
+    static AwaitedTurn awaitedTurn(GameState state, OrderId order, PlayerId player, BattleStep step, RuleId rule) {
+        AwaitedStepCheck check = currentAwaitedStep(state, order, player, step, rule);
+        if (check instanceof AwaitedStepCheck.Refused refused) {
+            return new AwaitedTurn.Refused(new Decider.DecideOutcome.Refused(refused.rejection()));
+        }
+        AwaitedStepCheck.Ok ok = (AwaitedStepCheck.Ok) check;
+        return new AwaitedTurn.Ready(ok.frame(), ok.side());
     }
 
     /** Rule evaluation's result for {@code Command.PlaceStandardCard}/{@code PlaceCombatCardFromDeck}: the frame, acting side, and whether this is a Cancel replacement, or why it's refused. */
@@ -336,6 +382,30 @@ final class BattleDecider {
             return new PlacementContext.Refused(new Rejection.NoCancelReplacementPending(rule));
         }
         return new PlacementContext.Refused(new Rejection.WrongBattleStep(frame.step(), rule));
+    }
+
+    /**
+     * {@link #currentCardPlacementContext} resolved straight to a decide-method result: either
+     * the frame, acting side, and Cancel-replacement flag to proceed with, or the {@code
+     * Decider.DecideOutcome.Refused} to return immediately. See {@link #battleFrameTurn}'s own
+     * Javadoc for why this exists.
+     */
+    sealed interface PlacementTurn {
+        record Ready(Frame.BattleFrame frame, BattleSide side, boolean replacement) implements PlacementTurn {
+        }
+
+        record Refused(Decider.DecideOutcome.Refused outcome) implements PlacementTurn {
+        }
+    }
+
+    static PlacementTurn cardPlacementTurn(
+            GameState state, OrderId order, PlayerId player, int skirmishIndex, RuleId rule) {
+        PlacementContext check = currentCardPlacementContext(state, order, player, skirmishIndex, rule);
+        if (check instanceof PlacementContext.Refused refused) {
+            return new PlacementTurn.Refused(new Decider.DecideOutcome.Refused(refused.rejection()));
+        }
+        PlacementContext.Ok ok = (PlacementContext.Ok) check;
+        return new PlacementTurn.Ready(ok.frame(), ok.side(), ok.replacement());
     }
 
     /** Which side of {@code frame} {@code player} is, if either. */

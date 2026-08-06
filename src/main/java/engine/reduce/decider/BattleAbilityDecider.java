@@ -66,13 +66,11 @@ final class BattleAbilityDecider {
      */
     static Decider.DecideOutcome decideUseStartOfBattleAbility(
             GameState state, Catalog catalog, Command.UseStartOfBattleAbility use) {
-        BattleDecider.AwaitedStepCheck check = BattleDecider.currentAwaitedStep(
+        BattleDecider.AwaitedTurn turn = BattleDecider.awaitedTurn(
                 state, use.order(), use.player(), BattleStep.START_OF_BATTLE_ABILITIES, RuleId.BTL_BG_030);
-        if (check instanceof BattleDecider.AwaitedStepCheck.Refused refused) {
-            return new Decider.DecideOutcome.Refused(refused.rejection());
+        if (!(turn instanceof BattleDecider.AwaitedTurn.Ready(Frame.BattleFrame frame, BattleSide side))) {
+            return ((BattleDecider.AwaitedTurn.Refused) turn).outcome();
         }
-        Frame.BattleFrame frame = ((BattleDecider.AwaitedStepCheck.Ok) check).frame();
-        BattleSide side = ((BattleDecider.AwaitedStepCheck.Ok) check).side();
 
         Player player = state.players().get(use.player());
         if (!player.playAreaTechnologies().contains(use.ability())) {
@@ -118,13 +116,11 @@ final class BattleAbilityDecider {
      * ordinary Step-3 draw that might follow in the very same call.
      */
     static Decider.DecideOutcome decideUseConsume(GameState state, Catalog catalog, Command.UseConsume use) {
-        BattleDecider.AwaitedStepCheck check = BattleDecider.currentAwaitedStep(
+        BattleDecider.AwaitedTurn turn = BattleDecider.awaitedTurn(
                 state, use.order(), use.player(), BattleStep.START_OF_BATTLE_ABILITIES, RuleId.BTL_BG_030);
-        if (check instanceof BattleDecider.AwaitedStepCheck.Refused refused) {
-            return new Decider.DecideOutcome.Refused(refused.rejection());
+        if (!(turn instanceof BattleDecider.AwaitedTurn.Ready(Frame.BattleFrame frame, BattleSide side))) {
+            return ((BattleDecider.AwaitedTurn.Refused) turn).outcome();
         }
-        Frame.BattleFrame frame = ((BattleDecider.AwaitedStepCheck.Ok) check).frame();
-        BattleSide side = ((BattleDecider.AwaitedStepCheck.Ok) check).side();
 
         Player player = state.players().get(use.player());
         if (!player.playAreaTechnologies().contains(use.ability())) {
@@ -177,13 +173,11 @@ final class BattleAbilityDecider {
      */
     static Decider.DecideOutcome decidePassStartOfBattleAbilities(
             GameState state, Catalog catalog, Command.PassStartOfBattleAbilities pass) {
-        BattleDecider.AwaitedStepCheck check = BattleDecider.currentAwaitedStep(
+        BattleDecider.AwaitedTurn turn = BattleDecider.awaitedTurn(
                 state, pass.order(), pass.player(), BattleStep.START_OF_BATTLE_ABILITIES, RuleId.BTL_BG_030);
-        if (check instanceof BattleDecider.AwaitedStepCheck.Refused refused) {
-            return new Decider.DecideOutcome.Refused(refused.rejection());
+        if (!(turn instanceof BattleDecider.AwaitedTurn.Ready(Frame.BattleFrame frame, BattleSide side))) {
+            return ((BattleDecider.AwaitedTurn.Refused) turn).outcome();
         }
-        Frame.BattleFrame frame = ((BattleDecider.AwaitedStepCheck.Ok) check).frame();
-        BattleSide side = ((BattleDecider.AwaitedStepCheck.Ok) check).side();
         return new Decider.DecideOutcome.Decided(closeStartOfBattleTurn(state, catalog, state.rng(), frame, side));
     }
 
@@ -201,13 +195,11 @@ final class BattleAbilityDecider {
      */
     static Decider.DecideOutcome decideUseEventCardStartOfBattleAbility(
             GameState state, Catalog catalog, Command.UseEventCardStartOfBattleAbility use) {
-        BattleDecider.AwaitedStepCheck check = BattleDecider.currentAwaitedStep(
+        BattleDecider.AwaitedTurn turn = BattleDecider.awaitedTurn(
                 state, use.order(), use.player(), BattleStep.START_OF_BATTLE_ABILITIES, RuleId.BTL_BG_030);
-        if (check instanceof BattleDecider.AwaitedStepCheck.Refused refused) {
-            return new Decider.DecideOutcome.Refused(refused.rejection());
+        if (!(turn instanceof BattleDecider.AwaitedTurn.Ready(Frame.BattleFrame frame, BattleSide side))) {
+            return ((BattleDecider.AwaitedTurn.Refused) turn).outcome();
         }
-        Frame.BattleFrame frame = ((BattleDecider.AwaitedStepCheck.Ok) check).frame();
-        BattleSide side = ((BattleDecider.AwaitedStepCheck.Ok) check).side();
 
         EventCardAbilityCheck abilityCheck = ownedInPlayAreaAbility(state, catalog, use.player(), use.card());
         if (abilityCheck instanceof EventCardAbilityCheck.Refused refused) {
@@ -244,13 +236,11 @@ final class BattleAbilityDecider {
      * battle (F9).
      */
     static Decider.DecideOutcome decideUseGuardToken(GameState state, Catalog catalog, Command.UseGuardToken use) {
-        BattleDecider.AwaitedStepCheck check = BattleDecider.currentAwaitedStep(
+        BattleDecider.AwaitedTurn turn = BattleDecider.awaitedTurn(
                 state, use.order(), use.player(), BattleStep.START_OF_BATTLE_ABILITIES, RuleId.BTL_BW_035);
-        if (check instanceof BattleDecider.AwaitedStepCheck.Refused refused) {
-            return new Decider.DecideOutcome.Refused(refused.rejection());
+        if (!(turn instanceof BattleDecider.AwaitedTurn.Ready(Frame.BattleFrame frame, BattleSide side))) {
+            return ((BattleDecider.AwaitedTurn.Refused) turn).outcome();
         }
-        Frame.BattleFrame frame = ((BattleDecider.AwaitedStepCheck.Ok) check).frame();
-        BattleSide side = ((BattleDecider.AwaitedStepCheck.Ok) check).side();
         if (side != BattleSide.DEFENDER) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.GuardTokenNotInContestedArea(use.token(), RuleId.BTL_BW_035));
@@ -285,12 +275,11 @@ final class BattleAbilityDecider {
      */
     static Decider.DecideOutcome decideUseRetreatEventCard(
             GameState state, Catalog catalog, Command.UseRetreatEventCard use) {
-        BattleDecider.AwaitedStepCheck check = BattleDecider.currentAwaitedStep(
+        BattleDecider.AwaitedTurn turn = BattleDecider.awaitedTurn(
                 state, use.order(), use.player(), BattleStep.START_OF_BATTLE_ABILITIES, RuleId.BTL_BG_030);
-        if (check instanceof BattleDecider.AwaitedStepCheck.Refused refused) {
-            return new Decider.DecideOutcome.Refused(refused.rejection());
+        if (!(turn instanceof BattleDecider.AwaitedTurn.Ready(Frame.BattleFrame frame, BattleSide _))) {
+            return ((BattleDecider.AwaitedTurn.Refused) turn).outcome();
         }
-        Frame.BattleFrame frame = ((BattleDecider.AwaitedStepCheck.Ok) check).frame();
 
         EventCardAbilityCheck abilityCheck = ownedInPlayAreaAbility(state, catalog, use.player(), use.card());
         if (abilityCheck instanceof EventCardAbilityCheck.Refused refused) {
