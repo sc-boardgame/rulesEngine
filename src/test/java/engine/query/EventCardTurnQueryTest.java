@@ -3,9 +3,14 @@ package engine.query;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import engine.catalog.Ability;
+import engine.catalog.CardDef;
 import engine.catalog.Catalog;
 import engine.catalog.CatalogFixtures;
+import engine.catalog.Cost;
 import engine.catalog.EventCardDef;
+import engine.catalog.TechnologyOutcome;
+import engine.state.CardId;
 import engine.state.EventCardId;
 import engine.state.EventCardLocation;
 import engine.state.GameState;
@@ -14,7 +19,9 @@ import engine.state.GameStateFixtures;
 import engine.state.Player;
 import engine.state.PlayerId;
 import engine.state.WorkerPool;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.pcollections.HashTreePMap;
@@ -39,6 +46,62 @@ class EventCardTurnQueryTest {
                 HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
                 HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
                 false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePMap.empty());
+    }
+
+    private static Player playerWithPlayAreaTechnology(PlayerId id, CardId technology) {
+        return new Player(
+                id, GameStateFixtures.factionOf(id), 0, new WorkerPool(0, 0, HashTreePMap.empty()),
+                HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.singleton(technology),
+                false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePMap.empty());
+    }
+
+    // F12: no real card carries Ability.IncreasesCombatCardHandLimit yet (BW9's job), so a
+    // synthetic play-area Technology grants it, mirroring Ability.GrantsRecharge's own precedent
+    // (docs/plans/bw8-new-combat-keywords-plan.md, BW8.5's own BattleDeciderTest fixtures).
+    private static final CardId GRANTS_HAND_LIMIT_CARD = new CardId(9100);
+    private static final CardDef.TechnologyCard GRANTS_HAND_LIMIT_TECH = new CardDef.TechnologyCard(
+            GRANTS_HAND_LIMIT_CARD, "Test Hand Limit", "Test Hand Limit", new Cost(0, 0),
+            new TechnologyOutcome.PermanentPlayAreaEffect(
+                    TreePVector.<Ability>empty().plus(new Ability.IncreasesCombatCardHandLimit(1))),
+            "");
+
+    /** {@code CATALOG} plus {@code extra}'s own cards, addressed by their own ids. */
+    private static Catalog withExtraCards(CardDef... extra) {
+        Map<CardId, CardDef> cards = new HashMap<>(CATALOG.cards());
+        for (CardDef card : extra) {
+            cards.put(card.id(), card);
+        }
+        return new Catalog(
+                cards, CATALOG.units(), CATALOG.planets(), CATALOG.buildings(), CATALOG.workers(),
+                CATALOG.transports(), CATALOG.bases(), CATALOG.modules(), CATALOG.resourceCards(),
+                CATALOG.permanentResources(), CATALOG.eventCards(), CATALOG.ordersPerRound(),
+                CATALOG.factionCardPool(), CATALOG.eventDeckRemovalCounts(), CATALOG.specialVictoryObjectives(),
+                CATALOG.factionSheets(), CATALOG.broodWarFactionSheets(), CATALOG.broodWarUnitOverlays(),
+                CATALOG.installations(), CATALOG.leadershipCards(), CATALOG.guardTokenComponentLimit());
+    }
+
+    /**
+     * F12 (docs/brood-war-plan.md §6, BW8.6): an active {@code Ability.IncreasesCombatCardHandLimit}
+     * grant among a player's own {@code Player.playAreaTechnologies} raises {@code
+     * combatCardHandLimit} the same way an active Strategy card's own bonus already does — proven
+     * independent of any real card, since none exists yet (BW9's own job).
+     */
+    @Test
+    void combatCardHandLimitIncludesAnActivePlayAreaTechnologyGrant() {
+        Catalog testCatalog = withExtraCards(GRANTS_HAND_LIMIT_TECH);
+        Player holder = playerWithPlayAreaTechnology(KERRIGAN, GRANTS_HAND_LIMIT_CARD);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, RAYNOR)
+                .player(holder).player(player(RAYNOR))
+                .build();
+        int kerriganPrintedLimit =
+                FactionSheetQuery.of(testCatalog, GameStateFixtures.factionOf(KERRIGAN), false).combatCardHandLimit();
+        int raynorPrintedLimit =
+                FactionSheetQuery.of(testCatalog, GameStateFixtures.factionOf(RAYNOR), false).combatCardHandLimit();
+
+        assertEquals(kerriganPrintedLimit + 1, EventCardTurnQuery.combatCardHandLimit(state, testCatalog, KERRIGAN));
+        assertEquals(raynorPrintedLimit, EventCardTurnQuery.combatCardHandLimit(state, testCatalog, RAYNOR));
     }
 
     /**

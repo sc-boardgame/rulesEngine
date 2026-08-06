@@ -1144,7 +1144,9 @@ public sealed interface Rejection {
     /**
      * {@code Command.ChooseEndOfDestroyUnitsCasualty} ({@code BTL-BG-210}) named a {@code
      * target} outside the recomputed candidate set — either not one of the affected side's own
-     * eligible ground units present in the skirmish, or already destroyed.
+     * eligible ground units present in the skirmish, or already destroyed. Also reused by {@code
+     * Command.ChooseForcedDestroyTarget} (F13, BW8.6) for the same shaped rejection over its own,
+     * battle-wide candidate set — same payload, different recomputation.
      */
     record UnitNotAnEligibleCasualty(UnitId target, RuleId rule) implements Rejection {
     }
@@ -1184,6 +1186,14 @@ public sealed interface Rejection {
      * skirmish index.
      */
     record NoRechargeChoicePending(RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.ChooseForcedDestroyTarget} (F13, BW8.6) named a {@code skirmishIndex} with no
+     * pending forced-destroy choice at all, or one whose {@code Frame.BattleFrame.resolvingSkirmish}'s
+     * own {@code awaitingForcedDestroyChoice} names a different skirmish index.
+     */
+    record NoForcedDestroyChoicePending(RuleId rule) implements Rejection {
     }
 
     /**

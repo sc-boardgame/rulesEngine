@@ -963,6 +963,10 @@ public sealed interface RedactedEvent {
     record CollateralDamageChoiceAwaited(int skirmishIndex, BattleSide side) implements RedactedEvent {
     }
 
+    /** F13 (BW8.6): whose forced-destroy grant triggered a choice is public. */
+    record ForcedDestroyChoiceAwaited(int skirmishIndex, BattleSide abilityOwner) implements RedactedEvent {
+    }
+
     /** {@code KEY-BG-020}: which unit is up for a Cloaking withdrawal is public. */
     record CloakWithdrawalAwaited(int skirmishIndex, BattleSide side, UnitId unit) implements RedactedEvent {
     }

@@ -132,6 +132,8 @@ public final class Applier {
                     BattleApplier.applyEndOfDestroyUnitsCasualtyAwaited(state, awaited);
             case Event.CollateralDamageChoiceAwaited awaited ->
                     BattleApplier.applyCollateralDamageChoiceAwaited(state, awaited);
+            case Event.ForcedDestroyChoiceAwaited awaited ->
+                    BattleApplier.applyForcedDestroyChoiceAwaited(state, awaited);
             case Event.CloakWithdrawalAwaited awaited -> BattleApplier.applyCloakWithdrawalAwaited(state, awaited);
             case Event.CloakWithdrawalResolved resolved -> BattleApplier.applyCloakWithdrawalResolved(state, resolved);
             case Event.RechargeChoiceAwaited awaited -> BattleApplier.applyRechargeChoiceAwaited(state, awaited);

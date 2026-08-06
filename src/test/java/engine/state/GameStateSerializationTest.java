@@ -812,6 +812,43 @@ class GameStateSerializationTest {
     }
 
     /**
+     * {@code Frame.BattleFrame.pending} (F13, BW8.6): a present {@code
+     * PendingBattleDecision.SkirmishResolution} with its {@code awaitingForcedDestroyChoice} facet
+     * populated round-trips too.
+     */
+    @Test
+    void battleFrameWithAPendingForcedDestroyChoiceRoundTripsThroughSerialization() {
+        PlayerId attacker = new PlayerId("attacker");
+        PlayerId defender = new PlayerId("defender");
+        UnitId attackerUnit = new UnitId(attacker, new UnitDefId("zerg_zergling"), 0);
+        UnitId defenderUnit = new UnitId(defender, new UnitDefId("terran_marine"), 0);
+        OrderId order = new OrderId(attacker, OrderType.MOBILIZE, false, 0);
+        Skirmish skirmish = new Skirmish(
+                attackerUnit, defenderUnit, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(java.util.Optional.of(new CardId(301)), java.util.Optional.empty(), false),
+                new Skirmish.CardPlacement(java.util.Optional.of(new CardId(302)), java.util.Optional.empty(), false));
+        PendingBattleDecision.SkirmishResolution pending = PendingBattleDecision.SkirmishResolution.beginning(0)
+                .withAwaitingForcedDestroyChoice(java.util.Optional.of(BattleSide.ATTACKER));
+        GameState original = new GameStateBuilder()
+                .firstPlayer(attacker)
+                .turnOrder(attacker, defender)
+                .planet(new PlanetId("abaddon"), 2)
+                .stack(new Frame.BattleFrame(BattleStep.RESOLVE_SKIRMISHES, order, new PlanetId("abaddon"), 0, attacker, defender)
+                        .withSkirmishes(TreePVector.singleton(skirmish))
+                        .withPending(java.util.Optional.of(pending)))
+                .build();
+
+        GameState restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+        Frame.BattleFrame frame = (Frame.BattleFrame) restored.flow().stack().get(0);
+        assertEquals(java.util.Optional.of(pending), frame.resolvingSkirmish());
+        assertEquals(java.util.Optional.of(BattleSide.ATTACKER),
+                frame.resolvingSkirmish().orElseThrow().awaitingForcedDestroyChoice());
+    }
+
+    /**
      * {@code Skirmish.splashTriggeredBy}/{@code Frame.BattleFrame.triggeredSplash} (M9.7, {@code
      * KEY-BG-140}/{@code KEY-BG-150}/{@code BTL-BG-230}): a skirmish with a nonempty {@code
      * splashTriggeredBy}, plus a battle-level accumulator holding both a {@code CardTriggered} and

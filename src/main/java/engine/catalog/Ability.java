@@ -408,4 +408,33 @@ public sealed interface Ability extends Serializable {
      */
     record GrantsRecharge(CombatCardSlot cardType) implements Ability {
     }
+
+    /**
+     * F12 (Zerg Gamete Meiosis, Terran Improved Reactors, Protoss Khaydarin Core — the same three
+     * cards {@link GrantsRecharge} names): while this play-area Technology is active, its owner's
+     * printed {@code RuleId.REGR_BG_180} Combat-card hand limit ({@code
+     * engine.query.EventCardTurnQuery#combatCardHandLimit}) is raised by {@code amount}, summed the
+     * same way an active Strategy card's own {@code EventCardEffect.IncreasesCombatCardHandLimit}
+     * bonus already is. A play-area grant only, like {@link GrantsCollateralDamage}/{@link
+     * MindControlsOpponentFrontLine}/{@link GrantsRecharge} — no printed unit carries this trait.
+     */
+    record IncreasesCombatCardHandLimit(int amount) implements Ability {
+    }
+
+    /**
+     * F13 (Protoss Leg Enhancements/Feedback, Terran Charon Boosters, Tassadar's Zeratul hero): at
+     * a card-specified timing, this ability owner's opponent must choose and destroy one of his own
+     * units in the battle matching {@code predicate} — {@code engine.command.
+     * Command.ChooseForcedDestroyTarget}, resolved by {@code
+     * engine.reduce.decider.SkirmishResolutionDecider}'s own choose-and-destroy pause, the same
+     * shape {@link SpawnBroodling}/{@link GrantsCollateralDamage} already use. Classified at {@code
+     * engine.effect.HookPoint#END_OF_DESTROY_UNITS} for this sub-milestone's own mechanism proof;
+     * BW9/BW10's four real cards may need reclassifying once their own printed timings are known.
+     * {@code predicate} is deliberately just {@link UnitPredicate.Any} until BW9/BW10 pin down what
+     * each of the four printed conditions (a cost comparison, "flying units participating", "assist
+     * units in the skirmish", a bare ground-unit restriction) must express — see {@code
+     * UnitPredicate}'s own Javadoc.
+     */
+    record ForcesOpponentToDestroyMatchingUnit(UnitPredicate predicate) implements Ability {
+    }
 }

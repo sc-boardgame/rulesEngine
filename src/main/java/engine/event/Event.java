@@ -2338,6 +2338,17 @@ public sealed interface Event {
     }
 
     /**
+     * F13 (docs/brood-war-plan.md §6, BW8.6, {@code BTL-BG-210} timing): the open {@code
+     * Frame.BattleFrame}'s skirmish at {@code skirmishIndex} has triggered {@code
+     * abilityOwner}'s own {@code Ability.ForcesOpponentToDestroyMatchingUnit} grant — the opposing
+     * side owes {@code Command.ChooseForcedDestroyTarget}. Mirrors {@link
+     * EndOfDestroyUnitsCasualtyAwaited}'s own shape, but its own candidate set spans every one of
+     * the opposing side's own units in the contested area, not just this skirmish.
+     */
+    record ForcedDestroyChoiceAwaited(OrderId order, int skirmishIndex, BattleSide abilityOwner) implements Event {
+    }
+
+    /**
      * {@code RuleId.KEY_BW_260} (Mind Control, {@code BTL-BW-205}): {@code unit} — the opposing
      * front-line unit relative to the ability's own owner — is stolen by {@code newController}.
      * {@code Applier} sets {@code Unit.mindControlledBy} to {@code Optional.of(newController)};

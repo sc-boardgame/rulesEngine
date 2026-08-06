@@ -60,6 +60,14 @@ public sealed interface PendingBattleDecision extends Serializable {
      * at a time (attacker then defender), the same sequential shape those two already use rather
      * than a per-side map: at most one Recharge grant exists per player, so at most one card per
      * side can ever be a candidate.
+     *
+     * <p>{@code awaitingForcedDestroyChoice} (F13, BW8.6): the side whose {@code
+     * Ability.ForcesOpponentToDestroyMatchingUnit} grant triggered, whose opposing side still owes
+     * {@code Command.ChooseForcedDestroyTarget} — kept as its own facet rather than folded into
+     * {@code awaitingEndOfDestroyChoice}, since its own candidate set spans the whole battle (every
+     * one of the opposing side's own units in the contested area, not just this skirmish's own
+     * front-line/supporting pool), the same "genuinely different candidate set" reasoning that kept
+     * {@code awaitingCollateralDamageChoice} separate.
      */
     record SkirmishResolution(
             int skirmishIndex,
@@ -68,82 +76,99 @@ public sealed interface PendingBattleDecision extends Serializable {
             PMap<BattleSide, UnitId> awaitingCloakWithdrawal,
             Optional<BattleSide> awaitingEndOfDestroyChoice,
             Optional<BattleSide> awaitingCollateralDamageChoice,
-            Optional<BattleSide> awaitingRechargeChoice
+            Optional<BattleSide> awaitingRechargeChoice,
+            Optional<BattleSide> awaitingForcedDestroyChoice
     ) implements PendingBattleDecision {
 
         /** Every facet empty — the shape a skirmish's resolution opens with before anything is known. */
         public static SkirmishResolution beginning(int skirmishIndex) {
             return new SkirmishResolution(
                     skirmishIndex, HashTreePSet.empty(), HashTreePSet.empty(), HashTreePMap.empty(),
-                    Optional.empty(), Optional.empty(), Optional.empty());
+                    Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
         }
 
         /** Whether any facet still owes a player decision — {@code false} means this skirmish is done. */
         public boolean hasOutstanding() {
             return !awaitingCancelReplacement.isEmpty() || !awaitingTargetChoice.isEmpty()
                     || !awaitingCloakWithdrawal.isEmpty() || awaitingEndOfDestroyChoice.isPresent()
-                    || awaitingCollateralDamageChoice.isPresent() || awaitingRechargeChoice.isPresent();
+                    || awaitingCollateralDamageChoice.isPresent() || awaitingRechargeChoice.isPresent()
+                    || awaitingForcedDestroyChoice.isPresent();
         }
 
         /** {@code this} with {@code awaitingCancelReplacement} replaced — every other field carried over verbatim. */
         public SkirmishResolution withAwaitingCancelReplacement(PSet<BattleSide> awaitingCancelReplacement) {
             return new SkirmishResolution(
                     skirmishIndex, awaitingCancelReplacement, awaitingTargetChoice, awaitingCloakWithdrawal,
-                    awaitingEndOfDestroyChoice, awaitingCollateralDamageChoice, awaitingRechargeChoice);
+                    awaitingEndOfDestroyChoice, awaitingCollateralDamageChoice, awaitingRechargeChoice,
+                    awaitingForcedDestroyChoice);
         }
 
         /** {@code this} with {@code awaitingTargetChoice} replaced — every other field carried over verbatim. */
         public SkirmishResolution withAwaitingTargetChoice(PSet<BattleSide> awaitingTargetChoice) {
             return new SkirmishResolution(
                     skirmishIndex, awaitingCancelReplacement, awaitingTargetChoice, awaitingCloakWithdrawal,
-                    awaitingEndOfDestroyChoice, awaitingCollateralDamageChoice, awaitingRechargeChoice);
+                    awaitingEndOfDestroyChoice, awaitingCollateralDamageChoice, awaitingRechargeChoice,
+                    awaitingForcedDestroyChoice);
         }
 
         /** {@code this} with {@code awaitingCloakWithdrawal} replaced — every other field carried over verbatim. */
         public SkirmishResolution withAwaitingCloakWithdrawal(PMap<BattleSide, UnitId> awaitingCloakWithdrawal) {
             return new SkirmishResolution(
                     skirmishIndex, awaitingCancelReplacement, awaitingTargetChoice, awaitingCloakWithdrawal,
-                    awaitingEndOfDestroyChoice, awaitingCollateralDamageChoice, awaitingRechargeChoice);
+                    awaitingEndOfDestroyChoice, awaitingCollateralDamageChoice, awaitingRechargeChoice,
+                    awaitingForcedDestroyChoice);
         }
 
         /** {@code this} with {@code awaitingEndOfDestroyChoice} replaced — every other field carried over verbatim. */
         public SkirmishResolution withAwaitingEndOfDestroyChoice(Optional<BattleSide> awaitingEndOfDestroyChoice) {
             return new SkirmishResolution(
                     skirmishIndex, awaitingCancelReplacement, awaitingTargetChoice, awaitingCloakWithdrawal,
-                    awaitingEndOfDestroyChoice, awaitingCollateralDamageChoice, awaitingRechargeChoice);
+                    awaitingEndOfDestroyChoice, awaitingCollateralDamageChoice, awaitingRechargeChoice,
+                    awaitingForcedDestroyChoice);
         }
 
         /** {@code this} with {@code awaitingCollateralDamageChoice} replaced — every other field carried over verbatim. */
         public SkirmishResolution withAwaitingCollateralDamageChoice(Optional<BattleSide> awaitingCollateralDamageChoice) {
             return new SkirmishResolution(
                     skirmishIndex, awaitingCancelReplacement, awaitingTargetChoice, awaitingCloakWithdrawal,
-                    awaitingEndOfDestroyChoice, awaitingCollateralDamageChoice, awaitingRechargeChoice);
+                    awaitingEndOfDestroyChoice, awaitingCollateralDamageChoice, awaitingRechargeChoice,
+                    awaitingForcedDestroyChoice);
         }
 
         /** {@code this} with {@code awaitingRechargeChoice} replaced — every other field carried over verbatim. */
         public SkirmishResolution withAwaitingRechargeChoice(Optional<BattleSide> awaitingRechargeChoice) {
             return new SkirmishResolution(
                     skirmishIndex, awaitingCancelReplacement, awaitingTargetChoice, awaitingCloakWithdrawal,
-                    awaitingEndOfDestroyChoice, awaitingCollateralDamageChoice, awaitingRechargeChoice);
+                    awaitingEndOfDestroyChoice, awaitingCollateralDamageChoice, awaitingRechargeChoice,
+                    awaitingForcedDestroyChoice);
+        }
+
+        /** {@code this} with {@code awaitingForcedDestroyChoice} replaced — every other field carried over verbatim. */
+        public SkirmishResolution withAwaitingForcedDestroyChoice(Optional<BattleSide> awaitingForcedDestroyChoice) {
+            return new SkirmishResolution(
+                    skirmishIndex, awaitingCancelReplacement, awaitingTargetChoice, awaitingCloakWithdrawal,
+                    awaitingEndOfDestroyChoice, awaitingCollateralDamageChoice, awaitingRechargeChoice,
+                    awaitingForcedDestroyChoice);
         }
 
         private Object writeReplace() {
             return new SerialProxy(
                     skirmishIndex, awaitingCancelReplacement, awaitingTargetChoice, awaitingCloakWithdrawal,
                     awaitingEndOfDestroyChoice.orElse(null), awaitingCollateralDamageChoice.orElse(null),
-                    awaitingRechargeChoice.orElse(null));
+                    awaitingRechargeChoice.orElse(null), awaitingForcedDestroyChoice.orElse(null));
         }
 
         private record SerialProxy(
                 int skirmishIndex, PSet<BattleSide> awaitingCancelReplacement, PSet<BattleSide> awaitingTargetChoice,
                 PMap<BattleSide, UnitId> awaitingCloakWithdrawal, BattleSide awaitingEndOfDestroyChoice,
-                BattleSide awaitingCollateralDamageChoice, BattleSide awaitingRechargeChoice)
+                BattleSide awaitingCollateralDamageChoice, BattleSide awaitingRechargeChoice,
+                BattleSide awaitingForcedDestroyChoice)
                 implements Serializable {
             private Object readResolve() {
                 return new SkirmishResolution(
                         skirmishIndex, awaitingCancelReplacement, awaitingTargetChoice, awaitingCloakWithdrawal,
                         Optional.ofNullable(awaitingEndOfDestroyChoice), Optional.ofNullable(awaitingCollateralDamageChoice),
-                        Optional.ofNullable(awaitingRechargeChoice));
+                        Optional.ofNullable(awaitingRechargeChoice), Optional.ofNullable(awaitingForcedDestroyChoice));
             }
         }
     }

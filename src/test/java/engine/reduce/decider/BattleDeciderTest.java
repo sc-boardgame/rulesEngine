@@ -16,6 +16,7 @@ import engine.catalog.Faction;
 import engine.catalog.SplashRestriction;
 import engine.catalog.TechnologyOutcome;
 import engine.catalog.UnitIconSet;
+import engine.catalog.UnitPredicate;
 import engine.command.CollateralDamageChoice;
 import engine.command.Command;
 import engine.command.Payment;
@@ -267,6 +268,17 @@ class BattleDeciderTest {
     private static final CardId RECHARGE_DEFENDER_CARD_2 = new CardId(9047);
     private static final CardDef.CombatCard.Standard RECHARGE_DEFENDER_STANDARD_2 = new CardDef.CombatCard.Standard(
             RECHARGE_DEFENDER_CARD_2, "Test Zero Attack", 0, 5, 0, 5, UnitIconSet.any(), "", TreePVector.empty());
+
+    // F13/BW8.6 (docs/plans/bw8-new-combat-keywords-plan.md): no real card carries
+    // Ability.ForcesOpponentToDestroyMatchingUnit yet (BW9's job), so a synthetic reinforcement
+    // grants it, mirroring GRANTS_COLLATERAL_DAMAGE_REINFORCEMENT/GRANTS_MIND_CONTROL_REINFORCEMENT's
+    // own precedent — the placeholder UnitPredicate.Any() matches every unit type.
+    private static final CardId FORCES_DESTROY_CARD = new CardId(9048);
+    private static final CardDef.CombatCard.Reinforcement FORCES_DESTROY_REINFORCEMENT =
+            new CardDef.CombatCard.Reinforcement(
+                    FORCES_DESTROY_CARD, "Test Forces Opponent Destroy", UnitIconSet.any(), true, "",
+                    TreePVector.<Ability>empty()
+                            .plus(new Ability.ForcesOpponentToDestroyMatchingUnit(new UnitPredicate.Any())));
 
     // M9.7: Splash damage test doubles — a standard and a reinforcement both carrying the keyword
     // (KEY-BG-160's own "both trigger"), plus a type-restricted/unrestricted pair for Step 8's own
@@ -6189,5 +6201,201 @@ class BattleDeciderTest {
         assertEquals(
                 List.of(new Event.SplashCasualtyResolved(ORDER, new TriggeredSplash.ExtraCasualty(BattleSide.ATTACKER), false)),
                 events);
+    }
+
+    // -- F13 / BW8.6: Ability.ForcesOpponentToDestroyMatchingUnit --
+
+    /**
+     * F13 (BW8.6): the ability's own candidate set is battle-wide, not skirmish-scoped — {@code
+     * DEFENDER_UNIT_2} belongs to no skirmish at all, only the contested area, and its mere presence
+     * there is enough to make the trigger pause. Zero-attack cards on both sides keep the front
+     * lines themselves alive, so this proves the trigger fires independent of either front line's
+     * own fate (unlike {@code GrantsCollateralDamage}'s own "if not destroyed" gate — the printed
+     * text names no such condition, see {@code Ability.ForcesOpponentToDestroyMatchingUnit}'s own
+     * Javadoc).
+     */
+    @Test
+    void forcedDestroyAwaitsAChoiceScopedToTheWholeBattleNotJustTheSkirmish() {
+        Skirmish resolvingThis = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERO_ATTACK_ATTACKER_CARD), Optional.of(FORCES_DESTROY_CARD), false),
+                new Skirmish.CardPlacement(Optional.of(ZERO_ATTACK_DEFENDER_CARD), Optional.empty(), false));
+        Catalog testCatalog =
+                withExtraCards(FORCES_DESTROY_REINFORCEMENT, ZERO_ATTACK_ATTACKER_STANDARD, ZERO_ATTACK_DEFENDER_STANDARD);
+        GameState state = resolveSkirmishesState(TreePVector.singleton(resolvingThis), Optional.empty())
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT_2, PLANET, 0)
+                .order(ORDER, PLANET)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, testCatalog, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertInstanceOf(Event.SkirmishCardsRevealed.class, decided.events().get(0));
+        assertEquals(
+                List.of(new Event.ForcedDestroyChoiceAwaited(ORDER, 0, BattleSide.ATTACKER)),
+                decided.events().subList(1, decided.events().size()));
+    }
+
+    /**
+     * F13 (BW8.6): the ability fizzles silently, with no pause at all, when the opposing side has
+     * no live unit anywhere in the contested area — here, the defender's own front line is the only
+     * defending unit in the area, and it is destroyed by the real ZERG_STANDARD_1/TERRAN_STANDARD_1
+     * mutual-destruction fixture ({@code mindControlDoesNotTriggerWhenTheOpposingFrontLineWasAlreadyDestroyed}'s
+     * own precedent). Reserve units for both sides on {@code OTHER_PLANET} keep neither player
+     * eliminated ({@code WIN-BG-090}), the same insurance {@code BW8.2}'s own "stillOpen" fixtures
+     * needed for a self-destructing ability, here needed because this fixture destroys both front
+     * lines mutually. Asserted by absence rather than an exact list, since the cascade past this
+     * single, only skirmish's own resolution is beside the point of what this test checks.
+     */
+    @Test
+    void forcedDestroyDoesNotTriggerWhenTheOpponentHasNoUnitsInTheContestedArea() {
+        Skirmish resolvingThis = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.of(FORCES_DESTROY_CARD), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        Catalog testCatalog = withExtraCards(FORCES_DESTROY_REINFORCEMENT);
+        GameState state = resolveSkirmishesState(TreePVector.singleton(resolvingThis), Optional.empty())
+                .planet(OTHER_PLANET, 1)
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, OTHER_PLANET, 0)
+                .unit(DEFENDER_UNIT_2, OTHER_PLANET, 0)
+                .order(ORDER, PLANET)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, testCatalog, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertTrue(decided.events().stream().noneMatch(Event.ForcedDestroyChoiceAwaited.class::isInstance));
+    }
+
+    /**
+     * {@code awaitingForcedDestroyChoice(ATTACKER)}, with a battle-wide reserve unit ({@code
+     * DEFENDER_UNIT_2}) among the candidates. A second, untouched skirmish ({@code ATTACKER_UNIT_2}
+     * vs. {@code DEFENDER_ZERGLING}) keeps the battle from cascading to its own conclusion once
+     * skirmish 0 resolves — the same "stillOpen" shape {@code BW8.2}'s own fixtures use.
+     */
+    private static GameState pendingForcedDestroyChoiceState() {
+        Skirmish resolvingThis = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERO_ATTACK_ATTACKER_CARD), Optional.of(FORCES_DESTROY_CARD), false),
+                new Skirmish.CardPlacement(Optional.of(ZERO_ATTACK_DEFENDER_CARD), Optional.empty(), false));
+        Skirmish stillOpen = new Skirmish(
+                ATTACKER_UNIT_2, DEFENDER_ZERGLING, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERO_ATTACK_ATTACKER_CARD), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(ZERO_ATTACK_DEFENDER_CARD), Optional.empty(), false));
+        return new GameStateBuilder()
+                .firstPlayer(ATTACKER)
+                .turnOrder(ATTACKER, DEFENDER)
+                .player(player(ATTACKER, Faction.OVERMIND, List.of(), List.of()))
+                .player(player(DEFENDER, Faction.RAYNOR, List.of(), List.of()))
+                .planet(PLANET, 2)
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT_2, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, PLANET, 0)
+                .unit(DEFENDER_ZERGLING, PLANET, 0)
+                .order(ORDER, PLANET)
+                .stack(
+                        new Frame.BattleFrame(BattleStep.RESOLVE_SKIRMISHES, ORDER, PLANET, 0, ATTACKER, DEFENDER)
+                                .withSkirmishes(TreePVector.from(List.of(resolvingThis, stillOpen)))
+                                .withPending(Optional.of(PendingBattleDecision.SkirmishResolution.beginning(0)
+                                        .withAwaitingForcedDestroyChoice(Optional.of(BattleSide.ATTACKER)))),
+                        new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)))
+                .build();
+    }
+
+    /**
+     * F13 (BW8.6): {@code Command.ChooseForcedDestroyTarget} destroys a candidate that belongs to
+     * no skirmish at all ({@code DEFENDER_UNIT_2}, a battle-wide reserve unit), proving the
+     * candidate set is genuinely battle-wide, then finalizes the skirmish (the defender, the
+     * ability's non-owner, has no end-of-Destroy-Units ability of his own here).
+     */
+    @Test
+    void chooseForcedDestroyTargetDestroysABattleWideReserveUnitNotInTheSkirmishItself() {
+        GameState state = pendingForcedDestroyChoiceState();
+        Catalog testCatalog =
+                withExtraCards(FORCES_DESTROY_REINFORCEMENT, ZERO_ATTACK_ATTACKER_STANDARD, ZERO_ATTACK_DEFENDER_STANDARD);
+
+        DecideOutcome outcome = Decider.decide(
+                state, testCatalog, new Command.ChooseForcedDestroyTarget(DEFENDER, ORDER, 0, DEFENDER_UNIT_2));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT_2), new Event.SkirmishResolved(ORDER, 0)),
+                decided.events());
+    }
+
+    @Test
+    void chooseForcedDestroyTargetRejectsWhenNoChoiceIsPending() {
+        Skirmish resolvingThis = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERO_ATTACK_ATTACKER_CARD), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(ZERO_ATTACK_DEFENDER_CARD), Optional.empty(), false));
+        Catalog testCatalog = withExtraCards(ZERO_ATTACK_ATTACKER_STANDARD, ZERO_ATTACK_DEFENDER_STANDARD);
+        GameState state = resolveSkirmishesState(TreePVector.singleton(resolvingThis), Optional.empty())
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
+                .order(ORDER, PLANET)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, testCatalog, new Command.ChooseForcedDestroyTarget(DEFENDER, ORDER, 0, DEFENDER_UNIT));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.NoForcedDestroyChoicePending(RuleId.BTL_BG_210), refused.rejection());
+    }
+
+    @Test
+    void chooseForcedDestroyTargetRejectsTheAbilityOwnersOwnAttempt() {
+        GameState state = pendingForcedDestroyChoiceState();
+        Catalog testCatalog =
+                withExtraCards(FORCES_DESTROY_REINFORCEMENT, ZERO_ATTACK_ATTACKER_STANDARD, ZERO_ATTACK_DEFENDER_STANDARD);
+
+        DecideOutcome outcome = Decider.decide(
+                state, testCatalog, new Command.ChooseForcedDestroyTarget(ATTACKER, ORDER, 0, DEFENDER_UNIT_2));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.NotYourTurn(DEFENDER, ATTACKER, RuleId.BTL_BG_210), refused.rejection());
+    }
+
+    @Test
+    void chooseForcedDestroyTargetRejectsATargetOutsideTheCandidateSet() {
+        GameState state = pendingForcedDestroyChoiceState();
+        Catalog testCatalog =
+                withExtraCards(FORCES_DESTROY_REINFORCEMENT, ZERO_ATTACK_ATTACKER_STANDARD, ZERO_ATTACK_DEFENDER_STANDARD);
+
+        DecideOutcome outcome = Decider.decide(
+                state, testCatalog, new Command.ChooseForcedDestroyTarget(DEFENDER, ORDER, 0, ATTACKER_UNIT));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.UnitNotAnEligibleCasualty(ATTACKER_UNIT, RuleId.BTL_BG_210), refused.rejection());
+    }
+
+    /**
+     * F13 (BW8.6): {@code Event.ForcedDestroyChoiceAwaited}'s own fold installs the pending facet —
+     * mirrors {@code Event.CollateralDamageChoiceAwaited}'s own {@code Applier} fold test shape.
+     */
+    @Test
+    void applyForcedDestroyChoiceAwaitedInstallsThePendingFacet() {
+        Skirmish resolvingThis = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERO_ATTACK_ATTACKER_CARD), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(ZERO_ATTACK_DEFENDER_CARD), Optional.empty(), false));
+        GameState state = resolveSkirmishesState(TreePVector.singleton(resolvingThis), Optional.empty())
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
+                .order(ORDER, PLANET)
+                .build();
+
+        GameState folded =
+                Applier.apply(state, new Event.ForcedDestroyChoiceAwaited(ORDER, 0, BattleSide.ATTACKER));
+
+        Frame.BattleFrame frame = (Frame.BattleFrame) folded.flow().stack().get(0);
+        assertEquals(
+                Optional.of(BattleSide.ATTACKER),
+                frame.resolvingSkirmish().orElseThrow().awaitingForcedDestroyChoice());
     }
 }

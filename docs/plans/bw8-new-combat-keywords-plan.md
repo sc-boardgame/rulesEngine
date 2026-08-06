@@ -747,6 +747,113 @@ trio (F12/F7's Recharge cards) will cite once authored. **Exit:** both `Ability`
 have a synthetic-fixture `Decider`/`Applier` test proving the mechanism, independent of any real
 card.
 
+#### As implemented — BW8.6
+
+Landed close to the plan above, with the predicate/hook-point shape settled more concretely than the
+plan's own draft, plus one mechanism correction found while writing the first test:
+
+1. **F13's `UnitPredicate`** landed as its own new top-level sealed type, `engine.catalog
+   .UnitPredicate` (not nested in `Ability`, mirroring `UnitIconSet`'s own top-level placement) —
+   `matches(UnitDefId)`, one shipped variant, `Any` (matches every type). The plan's own "likely its
+   own small sealed type rather than reusing `UnitIconSet`" call was confirmed correct: none of the
+   four real cards' printed conditions (a cost comparison against the caster's own Zealot count,
+   "flying units participating," "assist units in the skirmish," a bare ground-unit restriction) are
+   expressible as a fixed enumerated unit list, and several need battle/game-state context a pure
+   `matches(UnitDefId)` signature can't carry — left as a named, tracked gap for whichever of BW9/BW10
+   authors the first real card, rather than guessing the eventual signature now.
+2. **`Ability.ForcesOpponentToDestroyMatchingUnit(UnitPredicate predicate)`** added exactly as
+   planned, classified at `HookPoint.END_OF_DESTROY_UNITS` for this sub-milestone's own mechanism
+   proof (the plan's own "BW9/BW10's four real cards may need reclassifying once their own printed
+   timings are known" caveat carried into its Javadoc verbatim). Its trigger condition mirrors Mind
+   Control's own shape, not Collateral Damage's: the printed text (per `docs/brood-war-plan.md`
+   line 581's F13 excerpt) names no condition on the ability owner's own front-line unit surviving,
+   so the branch in `SkirmishResolutionDecider.resolveEndOfDestroyUnitsThenFinalize` checks only
+   whether the recomputed candidate set is nonempty.
+3. **The candidate set is genuinely battle-wide**, per the plan's own framing ("one of his own units
+   in the battle") — a new `forcedDestroyCandidates(state, catalog, frame, opposingController,
+   ability, destroyed)` reads `engine.query.BattleQuery.unitsInContestedArea(state, frame,
+   opposingController)` (already `UnitQuery.controllerOf`-aware, so a mind-controlled unit counts for
+   its controller here too) rather than `Skirmish.supportingUnits()`/front-line pool the way
+   `spawnBroodlingCandidates` does. This is the one property every new test is built to exercise
+   directly — a reserve unit belonging to no skirmish at all is still a legal candidate.
+4. **New pending facet, `PendingBattleDecision.SkirmishResolution
+   .awaitingForcedDestroyChoice: Optional<BattleSide>`**, kept separate from
+   `awaitingEndOfDestroyChoice` for the same reason Collateral Damage's own facet was (BW8.3): a
+   genuinely different candidate set, this time battle-wide rather than skirmish-scoped. Full
+   `with…`/`hasOutstanding()`/`SerialProxy` plumbing added alongside the other six facets.
+5. **`Command.ChooseForcedDestroyTarget(player, order, skirmishIndex, target: UnitId)`**, **`Event
+   .ForcedDestroyChoiceAwaited(order, skirmishIndex, abilityOwner: BattleSide)`**, and
+   **`Rejection.NoForcedDestroyChoicePending(rule)`** added, all mirroring
+   `ChooseEndOfDestroyUnitsCasualty`'s own shapes one-for-one. The ineligible-target rejection
+   deliberately does **not** get a new variant: `Rejection.UnitNotAnEligibleCasualty(UnitId target,
+   RuleId rule)` is reused as-is (its Javadoc widened to name both commands) — the payload shape is
+   identical, only the recomputation behind it differs, the same "same shape, different
+   recomputation" reuse `CollateralDamageChoiceNotEligible` deliberately did **not** get away with
+   (there the payload type itself differed).
+6. **No new `RuleId`, as scoped** — every `Rejection`/rejection-adjacent construction in the new
+   `decideChooseForcedDestroyTarget` cites the existing `RuleId.BTL_BG_210` ("Combat card timing: a
+   card whose effect specifies a timing... is resolved at that time"), the same generic timing rule
+   `ChooseEndOfDestroyUnitsCasualty`'s own rejections already cite — an honest citation (F13's
+   ability genuinely is one more instance of that general rule), not a new implemented-rule claim;
+   confirmed the rule-coverage dashboard stayed at BW 44/82 before and after this sub-milestone.
+7. **F12's `Ability.IncreasesCombatCardHandLimit(int amount)`** added exactly as planned — play-area
+   only, never `Innate`. `EventCardTurnQuery.combatCardHandLimit` gained a second bonus term reading
+   `BattleQuery.playAreaAbilitiesFor(state, catalog, player)` (reused rather than a fresh
+   `Player.playAreaTechnologies` scan — it already pools play-area-technology abilities the same way
+   `activeRechargeGrant` needs, so this was a genuine two-line change, not a new query). **One new
+   `HookPoint` constant, `MODIFIES_COMBAT_CARD_HAND_LIMIT`**, added for `HookRegistry`'s own
+   exhaustive-switch requirement — not a plan-text item, but unavoidable: every `Ability` variant
+   needs a classification, and none of the eleven existing points describe an outside-battle,
+   Regrouping-phase-only timing. Like `GrantsRecharge`'s own `ON_CARD_DISCARDED`, nothing actually
+   dispatches through `HookRegistry.at(HookPoint.MODIFIES_COMBAT_CARD_HAND_LIMIT, …)` — the
+   classification exists for exhaustiveness/documentation only, the read is direct.
+8. **A mechanism correction found while writing the first `Decider` test, not a design deviation
+   from the plan's own text — an omission the plan's brevity left implicit.** The very first test
+   attempt used `Command.ChooseForcedDestroyTarget` against a single-skirmish fixture and got a
+   longer-than-expected event list: resolving the battle's *last* skirmish through any successful
+   `Decider.decide` call — not just `Command.ResolveSkirmish` — reruns `Decider`'s own top-level
+   `runAutoTransitions` cascade (`BattleDecider.autoTransition`), the same mechanism BW8.2's own
+   "As implemented" note already flagged for `Command.ResolveSkirmish` specifically. Every new test
+   that resolves a candidate now either (a) keeps a second, untouched skirmish open (the same
+   "stillOpen" shape BW8.2/8.3/8.4 already established) so the auto-transition finds unfinished work
+   and stops, or (b) asserts by `noneMatch` on the one event type under test rather than an exact
+   list, when the fixture's own emptiness condition (a mutual real-card destruction) makes a
+   "stillOpen" second skirmish impossible to combine with a genuinely empty battle-wide candidate set
+   (see point 3 — a live unit in *any* untouched skirmish is itself always a valid battle-wide
+   candidate, so the two techniques are mutually exclusive for this one ability, unlike Collateral
+   Damage's own area-level, not unit-based, candidates).
+9. **Nine new tests**: two `BattleDeciderTest` `Decider` cases for the trigger
+   (`forcedDestroyAwaitsAChoiceScopedToTheWholeBattleNotJustTheSkirmish`, proving the battle-wide
+   read directly with an off-skirmish reserve unit) and the fizzle
+   (`forcedDestroyDoesNotTriggerWhenTheOpponentHasNoUnitsInTheContestedArea`); one resolution case
+   (`chooseForcedDestroyTargetDestroysABattleWideReserveUnitNotInTheSkirmishItself`); three rejection
+   cases (no choice pending, the ability owner's own attempt, a target outside the candidate set);
+   one `Applier` fold case (`applyForcedDestroyChoiceAwaitedInstallsThePendingFacet`); one
+   `EventCardTurnQueryTest` case for F12 proving the technology bonus sums correctly alongside the
+   printed base for the holder and leaves a non-holder untouched; and a new dedicated serialization
+   round-trip test, `battleFrameWithAPendingForcedDestroyChoiceRoundTripsThroughSerialization`
+   (`GameStateSerializationTest`, mirroring `battleFrameWithAPendingEndOfDestroyUnitsChoice…`'s own
+   single-facet shape) — added because the existing "every facet populated" round-trip test
+   (`battleFrameWithASkirmishResolutionHavingEveryFacetPopulatedRoundTripsThroughSerialization`) was
+   found, while reviewing where to add coverage, to already predate BW8.3/BW8.5's own facets and was
+   left as-is rather than retrofitted (out of this sub-milestone's own scope — flagged here as a
+   pre-existing gap, not fixed).
+10. **No `Catalog`/`CatalogExporter` schema change, no golden-file regeneration** — like BW8.3/8.4/8.5,
+    both new `Ability` variants are exercised only by synthetic test fixtures
+    (`FORCES_DESTROY_REINFORCEMENT` in `BattleDeciderTest`, `GRANTS_HAND_LIMIT_TECH` in
+    `EventCardTurnQueryTest`), no real card wires either in yet (BW9's own job).
+11. **`docs/data/wire-manifest.json` regenerated** (`WireManifestTest`): the new `Command`
+    (`ChooseForcedDestroyTarget`), one new `RedactedEvent` (`ForcedDestroyChoiceAwaited`), and one new
+    `Rejection` (`NoForcedDestroyChoicePending`) needed the committed manifest refreshed.
+    `docs/api-reference.md` updated: the new `Command`/`Event`/`Rejection` rows, the widened
+    `UnitNotAnEligibleCasualty` reuse note, `PendingBattleDecision.SkirmishResolution`'s own row, the
+    `Ability` catalog prose, and a new BW8.6 status paragraph replacing the old "the rest of the
+    expansion... is not yet implemented" lead-in. `CLAUDE.md`'s status bullet is deliberately **not**
+    touched here — BW8 as a whole isn't done; that update is BW8.7's own close-out step.
+
+`./gradlew clean verify` green (nine new tests); rule coverage BW 44/82 implemented-and-tested,
+unchanged from BW8.5 — this sub-milestone cites no new rule ID, exactly as scoped.
+
 ### BW8.7 — Verify, review, close-out
 
 Clean `./gradlew verify`; a standing-conventions self-review (rule-ID citations, purity, the BG/BW

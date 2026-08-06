@@ -1089,6 +1089,21 @@ public sealed interface Command {
     }
 
     /**
+     * F13 (docs/brood-war-plan.md §6, BW8.6): {@code player} — the side opposing whichever side the
+     * open {@code Frame.BattleFrame.pending}'s own {@code awaitingForcedDestroyChoice} names —
+     * destroys his own {@code target}, one of {@code
+     * engine.reduce.decider.SkirmishResolutionDecider}'s freshly recomputed candidates: every one of
+     * his own units currently in the contested area ({@code engine.query.BattleQuery
+     * .unitsInContestedArea}) matching the triggering {@code Ability
+     * .ForcesOpponentToDestroyMatchingUnit}'s own {@code UnitPredicate}, not already destroyed.
+     * Mirrors {@code Command.ChooseEndOfDestroyUnitsCasualty}'s own opponent-chooses shape, scoped
+     * to the whole battle rather than one skirmish.
+     */
+    record ChooseForcedDestroyTarget(PlayerId player, OrderId order, int skirmishIndex, UnitId target)
+            implements Command {
+    }
+
+    /**
      * {@code RuleId.KEY_BG_020} (Cloaking): {@code player} — named by the open {@code
      * Frame.BattleFrame.pending}'s own {@code awaitingCloakWithdrawal} for his side —
      * withdraws his own cloaked-and-undetected unit from the battle, moving it to {@code

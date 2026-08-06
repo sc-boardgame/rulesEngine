@@ -1,5 +1,6 @@
 package engine.query;
 
+import engine.catalog.Ability;
 import engine.catalog.Catalog;
 import engine.catalog.EventCardDef;
 import engine.catalog.EventCardEffect;
@@ -164,16 +165,23 @@ public final class EventCardTurnQuery {
     /**
      * (Aggressive Strategy) {@code RuleId.REGR_BG_180}'s printed hand limit ({@code
      * Catalog.combatCardHandLimit}, keyed by {@code Player.faction().race()}) plus every active
-     * {@code EventCardEffect.IncreasesCombatCardHandLimit} bonus {@code player} currently holds.
+     * {@code EventCardEffect.IncreasesCombatCardHandLimit} bonus {@code player} currently holds,
+     * plus every active {@code Ability.IncreasesCombatCardHandLimit} grant among his own {@code
+     * Player.playAreaTechnologies} (F12 — Gamete Meiosis/Improved Reactors/Khaydarin Core), summed
+     * the same way the Strategy-card bonus already is.
      */
     public static int combatCardHandLimit(GameState state, Catalog catalog, PlayerId player) {
         Player p = state.players().get(player);
         int base = FactionSheetQuery.of(catalog, p.faction(), state.ruleset().broodWar()).combatCardHandLimit();
-        int bonus = activeStrategyEffects(state, catalog, player).stream()
+        int strategyBonus = activeStrategyEffects(state, catalog, player).stream()
                 .filter(effect -> effect instanceof EventCardEffect.IncreasesCombatCardHandLimit)
                 .mapToInt(effect -> ((EventCardEffect.IncreasesCombatCardHandLimit) effect).amount())
                 .sum();
-        return base + bonus;
+        int technologyBonus = BattleQuery.playAreaAbilitiesFor(state, catalog, player).stream()
+                .filter(ability -> ability instanceof Ability.IncreasesCombatCardHandLimit)
+                .mapToInt(ability -> ((Ability.IncreasesCombatCardHandLimit) ability).amount())
+                .sum();
+        return base + strategyBonus + technologyBonus;
     }
 
     /**

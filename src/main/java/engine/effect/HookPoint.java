@@ -32,5 +32,13 @@ public enum HookPoint {
     /** {@code BTL-BG-230}: a card returning to its owner's Technology deck instead of the discard pile. */
     ON_CARD_DISCARDED,
     /** Outside any battle: fires after a Mobilize order's Move Units step (e.g. Recall). */
-    AFTER_MOBILIZE_MOVE
+    AFTER_MOBILIZE_MOVE,
+    /**
+     * Outside any battle: {@code RuleId.REGR_BG_180}'s Combat-card hand-limit discard (e.g. F12's
+     * Gamete Meiosis/Improved Reactors/Khaydarin Core) — read directly by {@code
+     * engine.query.EventCardTurnQuery#combatCardHandLimit}, not dispatched through {@link
+     * HookRegistry#at}, the same "classified for exhaustiveness, queried directly" treatment {@code
+     * ON_CARD_DISCARDED}'s own Recharge grant already gets.
+     */
+    MODIFIES_COMBAT_CARD_HAND_LIMIT
 }

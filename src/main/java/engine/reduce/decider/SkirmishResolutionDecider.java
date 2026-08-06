@@ -1143,6 +1143,12 @@ final class SkirmishResolutionDecider {
                             && !UnitQuery.isHero(state.units().get(opposingFrontLine))) {
                         events.add(new Event.UnitMindControlled(opposingFrontLine, ownController));
                     }
+                } else if (ability instanceof Ability.ForcesOpponentToDestroyMatchingUnit forcesDestroy) {
+                    if (!forcedDestroyCandidates(state, catalog, frame, opposingController, forcesDestroy, destroyed)
+                            .isEmpty()) {
+                        events.add(new Event.ForcedDestroyChoiceAwaited(order, skirmishIndex, side));
+                        return events;
+                    }
                 }
             }
         }
@@ -1353,5 +1359,95 @@ final class SkirmishResolutionDecider {
             finalizeSkirmish(catalog, state, frame, skirmish, choose.order(), choose.skirmishIndex(), events);
         }
         return new Decider.DecideOutcome.Decided(events);
+    }
+
+    /**
+     * F13 (BW8.6): {@code opposingController}'s own units currently in the contested area ({@code
+     * engine.query.BattleQuery#unitsInContestedArea}, battle-wide rather than skirmish-scoped —
+     * unlike {@link #spawnBroodlingCandidates}) whose printed type matches {@code ability
+     * .predicate()}, excluding anything already destroyed. Pure given nothing else touches the
+     * area's own units between the trigger and a possible {@code Command.ChooseForcedDestroyTarget}
+     * — the same recomputation shape {@link #spawnBroodlingCandidates}/{@link
+     * #collateralDamageCandidates} already use.
+     */
+    private static PSet<UnitId> forcedDestroyCandidates(
+            GameState state, Catalog catalog, Frame.BattleFrame frame, PlayerId opposingController,
+            Ability.ForcesOpponentToDestroyMatchingUnit ability, Set<UnitId> destroyed) {
+        PSet<UnitId> candidates = HashTreePSet.empty();
+        for (UnitId unit : BattleQuery.unitsInContestedArea(state, frame, opposingController)) {
+            if (isDestroyed(state, destroyed, unit)) {
+                continue;
+            }
+            if (ability.predicate().matches(unit.type())) {
+                candidates = candidates.plus(unit);
+            }
+        }
+        return candidates;
+    }
+
+    /**
+     * F13 (BW8.6): {@code choose.player()} must be the side opposing whichever side the open
+     * {@code Frame.BattleFrame.pending}'s own {@code awaitingForcedDestroyChoice} names — the
+     * ability owner's opponent, the same opponent-chooses shape {@link
+     * #decideChooseEndOfDestroyUnitsCasualty} uses. {@code choose.target()} must be one of {@link
+     * #forcedDestroyCandidates}'s own recomputed candidates. Destroys {@code choose.target()}, then
+     * continues resolving any remaining end-of-Destroy-Units abilities exactly as {@link
+     * #decideChooseEndOfDestroyUnitsCasualty} does.
+     */
+    static Decider.DecideOutcome decideChooseForcedDestroyTarget(
+            GameState state, Catalog catalog, Command.ChooseForcedDestroyTarget choose) {
+        BattleDecider.FrameTurn turn = BattleDecider.battleFrameTurn(state, choose.order());
+        if (!(turn instanceof BattleDecider.FrameTurn.Ready(Frame.BattleFrame frame))) {
+            return ((BattleDecider.FrameTurn.Refused) turn).outcome();
+        }
+        if (frame.resolvingSkirmish().isEmpty()
+                || frame.resolvingSkirmish().get().skirmishIndex() != choose.skirmishIndex()
+                || frame.resolvingSkirmish().get().awaitingForcedDestroyChoice().isEmpty()) {
+            return new Decider.DecideOutcome.Refused(new Rejection.NoForcedDestroyChoicePending(RuleId.BTL_BG_210));
+        }
+        BattleSide abilityOwner = frame.resolvingSkirmish().get().awaitingForcedDestroyChoice().get();
+        BattleSide opponentSide = abilityOwner == BattleSide.ATTACKER ? BattleSide.DEFENDER : BattleSide.ATTACKER;
+        PlayerId expected = opponentSide == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
+        if (!choose.player().equals(expected)) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.NotYourTurn(expected, choose.player(), RuleId.BTL_BG_210));
+        }
+
+        Skirmish skirmish = frame.skirmishes().get(choose.skirmishIndex());
+        Ability.ForcesOpponentToDestroyMatchingUnit ability =
+                forcesOpponentToDestroyMatchingUnitAbility(state, catalog, frame, skirmish, abilityOwner);
+        Set<UnitId> destroyedSoFar = new HashSet<>();
+        PSet<UnitId> candidates = forcedDestroyCandidates(state, catalog, frame, expected, ability, destroyedSoFar);
+        if (!candidates.contains(choose.target())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.UnitNotAnEligibleCasualty(choose.target(), RuleId.BTL_BG_210));
+        }
+
+        List<Event> events = new ArrayList<>();
+        events.add(new Event.UnitDestroyed(expected, choose.target()));
+        if (abilityOwner == BattleSide.ATTACKER) {
+            Set<UnitId> destroyed = destroyedUnitsSoFar(events);
+            resolveEndOfDestroyUnitsThenFinalize(
+                    state, catalog, frame, choose.order(), choose.skirmishIndex(), skirmish, destroyed,
+                    BattleSide.DEFENDER, events);
+        } else {
+            finalizeSkirmish(catalog, state, frame, skirmish, choose.order(), choose.skirmishIndex(), events);
+        }
+        return new Decider.DecideOutcome.Decided(events);
+    }
+
+    /**
+     * The single {@code Ability.ForcesOpponentToDestroyMatchingUnit} among {@code abilityOwnerSide}'s
+     * own currently-active end-of-Destroy-Units abilities.
+     */
+    private static Ability.ForcesOpponentToDestroyMatchingUnit forcesOpponentToDestroyMatchingUnitAbility(
+            GameState state, Catalog catalog, Frame.BattleFrame frame, Skirmish skirmish, BattleSide abilityOwnerSide) {
+        for (Ability ability : endOfDestroyUnitsAbilities(state, catalog, frame, skirmish, abilityOwnerSide)) {
+            if (ability instanceof Ability.ForcesOpponentToDestroyMatchingUnit forcesDestroy) {
+                return forcesDestroy;
+            }
+        }
+        throw new IllegalStateException(
+                "awaitingForcedDestroyChoice with no matching Ability.ForcesOpponentToDestroyMatchingUnit");
     }
 }

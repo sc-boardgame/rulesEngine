@@ -448,6 +448,14 @@ final class BattleApplier {
     }
 
     /**
+     * F13 (BW8.6): installs the ability owner awaiting a forced-destroy choice.
+     */
+    static GameState applyForcedDestroyChoiceAwaited(GameState state, Event.ForcedDestroyChoiceAwaited event) {
+        return replaceBattleFrame(state, frame -> frame.withPending(Optional.of(skirmishResolution(
+                frame, event.skirmishIndex()).withAwaitingForcedDestroyChoice(Optional.of(event.abilityOwner())))));
+    }
+
+    /**
      * {@code RuleId.KEY_BG_020}: adds a cloaked unit awaiting withdrawal to the frame.
      */
     static GameState applyCloakWithdrawalAwaited(GameState state, Event.CloakWithdrawalAwaited event) {

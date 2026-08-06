@@ -172,6 +172,7 @@ final class LegalCommandGenerator {
         legal.addAll(legalChooseSkirmishTargets(state, player));
         legal.addAll(legalChooseEndOfDestroyUnitsCasualties(state, player));
         legal.addAll(legalChooseCollateralDamageTargets(state, player));
+        legal.addAll(legalChooseForcedDestroyTargets(state, player));
         legal.addAll(legalWithdrawCloakedUnits(state, player));
         legal.addAll(legalDeclineCloakWithdrawals(state, player));
         legal.addAll(legalUseRecharges(state, player));
@@ -1673,6 +1674,41 @@ final class LegalCommandGenerator {
                 new CollateralDamageChoice.DestroyBase(), new CollateralDamageChoice.DestroyInstallation(),
                 new CollateralDamageChoice.DestroyAllWorkers())) {
             Command command = new Command.ChooseCollateralDamageTarget(player, frame.order(), pending.skirmishIndex(), choice);
+            if (Decider.decide(state, catalog, command) instanceof DecideOutcome.Decided) {
+                legal.add(command);
+            }
+        }
+        return legal;
+    }
+
+    /**
+     * F13 (BW8.6): {@code player}'s own units currently in the contested area are tried as
+     * candidates — over-inclusive (predicate/"already destroyed" filtering is {@code decide}'s job),
+     * the same "small enumerable pool, let decide filter" shape {@link
+     * #legalChooseEndOfDestroyUnitsCasualties} already uses, scoped to the whole battle rather than
+     * one skirmish.
+     */
+    private List<Command> legalChooseForcedDestroyTargets(GameState state, PlayerId player) {
+        Optional<Frame.BattleFrame> frameOpt = openBattleFrame(state);
+        if (frameOpt.isEmpty()) {
+            return List.of();
+        }
+        Frame.BattleFrame frame = frameOpt.get();
+        if (frame.resolvingSkirmish().isEmpty() || frame.resolvingSkirmish().get().awaitingForcedDestroyChoice().isEmpty()) {
+            return List.of();
+        }
+        PendingBattleDecision.SkirmishResolution pending = frame.resolvingSkirmish().get();
+        BattleSide abilityOwner = pending.awaitingForcedDestroyChoice().get();
+        BattleSide opponentSide = abilityOwner == BattleSide.ATTACKER ? BattleSide.DEFENDER : BattleSide.ATTACKER;
+        PlayerId expected = opponentSide == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
+        if (!player.equals(expected)) {
+            return List.of();
+        }
+
+        List<Command> legal = new ArrayList<>();
+        for (UnitId candidate : BattleQuery.unitsInContestedArea(state, frame, expected)) {
+            Command command = new Command.ChooseForcedDestroyTarget(
+                    player, frame.order(), pending.skirmishIndex(), candidate);
             if (Decider.decide(state, catalog, command) instanceof DecideOutcome.Decided) {
                 legal.add(command);
             }
