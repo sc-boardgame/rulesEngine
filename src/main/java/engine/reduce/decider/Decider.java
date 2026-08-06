@@ -322,6 +322,8 @@ public final class Decider {
             case Command.Retreat retreat -> BattleOutcomeDecider.decideRetreat(state, catalog, retreat);
             case Command.ChooseEndOfDestroyUnitsCasualty choose ->
                     SkirmishResolutionDecider.decideChooseEndOfDestroyUnitsCasualty(state, catalog, choose);
+            case Command.ChooseCollateralDamageTarget choose ->
+                    SkirmishResolutionDecider.decideChooseCollateralDamageTarget(state, catalog, choose);
             case Command.WithdrawCloakedUnit withdraw ->
                     BattleOutcomeDecider.decideWithdrawCloakedUnit(state, catalog, withdraw);
             case Command.DeclineCloakWithdrawal decline ->

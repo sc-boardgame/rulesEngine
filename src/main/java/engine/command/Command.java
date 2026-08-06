@@ -1076,6 +1076,19 @@ public sealed interface Command {
     }
 
     /**
+     * {@code RuleId.KEY_BW_240} (Collateral Damage): {@code player} — named by the open {@code
+     * Frame.BattleFrame.pending}'s own {@code awaitingCollateralDamageChoice} for his side, the
+     * ability's own owner (unlike {@code Command.ChooseEndOfDestroyUnitsCasualty}'s opponent-chooses
+     * shape) — resolves {@code choice}, one of {@code engine.command.CollateralDamageChoice}'s three
+     * variants, against {@code engine.reduce.decider.SkirmishResolutionDecider}'s freshly recomputed
+     * candidate set (an enemy base/installation present in the area, or the opposing side currently
+     * having a worker assigned to the area's own Resource card).
+     */
+    record ChooseCollateralDamageTarget(PlayerId player, OrderId order, int skirmishIndex, CollateralDamageChoice choice)
+            implements Command {
+    }
+
+    /**
      * {@code RuleId.KEY_BG_020} (Cloaking): {@code player} — named by the open {@code
      * Frame.BattleFrame.pending}'s own {@code awaitingCloakWithdrawal} for his side —
      * withdraws his own cloaked-and-undetected unit from the battle, moving it to {@code

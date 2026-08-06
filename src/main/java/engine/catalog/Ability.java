@@ -355,4 +355,19 @@ public sealed interface Ability extends Serializable {
      */
     record Sacrifice() implements Ability, Innate {
     }
+
+    /**
+     * {@code RuleId.KEY_BW_240} (Collateral Damage): if the card-playing side's own front-line
+     * unit is not destroyed during the Resolve Skirmishes step, its owner immediately chooses one
+     * of: destroy an enemy base in the area, destroy an enemy installation in the area, or destroy
+     * every enemy worker in the area's own Resource card ({@code engine.command.
+     * CollateralDamageChoice}, {@code Command.ChooseCollateralDamageTarget}). Triggers even if the
+     * unit is later forced to retreat or withdraw — a fact about {@code
+     * engine.reduce.decider.SkirmishResolutionDecider}'s own step ordering (this ability resolves
+     * before Step 9's retreat is ever computed), not something this ability needs to encode. A
+     * card grant only (Decision D4) — unlike {@link Sacrifice}, no printed unit carries this as a
+     * trait. No fields: every printed carrier grants the same three-way choice.
+     */
+    record GrantsCollateralDamage() implements Ability {
+    }
 }

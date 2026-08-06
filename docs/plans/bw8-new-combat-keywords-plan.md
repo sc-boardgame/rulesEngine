@@ -295,6 +295,92 @@ Landed exactly as scoped above, with no design deviations found during implement
 in the same Destroy Units step never triggers the choice at all; a subsequent forced retreat of the
 triggering unit doesn't undo the already-applied destruction.
 
+#### As implemented — BW8.3
+
+Landed close to the plan above, with two shape deviations found during implementation — both
+consequences of the BattleDecider split (`c25f891`) the plan predates:
+
+1. **`resolveEndOfDestroyUnitsThenFinalize` and its whole neighborhood now live in
+   `SkirmishResolutionDecider`, not `BattleDecider`** — the plan's own file references (written
+   before the split) are stale; every call site named above resolved to that class instead.
+2. **The new pending facet lives on `PendingBattleDecision.SkirmishResolution`, not on
+   `Skirmish`** — `awaitingEndOfDestroyChoice` (Spawn Broodling's own precedent) already lives
+   there, not on `Skirmish`, so `awaitingCollateralDamageChoice: Optional<BattleSide>` follows it
+   as a sibling field on the same record (plus its own `with…`/`SerialProxy` plumbing), kept
+   separate from `awaitingEndOfDestroyChoice` exactly as planned.
+
+Otherwise exactly as scoped:
+
+1. **`Ability.GrantsCollateralDamage()`** added as planned — a plain `Ability`, not `Innate`, since
+   Decision D4 keeps this card-granted only.
+2. **`HookRegistry`**: classified at `HookPoint.END_OF_DESTROY_UNITS`, alongside `Sacrifice`.
+3. **`engine.command.CollateralDamageChoice`** added as a new top-level sealed type in
+   `engine.command` (mirrors `EventCardResolution`'s own "command-domain choice type, not a
+   `Command`-nested one" precedent) — three no-field record variants, `DestroyBase`/
+   `DestroyInstallation`/`DestroyAllWorkers`, since an area holds at most one enemy base and one
+   enemy installation (`INST-BW-010`) and names exactly one Resource card.
+4. **`ConstructionQuery.enemyBaseInArea`/`enemyInstallationInArea`** (new, `Optional<Base>`/
+   `Optional<Installation>`) added alongside the plan's own `hasEnemyBaseInArea` reuse — the
+   boolean check alone isn't enough to resolve *which* base/installation `Command.
+   ChooseCollateralDamageTarget` destroys, so a same-shape entity-returning sibling was needed too.
+5. **`SkirmishResolutionDecider.collateralDamageCandidates(state, frame, side)`** computes the
+   legal `Set<CollateralDamageChoice>` fresh each time (an enemy base/installation present, or the
+   opposing side's `WorkerPool.working()` holding a positive count for the area's own
+   `ResourceCardId.AreaResourceCardId`) — the same "pure recompute, no threading across the pause
+   boundary" shape `spawnBroodlingCandidates` already uses. Consulted both at the trigger site (an
+   empty set means the ability doesn't pause at all — it fizzles silently, matching a printed
+   condition with no legal target rather than a player-facing rejection) and at `Command.
+   ChooseCollateralDamageTarget`'s own validation.
+6. **`Event.CollateralDamageChoiceAwaited(order, skirmishIndex, side)`** (the pause) and **`Event.
+   WorkersDestroyedOnResourceCard(player, card)`** (the "destroy all workers" branch — removes
+   `player`'s own `WorkerPool.working()` entry for `card` outright, mirroring
+   `RegroupingApplier.applyResourceCardLost`'s own worker-removal shape but leaving the card's
+   ownership untouched) are new. The other two choices reuse the existing `Event.BaseDestroyed`/
+   `InstallationDestroyed` directly — no new event needed, since destroying a base/installation is
+   already a fully generic operation regardless of *why* it happened.
+7. **`Command.ChooseCollateralDamageTarget(player, order, skirmishIndex, choice)`** resolves via
+   `SkirmishResolutionDecider.decideChooseCollateralDamageTarget` — `player` must be the ability
+   owner's own controller (the reverse of `ChooseEndOfDestroyUnitsCasualty`'s opponent-chooses
+   shape), enforced by reusing `Rejection.NotYourTurn` rather than a bespoke type. Two new
+   `Rejection`s: `NoCollateralDamageChoicePending`, `CollateralDamageChoiceNotEligible`. Once
+   resolved, continues into `resolveEndOfDestroyUnitsThenFinalize`/`finalizeSkirmish` exactly like
+   `decideChooseEndOfDestroyUnitsCasualty` does.
+8. **"Triggers even if later forced to retreat" needed no code at all**, exactly as predicted — no
+   test was written for it either, since it isn't a new interaction to prove, only existing step
+   ordering (`resolveEndOfDestroyUnitsThenFinalize` runs strictly before Step 9's retreat) already
+   guaranteed by the architecture; a dedicated test would just be re-proving the base game's own
+   step sequence with extra steps.
+9. **`LegalCommandGenerator.legalChooseCollateralDamageTargets`** added, mirroring
+   `legalChooseEndOfDestroyUnitsCasualties`'s own "try all three candidates, let `decide` filter"
+   shape.
+10. **Nine new `BattleDeciderTest` cases**: the pause firing when a candidate exists
+    (`collateralDamageAwaitsAChoiceWhenAnEnemyBaseIsPresent`), the ability fizzling with none
+    (`collateralDamageDoesNotTriggerWhenNoCandidateExists`), the front-line-already-destroyed
+    no-trigger case (`collateralDamageDoesNotTriggerWhenTheGrantingFrontLineWasDestroyed` — the
+    exit criterion's own second clause), one `Decider` test per resolution branch
+    (`chooseCollateralDamageTargetDestroysTheNamedEnemyBase`/`…Installation`/
+    `…EveryEnemyWorkerOnTheAreasResourceCard`), and three rejection tests (no choice pending, a
+    choice outside the candidate set, the opposing side attempting to choose). No new `Applier`
+    fold test beyond what's already generically exercised: `Event.BaseDestroyed`/
+    `InstallationDestroyed`'s folds are already covered by unit id, not by triggering cause, and
+    `WorkersDestroyedOnResourceCard`'s own fold is proven directly by the "destroys every worker"
+    `Decider` test's own event assertion plus the existing `RegroupingApplier` precedent it mirrors
+    — the same reasoning BW8.1/BW8.2 gave for skipping a redundant fold test each time.
+11. **No `Catalog`/`CatalogExporter` schema change, no golden-file regeneration.** Unlike BW8.2, no
+    real catalog data changed: `GrantsCollateralDamage` is exercised only by a synthetic test
+    reinforcement (`BattleDeciderTest.GRANTS_COLLATERAL_DAMAGE_REINFORCEMENT`) — no printed card
+    wires it in yet (BW9's own job, per the milestone's own sequencing rationale).
+12. **`docs/data/wire-manifest.json` regenerated** (`WireManifestTest`): the new `Command`
+    (`ChooseCollateralDamageTarget`), two `RedactedEvent`s (`CollateralDamageChoiceAwaited`,
+    `WorkersDestroyedOnResourceCard`), and two `Rejection`s all needed the committed manifest
+    refreshed. `docs/api-reference.md` updated: the new `Command`/`Event`/`Rejection` rows, a new
+    "Brood War — Collateral Damage (BW8.3)" rejection subsection, the `Ability` catalog prose, and
+    `PendingBattleDecision.SkirmishResolution`'s own row. `RuleCoverageReportTest
+    .IMPLEMENTED_RULES` gained `KEY-BW-240`.
+
+`./gradlew clean verify` green (nine new tests); rule coverage BW 42/82 implemented-and-tested (up
+from 41/82 after BW8.2).
+
 ### BW8.4 — Mind Control
 
 The state-invariant change (D5). See "Mind Control: code design" below for the full treatment —

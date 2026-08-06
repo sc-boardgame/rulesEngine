@@ -255,6 +255,8 @@ public final class EventRedactor {
             case Event.WorkerDestroyed destroyed -> new RedactedEvent.WorkerDestroyed(destroyed.player());
             case Event.WorkerMovedToUnavailablePool moved -> new RedactedEvent.WorkerMovedToUnavailablePool(
                     moved.player(), moved.skirmishIndex());
+            case Event.WorkersDestroyedOnResourceCard destroyed -> new RedactedEvent.WorkersDestroyedOnResourceCard(
+                    destroyed.player(), destroyed.card());
             case Event.RecallUsed used -> new RedactedEvent.RecallUsed();
             case Event.DefendOrderBegan began -> new RedactedEvent.DefendOrderBegan(
                     began.player(), began.planet(), began.areaIndex());
@@ -310,6 +312,8 @@ public final class EventRedactor {
                     fulfilled.skirmishIndex(), fulfilled.side());
             case Event.EndOfDestroyUnitsCasualtyAwaited awaited -> new RedactedEvent.EndOfDestroyUnitsCasualtyAwaited(
                     awaited.skirmishIndex(), awaited.abilityOwner());
+            case Event.CollateralDamageChoiceAwaited awaited -> new RedactedEvent.CollateralDamageChoiceAwaited(
+                    awaited.skirmishIndex(), awaited.side());
             case Event.CloakWithdrawalAwaited awaited -> new RedactedEvent.CloakWithdrawalAwaited(
                     awaited.skirmishIndex(), awaited.side(), awaited.unit());
             case Event.CloakWithdrawalResolved resolved -> new RedactedEvent.CloakWithdrawalResolved(

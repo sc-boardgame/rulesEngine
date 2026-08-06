@@ -394,7 +394,28 @@
 > variant + two catalog entries changing shape bumped `CatalogExporter.CATALOG_SCHEMA_VERSION`
 > 42→43.
 >
-> The rest of the expansion (BW8.3…BW14) is not yet implemented — commands/fields for it are noted
+> **BW8.3 — Collateral Damage.** `KEY-BW-240` adds one new card-granted `Ability` variant,
+> `GrantsCollateralDamage()` (never `Innate` — Decision D4, no printed unit carries it), plus one
+> new pending-decision facet (`PendingBattleDecision.SkirmishResolution.awaitingCollateralDamageChoice:
+> Optional<BattleSide>`, kept separate from `awaitingEndOfDestroyChoice` since Spawn Broodling's
+> opponent-chooses shape and Collateral Damage's own-side-chooses shape have genuinely different
+> deciding players), one new `Command` (`ChooseCollateralDamageTarget(player, order, skirmishIndex,
+> choice: CollateralDamageChoice)`, `engine.command.CollateralDamageChoice` a new three-variant
+> sealed type — `DestroyBase`/`DestroyInstallation`/`DestroyAllWorkers`, no fields on any variant
+> since an area holds at most one enemy base and one enemy installation and names exactly one
+> Resource card), two new `Rejection`s (`NoCollateralDamageChoicePending`,
+> `CollateralDamageChoiceNotEligible`), and two new `Event`s: `CollateralDamageChoiceAwaited(order,
+> skirmishIndex, side)` (the pause) and `WorkersDestroyedOnResourceCard(player, card)` (the "destroy
+> all enemy workers" branch — removes the named player's own `WorkerPool.working()` entry for
+> `card` outright, mirroring `RuleId.REGR_BG_060`'s `ResourceCardLost` worker-removal shape but
+> without touching the card's own ownership). The other two choices reuse the existing
+> `Event.BaseDestroyed`/`InstallationDestroyed`. All new events/rejections are fully public,
+> passed through by `RedactedEvent`/`EventRedactor` verbatim. Two new `engine.query.ConstructionQuery`
+> reads, `enemyBaseInArea`/`enemyInstallationInArea` (`Optional<Base>`/`Optional<Installation>`),
+> resolve the concrete target for each of the first two choices. No `Catalog`/`CatalogExporter`
+> schema change: no real card wires `GrantsCollateralDamage` in yet (BW9's own job).
+>
+> The rest of the expansion (BW8.4…BW14) is not yet implemented — commands/fields for it are noted
 > where relevant. Rule IDs like `PLAN-BG-040` reference [`rules.md`](rules.md).
 >
 > **Keeping this current:** this document has no build-time check keeping it honest — nothing
@@ -718,6 +739,7 @@ voluntary destroy commands ([§3.9](#39-voluntary-destruction-unit-bg-070)) are 
 | `WithdrawCloakedUnit` | `(PlayerId player, OrderId order, int skirmishIndex, int destAreaIndex)` | 7 | Withdraws `player`'s own cloaked-and-undetected unit that would otherwise be destroyed (`KEY-BG-020`), to a friendly-or-empty area of the active planet other than the contested one. | `NoCloakWithdrawalPending`, `AreaOccupiedByEnemy`, `AreaUnitLimitExceeded` |
 | `DeclineCloakWithdrawal` | `(PlayerId player, OrderId order, int skirmishIndex)` | 7 | Declines to withdraw; the cloaked unit simply is not destroyed and stays in the contested area. | `NoCloakWithdrawalPending` |
 | `ChooseEndOfDestroyUnitsCasualty` | `(PlayerId player, OrderId order, int skirmishIndex, UnitId target)` | 7 | The side opposing a triggered Spawn Broodling-style ability destroys his own `target` (`BTL-BG-210`). | `NoEndOfDestroyUnitsChoicePending`, `UnitNotAnEligibleCasualty` |
+| `ChooseCollateralDamageTarget` | `(PlayerId player, OrderId order, int skirmishIndex, CollateralDamageChoice choice)` | 7 | (Brood War, BW8.3, `KEY-BW-240`) The Collateral Damage grant's own owner — his surviving front-line unit's card, unlike `ChooseEndOfDestroyUnitsCasualty`'s opponent-chooses shape — resolves `choice` (`DestroyBase`/`DestroyInstallation`/`DestroyAllWorkers`, no fields on any variant) against the recomputed candidate set: an enemy base/installation present in the area, or the opposing side currently having a worker assigned to the area's own Resource card. | `NoCollateralDamageChoicePending`, `CollateralDamageChoiceNotEligible` |
 | `ChooseSplashCasualty` | `(PlayerId player, OrderId order, UnitId target)` | 8 Resolve splash damage | Destroys `target` for whichever `triggeredSplash` entry is next in `KEY-BG-190`/`200`'s own priority order (attacker-triggered before defender-triggered; type-restricted before unrestricted). Never offered for an entry with no eligible candidate — `BattleDecider` auto-resolves that one instead. | `NoSplashCasualtyPending`, `UnitNotAnEligibleCasualty` |
 | `Retreat` | `(PlayerId player, OrderId order, List<UnitId> units, Optional<RouteId> route, int destAreaIndex)` | 9 Retreat | Move exactly the retreat-owing `units` together to a friendly-or-empty destination (same planet, or across `route`); units beyond capacity are destroyed. `BTL-BG-290`'s exception: if every remaining defender has Assist, the *attacker* wins and it's the **defender** who retreats — `pending`'s own `side` names whichever side genuinely owes it. | `NoRetreatPending`, `RetreatUnitCountMismatch`, `RetreatDestinationSameArea` |
 
@@ -1190,6 +1212,13 @@ for brevity). Group by theme:
 | `DefensiveModuleUnitsMustDifferSkirmishes` | `()` | `UseDefensiveModule` named two units currently occupying the same skirmish (or the same unit twice). |
 | `DefensiveModuleTargetIneligible` | `(UnitId unit)` | `UseDefensiveModule` would switch `unit` into a skirmish's front-line, but that skirmish's own opposing front-line unit lacks the printed capability to target it (`BTL-BW-065`). |
 
+**Brood War — Collateral Damage (BW8.3)**
+
+| Variant | Components | Meaning |
+|---|---|---|
+| `NoCollateralDamageChoicePending` | `()` | `ChooseCollateralDamageTarget` named a `skirmishIndex` with no pending Collateral Damage choice at all, or one whose `Frame.BattleFrame.resolvingSkirmish`'s own `awaitingCollateralDamageChoice` names a different skirmish index. |
+| `CollateralDamageChoiceNotEligible` | `(CollateralDamageChoice choice)` | `choice` isn't among the recomputed candidate set — no enemy base/installation present, or the opposing side has no worker currently assigned to the area's own Resource card. |
+
 ---
 
 ## 5. Events (engine → client deltas)
@@ -1375,6 +1404,8 @@ Units) — is documented in [§5.5](#55-mobilize--voluntary-destruction) instead
 | `CloakWithdrawalAwaited` | `(OrderId order, int skirmishIndex, BattleSide side, UnitId unit)` | Step 7 (M9.4, `KEY-BG-020`): `side`'s `unit` would be destroyed but is cloaked-and-undetected; its controller now owes `WithdrawCloakedUnit`/`DeclineCloakWithdrawal`. |
 | `CloakWithdrawalResolved` | `(OrderId order, int skirmishIndex, BattleSide side)` | Step 7 (M9.4): `side`'s withdraw-or-stay decision is resolved — a withdrawal also emits `UnitMoved`; a bare event means declined. |
 | `EndOfDestroyUnitsCasualtyAwaited` | `(OrderId order, int skirmishIndex, BattleSide abilityOwner)` | Step 7 (M9.3, `BTL-BG-210`): `abilityOwner`'s placed card triggered a forced casualty (Spawn Broodling); the opposing side owes `ChooseEndOfDestroyUnitsCasualty`. |
+| `CollateralDamageChoiceAwaited` | `(OrderId order, int skirmishIndex, BattleSide side)` | Step 7 (Brood War, BW8.3, `KEY-BW-240`): `side`'s own surviving front-line unit's card grants Collateral Damage; `side`'s own controller owes `ChooseCollateralDamageTarget`. |
+| `WorkersDestroyedOnResourceCard` | `(PlayerId player, ResourceCardId.AreaResourceCardId card)` | (Brood War, BW8.3, `KEY-BW-240`) Collateral Damage's "destroy all enemy workers" branch: every one of `player`'s own workers assigned to `card` is destroyed — removed from `WorkerPool.working()` without moving anywhere (mirrors `ResourceCardLost`'s own worker-removal shape); `card`'s own ownership is untouched. |
 | `SplashTriggerCredited` | `(OrderId order, int skirmishIndex, BattleSide side)` | Step 7 (M9.7, `KEY-BG-150`/`220`): `side` destroyed — or cloak-withdrew — at least one opposing unit, crediting the splash trigger condition independent of `UnitDestroyed`/`CloakWithdrawalAwaited`. |
 | `ExtraCasualtiesScheduled` | `(OrderId order, BattleSide side, int count)` | Step 7 (M9.7, Nuke, `BTL-BG-210`): `side`'s front line survived, so his opponent owes `count` extra unrestricted casualties at Step 8. |
 | `WorkerMovedToUnavailablePool` | `(PlayerId player, OrderId order, int skirmishIndex)` | Step 7 (Terran Combat 17/18, `KEY-BG-290`): `player` moves one worker from his Worker Pool to his Unavailable Pool, resolved once at the end of Destroy Units alongside Scourge/Nuke — only emitted when `decide` already confirmed a worker was available ("if able"). |
@@ -1597,7 +1628,7 @@ redacted views twice (see `docs/plans/m9-combat-cards-keywords-plan.md`'s "Stand
 
 | Variant | Components | Role |
 |---|---|---|
-| `PendingBattleDecision.SkirmishResolution` | `(int skirmishIndex, PSet<BattleSide> awaitingCancelReplacement, PSet<BattleSide> awaitingTargetChoice, PMap<BattleSide,UnitId> awaitingCloakWithdrawal, Optional<BattleSide> awaitingEndOfDestroyChoice)` | Step 7: the one skirmish at `skirmishIndex` mid-resolution and its concurrent pending sub-facets — all four can be genuinely outstanding at once (e.g. a Cancel replacement on one side and a target choice on the other, within the same skirmish). `hasOutstanding()` is `false` once every facet clears. |
+| `PendingBattleDecision.SkirmishResolution` | `(int skirmishIndex, PSet<BattleSide> awaitingCancelReplacement, PSet<BattleSide> awaitingTargetChoice, PMap<BattleSide,UnitId> awaitingCloakWithdrawal, Optional<BattleSide> awaitingEndOfDestroyChoice, Optional<BattleSide> awaitingCollateralDamageChoice)` | Step 7: the one skirmish at `skirmishIndex` mid-resolution and its concurrent pending sub-facets — all five can be genuinely outstanding at once (e.g. a Cancel replacement on one side and a target choice on the other, within the same skirmish). `awaitingCollateralDamageChoice` (Brood War, BW8.3, `KEY-BW-240`) is kept separate from `awaitingEndOfDestroyChoice` rather than unified: Spawn Broodling's opponent-chooses shape and Collateral Damage's own-side-chooses shape name different deciding players. `hasOutstanding()` is `false` once every facet clears. |
 | `PendingBattleDecision.Retreat` | `(BattleSide side, int requiredCount)` | Step 9: `side` owes a retreat of `requiredCount`. Never coexists with a `SkirmishResolution` — by the time any retreat is owed, Step 7 has already closed every skirmish out. |
 
 `BattleFrame.resolvingSkirmish()` / `pendingRetreat()` narrow `pending` to each variant (empty if
@@ -1901,7 +1932,12 @@ the only variant a `ModuleDef` rather than a `CardDef`/`TechnologyOutcome` carri
 start-of-battle abilities, carried on `EventCardDef.abilities` rather than a `CardDef`/
 `TechnologyOutcome`), `Sacrifice` (BW8.2, `KEY-BW-280` — a front-line unit self-destructs at end of
 Destroy Units regardless of the opponent's final attack, unless unable to target the opposing
-front-line unit; no secondary "opposing flying unit also destroyed" clause, unlike `Scourge`). `sealed interface GainCondition` (AND-combined, used by
+front-line unit; no secondary "opposing flying unit also destroyed" clause, unlike `Scourge`),
+`GrantsCollateralDamage` (BW8.3, `KEY-BW-240` — a card-granted-only ability, never `Ability.Innate`:
+if the card-playing side's own front-line unit isn't destroyed during Resolve Skirmishes, its owner
+immediately chooses one of `engine.command.CollateralDamageChoice`'s three variants; resolved by
+`SkirmishResolutionDecider.decideChooseCollateralDamageTarget` via `Command.
+ChooseCollateralDamageTarget`). `sealed interface GainCondition` (AND-combined, used by
 both `Gain` and `Splash`): `OwnFrontLineIs`, `OpposingFrontLineType`, `OwnSupportingUnitPresent`,
 `OwnBaseInBattleArea`, `OwnSupportingUnitIs`, `IsAttacker`, `OpposingFrontLineIs`,
 `OpposingFrontLineRace`, `OpposingFrontLineIsNot` (the last three: EMP Shockwave's own "+3 attack

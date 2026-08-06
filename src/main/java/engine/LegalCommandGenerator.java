@@ -19,6 +19,7 @@ import engine.catalog.TechRequiredUnitUnlock;
 import engine.catalog.TechnologyOutcome;
 import engine.catalog.UnitDefId;
 import engine.catalog.UnitGiftOption;
+import engine.command.CollateralDamageChoice;
 import engine.command.Command;
 import engine.command.EventCardResolution;
 import engine.command.Payment;
@@ -169,6 +170,7 @@ final class LegalCommandGenerator {
         legal.addAll(legalResolveSkirmishes(state, player));
         legal.addAll(legalChooseSkirmishTargets(state, player));
         legal.addAll(legalChooseEndOfDestroyUnitsCasualties(state, player));
+        legal.addAll(legalChooseCollateralDamageTargets(state, player));
         legal.addAll(legalWithdrawCloakedUnits(state, player));
         legal.addAll(legalDeclineCloakWithdrawals(state, player));
         legal.addAll(legalRetreats(state, player));
@@ -1633,6 +1635,41 @@ final class LegalCommandGenerator {
                 .toList()) {
             Command command = new Command.ChooseEndOfDestroyUnitsCasualty(
                     player, frame.order(), pending.skirmishIndex(), candidate);
+            if (Decider.decide(state, catalog, command) instanceof DecideOutcome.Decided) {
+                legal.add(command);
+            }
+        }
+        return legal;
+    }
+
+    /**
+     * {@code RuleId.KEY_BW_240} (Collateral Damage): all three {@code CollateralDamageChoice}
+     * variants are tried as candidates, for {@code player} — the ability owner's own controller,
+     * named by the open {@code Frame.BattleFrame.pending}'s own {@code
+     * awaitingCollateralDamageChoice} — the same "small enumerable pool, let decide filter" shape
+     * {@link #legalChooseEndOfDestroyUnitsCasualties} already uses.
+     */
+    private List<Command> legalChooseCollateralDamageTargets(GameState state, PlayerId player) {
+        Optional<Frame.BattleFrame> frameOpt = openBattleFrame(state);
+        if (frameOpt.isEmpty()) {
+            return List.of();
+        }
+        Frame.BattleFrame frame = frameOpt.get();
+        if (frame.resolvingSkirmish().isEmpty() || frame.resolvingSkirmish().get().awaitingCollateralDamageChoice().isEmpty()) {
+            return List.of();
+        }
+        PendingBattleDecision.SkirmishResolution pending = frame.resolvingSkirmish().get();
+        BattleSide side = pending.awaitingCollateralDamageChoice().get();
+        PlayerId expected = side == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
+        if (!player.equals(expected)) {
+            return List.of();
+        }
+
+        List<Command> legal = new ArrayList<>();
+        for (CollateralDamageChoice choice : List.of(
+                new CollateralDamageChoice.DestroyBase(), new CollateralDamageChoice.DestroyInstallation(),
+                new CollateralDamageChoice.DestroyAllWorkers())) {
+            Command command = new Command.ChooseCollateralDamageTarget(player, frame.order(), pending.skirmishIndex(), choice);
             if (Decider.decide(state, catalog, command) instanceof DecideOutcome.Decided) {
                 legal.add(command);
             }

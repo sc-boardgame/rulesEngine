@@ -130,6 +130,8 @@ public final class Applier {
                     BattleApplier.applyCancelReplacementFulfilled(state, fulfilled);
             case Event.EndOfDestroyUnitsCasualtyAwaited awaited ->
                     BattleApplier.applyEndOfDestroyUnitsCasualtyAwaited(state, awaited);
+            case Event.CollateralDamageChoiceAwaited awaited ->
+                    BattleApplier.applyCollateralDamageChoiceAwaited(state, awaited);
             case Event.CloakWithdrawalAwaited awaited -> BattleApplier.applyCloakWithdrawalAwaited(state, awaited);
             case Event.CloakWithdrawalResolved resolved -> BattleApplier.applyCloakWithdrawalResolved(state, resolved);
             case Event.BattleWideDetectorGranted granted -> BattleApplier.applyBattleWideDetectorGranted(state, granted);
@@ -142,6 +144,8 @@ public final class Applier {
             case Event.WorkerDestroyed destroyed -> BattleApplier.applyWorkerDestroyed(state, destroyed);
             case Event.WorkerMovedToUnavailablePool moved ->
                     BattleApplier.applyWorkerMovedToUnavailablePool(state, moved);
+            case Event.WorkersDestroyedOnResourceCard destroyed ->
+                    BattleApplier.applyWorkersDestroyedOnResourceCard(state, destroyed);
             case Event.SplashTriggerCredited credited -> BattleApplier.applySplashTriggerCredited(state, credited);
             case Event.ExtraCasualtiesScheduled scheduled -> BattleApplier.applyExtraCasualtiesScheduled(state, scheduled);
             case Event.SplashCasualtyResolved resolved -> BattleApplier.applySplashCasualtyResolved(state, resolved);

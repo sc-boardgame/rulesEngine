@@ -504,7 +504,13 @@ class RuleCoverageReportTest {
             // entry resolved by the new engine.query.UnitDefQuery#of), BattleDecider
             // .resolveEndOfDestroyUnitsThenFinalize's new self-destruct branch gated by
             // CombatValueRules.canTarget.
-            "KEY-BW-280");
+            "KEY-BW-280",
+            // BW8.3 (docs/plans/bw8-new-combat-keywords-plan.md): Collateral Damage —
+            // Ability.GrantsCollateralDamage (card-granted only), the new
+            // awaitingCollateralDamageChoice pause facet and Command.ChooseCollateralDamageTarget,
+            // resolving one of CollateralDamageChoice's three variants (destroy the area's enemy
+            // base/installation, or Event.WorkersDestroyedOnResourceCard for its own workers).
+            "KEY-BW-240");
 
     @Test
     void m3ThroughM104AreImplementedAndTestedAndNothingElseIsYet() {

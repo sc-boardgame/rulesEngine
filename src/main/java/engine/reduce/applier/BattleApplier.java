@@ -370,6 +370,14 @@ final class BattleApplier {
     }
 
     /**
+     * {@code RuleId.KEY_BW_240}: installs the side awaiting a Collateral Damage choice.
+     */
+    static GameState applyCollateralDamageChoiceAwaited(GameState state, Event.CollateralDamageChoiceAwaited event) {
+        return replaceBattleFrame(state, frame -> frame.withPending(Optional.of(skirmishResolution(
+                frame, event.skirmishIndex()).withAwaitingCollateralDamageChoice(Optional.of(event.side())))));
+    }
+
+    /**
      * {@code RuleId.KEY_BG_020}: adds a cloaked unit awaiting withdrawal to the frame.
      */
     static GameState applyCloakWithdrawalAwaited(GameState state, Event.CloakWithdrawalAwaited event) {
@@ -480,6 +488,21 @@ final class BattleApplier {
         Player player = state.players().get(event.player());
         WorkerPool pool = player.workerPool();
         WorkerPool updated = new WorkerPool(pool.available() - 1, pool.unavailable() + 1, pool.working());
+        Player withPool = Applier.withWorkerPool(player, updated);
+        return Applier.withPlayers(state, state.players().plus(event.player(), withPool));
+    }
+
+    /**
+     * {@code RuleId.KEY_BW_240} (Collateral Damage's "destroy all enemy workers" branch): removes
+     * {@code event.player()}'s own working-count entry for {@code event.card()} outright — mirrors
+     * {@code engine.reduce.applier.RegroupingApplier#applyResourceCardLost}'s own worker-removal
+     * shape (not returned to {@code WorkerPool.available}/{@code unavailable}), but leaves the
+     * Resource card's own ownership untouched.
+     */
+    static GameState applyWorkersDestroyedOnResourceCard(GameState state, Event.WorkersDestroyedOnResourceCard event) {
+        Player player = state.players().get(event.player());
+        WorkerPool pool = player.workerPool();
+        WorkerPool updated = new WorkerPool(pool.available(), pool.unavailable(), pool.working().minus(event.card()));
         Player withPool = Applier.withWorkerPool(player, updated);
         return Applier.withPlayers(state, state.players().plus(event.player(), withPool));
     }

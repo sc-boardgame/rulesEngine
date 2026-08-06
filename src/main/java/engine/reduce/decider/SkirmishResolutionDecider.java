@@ -7,6 +7,7 @@ import engine.catalog.UnitDef;
 import engine.catalog.UnitDefId;
 import engine.catalog.UnitIconSet;
 import engine.catalog.UnitType;
+import engine.command.CollateralDamageChoice;
 import engine.command.Command;
 import engine.command.Rejection;
 import engine.effect.HookPoint;
@@ -20,15 +21,18 @@ import engine.query.SpecialOrderQuery;
 import engine.query.UnitDefQuery;
 import engine.rules.CombatValueRules;
 import engine.rules.RuleId;
+import engine.state.Base;
 import engine.state.BattleSide;
 import engine.state.BattleStep;
 import engine.state.CardId;
 import engine.state.CombatCardSlot;
 import engine.state.Frame;
 import engine.state.GameState;
+import engine.state.Installation;
 import engine.state.OrderId;
 import engine.state.PendingBattleDecision;
 import engine.state.PlayerId;
+import engine.state.ResourceCardId;
 import engine.state.Skirmish;
 import engine.state.TriggeredSplash;
 import engine.state.Unit;
@@ -921,12 +925,13 @@ final class SkirmishResolutionDecider {
     /**
      * {@code RuleId.BTL_BG_210} ({@code endOfDestroyUnits} timing): resolves {@code skirmish}'s
      * own end-of-Destroy-Units-step abilities (Scourge, Spawn Broodling, Nuke, {@code
-     * RuleId.KEY_BW_280} Sacrifice) in
+     * RuleId.KEY_BW_280} Sacrifice, {@code RuleId.KEY_BW_240} Collateral Damage) in
      * {@code startSide}-then-other order ({@code RuleId.BTL_BG_220}: attacker's abilities resolve
      * before defender's — no more specific rule governs this pair, unlike {@code RuleId.KEY_BG_060}'s
      * own Cancel-specific instance of the same principle), then finalizes —
-     * unless a Spawn Broodling trigger pauses this skirmish awaiting {@code
-     * Command.ChooseEndOfDestroyUnitsCasualty}, in which case this returns immediately with that
+     * unless a Spawn Broodling or Collateral Damage trigger pauses this skirmish awaiting {@code
+     * Command.ChooseEndOfDestroyUnitsCasualty}/{@code Command.ChooseCollateralDamageTarget}
+     * respectively, in which case this returns immediately with that
      * pause as its own last event, to be resumed by that command with {@code startSide ==
      * DEFENDER} once {@code startSide == ATTACKER}'s own trigger is the one that just paused (a
      * defender's own trigger, resolved second, always has nothing left to hand off to). {@code
@@ -991,6 +996,12 @@ final class SkirmishResolutionDecider {
                     if (!isDestroyed(state, destroyed, ownFrontLine) && CombatValueRules.canTarget(ownDef, opposingType)) {
                         events.add(new Event.UnitDestroyed(ownController, ownFrontLine));
                         destroyed.add(ownFrontLine);
+                    }
+                } else if (ability instanceof Ability.GrantsCollateralDamage) {
+                    if (!isDestroyed(state, destroyed, ownFrontLine)
+                            && !collateralDamageCandidates(state, frame, side).isEmpty()) {
+                        events.add(new Event.CollateralDamageChoiceAwaited(order, skirmishIndex, side));
+                        return events;
                     }
                 }
             }
@@ -1107,5 +1118,102 @@ final class SkirmishResolutionDecider {
             }
         }
         throw new IllegalStateException("awaitingEndOfDestroyChoice with no matching Ability.SpawnBroodling");
+    }
+
+    /**
+     * {@code RuleId.KEY_BW_240}'s own recomputed candidate set for {@code side}'s Collateral
+     * Damage trigger — the subset of {@code DestroyBase}/{@code DestroyInstallation}/{@code
+     * DestroyAllWorkers} actually legal in the battle's own area: an enemy base or installation
+     * present there, or the opposing side currently having at least one worker assigned to the
+     * area's own Resource card. Pure given nothing else touches the area's own bases,
+     * installations, or worker assignments between the trigger and a possible {@code
+     * Command.ChooseCollateralDamageTarget} — the same recomputation shape {@link
+     * #spawnBroodlingCandidates} already uses.
+     */
+    private static Set<CollateralDamageChoice> collateralDamageCandidates(
+            GameState state, Frame.BattleFrame frame, BattleSide side) {
+        PlayerId ownController = side == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
+        PlayerId opposingController = side == BattleSide.ATTACKER ? frame.defender() : frame.attacker();
+
+        Set<CollateralDamageChoice> candidates = new HashSet<>();
+        if (ConstructionQuery.enemyBaseInArea(state, ownController, frame.planet(), frame.areaIndex()).isPresent()) {
+            candidates.add(new CollateralDamageChoice.DestroyBase());
+        }
+        if (ConstructionQuery.enemyInstallationInArea(state, ownController, frame.planet(), frame.areaIndex())
+                .isPresent()) {
+            candidates.add(new CollateralDamageChoice.DestroyInstallation());
+        }
+        ResourceCardId.AreaResourceCardId card = new ResourceCardId.AreaResourceCardId(frame.planet(), frame.areaIndex());
+        Integer working = state.players().get(opposingController).workerPool().working().get(card);
+        if (working != null && working > 0) {
+            candidates.add(new CollateralDamageChoice.DestroyAllWorkers());
+        }
+        return candidates;
+    }
+
+    /**
+     * {@code RuleId.KEY_BW_240} (Collateral Damage): {@code choose.player()} must be {@code side}'s
+     * own controller — the ability's own owner, named by the open {@code
+     * Frame.BattleFrame.pending}'s own {@code awaitingCollateralDamageChoice} — unlike {@code
+     * Command.ChooseEndOfDestroyUnitsCasualty}'s opponent-chooses shape. {@code choose.choice()}
+     * must be one of {@link #collateralDamageCandidates}'s own freshly recomputed set. Destroys the
+     * named base/installation/worker set, then continues resolving any remaining end-of-Destroy-Units
+     * abilities exactly as {@link #decideChooseEndOfDestroyUnitsCasualty} does.
+     */
+    static Decider.DecideOutcome decideChooseCollateralDamageTarget(
+            GameState state, Catalog catalog, Command.ChooseCollateralDamageTarget choose) {
+        BattleDecider.BattleFrameCheck check = BattleDecider.currentBattleFrame(state, choose.order());
+        if (check instanceof BattleDecider.BattleFrameCheck.Refused refused) {
+            return new Decider.DecideOutcome.Refused(refused.rejection());
+        }
+        Frame.BattleFrame frame = ((BattleDecider.BattleFrameCheck.Ok) check).frame();
+        if (frame.resolvingSkirmish().isEmpty()
+                || frame.resolvingSkirmish().get().skirmishIndex() != choose.skirmishIndex()
+                || frame.resolvingSkirmish().get().awaitingCollateralDamageChoice().isEmpty()) {
+            return new Decider.DecideOutcome.Refused(new Rejection.NoCollateralDamageChoicePending(RuleId.KEY_BW_240));
+        }
+        BattleSide side = frame.resolvingSkirmish().get().awaitingCollateralDamageChoice().get();
+        PlayerId expected = side == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
+        if (!choose.player().equals(expected)) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.NotYourTurn(expected, choose.player(), RuleId.KEY_BW_240));
+        }
+
+        Set<CollateralDamageChoice> candidates = collateralDamageCandidates(state, frame, side);
+        if (!candidates.contains(choose.choice())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.CollateralDamageChoiceNotEligible(choose.choice(), RuleId.KEY_BW_240));
+        }
+
+        PlayerId opposingController = side == BattleSide.ATTACKER ? frame.defender() : frame.attacker();
+        List<Event> events = new ArrayList<>();
+        switch (choose.choice()) {
+            case CollateralDamageChoice.DestroyBase ignored -> {
+                Base base = ConstructionQuery.enemyBaseInArea(state, expected, frame.planet(), frame.areaIndex())
+                        .orElseThrow();
+                events.add(new Event.BaseDestroyed(base.id().owner(), base.id()));
+            }
+            case CollateralDamageChoice.DestroyInstallation ignored -> {
+                Installation installation = ConstructionQuery
+                        .enemyInstallationInArea(state, expected, frame.planet(), frame.areaIndex()).orElseThrow();
+                events.add(new Event.InstallationDestroyed(installation.id().owner(), installation.id()));
+            }
+            case CollateralDamageChoice.DestroyAllWorkers ignored -> {
+                ResourceCardId.AreaResourceCardId card =
+                        new ResourceCardId.AreaResourceCardId(frame.planet(), frame.areaIndex());
+                events.add(new Event.WorkersDestroyedOnResourceCard(opposingController, card));
+            }
+        }
+
+        Skirmish skirmish = frame.skirmishes().get(choose.skirmishIndex());
+        if (side == BattleSide.ATTACKER) {
+            Set<UnitId> destroyed = destroyedUnitsSoFar(events);
+            resolveEndOfDestroyUnitsThenFinalize(
+                    state, catalog, frame, choose.order(), choose.skirmishIndex(), skirmish, destroyed,
+                    BattleSide.DEFENDER, events);
+        } else {
+            finalizeSkirmish(catalog, state, frame, skirmish, choose.order(), choose.skirmishIndex(), events);
+        }
+        return new Decider.DecideOutcome.Decided(events);
     }
 }

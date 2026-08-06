@@ -299,6 +299,32 @@ public final class ConstructionQuery {
     }
 
     /**
+     * {@code RuleId.KEY_BW_240} (Collateral Damage): the enemy base in this exact area, if one
+     * exists — {@link #hasEnemyBaseInArea}'s own entity, since {@code RuleId.BLD_BG_140}'s
+     * one-base-per-area cap plus {@code RuleId.CORE_BG_030}'s single-controller-per-area rule
+     * together guarantee at most one.
+     */
+    public static Optional<Base> enemyBaseInArea(GameState state, PlayerId player, PlanetId planet, int areaIndex) {
+        return state.bases().values().stream()
+                .filter(base -> base.planet().equals(planet) && base.areaIndex() == areaIndex
+                        && !base.id().owner().equals(player))
+                .findFirst();
+    }
+
+    /**
+     * {@code RuleId.KEY_BW_240} (Collateral Damage): the enemy installation in this exact area, if
+     * one exists — mirrors {@link #enemyBaseInArea} exactly; {@code RuleId.INST_BW_010}'s
+     * one-base-or-installation-per-area cap keeps this well-defined too.
+     */
+    public static Optional<Installation> enemyInstallationInArea(
+            GameState state, PlayerId player, PlanetId planet, int areaIndex) {
+        return state.installations().values().stream()
+                .filter(installation -> installation.planet().equals(planet) && installation.areaIndex() == areaIndex
+                        && !installation.id().owner().equals(player))
+                .findFirst();
+    }
+
+    /**
      * {@code RuleId.INST_BW_010}: whether this exact area already holds a base or an installation —
      * any owner, since the printed cap ("no more than one base <em>or</em> one installation in each
      * area") is a per-area occupancy limit, not a per-player one. A base-game board already keeps

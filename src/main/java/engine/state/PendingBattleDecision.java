@@ -45,70 +45,87 @@ public sealed interface PendingBattleDecision extends Serializable {
      * <p>{@code awaitingEndOfDestroyChoice} ({@code BTL-BG-210}): the side whose Spawn
      * Broodling-style ability triggered a forced casualty the opposing side still owes via {@code
      * Command.ChooseEndOfDestroyUnitsCasualty}.
+     *
+     * <p>{@code awaitingCollateralDamageChoice} ({@code RuleId.KEY_BW_240}): the side whose own
+     * surviving front-line unit granted Collateral Damage still owes {@code
+     * Command.ChooseCollateralDamageTarget} — kept as its own facet rather than folded into {@code
+     * awaitingEndOfDestroyChoice}, since the two name genuinely different candidate sets and
+     * different deciding players (Spawn Broodling's opposing side chooses; Collateral Damage's own
+     * side chooses) and each currently has only the one instance evidencing it.
      */
     record SkirmishResolution(
             int skirmishIndex,
             PSet<BattleSide> awaitingCancelReplacement,
             PSet<BattleSide> awaitingTargetChoice,
             PMap<BattleSide, UnitId> awaitingCloakWithdrawal,
-            Optional<BattleSide> awaitingEndOfDestroyChoice
+            Optional<BattleSide> awaitingEndOfDestroyChoice,
+            Optional<BattleSide> awaitingCollateralDamageChoice
     ) implements PendingBattleDecision {
 
         /** Every facet empty — the shape a skirmish's resolution opens with before anything is known. */
         public static SkirmishResolution beginning(int skirmishIndex) {
             return new SkirmishResolution(
                     skirmishIndex, HashTreePSet.empty(), HashTreePSet.empty(), HashTreePMap.empty(),
-                    Optional.empty());
+                    Optional.empty(), Optional.empty());
         }
 
         /** Whether any facet still owes a player decision — {@code false} means this skirmish is done. */
         public boolean hasOutstanding() {
             return !awaitingCancelReplacement.isEmpty() || !awaitingTargetChoice.isEmpty()
-                    || !awaitingCloakWithdrawal.isEmpty() || awaitingEndOfDestroyChoice.isPresent();
+                    || !awaitingCloakWithdrawal.isEmpty() || awaitingEndOfDestroyChoice.isPresent()
+                    || awaitingCollateralDamageChoice.isPresent();
         }
 
         /** {@code this} with {@code awaitingCancelReplacement} replaced — every other field carried over verbatim. */
         public SkirmishResolution withAwaitingCancelReplacement(PSet<BattleSide> awaitingCancelReplacement) {
             return new SkirmishResolution(
                     skirmishIndex, awaitingCancelReplacement, awaitingTargetChoice, awaitingCloakWithdrawal,
-                    awaitingEndOfDestroyChoice);
+                    awaitingEndOfDestroyChoice, awaitingCollateralDamageChoice);
         }
 
         /** {@code this} with {@code awaitingTargetChoice} replaced — every other field carried over verbatim. */
         public SkirmishResolution withAwaitingTargetChoice(PSet<BattleSide> awaitingTargetChoice) {
             return new SkirmishResolution(
                     skirmishIndex, awaitingCancelReplacement, awaitingTargetChoice, awaitingCloakWithdrawal,
-                    awaitingEndOfDestroyChoice);
+                    awaitingEndOfDestroyChoice, awaitingCollateralDamageChoice);
         }
 
         /** {@code this} with {@code awaitingCloakWithdrawal} replaced — every other field carried over verbatim. */
         public SkirmishResolution withAwaitingCloakWithdrawal(PMap<BattleSide, UnitId> awaitingCloakWithdrawal) {
             return new SkirmishResolution(
                     skirmishIndex, awaitingCancelReplacement, awaitingTargetChoice, awaitingCloakWithdrawal,
-                    awaitingEndOfDestroyChoice);
+                    awaitingEndOfDestroyChoice, awaitingCollateralDamageChoice);
         }
 
         /** {@code this} with {@code awaitingEndOfDestroyChoice} replaced — every other field carried over verbatim. */
         public SkirmishResolution withAwaitingEndOfDestroyChoice(Optional<BattleSide> awaitingEndOfDestroyChoice) {
             return new SkirmishResolution(
                     skirmishIndex, awaitingCancelReplacement, awaitingTargetChoice, awaitingCloakWithdrawal,
-                    awaitingEndOfDestroyChoice);
+                    awaitingEndOfDestroyChoice, awaitingCollateralDamageChoice);
+        }
+
+        /** {@code this} with {@code awaitingCollateralDamageChoice} replaced — every other field carried over verbatim. */
+        public SkirmishResolution withAwaitingCollateralDamageChoice(Optional<BattleSide> awaitingCollateralDamageChoice) {
+            return new SkirmishResolution(
+                    skirmishIndex, awaitingCancelReplacement, awaitingTargetChoice, awaitingCloakWithdrawal,
+                    awaitingEndOfDestroyChoice, awaitingCollateralDamageChoice);
         }
 
         private Object writeReplace() {
             return new SerialProxy(
                     skirmishIndex, awaitingCancelReplacement, awaitingTargetChoice, awaitingCloakWithdrawal,
-                    awaitingEndOfDestroyChoice.orElse(null));
+                    awaitingEndOfDestroyChoice.orElse(null), awaitingCollateralDamageChoice.orElse(null));
         }
 
         private record SerialProxy(
                 int skirmishIndex, PSet<BattleSide> awaitingCancelReplacement, PSet<BattleSide> awaitingTargetChoice,
-                PMap<BattleSide, UnitId> awaitingCloakWithdrawal, BattleSide awaitingEndOfDestroyChoice)
+                PMap<BattleSide, UnitId> awaitingCloakWithdrawal, BattleSide awaitingEndOfDestroyChoice,
+                BattleSide awaitingCollateralDamageChoice)
                 implements Serializable {
             private Object readResolve() {
                 return new SkirmishResolution(
                         skirmishIndex, awaitingCancelReplacement, awaitingTargetChoice, awaitingCloakWithdrawal,
-                        Optional.ofNullable(awaitingEndOfDestroyChoice));
+                        Optional.ofNullable(awaitingEndOfDestroyChoice), Optional.ofNullable(awaitingCollateralDamageChoice));
             }
         }
     }

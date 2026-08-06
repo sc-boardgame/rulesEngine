@@ -1159,6 +1159,25 @@ public sealed interface Rejection {
     }
 
     /**
+     * {@code Command.ChooseCollateralDamageTarget} ({@code RuleId.KEY_BW_240}) named a {@code
+     * skirmishIndex} with no pending Collateral Damage choice at all, or one whose {@code
+     * Frame.BattleFrame.resolvingSkirmish}'s own {@code awaitingCollateralDamageChoice} names a
+     * different skirmish index.
+     */
+    record NoCollateralDamageChoicePending(RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.ChooseCollateralDamageTarget} ({@code RuleId.KEY_BW_240}) named {@code
+     * choice}, but it isn't among the recomputed candidate set — the area has no enemy base
+     * ({@code DestroyBase}), no enemy installation ({@code DestroyInstallation}), or the opposing
+     * side currently has no worker assigned to the area's own Resource card ({@code
+     * DestroyAllWorkers}).
+     */
+    record CollateralDamageChoiceNotEligible(CollateralDamageChoice choice, RuleId rule) implements Rejection {
+    }
+
+    /**
      * {@code Command.UseStartOfBattleAbility}/{@code UseConsume} ({@code BTL-BG-030}) named
      * {@code card}, but it isn't currently in the acting player's own {@code
      * Player.playAreaTechnologies}.

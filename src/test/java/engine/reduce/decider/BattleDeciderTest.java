@@ -16,6 +16,7 @@ import engine.catalog.Faction;
 import engine.catalog.SplashRestriction;
 import engine.catalog.TechnologyOutcome;
 import engine.catalog.UnitIconSet;
+import engine.command.CollateralDamageChoice;
 import engine.command.Command;
 import engine.command.Payment;
 import engine.command.Rejection;
@@ -24,6 +25,7 @@ import engine.query.BattleQuery;
 import engine.reduce.applier.Applier;
 import engine.reduce.decider.Decider.DecideOutcome;
 import engine.rules.RuleId;
+import engine.state.Base;
 import engine.state.BaseId;
 import engine.state.BattleOutcome;
 import engine.state.BattleSide;
@@ -36,6 +38,8 @@ import engine.state.EventCardLocation;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.GameStateBuilder;
+import engine.state.Installation;
+import engine.state.InstallationId;
 import engine.state.ModuleType;
 import engine.state.OrderId;
 import engine.state.OrderType;
@@ -209,6 +213,14 @@ class BattleDeciderTest {
             new CardDef.CombatCard.Reinforcement(
                     MOVES_WORKER_CARD, "Test Reinforcement", UnitIconSet.any(), true, "",
                     TreePVector.<Ability>empty().plus(new Ability.MovesWorkerToUnavailablePool()));
+
+    // BW8.3 (RuleId.KEY_BW_240): Collateral Damage — no real card wires this yet (BW9's job), so a
+    // synthetic reinforcement grants it, mirroring MOVES_WORKER_REINFORCEMENT's own precedent.
+    private static final CardId GRANTS_COLLATERAL_DAMAGE_CARD = new CardId(9040);
+    private static final CardDef.CombatCard.Reinforcement GRANTS_COLLATERAL_DAMAGE_REINFORCEMENT =
+            new CardDef.CombatCard.Reinforcement(
+                    GRANTS_COLLATERAL_DAMAGE_CARD, "Test Collateral Damage", UnitIconSet.any(), true, "",
+                    TreePVector.<Ability>empty().plus(new Ability.GrantsCollateralDamage()));
 
     // M9.7: Splash damage test doubles — a standard and a reinforcement both carrying the keyword
     // (KEY-BG-160's own "both trigger"), plus a type-restricted/unrestricted pair for Step 8's own
@@ -3755,6 +3767,263 @@ class BattleDeciderTest {
                         new Event.SkirmishResolved(ORDER, 0)),
                 decided.events(),
                 "base-game ruleset: the Scourge overlay (and its Sacrifice trait) is never consulted");
+    }
+
+    // -- BW8.3 (RuleId.KEY_BW_240): Collateral Damage --
+
+    /**
+     * {@code RuleId.KEY_BW_240}: the attacker's own reinforcement grants Collateral Damage, his
+     * front-line Scourge survives ordinary combat (the same minor-value survival {@code
+     * scourgesOverlayDoesNotApplyUnderABaseGameRuleset} already establishes for this exact card
+     * pair), and the defender owns a base in the contested area — one legal candidate is enough to
+     * pause for {@code Command.ChooseCollateralDamageTarget}. A single skirmish is safe here (unlike
+     * Sacrifice/Scourge's own tests): the pause returns immediately, so there's no cascade to guard
+     * against.
+     */
+    @Test
+    void collateralDamageAwaitsAChoiceWhenAnEnemyBaseIsPresent() {
+        Skirmish resolvingThis = new Skirmish(
+                SCOURGE_UNIT, WRAITH_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.of(GRANTS_COLLATERAL_DAMAGE_CARD), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        Catalog testCatalog = withExtraCards(GRANTS_COLLATERAL_DAMAGE_REINFORCEMENT);
+        GameState state = resolveSkirmishesState(TreePVector.singleton(resolvingThis), Optional.empty())
+                .unit(SCOURGE_UNIT, PLANET, 0)
+                .unit(WRAITH_UNIT, PLANET, 0)
+                .base(new BaseId(DEFENDER, 0), PLANET, 0)
+                .order(ORDER, PLANET)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, testCatalog, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertInstanceOf(Event.SkirmishCardsRevealed.class, decided.events().get(0));
+        assertEquals(
+                List.of(new Event.CollateralDamageChoiceAwaited(ORDER, 0, BattleSide.ATTACKER)),
+                decided.events().subList(1, decided.events().size()));
+    }
+
+    /**
+     * {@code RuleId.KEY_BW_240}: the surviving front-line unit's Collateral Damage grant is a no-op
+     * when none of the three candidates are legal — no enemy base, no enemy installation, and no
+     * enemy worker assigned to the area's own Resource card — so the skirmish resolves straight
+     * through with no pause at all. A second, untouched skirmish keeps the battle from also
+     * cascading to its own conclusion within this call, the same "stillOpen" shape the
+     * Sacrifice/Scourge tests already use.
+     */
+    @Test
+    void collateralDamageDoesNotTriggerWhenNoCandidateExists() {
+        Skirmish resolvingThis = new Skirmish(
+                SCOURGE_UNIT, WRAITH_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.of(GRANTS_COLLATERAL_DAMAGE_CARD), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        Skirmish stillOpen = new Skirmish(
+                ATTACKER_UNIT_2, DEFENDER_UNIT_2, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        Catalog testCatalog = withExtraCards(GRANTS_COLLATERAL_DAMAGE_REINFORCEMENT);
+        GameState state = resolveSkirmishesState(
+                        TreePVector.from(List.of(resolvingThis, stillOpen)), Optional.empty())
+                .unit(SCOURGE_UNIT, PLANET, 0)
+                .unit(WRAITH_UNIT, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, PLANET, 0)
+                .unit(DEFENDER_UNIT_2, PLANET, 0)
+                .order(ORDER, PLANET)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, testCatalog, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertInstanceOf(Event.SkirmishCardsRevealed.class, decided.events().get(0));
+        assertEquals(
+                List.of(new Event.SkirmishResolved(ORDER, 0)),
+                decided.events().subList(1, decided.events().size()));
+    }
+
+    /**
+     * {@code RuleId.KEY_BW_240}'s own printed condition — "if a front-line unit with this ability
+     * is not destroyed" — the exit criterion's own second clause: even with a legal candidate (the
+     * defender's own base) available, the attacker's front line dying to ordinary combat means the
+     * ability never triggers at all, no pause. A second, untouched skirmish keeps the mutual
+     * destruction here from also cascading the battle to its own conclusion within this call.
+     */
+    @Test
+    void collateralDamageDoesNotTriggerWhenTheGrantingFrontLineWasDestroyed() {
+        Skirmish resolvingThis = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.of(GRANTS_COLLATERAL_DAMAGE_CARD), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        Skirmish stillOpen = new Skirmish(
+                ATTACKER_UNIT_2, DEFENDER_UNIT_2, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        Catalog testCatalog = withExtraCards(GRANTS_COLLATERAL_DAMAGE_REINFORCEMENT);
+        GameState state = resolveSkirmishesState(
+                        TreePVector.from(List.of(resolvingThis, stillOpen)), Optional.empty())
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, PLANET, 0)
+                .unit(DEFENDER_UNIT_2, PLANET, 0)
+                .base(new BaseId(DEFENDER, 0), PLANET, 0)
+                .order(ORDER, PLANET)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, testCatalog, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertInstanceOf(Event.SkirmishCardsRevealed.class, decided.events().get(0));
+        assertEquals(
+                List.of(
+                        new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT),
+                        new Event.SplashTriggerCredited(ORDER, 0, BattleSide.ATTACKER),
+                        new Event.UnitDestroyed(ATTACKER, ATTACKER_UNIT),
+                        new Event.SplashTriggerCredited(ORDER, 0, BattleSide.DEFENDER),
+                        new Event.SkirmishResolved(ORDER, 0)),
+                decided.events().subList(1, decided.events().size()),
+                "no Event.CollateralDamageChoiceAwaited: the granting front line didn't survive");
+    }
+
+    /**
+     * The paused skirmish {@code Command.ChooseCollateralDamageTarget}'s own tests share: {@code
+     * Frame.BattleFrame.pending}'s own {@code awaitingCollateralDamageChoice} pre-set as if {@code
+     * Command.ResolveSkirmish} had already paused there — mirrors {@code
+     * pendingSpawnBroodlingChoiceState}'s own shape, except the front-line units are still present
+     * in {@code state.units()}: unlike Spawn Broodling, Collateral Damage's own trigger never
+     * destroys anything by itself. {@code enemyBase}/{@code enemyInstallation} are added only when
+     * present; {@code defenderWorkerPool} lets each test control the "enemy worker assigned"
+     * candidate independently. A second, untouched skirmish keeps resolving this pause from also
+     * cascading the battle to its own conclusion within the same call, the same "stillOpen" shape
+     * {@code pendingSpawnBroodlingChoiceState} itself needs for the same reason.
+     */
+    private static GameState pendingCollateralDamageChoiceState(
+            Optional<BaseId> enemyBase, Optional<InstallationId> enemyInstallation, WorkerPool defenderWorkerPool) {
+        Skirmish resolvingThis = new Skirmish(
+                SCOURGE_UNIT, WRAITH_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.of(GRANTS_COLLATERAL_DAMAGE_CARD), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        Skirmish stillOpen = new Skirmish(
+                ATTACKER_UNIT_2, DEFENDER_UNIT_2, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        GameStateBuilder builder = new GameStateBuilder()
+                .firstPlayer(ATTACKER)
+                .turnOrder(ATTACKER, DEFENDER)
+                .player(player(ATTACKER, Faction.OVERMIND, List.of(), List.of()))
+                .player(playerWithWorkerPool(DEFENDER, Faction.RAYNOR, defenderWorkerPool))
+                .planet(PLANET, 2)
+                .unit(SCOURGE_UNIT, PLANET, 0)
+                .unit(WRAITH_UNIT, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, PLANET, 0)
+                .unit(DEFENDER_UNIT_2, PLANET, 0)
+                .order(ORDER, PLANET)
+                .stack(
+                        new Frame.BattleFrame(BattleStep.RESOLVE_SKIRMISHES, ORDER, PLANET, 0, ATTACKER, DEFENDER)
+                                .withSkirmishes(TreePVector.from(List.of(resolvingThis, stillOpen)))
+                                .withPending(Optional.of(PendingBattleDecision.SkirmishResolution.beginning(0)
+                                        .withAwaitingCollateralDamageChoice(Optional.of(BattleSide.ATTACKER)))),
+                        new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)));
+        enemyBase.ifPresent(id -> builder.base(id, PLANET, 0));
+        enemyInstallation.ifPresent(id -> builder.installation(id, PLANET, 0));
+        return builder.build();
+    }
+
+    @Test
+    void chooseCollateralDamageTargetDestroysTheNamedEnemyBase() {
+        BaseId defenderBase = new BaseId(DEFENDER, 0);
+        GameState state = pendingCollateralDamageChoiceState(
+                Optional.of(defenderBase), Optional.empty(), new WorkerPool(0, 0, HashTreePMap.empty()));
+        Catalog testCatalog = withExtraCards(GRANTS_COLLATERAL_DAMAGE_REINFORCEMENT);
+
+        DecideOutcome outcome = Decider.decide(state, testCatalog, new Command.ChooseCollateralDamageTarget(
+                ATTACKER, ORDER, 0, new CollateralDamageChoice.DestroyBase()));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(new Event.BaseDestroyed(DEFENDER, defenderBase), new Event.SkirmishResolved(ORDER, 0)),
+                decided.events());
+    }
+
+    @Test
+    void chooseCollateralDamageTargetDestroysTheNamedEnemyInstallation() {
+        InstallationId defenderInstallation = new InstallationId(DEFENDER, CatalogFixtures.INFESTED_COMMAND_CENTER, 0);
+        GameState state = pendingCollateralDamageChoiceState(
+                Optional.empty(), Optional.of(defenderInstallation), new WorkerPool(0, 0, HashTreePMap.empty()));
+        Catalog testCatalog = withExtraCards(GRANTS_COLLATERAL_DAMAGE_REINFORCEMENT);
+
+        DecideOutcome outcome = Decider.decide(state, testCatalog, new Command.ChooseCollateralDamageTarget(
+                ATTACKER, ORDER, 0, new CollateralDamageChoice.DestroyInstallation()));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(
+                        new Event.InstallationDestroyed(DEFENDER, defenderInstallation),
+                        new Event.SkirmishResolved(ORDER, 0)),
+                decided.events());
+    }
+
+    @Test
+    void chooseCollateralDamageTargetDestroysEveryEnemyWorkerOnTheAreasResourceCard() {
+        ResourceCardId.AreaResourceCardId card = new ResourceCardId.AreaResourceCardId(PLANET, 0);
+        WorkerPool defenderWorkerPool =
+                new WorkerPool(0, 0, HashTreePMap.<ResourceCardId, Integer>empty().plus(card, 2));
+        GameState state = pendingCollateralDamageChoiceState(Optional.empty(), Optional.empty(), defenderWorkerPool);
+        Catalog testCatalog = withExtraCards(GRANTS_COLLATERAL_DAMAGE_REINFORCEMENT);
+
+        DecideOutcome outcome = Decider.decide(state, testCatalog, new Command.ChooseCollateralDamageTarget(
+                ATTACKER, ORDER, 0, new CollateralDamageChoice.DestroyAllWorkers()));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(
+                        new Event.WorkersDestroyedOnResourceCard(DEFENDER, card),
+                        new Event.SkirmishResolved(ORDER, 0)),
+                decided.events());
+    }
+
+    @Test
+    void chooseCollateralDamageTargetRefusesWhenNoChoiceIsPending() {
+        GameState state = resolveSkirmishesState(
+                        TreePVector.singleton(new Skirmish(
+                                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
+                                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false))),
+                        Optional.empty())
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ChooseCollateralDamageTarget(
+                ATTACKER, ORDER, 0, new CollateralDamageChoice.DestroyAllWorkers()));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.NoCollateralDamageChoicePending(RuleId.KEY_BW_240), refused.rejection());
+    }
+
+    @Test
+    void chooseCollateralDamageTargetRefusesAChoiceOutsideTheCandidateSet() {
+        GameState state = pendingCollateralDamageChoiceState(
+                Optional.empty(), Optional.empty(), new WorkerPool(0, 0, HashTreePMap.empty()));
+        Catalog testCatalog = withExtraCards(GRANTS_COLLATERAL_DAMAGE_REINFORCEMENT);
+
+        DecideOutcome outcome = Decider.decide(state, testCatalog, new Command.ChooseCollateralDamageTarget(
+                ATTACKER, ORDER, 0, new CollateralDamageChoice.DestroyBase()));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(
+                new Rejection.CollateralDamageChoiceNotEligible(new CollateralDamageChoice.DestroyBase(), RuleId.KEY_BW_240),
+                refused.rejection());
+    }
+
+    @Test
+    void chooseCollateralDamageTargetRefusesTheOpposingSide() {
+        BaseId defenderBase = new BaseId(DEFENDER, 0);
+        GameState state = pendingCollateralDamageChoiceState(
+                Optional.of(defenderBase), Optional.empty(), new WorkerPool(0, 0, HashTreePMap.empty()));
+        Catalog testCatalog = withExtraCards(GRANTS_COLLATERAL_DAMAGE_REINFORCEMENT);
+
+        DecideOutcome outcome = Decider.decide(state, testCatalog, new Command.ChooseCollateralDamageTarget(
+                DEFENDER, ORDER, 0, new CollateralDamageChoice.DestroyBase()));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.NotYourTurn(ATTACKER, DEFENDER, RuleId.KEY_BW_240), refused.rejection());
     }
 
     /**

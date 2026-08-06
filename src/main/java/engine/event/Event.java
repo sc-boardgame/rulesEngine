@@ -2269,6 +2269,29 @@ public sealed interface Event {
     }
 
     /**
+     * {@code RuleId.KEY_BW_240} (Collateral Damage, {@code BTL-BW-205}): the open {@code
+     * Frame.BattleFrame}'s skirmish at {@code skirmishIndex} has a surviving front-line unit whose
+     * card grants Collateral Damage — {@code side}'s own controller owes {@code
+     * Command.ChooseCollateralDamageTarget}. Mirrors {@link EndOfDestroyUnitsCasualtyAwaited}'s
+     * own shape, but {@code side}, not its opponent, is the one who chooses.
+     */
+    record CollateralDamageChoiceAwaited(OrderId order, int skirmishIndex, BattleSide side) implements Event {
+    }
+
+    /**
+     * {@code RuleId.KEY_BW_240} (Collateral Damage's "destroy all enemy workers" branch): every
+     * one of {@code player}'s own workers currently assigned to {@code card} is destroyed —
+     * removed from {@code WorkerPool.working()} without moving anywhere, the same "not returned to
+     * any pool" shape {@code RuleId.REGR_BG_060}'s {@link ResourceCardLost} already gives a lost
+     * Resource card's own workers, but without touching {@code card}'s own ownership (unlike
+     * {@link ResourceCardLost}, {@code card} stays with its current owner — only the workers on it
+     * are gone).
+     */
+    record WorkersDestroyedOnResourceCard(PlayerId player, ResourceCardId.AreaResourceCardId card)
+            implements Event {
+    }
+
+    /**
      * {@code RuleId.KEY_BG_020} (Cloaking): the open {@code Frame.BattleFrame}'s skirmish at
      * {@code skirmishIndex} would have destroyed {@code side}'s own {@code unit}, but {@code unit}
      * is cloaked and undetected — {@code side}'s controller now owes {@code Command.

@@ -807,6 +807,15 @@ public sealed interface RedactedEvent {
     record WorkerMovedToUnavailablePool(PlayerId player, int skirmishIndex) implements RedactedEvent {
     }
 
+    /**
+     * {@code RuleId.KEY_BW_240} (Collateral Damage): destroying every worker on a Resource card is
+     * always public, the same visibility {@link ResourceCardLost} already gives that card's own
+     * ownership changes.
+     */
+    record WorkersDestroyedOnResourceCard(PlayerId player, ResourceCardId.AreaResourceCardId card)
+            implements RedactedEvent {
+    }
+
     /** {@code CBT-BG-080}/{@code CBT-BG-090}: a support assignment is a physical, public act. */
     record SupportAssigned(UnitId supportingUnit, int skirmishIndex) implements RedactedEvent {
     }
@@ -924,6 +933,10 @@ public sealed interface RedactedEvent {
 
     /** {@code BTL-BG-210}: whose ability triggered a forced casualty is public. */
     record EndOfDestroyUnitsCasualtyAwaited(int skirmishIndex, BattleSide abilityOwner) implements RedactedEvent {
+    }
+
+    /** {@code RuleId.KEY_BW_240}: whose Collateral Damage grant triggered a choice is public. */
+    record CollateralDamageChoiceAwaited(int skirmishIndex, BattleSide side) implements RedactedEvent {
     }
 
     /** {@code KEY-BG-020}: which unit is up for a Cloaking withdrawal is public. */
