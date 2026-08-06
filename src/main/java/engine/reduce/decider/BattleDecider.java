@@ -62,8 +62,8 @@ final class BattleDecider {
      * definition): the bracketed battle-init event sequence for {@code attacker}'s Mobilize
      * {@code order} on {@code planet}, or an empty list if Move Units never left him coexisting
      * with another player anywhere on it. When a battle does begin: {@link
-     * Event#OrderTokenPlacedInBattle} (Step 1, {@code BTL-BG-020}) and an {@link
-     * Event#BattleStepAdvanced} into Step 2, left open there awaiting the attacker ({@code
+     * Event.OrderTokenPlacedInBattle} (Step 1, {@code BTL-BG-020}) and an {@link
+     * Event.BattleStepAdvanced} into Step 2, left open there awaiting the attacker ({@code
      * Event.BattleSideAwaited}) for {@code Command.UseStartOfBattleAbility}/{@code UseConsume}/
      * {@code PassStartOfBattleAbilities}. Step 2 closing (either side's own turn there) is what
      * pushes Step 3's Combat-card draw and Step 4's opening ({@link BattleAbilityDecider#closeStartOfBattleTurn}).
@@ -156,7 +156,7 @@ final class BattleDecider {
      * nothing left for this one); if he does, returns no events at all — a real decision is owed,
      * {@code Command.ChooseSplashCasualty}.
      */
-    private static List<Event> autoTransitionSplash(GameState state, Catalog catalog, Frame.BattleFrame frame) {
+    static List<Event> autoTransitionSplash(GameState state, Catalog catalog, Frame.BattleFrame frame) {
         Optional<TriggeredSplash> next = BattleQuery.nextSplashEntry(catalog, frame);
         if (next.isEmpty()) {
             return BattleOutcomeDecider.concludeBattleOutcome(state, catalog, frame);

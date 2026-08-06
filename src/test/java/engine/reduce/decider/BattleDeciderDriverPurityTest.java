@@ -46,13 +46,13 @@ class BattleDeciderDriverPurityTest {
         DRIVER_METHODS.put("battleInitEvents",
                 new DriverMethod("BattleDecider.java", "static List<Event> battleInitEvents("));
         DRIVER_METHODS.put("closeStartOfBattleTurn",
-                new DriverMethod("BattleAbilityDecider.java", "private static List<Event> closeStartOfBattleTurn("));
+                new DriverMethod("BattleAbilityDecider.java", "static List<Event> closeStartOfBattleTurn("));
         DRIVER_METHODS.put("drawCombatCardsForBattle",
                 new DriverMethod("BattleDecider.java", "static List<Event> drawCombatCardsForBattle("));
         DRIVER_METHODS.put("autoTransition",
                 new DriverMethod("BattleDecider.java", "static List<Event> autoTransition("));
         DRIVER_METHODS.put("autoTransitionSplash",
-                new DriverMethod("BattleDecider.java", "private static List<Event> autoTransitionSplash("));
+                new DriverMethod("BattleDecider.java", "static List<Event> autoTransitionSplash("));
         DRIVER_METHODS.put("decideConfirmArrangement",
                 new DriverMethod("SkirmishArrangementDecider.java", "static Decider.DecideOutcome decideConfirmArrangement("));
         DRIVER_METHODS.put("decideConfirmSupport",

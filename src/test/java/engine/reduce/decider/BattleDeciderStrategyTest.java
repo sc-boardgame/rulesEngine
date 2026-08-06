@@ -27,7 +27,6 @@ import engine.state.OrderType;
 import engine.state.PlanetId;
 import engine.state.Player;
 import engine.state.PlayerId;
-import engine.state.Rng;
 import engine.state.Skirmish;
 import engine.state.UnitId;
 import engine.state.WorkerPool;

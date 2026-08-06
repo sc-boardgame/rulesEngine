@@ -1555,7 +1555,7 @@ public sealed interface Event {
     /**
      * {@code RuleId.GAL_BG_100}/{@code RuleId.GAL_BG_110}: {@code player}'s z-axis route,
      * {@code route}, now connects {@code majorEnd} and {@code minorEnd} — both a *printed*
-     * (planet-local) connector side each, the same frame {@link RouteEndpoint#side} always stores,
+     * (planet-local) connector side each, the same frame {@link RouteEndpoint#side()} always stores,
      * with no position/orientation derivation involved at all (unlike {@link
      * NavigationRouteCreated}'s normal routes) since a z-axis connection carries no 2D-adjacency
      * meaning ({@code GAL-BG-090}'s own wording never mentions position). {@code decide} mints
@@ -1716,7 +1716,7 @@ public sealed interface Event {
      * {@code RuleId.MOB_BG_130} — the Terran racial ability Liftoff: {@code base} is now at {@code
      * areaIndex} of {@code planet}. {@code decide} already checked the destination's legality
      * ({@code CORE-BG-030} genuinely friendly, not merely friendly-or-empty); {@code Applier} only
-     * ever installs the new location, mirroring {@link #UnitMoved} exactly.
+     * ever installs the new location, mirroring {@link UnitMoved} exactly.
      */
     record BaseMoved(BaseId base, PlanetId planet, int areaIndex) implements Event {
     }

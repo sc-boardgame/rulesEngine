@@ -2,7 +2,6 @@ package engine.reduce.decider;
 
 import engine.catalog.Ability;
 import engine.catalog.Catalog;
-import engine.catalog.CardDef;
 import engine.catalog.EventCardEffect;
 import engine.catalog.UnitDef;
 import engine.command.Command;

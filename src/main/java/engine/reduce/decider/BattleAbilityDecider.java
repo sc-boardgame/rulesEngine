@@ -371,7 +371,7 @@ final class BattleAbilityDecider {
      * or the untouched {@code state.rng()} otherwise — never re-read from {@code state} directly,
      * so a Consume draw earlier in the same call is never double-spent.
      */
-    private static List<Event> closeStartOfBattleTurn(
+    static List<Event> closeStartOfBattleTurn(
             GameState state, Catalog catalog, Rng rng, Frame.BattleFrame frame, BattleSide side) {
         if (side == BattleSide.ATTACKER) {
             List<Event> events = new ArrayList<>();
