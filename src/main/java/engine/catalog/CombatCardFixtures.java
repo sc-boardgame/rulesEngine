@@ -9,9 +9,12 @@ import static engine.catalog.AbilityFixtures.ownFrontLineIs;
 import static engine.catalog.AbilityFixtures.ownSupportPresent;
 import static engine.catalog.AbilityFixtures.scourge;
 import static engine.catalog.AbilityFixtures.splash;
+import static engine.catalog.AbilityFixtures.splashRestrictedIf;
 import static engine.catalog.AbilityFixtures.vsOpposingType;
 import static engine.catalog.CatalogFixtures.PROTOSS_ARCHON;
 import static engine.catalog.CatalogFixtures.PROTOSS_CARRIER;
+import static engine.catalog.CatalogFixtures.PROTOSS_CORSAIR;
+import static engine.catalog.CatalogFixtures.PROTOSS_DARK_TEMPLAR;
 import static engine.catalog.CatalogFixtures.PROTOSS_DRAGOON;
 import static engine.catalog.CatalogFixtures.PROTOSS_REAVER;
 import static engine.catalog.CatalogFixtures.PROTOSS_SCOUT;
@@ -23,10 +26,14 @@ import static engine.catalog.CatalogFixtures.TERRAN_GOLIATH;
 import static engine.catalog.CatalogFixtures.TERRAN_MARINE;
 import static engine.catalog.CatalogFixtures.TERRAN_SCIENCE_VESSEL;
 import static engine.catalog.CatalogFixtures.TERRAN_SIEGE_TANK;
+import static engine.catalog.CatalogFixtures.TERRAN_VALKYRIE;
 import static engine.catalog.CatalogFixtures.TERRAN_VULTURE;
 import static engine.catalog.CatalogFixtures.TERRAN_WRAITH;
+import static engine.catalog.CatalogFixtures.ZERG_DEVOURER;
 import static engine.catalog.CatalogFixtures.ZERG_GUARDIAN;
 import static engine.catalog.CatalogFixtures.ZERG_HYDRALISK;
+import static engine.catalog.CatalogFixtures.ZERG_INFESTED_TERRAN;
+import static engine.catalog.CatalogFixtures.ZERG_LURKER;
 import static engine.catalog.CatalogFixtures.ZERG_MUTALISK;
 import static engine.catalog.CatalogFixtures.ZERG_SCOURGE;
 import static engine.catalog.CatalogFixtures.ZERG_ULTRALISK;
@@ -237,6 +244,134 @@ final class CombatCardFixtures {
             case ZERG -> ZERG_COMBAT_CARDS;
             case TERRAN -> TERRAN_COMBAT_CARDS;
             case PROTOSS -> PROTOSS_COMBAT_CARDS;
+        };
+    }
+
+    /**
+     * A Brood War Combat card's own printed number, paired with its spec (`docs/brood-war-plan.md`
+     * BW9.1). Unlike {@link #combatCardSpecs}'s base-game lists — where printed number is always
+     * list position + 1 — Brood War's per-race replacement/addition set is non-contiguous within
+     * {@code docs/data/bw_combat_cards.ods} (e.g. Zerg replaces printed 6/10/11/12/14 and adds new
+     * 19/20), so the printed number can't be recovered from list position alone and must be carried
+     * as data.
+     */
+    record BroodWarCombatCardEntry(int printedNumber, CombatCardSpec spec) {
+    }
+
+    private static BroodWarCombatCardEntry bw(int printedNumber, CombatCardSpec spec) {
+        return new BroodWarCombatCardEntry(printedNumber, spec);
+    }
+
+    /**
+     * {@code docs/data/bw_combat_cards.ods}, Zerg rows (`SET-BW-006`). Every one of the 19 Brood
+     * War Combat card designs is expressible on the existing base-game {@link Ability}/{@link
+     * GainCondition} vocabulary — no new mechanic (BW9 plan §1.1). Printed 10/11/12 carry no text:
+     * their base-game replacements were the three {@code Ability.Scourge} carriers, and Brood War
+     * moves that trait onto the Scourge <em>unit</em> itself as {@code KEY-BW-280} Sacrifice
+     * (already an overlay entry in {@code CatalogFixtures#broodWarUnitOverlays}), so these three
+     * print ordinary values and nothing else.
+     */
+    private static final List<BroodWarCombatCardEntry> BROOD_WAR_ZERG_COMBAT_CARDS = List.of(
+            bw(6, standard(6, 6, 2, 5,
+                    "Gain +1 attack vs. a flying unit. If your front-line unit is a Lurker, gain Ground Splash Damage.",
+                    abilities(gain(1, 0, vsOpposingType(UnitType.FLYING)),
+                            splash(SplashRestriction.GROUND, ownFrontLineIs(ZERG_LURKER))),
+                    ZERG_HYDRALISK, ZERG_LURKER)),
+            bw(10, standard(7, 5, 5, 2, "", ZERG_SCOURGE, ZERG_INFESTED_TERRAN)),
+            bw(11, standard(8, 6, 5, 2, "", ZERG_SCOURGE, ZERG_INFESTED_TERRAN)),
+            bw(12, standard(9, 6, 5, 2, "", ZERG_SCOURGE, ZERG_INFESTED_TERRAN)),
+            bw(14, standard(7, 8, 3, 4,
+                    "If your front-line unit is a Mutalisk, gain Ground Splash Damage. This splash damage can only "
+                            + "destroy a Marine, Zealot, or Zergling unit. If your front-line unit is a Devourer, gain "
+                            + "+1 attack.",
+                    abilities(
+                            splashRestrictedIf(SplashRestriction.GROUND, icons(TERRAN_MARINE, PROTOSS_ZEALOT, ZERG_ZERGLING),
+                                    ownFrontLineIs(ZERG_MUTALISK)),
+                            gain(1, 0, ownFrontLineIs(ZERG_DEVOURER))),
+                    ZERG_MUTALISK, ZERG_DEVOURER)),
+            bw(19, standard(8, 7, 3, 4,
+                    "If your front-line unit is a Lurker, gain Ground Splash Damage. If your front-line unit is a "
+                            + "Devourer, gain +1 health.",
+                    abilities(splash(SplashRestriction.GROUND, ownFrontLineIs(ZERG_LURKER)),
+                            gain(0, 1, ownFrontLineIs(ZERG_DEVOURER))),
+                    ZERG_LURKER, ZERG_DEVOURER)),
+            bw(20, standard(7, 7, 3, 4,
+                    "If your front-line unit is a Lurker, gain Ground Splash Damage. If your front-line unit is a "
+                            + "Devourer, gain +2 health.",
+                    abilities(splash(SplashRestriction.GROUND, ownFrontLineIs(ZERG_LURKER)),
+                            gain(0, 2, ownFrontLineIs(ZERG_DEVOURER))),
+                    ZERG_LURKER, ZERG_DEVOURER))
+    );
+
+    /** {@code docs/data/bw_combat_cards.ods}, Terran rows (`SET-BW-006`) — see {@link #BROOD_WAR_ZERG_COMBAT_CARDS}. */
+    private static final List<BroodWarCombatCardEntry> BROOD_WAR_TERRAN_COMBAT_CARDS = List.of(
+            bw(4, standard(6, 6, 3, 4,
+                    "If your front-line unit is a Firebat, gain Ground Splash Damage. This splash damage can only "
+                            + "destroy a Marine, Zealot, or Zergling unit.",
+                    abilities(splashRestrictedIf(SplashRestriction.GROUND, icons(TERRAN_MARINE, PROTOSS_ZEALOT, ZERG_ZERGLING),
+                            ownFrontLineIs(TERRAN_FIREBAT))),
+                    TERRAN_FIREBAT, TERRAN_MARINE)),
+            bw(5, standard(5, 5, 3, 4,
+                    "If your front-line unit is a Firebat, gain +1 attack and Ground Splash Damage. This splash "
+                            + "damage can only destroy a Marine, Zealot, or Zergling unit.",
+                    abilities(
+                            gain(1, 0, ownFrontLineIs(TERRAN_FIREBAT)),
+                            splashRestrictedIf(SplashRestriction.GROUND, icons(TERRAN_MARINE, PROTOSS_ZEALOT, ZERG_ZERGLING),
+                                    ownFrontLineIs(TERRAN_FIREBAT))),
+                    TERRAN_FIREBAT, TERRAN_MARINE)),
+            bw(15, standard(7, 7, 2, 5, "If your front-line unit is a Siege Tank, gain +1 health.",
+                    abilities(gain(0, 1, ownFrontLineIs(TERRAN_SIEGE_TANK))),
+                    TERRAN_VULTURE, TERRAN_VALKYRIE, TERRAN_SIEGE_TANK)),
+            // RuleId.KEY_BG_290: "if able, move one worker from your Worker Pool to your Unavailable Pool."
+            bw(17, reinforcement(
+                    "Gain +1 health and, if able, move one worker from your Worker Pool to your Unavailable Pool.",
+                    false, abilities(gain(0, 1), movesWorkerToUnavailablePool()),
+                    TERRAN_BATTLECRUISER, TERRAN_WRAITH, TERRAN_VALKYRIE, TERRAN_VULTURE, TERRAN_SIEGE_TANK, TERRAN_GOLIATH)),
+            bw(18, reinforcement(
+                    "Gain +1 health and, if able, move one worker from your Worker Pool to your Unavailable Pool.",
+                    false, abilities(gain(0, 1), movesWorkerToUnavailablePool()),
+                    TERRAN_BATTLECRUISER, TERRAN_WRAITH, TERRAN_VALKYRIE, TERRAN_VULTURE, TERRAN_SIEGE_TANK, TERRAN_GOLIATH)),
+            bw(19, standard(6, 7, 1, 6,
+                    "Gain +2 attack vs. a flying unit. If your front-line unit is a Valkyrie, gain Flying Splash Damage.",
+                    abilities(gain(2, 0, vsOpposingType(UnitType.FLYING)),
+                            splash(SplashRestriction.FLYING, ownFrontLineIs(TERRAN_VALKYRIE))),
+                    TERRAN_GOLIATH, TERRAN_VALKYRIE)),
+            bw(20, standard(9, 6, 6, 1, "Flying Splash Damage",
+                    abilities(splash(SplashRestriction.FLYING)), TERRAN_VALKYRIE))
+    );
+
+    /** {@code docs/data/bw_combat_cards.ods}, Protoss rows (`SET-BW-006`) — see {@link #BROOD_WAR_ZERG_COMBAT_CARDS}. */
+    private static final List<BroodWarCombatCardEntry> BROOD_WAR_PROTOSS_COMBAT_CARDS = List.of(
+            bw(1, standard(6, 7, 2, 5, "If your front-line unit is a Dark Templar, gain +1 attack.",
+                    abilities(gain(1, 0, ownFrontLineIs(PROTOSS_DARK_TEMPLAR))),
+                    PROTOSS_ZEALOT, PROTOSS_DARK_TEMPLAR)),
+            bw(2, standard(7, 5, 2, 5,
+                    "If your front-line unit is a Corsair, gain +2 health. If your front-line unit is a Dark "
+                            + "Templar, gain +1 attack and +2 health.",
+                    abilities(gain(0, 2, ownFrontLineIs(PROTOSS_CORSAIR)), gain(1, 2, ownFrontLineIs(PROTOSS_DARK_TEMPLAR))),
+                    PROTOSS_ZEALOT, PROTOSS_CORSAIR, PROTOSS_DARK_TEMPLAR)),
+            bw(9, standard(7, 8, 4, 3, "Gain +1 attack vs. a flying unit.",
+                    abilities(gain(1, 0, vsOpposingType(UnitType.FLYING))),
+                    PROTOSS_SCOUT, PROTOSS_CORSAIR)),
+            bw(19, reinforcement(UnitIconSet.any(), false, "Gain +1 health.", abilities(gain(0, 1)))),
+            bw(20, standard(7, 6, 3, 4, "If your front-line unit is a Corsair, gain +1 attack vs. a flying unit.",
+                    abilities(gain(1, 0, ownFrontLineIs(PROTOSS_CORSAIR), vsOpposingType(UnitType.FLYING))),
+                    PROTOSS_CORSAIR, PROTOSS_DARK_TEMPLAR))
+    );
+
+    /**
+     * {@link #BROOD_WAR_ZERG_COMBAT_CARDS}/{@link #BROOD_WAR_TERRAN_COMBAT_CARDS}/
+     * {@link #BROOD_WAR_PROTOSS_COMBAT_CARDS}, in ascending printed-number order — mirrors {@link
+     * #combatCardSpecs(Race)} but returns {@link BroodWarCombatCardEntry} rather than a bare {@link
+     * CombatCardSpec} list since printed number isn't derivable from position (see that record's
+     * own Javadoc). Not yet wired into any faction's deck — {@code SET-BW-006}'s ruleset-aware deck
+     * assembly is `docs/plans/bw9-combat-technology-cards-plan.md` BW9.2's job.
+     */
+    static List<BroodWarCombatCardEntry> broodWarCombatCardSpecs(Race race) {
+        return switch (race) {
+            case ZERG -> BROOD_WAR_ZERG_COMBAT_CARDS;
+            case TERRAN -> BROOD_WAR_TERRAN_COMBAT_CARDS;
+            case PROTOSS -> BROOD_WAR_PROTOSS_COMBAT_CARDS;
         };
     }
 

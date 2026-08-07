@@ -365,6 +365,39 @@ existing base-game lists, marked `ComponentAvailability.BROOD_WAR_ONLY`. Pure au
 **Exit:** all 19 designs exist as `CardDef.CombatCard`s in the catalog, each with typed effect data
 or an empty ability list matching an empty `cardText`.
 
+**As implemented.** Shipped as planned — zero new `Ability`/`GainCondition` vocabulary, zero
+decider changes. `CombatCardFixtures` gained `BROOD_WAR_{ZERG,TERRAN,PROTOSS}_COMBAT_CARDS`
+(7/7/5 = 19) and a `broodWarCombatCardSpecs(Race)` accessor, not yet wired into any faction's deck
+(BW9.2's job).
+
+- **One genuinely new thing: `BroodWarCombatCardEntry(int printedNumber, CombatCardSpec spec)`.**
+  The base game's `combatCardSpecs(Race)` list relies on printed number = list position + 1; Brood
+  War's per-race set is non-contiguous (Zerg replaces 6/10/11/12/14 and adds new 19/20), so printed
+  number can't be recovered from position and is carried as data instead. `broodWarCombatCardSpecs`
+  returns this pair type rather than a bare `CombatCardSpec` list.
+- **One small DSL addition: `AbilityFixtures.splashRestrictedIf`.** Three designs (Zerg 14, Terran
+  4/5) need a splash restricted to specific eligible targets *and* gated by a `GainCondition`
+  together — the two existing `splash(...)` overloads each cover only one half, and giving them a
+  shared varargs signature would make `splash(restriction, condition)` ambiguous between "restricted,
+  no conditions" and "unrestricted, one condition". Not a new `Ability` variant — `Ability.Splash`'s
+  existing five-field constructor already expresses this; only the authoring helper is new.
+- **Confirms §1.1's "zero new vocabulary" finding held exactly**, including F5 (Terran 17/18 still
+  carry `KEY-BG-290`'s worker-move clause) and the Scourge card→unit migration (Zerg 10/11/12 print
+  ordinary values and no text — `KEY-BW-280` Sacrifice already lives on the unit via BW8.2's
+  `broodWarUnitOverlays`).
+- **Tests:** `BroodWarCombatCardCatalogTest` (engine.catalog, 20 tests) — row-for-row transcription
+  of all 19 designs' values/matching-unit icons/card text against `docs/data/bw_combat_cards.ods`;
+  every design's `abilities()` checked for equality against independently-raw-constructed `Ability`
+  objects (not the same `AbilityFixtures` calls the production code uses, so the test can't pass by
+  mirroring the SUT); every design carrying an `Ability.Gain` also gets a `ValuePipeline.compute`
+  proof that its printed condition actually gates the bonus through a real card (both the "applies"
+  and "doesn't apply" branch); a serialization round-trip for one `Standard` and one `Reinforcement`.
+  Cards are built directly off `broodWarCombatCardSpecs`/`toCombatCard` since nothing is wired into
+  `CatalogFixtures.m1Stub()` yet.
+- No corrections to `docs/brood-war-plan.md` beyond §1.3's three already-recorded ones. No API
+  contract changed (`CombatCardFixtures` stays internal, unexported until BW9.2 wires it into a
+  faction deck), so `docs/api-reference.md` needs no update yet.
+
 ### BW9.2 — Ruleset-aware deck assembly (`SET-BW-006`'s "add" half)
 
 *Depends on: BW9.1.*

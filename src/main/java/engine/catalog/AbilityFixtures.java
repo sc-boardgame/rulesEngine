@@ -141,6 +141,19 @@ final class AbilityFixtures {
         return new Ability.Splash(restriction, UnitIconSet.any(), false, TreePVector.from(List.of(conditions)), false);
     }
 
+    /**
+     * Splash damage restricted to {@code eligibleTargets} <em>and</em> gated by {@code conditions}
+     * together — Brood War Zerg Combat 14 / Terran Combat 4/5's "if your front-line unit is a
+     * Mutalisk/Firebat, gain Ground Splash Damage. This splash damage can only destroy a Marine,
+     * Zealot, or Zergling unit." Distinct from the two single-purpose {@code splash} overloads
+     * above rather than a shared varargs overload with either, since {@code splash(restriction,
+     * condition)} would otherwise be ambiguous between "restricted, no conditions" and
+     * "unrestricted, one condition" in variable-arity resolution.
+     */
+    static Ability.Splash splashRestrictedIf(SplashRestriction restriction, UnitIconSet eligibleTargets, GainCondition... conditions) {
+        return new Ability.Splash(restriction, eligibleTargets, false, TreePVector.from(List.of(conditions)), false);
+    }
+
     /** {@code KEY-BG-150}'s own override (Plague): triggers regardless of whether a unit was destroyed this skirmish. */
     static Ability.Splash splashAlwaysTriggers(SplashRestriction restriction) {
         return new Ability.Splash(restriction, UnitIconSet.any(), true, TreePVector.empty(), false);
