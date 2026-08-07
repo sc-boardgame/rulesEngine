@@ -30,6 +30,7 @@ import static engine.catalog.AbilityFixtures.ownSupportUnitIs;
 import static engine.catalog.AbilityFixtures.recallsOneUnit;
 import static engine.catalog.AbilityFixtures.returnsToTechnologyDeck;
 import static engine.catalog.AbilityFixtures.setsBothAttackToZero;
+import static engine.catalog.AbilityFixtures.setsOpposingAttackToZeroIfUnsupported;
 import static engine.catalog.AbilityFixtures.spawnBroodling;
 import static engine.catalog.AbilityFixtures.splash;
 import static engine.catalog.AbilityFixtures.splashAlwaysTriggers;
@@ -514,6 +515,13 @@ final class TechCardFixtures {
                     "If your Medic is supporting a front-line Marine, Firebat, or Ghost, gain +2 health.",
                     abilities(gain(0, 2, ownSupportUnitIs(TERRAN_MEDIC),
                             ownFrontLineIs(TERRAN_MARINE, TERRAN_FIREBAT, TERRAN_GHOST)))),
+            // BW9.7 (F10): one copy, not two (bw_tech_cards.ods). The gate reads the OPPONENT's own
+            // lack of a supporting unit, so it's the dedicated Ability.
+            // SetsOpposingAttackToZeroIfUnsupported rather than a Gain/GainCondition.
+            techReinforcement("Optic Flare", 1, 1, icons(TERRAN_MEDIC), true,
+                    "If your opponent does not have a supporting unit in this skirmish, reduce his final attack "
+                            + "value to 0.",
+                    abilities(setsOpposingAttackToZeroIfUnsupported())),
             techPlayArea("Improved Reactors", 0, 2,
                     "After purchasing, place in your play area. Your hand limit is increased by 1. Once per "
                             + "Action Phase you may Recharge a Reinforcement Technology card.",

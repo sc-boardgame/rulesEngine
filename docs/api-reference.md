@@ -599,7 +599,17 @@
 > `TechCardFixtures.BROOD_WAR_ZERG_TECH_CARDS`, bumping `CatalogExporter.CATALOG_SCHEMA_VERSION`
 > 47→48.
 >
-> The rest of the expansion (BW9.7…BW14) is not yet implemented — commands/fields for it are noted
+> **BW9.7 — one-sided conditional attack override (`Optic Flare`).** One new `Ability` variant:
+> fieldless `SetsOpposingAttackToZeroIfUnsupported`, resolved at `ValuePipeline`'s Stage 4 absolute-
+> override step alongside `SetsBothAttackToZero` but, unlike that symmetric grant, one-sided — only
+> the *opposing* side's own active copy can zero this side's final attack, and only when this side
+> itself has no supporting unit in the skirmish (`BTL-BG-160`, F10). `ValuePipeline.applyOverrides`
+> gains a trailing `Set<UnitId> ownSupportingUnits` parameter to read that fact — an internal
+> signature change only, no `Command`/`Event`/`Rejection`/`PlayerView` field. One new Technology
+> copy (not two) lands in `TechCardFixtures.BROOD_WAR_TERRAN_TECH_CARDS`, bumping `CatalogExporter
+> .CATALOG_SCHEMA_VERSION` 48→49.
+>
+> The rest of the expansion (BW9.8…BW14) is not yet implemented — commands/fields for it are noted
 > where relevant. Rule IDs like `PLAN-BG-040` reference [`rules.md`](rules.md).
 >
 > **Keeping this current:** this document has no build-time check keeping it honest — nothing
@@ -2142,7 +2152,10 @@ conditional variants `GrantsCloakingIfSupportingUnitPresent`/`GrantsDetectorIfUn
 `GrantsDetectorIfOwnBaseInArea` — the last is Air Support's Cloaking Detector, `MOD-BG-040`, M10.3,
 the only variant a `ModuleDef` rather than a `CardDef`/`TechnologyOutcome` carries),
 `StripsOpposingCapability`/`StripsGroundCapabilityExcept`, `NullifiesOpposingSupport`,
-`SetsBothAttackToZero`, `ReturnsToTechnologyDeck`, `GrantsBattleWideDetectorForCost`/
+`SetsBothAttackToZero`, `SetsOpposingAttackToZeroIfUnsupported` (BW9.7, `Optic Flare` — unlike
+`SetsBothAttackToZero`'s symmetric, unconditional grant, this one-sided variant zeroes only the
+*opposing* side's final attack, gated on that side lacking a supporting unit in the skirmish;
+resolved at `ValuePipeline`'s same Stage 4 absolute-override step), `ReturnsToTechnologyDeck`, `GrantsBattleWideDetectorForCost`/
 `GrantsBattleWideDetectorForCardReturn`, `DestroyForCombatCards`, `Splash`,
 `NukeExtraCasualties`, `RecallsOneUnit`, `GrantsBattleWideBonus`/`ForcesOpponentCardsFirstFaceUp`/
 `CancelsBattleBeforeCombatCardsDrawn` (M11.1 — the 4 battle-modifier Event cards' own printed
@@ -2192,7 +2205,8 @@ both `Gain` and `Splash`): `OwnFrontLineIs`, `OpposingFrontLineType`, `OwnSuppor
 `OpposingFrontLineRace`, `OpposingFrontLineIsNot` (the last three: EMP Shockwave's own "+3 attack
 vs. an Archon unit or +1 attack vs. any other Protoss unit" — two `Gain`s, the second's
 `OpposingFrontLineIsNot` excluding the unit the first already covers so the two don't both fire at
-once). `enum SplashRestriction`:
+once), `HasSufficientStrength` (BW9.6, `BTL-BG-200` — fieldless; "own final attack ≥ opposing
+final health", `Metabolic Boost`'s own corrected reading). `enum SplashRestriction`:
 `GROUND`/`FLYING`/`GROUND_OR_FLYING`. These are catalog-internal combat logic, not client-facing
 commands, but they are part of the exported `Catalog` JSON (`CardDef`/`TechnologyOutcome`'s own
 `abilities` fields) — see [§9.4](#94-json-export--catalogexporter).

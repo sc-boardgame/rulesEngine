@@ -33,6 +33,10 @@ import org.pcollections.TreePVector;
  * <p>BW9.5 adds both copies of <em>Heal</em>, authored onto {@code GainCondition.OwnFrontLineIs}
  * generalized from a single unit to a {@link UnitIconSet} (F7).
  *
+ * <p>BW9.7 adds the single copy of <em>Optic Flare</em>, authored onto the new dedicated {@code
+ * Ability.SetsOpposingAttackToZeroIfUnsupported} (F10) rather than a {@code GainCondition}, since
+ * its printed condition reads the opponent's own facts.
+ *
  * <p>Cards are built directly off {@link TechCardFixtures#broodWarTechCards} with a synthetic id,
  * the same way {@link BroodWarCombatCardCatalogTest} builds off {@code broodWarCombatCardSpecs}
  * before {@code CatalogFixtures#factionDecks} assigns the real one.
@@ -66,10 +70,11 @@ class BroodWarTechCardCatalogTest {
     // ---------------------------------------------------------------------------------------
 
     @Test
-    void thirteenDesignsTwentyCopiesAcrossAllThreeRacesPlusBw94AndBw95AndBw96Additions() {
+    void thirteenDesignsTwentyCopiesAcrossAllThreeRacesPlusBw94AndBw95AndBw96AndBw97Additions() {
         assertEquals(8, TechCardFixtures.broodWarTechCards(Race.ZERG).size(),
                 "5 BW9.3 copies + 2 Improved Flyer attack (BW9.4) + 1 Metabolic Boost (BW9.6)");
-        assertEquals(7, TechCardFixtures.broodWarTechCards(Race.TERRAN).size(), "5 BW9.3 copies + 2 Heal (BW9.5)");
+        assertEquals(8, TechCardFixtures.broodWarTechCards(Race.TERRAN).size(),
+                "5 BW9.3 copies + 2 Heal (BW9.5) + 1 Optic Flare (BW9.7)");
         assertEquals(6, TechCardFixtures.broodWarTechCards(Race.PROTOSS).size());
     }
 
@@ -279,6 +284,27 @@ class BroodWarTechCardCatalogTest {
             assertTrue(frontLineCondition.units().matches(CatalogFixtures.TERRAN_GHOST));
             assertFalse(frontLineCondition.units().matches(CatalogFixtures.TERRAN_VULTURE));
         }
+    }
+
+    /**
+     * BW9.7 (F10): unlike every other design in this class, the printed condition reads the
+     * opponent's own facts ("if your opponent does not have a supporting unit"), so it's authored
+     * onto the new dedicated {@code Ability.SetsOpposingAttackToZeroIfUnsupported} rather than a
+     * {@code Gain}/{@code GainCondition} pair — {@code engine.effect.ValuePipelineTest}'s own
+     * mechanism proof covers the override itself; this test proves the real catalog card carries
+     * it, with only one printed copy (unlike Heal/Lockdown's two).
+     */
+    @Test
+    void opticFlareCarriesTheOpponentOnlyAttackOverride() {
+        CardDef.TechnologyCard card = cardFor(Race.TERRAN, "Optic Flare", 0);
+        TechnologyOutcome.JoinsCombatDeckAsReinforcement outcome =
+                assertInstanceOf(TechnologyOutcome.JoinsCombatDeckAsReinforcement.class, card.outcome());
+        assertEquals(new Cost(1, 1), card.cost());
+        assertTrue(outcome.matchesSupportUnits());
+        assertTrue(outcome.matchingUnits().matches(CatalogFixtures.TERRAN_MEDIC));
+        assertEquals("If your opponent does not have a supporting unit in this skirmish, reduce his final attack "
+                        + "value to 0.", card.cardText());
+        assertEquals(abilitiesOf(new Ability.SetsOpposingAttackToZeroIfUnsupported()), outcome.abilities());
     }
 
     @Test

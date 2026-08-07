@@ -141,6 +141,20 @@ public sealed interface Ability extends Serializable {
     }
 
     /**
+     * {@code RuleId.BTL_BG_160} absolute override (Optic Flare, Brood War): unlike {@link
+     * SetsBothAttackToZero}'s symmetric grant, this ability's own printed text reaches into the
+     * <em>opposing</em> side only ("if your opponent does not have a supporting unit in this
+     * skirmish, reduce his final attack value to 0") and never touches the card-playing side's own
+     * value. The gate reads the opposing side's own facts, which {@link GainCondition}'s vocabulary
+     * deliberately never does (it reads only the ability owner's own facts) — the same reasoning
+     * {@link Splash#requiresOpposingLacksDetector} already carries for its own cross-side gate, so
+     * this is a dedicated, fieldless variant with the printed condition baked into its own identity
+     * rather than a new {@code GainCondition}. No fields: every printed carrier behaves identically.
+     */
+    record SetsOpposingAttackToZeroIfUnsupported() implements Ability {
+    }
+
+    /**
      * {@code RuleId.KEY_BG_120}: after this card is used and would otherwise go to its owner's
      * discard pile ({@code BTL-BG-230}), it returns to his Technology deck instead — Increased
      * Carrier/Reaver Capacity, Nuke. No fields: every printed copy behaves identically.

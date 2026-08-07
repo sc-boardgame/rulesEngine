@@ -71,7 +71,7 @@ public final class ValuePipeline {
         CombatValueRules.SideValues withBonuses = applyAdditiveBonuses(
                 catalog, base, activeAbilities, frontLine, ownSupportingUnits, opposingFrontLineType,
                 opposingFrontLineUnit, ownBaseInBattleArea, isAttacker, opposingFinalHealth);
-        return applyOverrides(withBonuses, activeAbilities, opposingActiveAbilities);
+        return applyOverrides(withBonuses, activeAbilities, opposingActiveAbilities, ownSupportingUnits);
     }
 
     /**
@@ -266,14 +266,21 @@ public final class ValuePipeline {
     }
 
     /**
-     * Stage 4 (Stasis Field): if either side's own active abilities carry {@code
+     * Stage 4 (Stasis Field, Optic Flare): if either side's own active abilities carry {@code
      * Ability.SetsBothAttackToZero}, this side's final attack becomes 0 — symmetric by the card's
      * own printed text ("both you and your opponent"), so both {@code activeAbilities} and {@code
-     * opposingActiveAbilities} are checked identically.
+     * opposingActiveAbilities} are checked identically. {@code Ability.
+     * SetsOpposingAttackToZeroIfUnsupported} (BW9.7, Optic Flare) is one-sided instead: only the
+     * <em>opposing</em> side's own active list can zero this side's attack, and only when this
+     * side ({@code ownSupportingUnits}, the same structural-presence reading {@code
+     * GainCondition.OwnSupportingUnitPresent} already uses) has no supporting unit in the skirmish.
      */
     private static CombatValueRules.SideValues applyOverrides(
-            CombatValueRules.SideValues values, PVector<Ability> activeAbilities, PVector<Ability> opposingActiveAbilities) {
-        if (!hasSetsBothAttackToZero(activeAbilities) && !hasSetsBothAttackToZero(opposingActiveAbilities)) {
+            CombatValueRules.SideValues values, PVector<Ability> activeAbilities, PVector<Ability> opposingActiveAbilities,
+            Set<UnitId> ownSupportingUnits) {
+        boolean zeroed = hasSetsBothAttackToZero(activeAbilities) || hasSetsBothAttackToZero(opposingActiveAbilities)
+                || (ownSupportingUnits.isEmpty() && hasSetsOpposingAttackToZeroIfUnsupported(opposingActiveAbilities));
+        if (!zeroed) {
             return values;
         }
         return new CombatValueRules.SideValues(values.majorUsed(), 0, values.finalHealth());
@@ -282,6 +289,15 @@ public final class ValuePipeline {
     private static boolean hasSetsBothAttackToZero(PVector<Ability> abilities) {
         for (Ability ability : HookRegistry.at(HookPoint.COMPUTE_VALUES, abilities)) {
             if (ability instanceof Ability.SetsBothAttackToZero) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean hasSetsOpposingAttackToZeroIfUnsupported(PVector<Ability> abilities) {
+        for (Ability ability : HookRegistry.at(HookPoint.COMPUTE_VALUES, abilities)) {
+            if (ability instanceof Ability.SetsOpposingAttackToZeroIfUnsupported) {
                 return true;
             }
         }

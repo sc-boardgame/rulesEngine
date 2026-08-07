@@ -755,6 +755,37 @@ gate that reads the other side.
 **Exit:** an unsupported opponent's attack drops to 0; a supported one's does not; the ability
 owner's own attack is untouched either way.
 
+**As implemented.** Shipped as planned, no surprises.
+
+- **`Ability.SetsOpposingAttackToZeroIfUnsupported`** (fieldless), mapped to
+  `HookPoint.COMPUTE_VALUES` alongside `SetsBothAttackToZero`. `ValuePipeline.applyOverrides` gained
+  a trailing `Set<UnitId> ownSupportingUnits` parameter (threaded from `compute`'s own top-level
+  parameter of the same name, the identical structural-presence reading
+  `GainCondition.OwnSupportingUnitPresent` already uses) so Stage 4 can ask "does *this* side have a
+  supporting unit" — the new override applies only when this side's own set is empty **and** the
+  *opposing* side's active list carries the ability, keeping `SetsBothAttackToZero`'s own symmetric
+  check (either side, unconditional) untouched.
+- **`Optic Flare`** authored into `TechCardFixtures.BROOD_WAR_TERRAN_TECH_CARDS`: one copy only
+  (`bw_tech_cards.ods` — unlike Heal/Lockdown's two), cost 1 mineral/1 gas, matching the Medic as a
+  supporting unit, abilities `[SetsOpposingAttackToZeroIfUnsupported]`.
+- **Tests:** `ValuePipelineTest#setsOpposingAttackToZeroIfUnsupportedOnlyZeroesAnUnsupportedOpponent`
+  proves all three legs — an unsupported opponent's attack zeroes, a supported opponent's doesn't,
+  and the ability owner's own attack is untouched even while itself unsupported.
+  `BroodWarTechCardCatalogTest#opticFlareCarriesTheOpponentOnlyAttackOverride` transcribes the real
+  card; its own completeness count moved 7→8 (Terran).
+  `SetupDeciderBroodWarDeckAssemblyTest`'s Terran Technology deck size moved 24→25 (both factions).
+- **`CatalogExporter.CATALOG_SCHEMA_VERSION` bumped 48→49** and `catalog.golden.json` regenerated
+  (`./gradlew catalogExport`) — new catalog content only; inserting one entry into
+  `BROOD_WAR_TERRAN_TECH_CARDS` shifted every `CardId` `CatalogFixtures#factionDecks()`'s second pass
+  allocates afterward, the same inert-churn shape BW9.4 already established (no production or test
+  code names a Brood War `CardId` by raw number).
+- `docs/api-reference.md` updated: a new BW9.7 bullet, the `Ability`/`GainCondition` vocabulary
+  lists in §9.4 gained `SetsOpposingAttackToZeroIfUnsupported` and (a pre-existing BW9.6 omission,
+  fixed while touching this same list) `HasSufficientStrength`, and the "rest of the expansion"
+  pointer moved from BW9.7 to BW9.8.
+- Verified with a clean `./gradlew verify`: full suite green, including every existing base-game and
+  Brood War golden replay/catalog test.
+
 ### BW9.8 — `UnitIconSet.OfType` + the `matches` sweep, and MOD-BG-050 suppression → *Disruptive Web* ×2
 
 *Depends on: BW9.5 (both touch `UnitIconSet`/`OwnFrontLineIs`).*

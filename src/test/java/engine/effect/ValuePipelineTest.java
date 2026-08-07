@@ -536,4 +536,35 @@ class ValuePipelineTest {
         assertEquals(0, fromOwnCard.finalAttack());
         assertEquals(0, fromOpposingCard.finalAttack());
     }
+
+    /**
+     * {@code RuleId.BTL_BG_160} (BW9.7, Optic Flare): unlike {@link Ability.SetsBothAttackToZero},
+     * this override is one-sided — only the opposing side's own active ability can zero this side's
+     * attack, and only when this side itself has no supporting unit in the skirmish.
+     */
+    @Test
+    void setsOpposingAttackToZeroIfUnsupportedOnlyZeroesAnUnsupportedOpponent() {
+        PVector<Ability> opticFlareCarrier =
+                TreePVector.<Ability>empty().plus(new Ability.SetsOpposingAttackToZeroIfUnsupported());
+
+        CombatValueRules.SideValues unsupportedAgainstOpticFlare = ValuePipeline.compute(
+                CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(), UnitType.GROUND, ZERGLING.type(),
+                NO_ABILITIES, NO_ABILITIES, NO_ABILITIES, opticFlareCarrier, NONE, false, false,
+                        IRRELEVANT_OPPOSING_FINAL_HEALTH);
+        assertEquals(0, unsupportedAgainstOpticFlare.finalAttack());
+
+        CombatValueRules.SideValues supportedAgainstOpticFlare = ValuePipeline.compute(
+                CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(HYDRALISK), UnitType.GROUND, ZERGLING.type(),
+                NO_ABILITIES, NO_ABILITIES, NO_ABILITIES, opticFlareCarrier, NONE, false, false,
+                        IRRELEVANT_OPPOSING_FINAL_HEALTH);
+        assertTrue(supportedAgainstOpticFlare.finalAttack() > 0,
+                "a supported side's attack is untouched by the opponent's Optic Flare");
+
+        CombatValueRules.SideValues opticFlareOwnerItself = ValuePipeline.compute(
+                CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(), UnitType.GROUND, ZERGLING.type(),
+                opticFlareCarrier, NO_ABILITIES, NO_ABILITIES, NO_ABILITIES, NONE, false, false,
+                        IRRELEVANT_OPPOSING_FINAL_HEALTH);
+        assertTrue(opticFlareOwnerItself.finalAttack() > 0,
+                "Optic Flare's own owner is untouched even while itself unsupported");
+    }
 }

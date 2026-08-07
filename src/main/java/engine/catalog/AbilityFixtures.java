@@ -76,6 +76,11 @@ final class AbilityFixtures {
         return new Ability.SetsBothAttackToZero();
     }
 
+    /** {@code RuleId.BTL_BG_160} absolute override, opponent-only (BW9.7): Optic Flare. */
+    static Ability.SetsOpposingAttackToZeroIfUnsupported setsOpposingAttackToZeroIfUnsupported() {
+        return new Ability.SetsOpposingAttackToZeroIfUnsupported();
+    }
+
     /** {@code RuleId.KEY_BG_110}: "if your front-line unit is a/an X [, Y, or Z]". */
     static GainCondition ownFrontLineIs(UnitDefId... units) {
         return new GainCondition.OwnFrontLineIs(icons(units));
