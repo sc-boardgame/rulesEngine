@@ -399,7 +399,7 @@ public final class BattleQuery {
         PSet<UnitId> result = HashTreePSet.empty();
         for (UnitId unit : unitsInContestedArea(state, affectedPlayer(frame, entry), frame.planet(), frame.areaIndex())) {
             UnitDef def = catalog.units().get(unit.type());
-            if (restriction.matches(def.type()) && eligibleTargets.matches(unit.type())) {
+            if (restriction.matches(def.type()) && eligibleTargets.matches(def)) {
                 result = result.plus(unit);
             }
         }

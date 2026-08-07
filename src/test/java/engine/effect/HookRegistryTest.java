@@ -105,6 +105,17 @@ class HookRegistryTest {
         assertEquals(HookPoint.END_OF_DESTROY_UNITS, HookRegistry.pointOf(new Ability.MovesWorkerToUnavailablePool()));
     }
 
+    /**
+     * {@code RuleId.MOD_BG_050} (BW9.8, Air Support — Anti-aircraft Defenses/Disruptive Web): both
+     * the module's own grant and Disruptive Web's suppression of it fire at the same point as
+     * {@code Ability.Gain}, so the suppression check can run alongside the additive-bonus loop.
+     */
+    @Test
+    void antiAircraftDefensesAndItsSuppressionFireAtComputeValues() {
+        assertEquals(HookPoint.COMPUTE_VALUES, HookRegistry.pointOf(new Ability.GrantsAntiAircraftDefensesIfOwnBaseInArea()));
+        assertEquals(HookPoint.COMPUTE_VALUES, HookRegistry.pointOf(new Ability.SuppressesOpposingAntiAircraftDefenses()));
+    }
+
     @Test
     void atPreservesOriginalOrder() {
         Ability first = new Ability.Gain(1, 0);

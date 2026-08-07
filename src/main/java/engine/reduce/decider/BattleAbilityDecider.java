@@ -133,7 +133,7 @@ final class BattleAbilityDecider {
                     new Rejection.NotAStartOfBattleAbility(use.ability(), RuleId.BTL_BG_030));
         }
         boolean requiredUnitPresent = BattleQuery.unitsInContestedArea(state, frame, use.player()).stream()
-                .anyMatch(unit -> consume.requiredUnitPresent().matches(unit.type()));
+                .anyMatch(unit -> consume.requiredUnitPresent().matches(catalog.units().get(unit.type())));
         if (!requiredUnitPresent) {
             return new Decider.DecideOutcome.Refused(new Rejection.ConsumeRequiresUnitPresent(RuleId.BTL_BG_030));
         }

@@ -27,6 +27,10 @@ import org.pcollections.TreePVector;
  */
 class TechnologyOutcomeCatalogTest {
 
+    private static UnitDef unit(UnitDefId id) {
+        return CatalogFixtures.m1Stub().units().get(id);
+    }
+
     private static CardDef.TechnologyCard techCardAt(Faction faction, int indexAfterCombatDeck) {
         Map<CardId, CardDef> cards = CatalogFixtures.m1Stub().cards();
         List<CardId> pool = CatalogFixtures.m1Stub().factionCardPool().get(faction);
@@ -63,8 +67,8 @@ class TechnologyOutcomeCatalogTest {
 
         assertEquals("Hallucination", card.techName());
         assertTrue(outcome.matchesSupportUnits());
-        assertTrue(outcome.matchingUnits().matches(CatalogFixtures.PROTOSS_HIGH_TEMPLAR));
-        assertFalse(outcome.matchingUnits().matches(CatalogFixtures.PROTOSS_ZEALOT));
+        assertTrue(outcome.matchingUnits().matches(unit(CatalogFixtures.PROTOSS_HIGH_TEMPLAR)));
+        assertFalse(outcome.matchingUnits().matches(unit(CatalogFixtures.PROTOSS_ZEALOT)));
     }
 
     @Test

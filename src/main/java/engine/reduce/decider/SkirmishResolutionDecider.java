@@ -231,7 +231,7 @@ final class SkirmishResolutionDecider {
             Skirmish skirmish) {
         PVector<Ability> attackerActive = activeAbilitiesFor(state, catalog, frame, skirmish, BattleSide.ATTACKER);
         PVector<Ability> defenderActive = activeAbilitiesFor(state, catalog, frame, skirmish, BattleSide.DEFENDER);
-        CombatValueRules.CapabilityOverrides overrides = ValuePipeline.capabilityOverrides(
+        CombatValueRules.CapabilityOverrides overrides = ValuePipeline.capabilityOverrides(catalog,
                 skirmish.attackerUnit(), ownSupportingUnits(state, skirmish, frame.attacker()), attackerActive,
                 skirmish.defenderUnit(), ownSupportingUnits(state, skirmish, frame.defender()), defenderActive);
 
@@ -277,7 +277,7 @@ final class SkirmishResolutionDecider {
         if (placement.reinforcement().isPresent()) {
             CardDef.CombatCard.Reinforcement reinforcement =
                     CombatCardQuery.asReinforcement(catalog, placement.reinforcement().get()).orElseThrow();
-            reinforcementEligible = CombatValueRules.reinforcementEligible(reinforcement, frontLine, ownSupport);
+            reinforcementEligible = CombatValueRules.reinforcementEligible(catalog, reinforcement, frontLine, ownSupport);
             if (reinforcementEligible) {
                 reinforcementAbilities = reinforcement.abilities();
             }
@@ -328,12 +328,12 @@ final class SkirmishResolutionDecider {
         if (placement.reinforcement().isPresent()) {
             CardDef.CombatCard.Reinforcement reinforcement =
                     CombatCardQuery.asReinforcement(catalog, placement.reinforcement().get()).orElseThrow();
-            if (CombatValueRules.reinforcementEligible(reinforcement, frontLine, ownSupport)) {
+            if (CombatValueRules.reinforcementEligible(catalog, reinforcement, frontLine, ownSupport)) {
                 reinforcementAbilities = reinforcement.abilities();
             }
         }
         return ValuePipeline.activeAbilities(
-                standard, frontLine, standard.abilities(), reinforcementAbilities,
+                catalog, standard, frontLine, standard.abilities(), reinforcementAbilities,
                 playAreaAbilitiesFor(state, catalog, frame, side))
                 .plusAll(innateAbilitiesFor(state, catalog, frontLine, ownSupport));
     }
@@ -391,7 +391,7 @@ final class SkirmishResolutionDecider {
             GameState state, Catalog catalog, Frame.BattleFrame frame, Skirmish skirmish) {
         PVector<Ability> attackerActive = activeAbilitiesFor(state, catalog, frame, skirmish, BattleSide.ATTACKER);
         PVector<Ability> defenderActive = activeAbilitiesFor(state, catalog, frame, skirmish, BattleSide.DEFENDER);
-        return ValuePipeline.capabilityOverrides(
+        return ValuePipeline.capabilityOverrides(catalog,
                 skirmish.attackerUnit(), ownSupportingUnits(state, skirmish, frame.attacker()), attackerActive,
                 skirmish.defenderUnit(), ownSupportingUnits(state, skirmish, frame.defender()), defenderActive);
     }
@@ -486,11 +486,12 @@ final class SkirmishResolutionDecider {
         Set<UnitId> ownSupport = ownSupportingUnits(state, skirmish, ownController);
         PVector<Ability> own = activeAbilitiesFor(state, catalog, frame, skirmish, victimSide);
         boolean cloaked = false;
+        UnitDef victimDef = catalog.units().get(victim.type());
         for (Ability ability : HookRegistry.at(HookPoint.GRANT_KEYWORD, own)) {
-            if (ability instanceof Ability.GrantsCloaking grants && grants.targets().matches(victim.type())) {
+            if (ability instanceof Ability.GrantsCloaking grants && grants.targets().matches(victimDef)) {
                 cloaked = true;
             } else if (ability instanceof Ability.GrantsCloakingIfSupportingUnitPresent grants
-                    && grants.targets().matches(victim.type())
+                    && grants.targets().matches(victimDef)
                     && hasUnitOfType(ownSupport, grants.requiredSupportingUnit())) {
                 cloaked = true;
             }
@@ -527,7 +528,8 @@ final class SkirmishResolutionDecider {
                 return true;
             }
             if (ability instanceof Ability.GrantsDetectorIfUnitPresent grants
-                    && (grants.requiredUnit().matches(frontLine.type()) || anyUnitMatches(support, grants.requiredUnit()))) {
+                    && (grants.requiredUnit().matches(catalog.units().get(frontLine.type()))
+                            || anyUnitMatches(catalog, support, grants.requiredUnit()))) {
                 return true;
             }
             if (ability instanceof Ability.GrantsDetectorIfOwnBaseInArea
@@ -544,8 +546,8 @@ final class SkirmishResolutionDecider {
     }
 
     /** Whether any unit in {@code units} matches {@code icons} — Parasite's own presence gate. */
-    static boolean anyUnitMatches(Set<UnitId> units, UnitIconSet icons) {
-        return units.stream().anyMatch(unit -> icons.matches(unit.type()));
+    static boolean anyUnitMatches(Catalog catalog, Set<UnitId> units, UnitIconSet icons) {
+        return units.stream().anyMatch(unit -> icons.matches(catalog.units().get(unit.type())));
     }
 
     /**
@@ -851,14 +853,14 @@ final class SkirmishResolutionDecider {
         List<SplashCandidate> candidates = new ArrayList<>();
         CardDef.CombatCard.Standard standard =
                 CombatCardQuery.asStandard(catalog, placement.standard().orElseThrow()).orElseThrow();
-        if (standard.matchingUnits().matches(frontLine.type())) {
+        if (standard.matchingUnits().matches(catalog.units().get(frontLine.type()))) {
             addSplashCandidates(standard.abilities(), placement.standard().get(), candidates);
         }
         if (placement.reinforcement().isPresent()) {
             CardDef.CombatCard.Reinforcement reinforcement =
                     CombatCardQuery.asReinforcement(catalog, placement.reinforcement().get()).orElseThrow();
             Set<UnitId> ownSupport = ownSupportingUnits(state, skirmish, controller);
-            if (CombatValueRules.reinforcementEligible(reinforcement, frontLine, ownSupport)) {
+            if (CombatValueRules.reinforcementEligible(catalog, reinforcement, frontLine, ownSupport)) {
                 addSplashCandidates(reinforcement.abilities(), placement.reinforcement().get(), candidates);
             }
         }
@@ -975,7 +977,7 @@ final class SkirmishResolutionDecider {
         if (standardOpt.isPresent()) {
             CardDef.CombatCard.Standard standard = standardOpt.get();
             Optional<CombatCardSlot> target = cancelTargetOf(standard.abilities());
-            if (target.isPresent() && standard.matchingUnits().matches(ownFrontLine.type())) {
+            if (target.isPresent() && standard.matchingUnits().matches(catalog.units().get(ownFrontLine.type()))) {
                 return Optional.of(new CancelSource(CombatCardSlot.STANDARD, target.get()));
             }
         }
@@ -986,7 +988,7 @@ final class SkirmishResolutionDecider {
             Optional<CombatCardSlot> target = cancelTargetOf(reinforcement.abilities());
             if (target.isPresent()) {
                 Set<UnitId> ownSupport = ownSupportingUnits(state, skirmish, controller);
-                if (CombatValueRules.reinforcementEligible(reinforcement, ownFrontLine, ownSupport)) {
+                if (CombatValueRules.reinforcementEligible(catalog, reinforcement, ownFrontLine, ownSupport)) {
                     return Optional.of(new CancelSource(CombatCardSlot.REINFORCEMENT, target.get()));
                 }
             }
@@ -1221,7 +1223,7 @@ final class SkirmishResolutionDecider {
                 continue;
             }
             UnitDef def = catalog.units().get(unit.type());
-            if (def.type() != UnitType.GROUND || !ability.eligibleTargets().matches(unit.type())) {
+            if (def.type() != UnitType.GROUND || !ability.eligibleTargets().matches(def)) {
                 continue;
             }
             candidates = candidates.plus(unit);

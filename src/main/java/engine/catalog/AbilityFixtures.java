@@ -61,6 +61,11 @@ final class AbilityFixtures {
         return new Ability.StripsOpposingCapability(icons(targets), ground, air);
     }
 
+    /** {@code RuleId.GVF_BG_020} capability stripping over a whole unit type (BW9.8, F5): Disruptive Web. */
+    static Ability.StripsOpposingCapability stripsOpposingCapability(boolean ground, boolean air, UnitType targets) {
+        return new Ability.StripsOpposingCapability(UnitIconSet.ofType(targets), ground, air);
+    }
+
     /** {@code RuleId.GVF_BG_020} capability stripping: Dark Swarm. */
     static Ability.StripsGroundCapabilityExcept stripsGroundCapabilityExcept(UnitDefId... exempt) {
         return new Ability.StripsGroundCapabilityExcept(icons(exempt));
@@ -247,5 +252,10 @@ final class AbilityFixtures {
     /** F12: Gamete Meiosis, Improved Reactors, Khaydarin Core — raises the printed Combat-card hand limit. */
     static Ability.IncreasesCombatCardHandLimit increasesCombatCardHandLimit(int amount) {
         return new Ability.IncreasesCombatCardHandLimit(amount);
+    }
+
+    /** {@code RuleId.MOD_BG_050}/{@code GVF_BG_020} (BW9.8, Disruptive Web): suppresses the opposing side's Air Support Anti-aircraft Defenses for this skirmish. */
+    static Ability.SuppressesOpposingAntiAircraftDefenses suppressesOpposingAntiAircraftDefenses() {
+        return new Ability.SuppressesOpposingAntiAircraftDefenses();
     }
 }

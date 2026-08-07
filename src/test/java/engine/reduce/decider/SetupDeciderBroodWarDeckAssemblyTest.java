@@ -99,6 +99,7 @@ class SetupDeciderBroodWarDeckAssemblyTest {
      * BW9.5 (F7) then adds Terran's own <em>Heal</em> (2 copies): 22 + 2 = 24.
      * BW9.6 (D3) then adds Zerg's own <em>Metabolic Boost</em> (1 copy, not two): 23 + 1 = 24.
      * BW9.7 (F10) then adds Terran's own <em>Optic Flare</em> (1 copy, not two): 24 + 1 = 25.
+     * BW9.8 (F5) then adds Protoss's own <em>Disruptive Web</em> (2 copies): 22 + 2 = 24.
      */
     @Test
     void aBroodWarGameHasTheExpandedTechnologyDeckSizePerRace() {
@@ -106,8 +107,8 @@ class SetupDeciderBroodWarDeckAssemblyTest {
         assertEquals(24, split(true, Faction.KERRIGAN).technologyDeck().size(), "Zerg (Kerrigan)");
         assertEquals(25, split(true, Faction.RAYNOR).technologyDeck().size(), "Terran (Raynor)");
         assertEquals(25, split(true, Faction.MENGSK).technologyDeck().size(), "Terran (Mengsk)");
-        assertEquals(22, split(true, Faction.TASSADAR).technologyDeck().size(), "Protoss (Tassadar)");
-        assertEquals(22, split(true, Faction.ALDARIS).technologyDeck().size(), "Protoss (Aldaris)");
+        assertEquals(24, split(true, Faction.TASSADAR).technologyDeck().size(), "Protoss (Tassadar)");
+        assertEquals(24, split(true, Faction.ALDARIS).technologyDeck().size(), "Protoss (Aldaris)");
     }
 
     @Test

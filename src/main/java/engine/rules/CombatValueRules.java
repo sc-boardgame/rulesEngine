@@ -70,7 +70,7 @@ public final class CombatValueRules {
     public static SideValues finalValues(
             Catalog catalog, CardDef.CombatCard.Standard standard, UnitId frontLine,
             Set<UnitId> ownSupportingUnits, UnitType opposingFrontLineType) {
-        boolean majorUsed = standard.matchingUnits().matches(frontLine.type());
+        boolean majorUsed = standard.matchingUnits().matches(catalog.units().get(frontLine.type()));
         int attack = majorUsed ? standard.majorAttack() : standard.minorAttack();
         int health = majorUsed ? standard.majorHealth() : standard.minorHealth();
         int supportTotal = 0;
@@ -91,15 +91,16 @@ public final class CombatValueRules {
      * {@code true}, the caller never re-evaluates it later in the same skirmish.
      */
     public static boolean reinforcementEligible(
-            CardDef.CombatCard.Reinforcement reinforcement, UnitId frontLine, Set<UnitId> ownSupportingUnits) {
-        if (reinforcement.matchingUnits().matches(frontLine.type())) {
+            Catalog catalog, CardDef.CombatCard.Reinforcement reinforcement, UnitId frontLine,
+            Set<UnitId> ownSupportingUnits) {
+        if (reinforcement.matchingUnits().matches(catalog.units().get(frontLine.type()))) {
             return true;
         }
         if (!reinforcement.matchesSupportUnits()) {
             return false;
         }
         for (UnitId supporter : ownSupportingUnits) {
-            if (reinforcement.matchingUnits().matches(supporter.type())) {
+            if (reinforcement.matchingUnits().matches(catalog.units().get(supporter.type()))) {
                 return true;
             }
         }

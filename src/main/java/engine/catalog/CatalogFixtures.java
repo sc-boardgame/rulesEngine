@@ -592,15 +592,15 @@ public final class CatalogFixtures {
     /**
      * {@code RuleId.MOD_BG_050} Anti-aircraft Defenses: +1 attack in each skirmish where the
      * opposing front-line unit is flying, if the module's owner has a base in the battle's area —
-     * {@link AbilityFixtures#ownBaseInArea()}'s own gate (Bunker/Shield Battery/Sunken Colony),
-     * paired with {@code KEY-BG-070}'s **vs.** condition ({@link AbilityFixtures#vsOpposingType})
-     * instead of those cards' unconditional health bonus. {@code RuleId.MOD_BG_040} Cloaking
-     * Detector: the same base-in-area gate, granting Detector outright instead of a value bonus.
+     * {@code Ability.GrantsAntiAircraftDefensesIfOwnBaseInArea} (BW9.8, F5), a dedicated variant
+     * rather than a generic {@code Ability.Gain} with {@link AbilityFixtures#ownBaseInArea()}/
+     * {@link AbilityFixtures#vsOpposingType} conditions, so Disruptive Web's own {@code
+     * Ability.SuppressesOpposingAntiAircraftDefenses} has a single, unambiguous ability to name.
+     * {@code RuleId.MOD_BG_040} Cloaking Detector: the same base-in-area gate, granting Detector
+     * outright instead of a value bonus.
      */
     private static final PVector<Ability> AIR_SUPPORT_ABILITIES = TreePVector.<Ability>empty()
-            .plus(new Ability.Gain(1, 0, TreePVector.<GainCondition>empty()
-                    .plus(AbilityFixtures.ownBaseInArea())
-                    .plus(AbilityFixtures.vsOpposingType(UnitType.FLYING))))
+            .plus(new Ability.GrantsAntiAircraftDefensesIfOwnBaseInArea())
             .plus(new Ability.GrantsDetectorIfOwnBaseInArea());
 
     private static Map<ModuleDefId, ModuleDef> modules() {

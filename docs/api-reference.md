@@ -609,7 +609,26 @@
 > copy (not two) lands in `TechCardFixtures.BROOD_WAR_TERRAN_TECH_CARDS`, bumping `CatalogExporter
 > .CATALOG_SCHEMA_VERSION` 48→49.
 >
-> The rest of the expansion (BW9.8…BW14) is not yet implemented — commands/fields for it are noted
+> **BW9.8 — `UnitIconSet.OfType` + the `matches` sweep, and Anti-aircraft Defenses suppression
+> (`Disruptive Web` ×2).** One new `UnitIconSet` variant: `OfType(UnitType)`, "every unit of a
+> printed type" (F5) — a printed "all opposing ground units" clause no longer needs an enumerated
+> unit list that would silently go stale as new units are added. `UnitIconSet.matches` changes
+> signature from `matches(UnitDefId)` to `matches(UnitDef)` (17 production call sites resolve the
+> `UnitDef` first, typically `catalog.units().get(id)`) — an internal signature change only, no
+> `Command`/`Event`/`Rejection`/`PlayerView` field, though every exported `UnitIconSet.Specific`/
+> `Any` value keeps its existing JSON shape and gains a third possible `"kind": "OfType"` sibling.
+> Two new `Ability` variants: fieldless `GrantsAntiAircraftDefensesIfOwnBaseInArea` (replacing the
+> Air Support module's own `MOD-BG-050` grant, previously a generic `Gain` — the same "dedicated
+> variant, condition baked into its own identity" treatment `GrantsDetectorIfOwnBaseInArea` already
+> has) and fieldless `SuppressesOpposingAntiAircraftDefenses` (`Disruptive Web`'s own suppression of
+> it, read at `ValuePipeline.applyAdditiveBonuses` alongside the ability it suppresses).
+> `ValuePipeline.activeAbilities`/`capabilityOverrides` gain a leading `Catalog` parameter and
+> `applyAdditiveBonuses` gains a trailing `PVector<Ability> opposingActiveAbilities` parameter —
+> internal signature changes only. `CombatValueRules.reinforcementEligible` gains a leading
+> `Catalog` parameter for the same reason. Two new Technology copies land in `TechCardFixtures
+> .BROOD_WAR_PROTOSS_TECH_CARDS`, bumping `CatalogExporter.CATALOG_SCHEMA_VERSION` 49→50.
+>
+> The rest of the expansion (BW9.9…BW14) is not yet implemented — commands/fields for it are noted
 > where relevant. Rule IDs like `PLAN-BG-040` reference [`rules.md`](rules.md).
 >
 > **Keeping this current:** this document has no build-time check keeping it honest — nothing
@@ -2199,7 +2218,17 @@ Zeratul hero) pin down the real conditions the hierarchy must express), `Increas
 `engine.query.EventCardTurnQuery.combatCardHandLimit` by `amount`, the same three future cards
 `GrantsRecharge` names, Gamete Meiosis/Improved Reactors/Khaydarin Core — a Technology-card
 analogue of the existing Strategy-card `EventCardEffect.IncreasesCombatCardHandLimit`, summed
-alongside it). `sealed interface GainCondition` (AND-combined, used by
+alongside it), `GrantsAntiAircraftDefensesIfOwnBaseInArea` (BW9.8, `MOD-BG-050` — fieldless;
+replaces the Air Support module's own previously-generic `Gain(1, 0, [OwnBaseInBattleArea,
+OpposingFrontLineType(FLYING)])` so `SuppressesOpposingAntiAircraftDefenses` has a single,
+unambiguous ability to name; resolved at `ValuePipeline.applyAdditiveBonuses` directly rather than
+through the `GainCondition` machinery, the same "dedicated variant, condition baked into its own
+identity" treatment `GrantsDetectorIfOwnBaseInArea` already gets), `SuppressesOpposingAntiAircraftDefenses`
+(BW9.8, `GVF-BG-020`/`MOD-BG-050`, `Disruptive Web` — fieldless; suppresses every one of the
+*opposing* side's own currently-active `GrantsAntiAircraftDefensesIfOwnBaseInArea` grants for that
+skirmish, read at the same module-bonus site rather than as a `CombatValueRules.CapabilityOverrides`
+entry, since it strips a specific granted ability rather than a unit's own printed capability).
+`sealed interface GainCondition` (AND-combined, used by
 both `Gain` and `Splash`): `OwnFrontLineIs`, `OpposingFrontLineType`, `OwnSupportingUnitPresent`,
 `OwnBaseInBattleArea`, `OwnSupportingUnitIs`, `IsAttacker`, `OpposingFrontLineIs`,
 `OpposingFrontLineRace`, `OpposingFrontLineIsNot` (the last three: EMP Shockwave's own "+3 attack
@@ -2296,9 +2325,14 @@ conquestPoints)` (Stalling Tactic — always 1, never a resolution of its own), 
 `EventCardResolution.GainConquestPointChoice`/`ExecuteAnotherEventCardChoice`, the latter
 recursing into `resolveCard` for one of your own other currently-`Revealed` cards).
 
-`sealed interface UnitIconSet` (`boolean matches(UnitDefId)`):
+`sealed interface UnitIconSet` (`boolean matches(UnitDef)` — BW9.8: was `matches(UnitDefId)`, since
+`OfType` can only answer against a unit's own printed `UnitType`, which a `UnitDefId` doesn't
+carry; every caller resolves the unit's own `UnitDef` first, typically `catalog.units().get(id)`):
 - `record Specific(Set<UnitDefId> units)` — matches iff in the set.
 - `record Any()` — the printed "Any" wildcard; always matches.
+- `record OfType(UnitType type)` (BW9.8, F5) — matches every unit of the printed type ("all
+  opposing ground units", `Disruptive Web`), so a type-class match stays correct as new units are
+  added, unlike a hand-enumerated `Specific` list.
 
 ```java
 public record PlanetDef(PlanetDefId id, String printedName,

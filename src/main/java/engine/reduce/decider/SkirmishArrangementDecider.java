@@ -726,8 +726,8 @@ final class SkirmishArrangementDecider {
         PVector<Ability> opposingPlayArea = SkirmishResolutionDecider.playAreaAbilitiesFor(state, catalog, frame, opposingSide);
         for (Ability ability : HookRegistry.at(HookPoint.CARD_PLAY_CONSTRAINTS, opposingPlayArea)) {
             if (ability instanceof Ability.ForcesOpponentCardsFaceUpIfUnitPresent forces
-                    && (forces.requiredUnit().matches(skirmish.defenderUnit().type())
-                            || SkirmishResolutionDecider.anyUnitMatches(defenderSupport, forces.requiredUnit()))) {
+                    && (forces.requiredUnit().matches(catalog.units().get(skirmish.defenderUnit().type()))
+                            || SkirmishResolutionDecider.anyUnitMatches(catalog, defenderSupport, forces.requiredUnit()))) {
                 return true;
             }
         }

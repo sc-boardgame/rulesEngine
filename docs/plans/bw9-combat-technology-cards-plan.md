@@ -809,6 +809,64 @@ air=true)` + the suppression ability.
 module's +1-vs-flying bonus is suppressed for that skirmish only, and both are unaffected in a
 skirmish where the card is not played.
 
+**As implemented.** Shipped as planned, with one design decision beyond what the brief spelled
+out: the Anti-aircraft Defenses grant itself needed a rework, not just its suppression.
+
+- **`UnitIconSet.OfType(UnitType)`** added; `matches` changed signature from `matches(UnitDefId)` to
+  `matches(UnitDef)` across all 17 production call sites (`BattleAbilityDecider`,
+  `SkirmishArrangementDecider`, `SkirmishResolutionDecider` ×7, `ValuePipeline` ×4, `BattleQuery`,
+  `CombatValueRules` ×3 via a new leading `Catalog` parameter on `reinforcementEligible`) — each
+  resolves the unit's own `UnitDef` first, typically `catalog.units().get(id)`, exactly as planned.
+  `ValuePipeline.activeAbilities`/`capabilityOverrides` (and their private `stripOpposingCapability`/
+  `stripGroundExcept` helpers) also gained a leading `Catalog` parameter to reach the new signature.
+  Test-only fallout: six catalog test files (`GainConditionTest`, `UnitIconSetTest`,
+  `TechnologyOutcomeCatalogTest`, `CombatCardCatalogTest`, `BroodWarCombatCardCatalogTest`,
+  `BroodWarTechCardCatalogTest`) call `matches` against bare `CatalogFixtures` constants and needed
+  a small `unit(UnitDefId)`/`def(UnitDefId)` helper resolving through a cached `CatalogFixtures
+  .m1Stub()` to keep compiling — mechanical, not part of the 17.
+- **Corrected assumption: `MOD-BG-050`'s own grant had to stop being a generic `Ability.Gain`.**
+  The brief's "read at the module-bonus site" undersold what that required — `Ability.Gain`
+  instances carry no identity a suppression check could single out from other Gains in
+  `playAreaAbilitiesFor`'s merged list, so Anti-aircraft Defenses is now the dedicated, fieldless
+  `Ability.GrantsAntiAircraftDefensesIfOwnBaseInArea`, replacing `CatalogFixtures
+  .AIR_SUPPORT_ABILITIES`'s old `Gain(1, 0, [OwnBaseInBattleArea, OpposingFrontLineType(FLYING)])`
+  — the same "dedicated variant, condition baked into its own identity" treatment its own sibling
+  `GrantsDetectorIfOwnBaseInArea` already has. `Ability.SuppressesOpposingAntiAircraftDefenses`
+  (fieldless) is Disruptive Web's own half. Both classified at `HookPoint.COMPUTE_VALUES` (the
+  Gain/`SetsOpposingAttackToZeroIfUnsupported` point), read together in `ValuePipeline
+  .applyAdditiveBonuses`, which now also takes a trailing `PVector<Ability> opposingActiveAbilities`
+  parameter (`compute` already had the value in scope) purely to run this one check.
+- **`Disruptive Web` ×2** authored into `TechCardFixtures.BROOD_WAR_PROTOSS_TECH_CARDS`:
+  `abilities(stripsOpposingCapability(false, true, UnitType.GROUND),
+  suppressesOpposingAntiAircraftDefenses())`, plus a new `AbilityFixtures.stripsOpposingCapability`
+  overload taking a `UnitType` (over `UnitIconSet.ofType`) alongside the existing `UnitDefId...`
+  one.
+- **Tests:** `UnitIconSetTest` gained `ofTypeMatchesEveryUnitOfThatTypeAndNoOther` and a
+  serialization round-trip; `HookRegistryTest` gained
+  `antiAircraftDefensesAndItsSuppressionFireAtComputeValues`; `BroodWarTechCardCatalogTest` gained
+  `disruptiveWebStripsAirCapabilityFromEveryOpposingGroundUnitAndSuppressesAntiAircraftDefenses`
+  (row-for-row transcription plus a ground/flying matches proof) and its own completeness count
+  moved 6→8 (Protoss). `BuildingModuleAuthoringAuditTest`'s own Air Support shape assertion updated
+  for the new dedicated ability. The sharpest proof, per this sub-milestone's own exit criterion:
+  `BattleDeciderTest` gained
+  `resolveSkirmishSuppressesAirSupportsAntiAircraftDefensesWhenDisruptiveWebIsPlayed`, a real
+  `ResolveSkirmish` through a synthetic reinforcement carrying only the suppression half (isolating
+  it from the ground-capability-strip half, already proven at the catalog level) — the attacker's
+  Air Support module still owns a base in the area and still faces a flying front line, but his
+  final attack stays the unboosted baseline rather than gaining the module's own +1, alongside the
+  pre-existing `resolveSkirmishAppliesAirSupportsAntiAircraftDefensesGain` proving the unsuppressed
+  case still applies the bonus. `SetupDeciderBroodWarDeckAssemblyTest`'s Protoss Technology deck
+  size moved 22→24 (both factions).
+- **`CatalogExporter.CATALOG_SCHEMA_VERSION` bumped 49→50** and `catalog.golden.json` regenerated
+  (`./gradlew catalogExport`) — the `UnitIconSet.OfType` shape addition and the Air Support module's
+  ability-shape change, plus Disruptive Web's new catalog content.
+- `docs/api-reference.md` updated: a new BW9.8 bullet, `UnitIconSet`'s own entry gained the
+  `matches(UnitDef)` signature note and `OfType`, the `Ability` vocabulary list in §9.4 gained
+  `GrantsAntiAircraftDefensesIfOwnBaseInArea`/`SuppressesOpposingAntiAircraftDefenses`, and the
+  "rest of the expansion" pointer moved from BW9.8 to BW9.9.
+- Verified with a clean `./gradlew verify`: full suite green, including every existing base-game
+  and Brood War golden replay/catalog test, byte-identical where no behavior changed.
+
 ### BW9.9 — Forced-destroy timing/scope fields and the pre-reveal pause point *(infrastructure)*
 
 *Depends on: nothing. Blocks BW9.11.*

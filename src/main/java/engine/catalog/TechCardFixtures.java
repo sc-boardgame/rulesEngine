@@ -37,6 +37,7 @@ import static engine.catalog.AbilityFixtures.splashAlwaysTriggers;
 import static engine.catalog.AbilityFixtures.splashIfOpposingLacksDetector;
 import static engine.catalog.AbilityFixtures.stripsGroundCapabilityExcept;
 import static engine.catalog.AbilityFixtures.stripsOpposingCapability;
+import static engine.catalog.AbilityFixtures.suppressesOpposingAntiAircraftDefenses;
 import static engine.catalog.AbilityFixtures.vsOpposingType;
 import static engine.catalog.CatalogFixtures.PROTOSS_ARBITER;
 import static engine.catalog.CatalogFixtures.PROTOSS_ARCHON;
@@ -530,6 +531,23 @@ final class TechCardFixtures {
 
     /** {@code docs/data/bw_tech_cards.ods}, Protoss rows — see {@link #BROOD_WAR_ZERG_TECH_CARDS}. */
     private static final List<TechCardSpec> BROOD_WAR_PROTOSS_TECH_CARDS = List.of(
+            // BW9.8 (F5): "All opposing ground units" needs UnitIconSet.OfType(GROUND), not an
+            // enumerated unit list — the ground-strip half stays correct as new ground units are
+            // added. The Anti-aircraft Defenses suppression is a dedicated Ability (Ability
+            // .SuppressesOpposingAntiAircraftDefenses) rather than a GainCondition/capability
+            // override, since it silences a specific granted ability, not a printed capability.
+            techReinforcement("Disruptive Web", 0, 2, icons(PROTOSS_CORSAIR), true,
+                    "All opposing ground units in this skirmish lose air attack capability. In "
+                            + "addition, your opponent's Air Support modules lose the \"Anti-Aircraft "
+                            + "Defense\" ability in this skirmish.",
+                    abilities(stripsOpposingCapability(false, true, UnitType.GROUND),
+                            suppressesOpposingAntiAircraftDefenses())),
+            techReinforcement("Disruptive Web", 0, 2, icons(PROTOSS_CORSAIR), true,
+                    "All opposing ground units in this skirmish lose air attack capability. In "
+                            + "addition, your opponent's Air Support modules lose the \"Anti-Aircraft "
+                            + "Defense\" ability in this skirmish.",
+                    abilities(stripsOpposingCapability(false, true, UnitType.GROUND),
+                            suppressesOpposingAntiAircraftDefenses())),
             techStandard("Increased Reaver Capacity", 1, 0, 9, 7, 6, 5, icons(PROTOSS_REAVER),
                     "Collateral Damage Ground Splash Damage Return to your Technology deck after use.",
                     abilities(grantsCollateralDamage(), splash(SplashRestriction.GROUND), returnsToTechnologyDeck())),

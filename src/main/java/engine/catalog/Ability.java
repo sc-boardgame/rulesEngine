@@ -299,6 +299,35 @@ public sealed interface Ability extends Serializable {
     }
 
     /**
+     * {@code RuleId.MOD_BG_050} (Air Support module — Anti-aircraft Defenses): the module owner
+     * gains +1 attack in each skirmish fought in an area where he controls a base, against a flying
+     * opposing front line — the same {@code GainCondition.OwnBaseInBattleArea}/{@code
+     * OpposingFrontLineType(FLYING)} pair a printed {@link Gain} would carry, but read directly by
+     * {@code engine.effect.ValuePipeline#applyAdditiveBonuses} instead (it isn't a {@link Gain}),
+     * the same "dedicated variant, condition baked into its own identity" treatment {@link
+     * GrantsDetectorIfOwnBaseInArea} already gets for this module's own sibling ability — needed
+     * here (BW9.8, F5) so {@link SuppressesOpposingAntiAircraftDefenses} has a single, unambiguous
+     * ability to suppress rather than an indistinguishable generic {@link Gain}. No fields: every
+     * faction's Air Support module grants the same thing.
+     */
+    record GrantsAntiAircraftDefensesIfOwnBaseInArea() implements Ability {
+    }
+
+    /**
+     * {@code RuleId.GVF_BG_020}/{@code RuleId.MOD_BG_050} (BW9.8, Disruptive Web): "your opponent's
+     * Air Support modules lose the 'Anti-Aircraft Defense' ability in this skirmish" — suppresses
+     * every one of the <em>opposing</em> side's own currently-active {@link
+     * GrantsAntiAircraftDefensesIfOwnBaseInArea} grants for this skirmish only, read at {@code
+     * engine.effect.ValuePipeline#applyAdditiveBonuses} (the module-bonus site) alongside the
+     * ability it suppresses, rather than as a {@code CombatValueRules.CapabilityOverrides} entry —
+     * it strips a specific granted ability, not one of a unit's own printed capabilities the way
+     * {@link StripsOpposingCapability}/{@link StripsGroundCapabilityExcept} do. No fields: every
+     * printed carrier suppresses the same ability.
+     */
+    record SuppressesOpposingAntiAircraftDefenses() implements Ability {
+    }
+
+    /**
      * (Flawless Defense/Attack Plan): a start-of-battle Event card ability, discarded to grant
      * {@code attackBonus}/{@code healthBonus} flat, unconditional, to every one of the player's
      * own skirmishes for the rest of the battle — the same {@code BTL-BG-160} term (2)/(3)

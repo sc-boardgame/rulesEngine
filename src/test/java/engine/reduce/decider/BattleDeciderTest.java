@@ -284,6 +284,16 @@ class BattleDeciderTest {
                     TreePVector.<Ability>empty()
                             .plus(new Ability.ForcesOpponentToDestroyMatchingUnit(new UnitPredicate.Any())));
 
+    // BW9.8 (F5): a synthetic reinforcement carrying only Disruptive Web's Anti-aircraft Defenses
+    // suppression half, so resolveSkirmishSuppressesAirSupportsAntiAircraftDefensesWhenDisruptiveWebIsPlayed
+    // can isolate that half from the ground-capability-strip half (already proven at the catalog
+    // level by BroodWarTechCardCatalogTest).
+    private static final CardId SUPPRESSES_ANTI_AIRCRAFT_DEFENSES_CARD = new CardId(9049);
+    private static final CardDef.CombatCard.Reinforcement SUPPRESSES_ANTI_AIRCRAFT_DEFENSES_REINFORCEMENT =
+            new CardDef.CombatCard.Reinforcement(
+                    SUPPRESSES_ANTI_AIRCRAFT_DEFENSES_CARD, "Test Disruptive Web", UnitIconSet.any(), true, "",
+                    TreePVector.<Ability>empty().plus(new Ability.SuppressesOpposingAntiAircraftDefenses()));
+
     // M9.7: Splash damage test doubles — a standard and a reinforcement both carrying the keyword
     // (KEY-BG-160's own "both trigger"), plus a type-restricted/unrestricted pair for Step 8's own
     // ordering (KEY-BG-200), and an always-triggers one (Plague's own KEY-BG-150 override).
@@ -664,6 +674,46 @@ class BattleDeciderTest {
                 ZERG_STANDARD_1, Optional.empty(), false, true, 5, 5);
         Event.SkirmishCardsRevealed.SideResult defenderRevealed = new Event.SkirmishCardsRevealed.SideResult(
                 TERRAN_STANDARD_1, Optional.empty(), false, false, 2, 5);
+        assertEquals(
+                new Event.SkirmishCardsRevealed(ORDER, 0, attackerRevealed, defenderRevealed),
+                decided.events().get(0));
+    }
+
+    /**
+     * {@code RuleId.MOD_BG_050}/{@code RuleId.GVF_BG_020} (BW9.8, Disruptive Web): same setup as
+     * {@link #resolveSkirmishAppliesAirSupportsAntiAircraftDefensesGain}, but the defender also
+     * plays {@code Ability.SuppressesOpposingAntiAircraftDefenses} as his reinforcement — the
+     * attacker's Air Support module still owns a base in the area and still faces the flying
+     * Wraith front line, but his final attack stays the baseline 4 rather than gaining the
+     * module's +1, proving the suppression is read at the module-bonus site rather than merely
+     * authored onto the card with no effect.
+     */
+    @Test
+    void resolveSkirmishSuppressesAirSupportsAntiAircraftDefensesWhenDisruptiveWebIsPlayed() {
+        Skirmish skirmish = new Skirmish(
+                ATTACKER_UNIT, WRAITH_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                new Skirmish.CardPlacement(
+                        Optional.of(TERRAN_STANDARD_1), Optional.of(SUPPRESSES_ANTI_AIRCRAFT_DEFENSES_CARD), false));
+        Catalog testCatalog = withExtraCards(SUPPRESSES_ANTI_AIRCRAFT_DEFENSES_REINFORCEMENT);
+        Player attacker = playerWithModuleCounts(ATTACKER, Faction.OVERMIND,
+                HashTreePMap.<ModuleType, Integer>empty().plus(ModuleType.AIR_SUPPORT, 1));
+        OrderId defenderOrder = new OrderId(DEFENDER, OrderType.MOBILIZE, false, 0);
+        GameState state = resolveSkirmishesStateWithAttacker(attacker, TreePVector.singleton(skirmish), Optional.empty())
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(WRAITH_UNIT, PLANET, 0)
+                .base(new BaseId(ATTACKER, 0), PLANET, 0)
+                .order(defenderOrder, PLANET)
+                .order(ORDER, PLANET)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, testCatalog, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        Event.SkirmishCardsRevealed.SideResult attackerRevealed = new Event.SkirmishCardsRevealed.SideResult(
+                ZERG_STANDARD_1, Optional.empty(), false, true, 4, 5);
+        Event.SkirmishCardsRevealed.SideResult defenderRevealed = new Event.SkirmishCardsRevealed.SideResult(
+                TERRAN_STANDARD_1, Optional.of(SUPPRESSES_ANTI_AIRCRAFT_DEFENSES_CARD), true, false, 2, 5);
         assertEquals(
                 new Event.SkirmishCardsRevealed(ORDER, 0, attackerRevealed, defenderRevealed),
                 decided.events().get(0));

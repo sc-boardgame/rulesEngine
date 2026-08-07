@@ -8,13 +8,20 @@ import java.util.Set;
 /**
  * The unit icons printed on a Combat/Technology card ({@code RuleId.GVF_BG_020},
  * {@code RuleId.CBT_BG_120}'s {@code matching_units} column): either a specific, enumerated set of
- * {@link UnitDefId}s, or the printed {@code "Any"} wildcard — kept as an explicit variant rather
- * than a magic sentinel id, so "matches every unit" can never be confused with "matches this one
- * specific unit".
+ * {@link UnitDefId}s, the printed {@code "Any"} wildcard, or (BW9.8, F5) every unit of a printed
+ * {@link UnitType} class ("all opposing ground units") — kept as explicit variants rather than a
+ * magic sentinel id or an enumerated-by-hand unit list, so "matches every unit", "matches this one
+ * specific unit", and "matches every unit of this type" can never be confused with one another, and
+ * a type-class match stays correct automatically as new units are added.
+ *
+ * <p>{@code matches} takes the full {@link UnitDef} rather than a bare {@link UnitDefId} (BW9.8):
+ * {@link OfType} can only answer against a unit's own printed {@link UnitType}, which a
+ * {@link UnitDefId} — an opaque catalog key — does not carry. Every caller resolves the unit's own
+ * {@link UnitDef} first (typically {@code catalog.units().get(id)}).
  */
 public sealed interface UnitIconSet extends Serializable {
 
-    boolean matches(UnitDefId unit);
+    boolean matches(UnitDef unit);
 
     /**
      * {@code java.util.Set.of(...)} intentionally randomizes iteration order per JVM run
@@ -30,17 +37,29 @@ public sealed interface UnitIconSet extends Serializable {
         return new Any();
     }
 
+    /** (BW9.8, F5): "all opposing ground/flying units" (Disruptive Web, Charon Boosters, BW10's Zeratul). */
+    static UnitIconSet ofType(UnitType type) {
+        return new OfType(type);
+    }
+
     record Specific(Set<UnitDefId> units) implements UnitIconSet {
         @Override
-        public boolean matches(UnitDefId unit) {
-            return units.contains(unit);
+        public boolean matches(UnitDef unit) {
+            return units.contains(unit.id());
         }
     }
 
     record Any() implements UnitIconSet {
         @Override
-        public boolean matches(UnitDefId unit) {
+        public boolean matches(UnitDef unit) {
             return true;
+        }
+    }
+
+    record OfType(UnitType type) implements UnitIconSet {
+        @Override
+        public boolean matches(UnitDef unit) {
+            return unit.type() == type;
         }
     }
 }

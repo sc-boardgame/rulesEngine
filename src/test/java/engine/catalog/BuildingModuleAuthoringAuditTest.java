@@ -11,7 +11,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
-import org.pcollections.TreePVector;
 
 /**
  * M10.5's own "authoring audit" (docs/plans/m10-research-modules-buildings-plan.md's M10.5
@@ -108,9 +107,7 @@ class BuildingModuleAuthoringAuditTest {
      */
     @Test
     void onlyAirSupportModulesCarryAbilitiesAndTheyMatchThePrintedText() {
-        Ability antiAircraftDefenses = new Ability.Gain(1, 0, TreePVector.<GainCondition>empty()
-                .plus(new GainCondition.OwnBaseInBattleArea())
-                .plus(new GainCondition.OpposingFrontLineType(UnitType.FLYING)));
+        Ability antiAircraftDefenses = new Ability.GrantsAntiAircraftDefensesIfOwnBaseInArea();
         Ability cloakingDetector = new Ability.GrantsDetectorIfOwnBaseInArea();
 
         for (ModuleDef def : CatalogFixtures.m1Stub().modules().values()) {

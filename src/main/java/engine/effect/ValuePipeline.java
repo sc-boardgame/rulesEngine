@@ -60,8 +60,8 @@ public final class ValuePipeline {
             PVector<Ability> playAreaAbilities,
             PVector<Ability> opposingActiveAbilities, CombatValueRules.CapabilityOverrides overrides,
             boolean ownBaseInBattleArea, boolean isAttacker, int opposingFinalHealth) {
-        PVector<Ability> activeAbilities =
-                activeAbilities(standard, frontLine, standardAbilities, reinforcementAbilities, playAreaAbilities);
+        PVector<Ability> activeAbilities = activeAbilities(
+                catalog, standard, frontLine, standardAbilities, reinforcementAbilities, playAreaAbilities);
 
         Set<UnitId> capableSupport = modifyCapabilities(ownSupportingUnits, opposingFrontLineType, overrides);
         Set<UnitId> effectiveSupport = modifySupport(capableSupport, opposingActiveAbilities);
@@ -70,7 +70,7 @@ public final class ValuePipeline {
                 CombatValueRules.finalValues(catalog, standard, frontLine, effectiveSupport, opposingFrontLineType);
         CombatValueRules.SideValues withBonuses = applyAdditiveBonuses(
                 catalog, base, activeAbilities, frontLine, ownSupportingUnits, opposingFrontLineType,
-                opposingFrontLineUnit, ownBaseInBattleArea, isAttacker, opposingFinalHealth);
+                opposingFrontLineUnit, ownBaseInBattleArea, isAttacker, opposingFinalHealth, opposingActiveAbilities);
         return applyOverrides(withBonuses, activeAbilities, opposingActiveAbilities, ownSupportingUnits);
     }
 
@@ -88,9 +88,9 @@ public final class ValuePipeline {
      * (or lack thereof) say so.
      */
     public static PVector<Ability> activeAbilities(
-            CardDef.CombatCard.Standard standard, UnitId frontLine, PVector<Ability> standardAbilities,
+            Catalog catalog, CardDef.CombatCard.Standard standard, UnitId frontLine, PVector<Ability> standardAbilities,
             PVector<Ability> reinforcementAbilities, PVector<Ability> playAreaAbilities) {
-        boolean majorUsed = standard.matchingUnits().matches(frontLine.type());
+        boolean majorUsed = standard.matchingUnits().matches(catalog.units().get(frontLine.type()));
         PVector<Ability> gated = majorUsed ? standardAbilities.plusAll(reinforcementAbilities) : reinforcementAbilities;
         return gated.plusAll(playAreaAbilities);
     }
@@ -107,6 +107,7 @@ public final class ValuePipeline {
      * either side not in its own exempt list, regardless of who played it.
      */
     public static CombatValueRules.CapabilityOverrides capabilityOverrides(
+            Catalog catalog,
             UnitId attackerFrontLine, Set<UnitId> attackerSupport, PVector<Ability> attackerActiveAbilities,
             UnitId defenderFrontLine, Set<UnitId> defenderSupport, PVector<Ability> defenderActiveAbilities) {
         Set<UnitId> attackerUnits = new HashSet<>(attackerSupport);
@@ -117,24 +118,25 @@ public final class ValuePipeline {
         Set<UnitId> groundStripped = new HashSet<>();
         Set<UnitId> airStripped = new HashSet<>();
 
-        stripOpposingCapability(attackerActiveAbilities, defenderUnits, groundStripped, airStripped);
-        stripOpposingCapability(defenderActiveAbilities, attackerUnits, groundStripped, airStripped);
+        stripOpposingCapability(catalog, attackerActiveAbilities, defenderUnits, groundStripped, airStripped);
+        stripOpposingCapability(catalog, defenderActiveAbilities, attackerUnits, groundStripped, airStripped);
 
-        stripGroundExcept(attackerActiveAbilities, attackerUnits, groundStripped);
-        stripGroundExcept(attackerActiveAbilities, defenderUnits, groundStripped);
-        stripGroundExcept(defenderActiveAbilities, attackerUnits, groundStripped);
-        stripGroundExcept(defenderActiveAbilities, defenderUnits, groundStripped);
+        stripGroundExcept(catalog, attackerActiveAbilities, attackerUnits, groundStripped);
+        stripGroundExcept(catalog, attackerActiveAbilities, defenderUnits, groundStripped);
+        stripGroundExcept(catalog, defenderActiveAbilities, attackerUnits, groundStripped);
+        stripGroundExcept(catalog, defenderActiveAbilities, defenderUnits, groundStripped);
 
         return new CombatValueRules.CapabilityOverrides(HashTreePSet.from(groundStripped), HashTreePSet.from(airStripped));
     }
 
     /** {@code Ability.StripsOpposingCapability} (Lockdown): {@code sourceAbilities}' own side strips its printed capabilities from every matching unit in {@code targetUnits}. */
     private static void stripOpposingCapability(
-            PVector<Ability> sourceAbilities, Set<UnitId> targetUnits, Set<UnitId> groundStripped, Set<UnitId> airStripped) {
+            Catalog catalog, PVector<Ability> sourceAbilities, Set<UnitId> targetUnits,
+            Set<UnitId> groundStripped, Set<UnitId> airStripped) {
         for (Ability ability : HookRegistry.at(HookPoint.MODIFY_CAPABILITIES, sourceAbilities)) {
             if (ability instanceof Ability.StripsOpposingCapability strip) {
                 for (UnitId unit : targetUnits) {
-                    if (strip.targets().matches(unit.type())) {
+                    if (strip.targets().matches(catalog.units().get(unit.type()))) {
                         if (strip.ground()) {
                             groundStripped.add(unit);
                         }
@@ -148,11 +150,12 @@ public final class ValuePipeline {
     }
 
     /** {@code Ability.StripsGroundCapabilityExcept} (Dark Swarm): strips ground capability from every unit in {@code targetUnits} not in the ability's own exempt list. */
-    private static void stripGroundExcept(PVector<Ability> sourceAbilities, Set<UnitId> targetUnits, Set<UnitId> groundStripped) {
+    private static void stripGroundExcept(
+            Catalog catalog, PVector<Ability> sourceAbilities, Set<UnitId> targetUnits, Set<UnitId> groundStripped) {
         for (Ability ability : HookRegistry.at(HookPoint.MODIFY_CAPABILITIES, sourceAbilities)) {
             if (ability instanceof Ability.StripsGroundCapabilityExcept strip) {
                 for (UnitId unit : targetUnits) {
-                    if (!strip.exempt().matches(unit.type())) {
+                    if (!strip.exempt().matches(catalog.units().get(unit.type()))) {
                         groundStripped.add(unit);
                     }
                 }
@@ -208,13 +211,26 @@ public final class ValuePipeline {
      * same loop changes what "own final attack" means) but taken <em>before</em> {@link
      * #applyOverrides}' own Stage 4 (Stasis Field can still zero the true final attack afterward);
      * documented rather than solved, since no printed card combines the two.
+     *
+     * <p>{@code RuleId.MOD_BG_050} (Air Support — Anti-aircraft Defenses): {@code
+     * Ability.GrantsAntiAircraftDefensesIfOwnBaseInArea} contributes the same {@code (+1, 0)} a
+     * {@link Gain} would, gated directly on {@code ownBaseInBattleArea}/{@code
+     * opposingFrontLineType} rather than a {@link GainCondition} list (it isn't a {@link Gain} —
+     * the same "dedicated variant, condition baked into its own identity" treatment {@code
+     * GrantsDetectorIfOwnBaseInArea} already gets) — unless {@code opposingActiveAbilities} (BW9.8,
+     * Disruptive Web) carries {@code Ability.SuppressesOpposingAntiAircraftDefenses}, read here
+     * ("the module-bonus site") rather than as a {@link CombatValueRules.CapabilityOverrides}
+     * override, since it suppresses a specific granted ability rather than a unit's own printed
+     * capability.
      */
     private static CombatValueRules.SideValues applyAdditiveBonuses(
             Catalog catalog, CombatValueRules.SideValues base, PVector<Ability> activeAbilities, UnitId frontLine,
             Set<UnitId> ownSupportingUnits, UnitType opposingFrontLineType, UnitDefId opposingFrontLineUnit,
-            boolean ownBaseInBattleArea, boolean isAttacker, int opposingFinalHealth) {
+            boolean ownBaseInBattleArea, boolean isAttacker, int opposingFinalHealth,
+            PVector<Ability> opposingActiveAbilities) {
         int attack = base.finalAttack();
         int health = base.finalHealth();
+        boolean antiAircraftDefensesSuppressed = hasSuppressesOpposingAntiAircraftDefenses(opposingActiveAbilities);
         for (Ability ability : HookRegistry.at(HookPoint.COMPUTE_VALUES, activeAbilities)) {
             if (ability instanceof Ability.Gain gain
                     && conditionsHold(catalog, gain.conditions(), frontLine, ownSupportingUnits, opposingFrontLineType,
@@ -224,9 +240,22 @@ public final class ValuePipeline {
             } else if (ability instanceof Ability.GrantsBattleWideBonus bonus) {
                 attack += bonus.attackBonus();
                 health += bonus.healthBonus();
+            } else if (ability instanceof Ability.GrantsAntiAircraftDefensesIfOwnBaseInArea
+                    && !antiAircraftDefensesSuppressed && ownBaseInBattleArea
+                    && opposingFrontLineType == UnitType.FLYING) {
+                attack += 1;
             }
         }
         return new CombatValueRules.SideValues(base.majorUsed(), attack, health);
+    }
+
+    private static boolean hasSuppressesOpposingAntiAircraftDefenses(PVector<Ability> abilities) {
+        for (Ability ability : HookRegistry.at(HookPoint.COMPUTE_VALUES, abilities)) {
+            if (ability instanceof Ability.SuppressesOpposingAntiAircraftDefenses) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -245,7 +274,7 @@ public final class ValuePipeline {
             boolean isAttacker, int ownFinalAttack, int opposingFinalHealth) {
         for (GainCondition condition : conditions) {
             boolean holds = switch (condition) {
-                case GainCondition.OwnFrontLineIs c -> c.units().matches(frontLine.type());
+                case GainCondition.OwnFrontLineIs c -> c.units().matches(catalog.units().get(frontLine.type()));
                 case GainCondition.OpposingFrontLineType c -> c.type() == opposingFrontLineType;
                 case GainCondition.OwnSupportingUnitPresent c -> !ownSupportingUnits.isEmpty();
                 case GainCondition.OwnBaseInBattleArea c -> ownBaseInBattleArea;

@@ -98,7 +98,7 @@ class CombatValueRulesTest {
         CardDef.CombatCard.Reinforcement reinforcement = new CardDef.CombatCard.Reinforcement(
                 new CardId(900), "Test", UnitIconSet.of(CatalogFixtures.ZERG_ZERGLING), false, "");
 
-        assertTrue(CombatValueRules.reinforcementEligible(reinforcement, ZERGLING, Set.of()));
+        assertTrue(CombatValueRules.reinforcementEligible(CATALOG, reinforcement, ZERGLING, Set.of()));
     }
 
     /** {@code RuleId.BTL_BG_100}/{@code RuleId.KEY_BG_230} (M9.4, the specialty support icon's own ability meaning): the same widening. */
@@ -107,7 +107,7 @@ class CombatValueRulesTest {
         CardDef.CombatCard.Reinforcement reinforcement = new CardDef.CombatCard.Reinforcement(
                 new CardId(901), "Test", UnitIconSet.of(CatalogFixtures.ZERG_HYDRALISK), true, "");
 
-        assertTrue(CombatValueRules.reinforcementEligible(reinforcement, ZERGLING, Set.of(HYDRALISK)),
+        assertTrue(CombatValueRules.reinforcementEligible(CATALOG, reinforcement, ZERGLING, Set.of(HYDRALISK)),
                 "RuleId.BTL_BG_100/RuleId.KEY_BG_230: matchesSupportUnits widens eligibility to a matching supporting unit");
     }
 
@@ -117,7 +117,7 @@ class CombatValueRulesTest {
                 new CardId(902), "Test", UnitIconSet.of(CatalogFixtures.ZERG_HYDRALISK), false, "");
 
         assertFalse(
-                CombatValueRules.reinforcementEligible(reinforcement, ZERGLING, Set.of(HYDRALISK)),
+                CombatValueRules.reinforcementEligible(CATALOG, reinforcement, ZERGLING, Set.of(HYDRALISK)),
                 "RuleId.BTL_BG_090: no widening without matchesSupportUnits, so a supporting-only match doesn't"
                         + " save it");
     }
@@ -133,9 +133,9 @@ class CombatValueRulesTest {
         CardDef.CombatCard.Reinforcement reinforcement = new CardDef.CombatCard.Reinforcement(
                 new CardId(903), "Test", UnitIconSet.of(CatalogFixtures.ZERG_ZERGLING), false, "");
 
-        assertTrue(CombatValueRules.reinforcementEligible(reinforcement, ZERGLING, Set.of()));
+        assertTrue(CombatValueRules.reinforcementEligible(CATALOG, reinforcement, ZERGLING, Set.of()));
         assertTrue(
-                CombatValueRules.reinforcementEligible(reinforcement, ZERGLING, Set.of()),
+                CombatValueRules.reinforcementEligible(CATALOG, reinforcement, ZERGLING, Set.of()),
                 "RuleId.BTL_BG_110: re-checking the same frozen facts yields the same eligibility");
     }
 

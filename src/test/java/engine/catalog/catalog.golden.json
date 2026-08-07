@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 49,
+  "schemaVersion": 50,
   "cards": [
     {
       "kind": "Standard",
@@ -7693,6 +7693,78 @@
     {
       "kind": "TechnologyCard",
       "id": 302,
+      "printedName": "Disruptive Web",
+      "techName": "Disruptive Web",
+      "cost": {
+        "mineral": 0,
+        "gas": 2
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "protoss_corsair"
+          ]
+        },
+        "matchesSupportUnits": true,
+        "abilities": [
+          {
+            "kind": "StripsOpposingCapability",
+            "targets": {
+              "kind": "OfType",
+              "type": "GROUND"
+            },
+            "ground": false,
+            "air": true
+          },
+          {
+            "kind": "SuppressesOpposingAntiAircraftDefenses"
+          }
+        ]
+      },
+      "cardText": "All opposing ground units in this skirmish lose air attack capability. In addition, your opponent's Air Support modules lose the \"Anti-Aircraft Defense\" ability in this skirmish.",
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 303,
+      "printedName": "Disruptive Web",
+      "techName": "Disruptive Web",
+      "cost": {
+        "mineral": 0,
+        "gas": 2
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "protoss_corsair"
+          ]
+        },
+        "matchesSupportUnits": true,
+        "abilities": [
+          {
+            "kind": "StripsOpposingCapability",
+            "targets": {
+              "kind": "OfType",
+              "type": "GROUND"
+            },
+            "ground": false,
+            "air": true
+          },
+          {
+            "kind": "SuppressesOpposingAntiAircraftDefenses"
+          }
+        ]
+      },
+      "cardText": "All opposing ground units in this skirmish lose air attack capability. In addition, your opponent's Air Support modules lose the \"Anti-Aircraft Defense\" ability in this skirmish.",
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 304,
       "printedName": "Increased Reaver Capacity",
       "techName": "Increased Reaver Capacity",
       "cost": {
@@ -7736,7 +7808,7 @@
     },
     {
       "kind": "TechnologyCard",
-      "id": 303,
+      "id": 305,
       "printedName": "Increased Reaver Capacity",
       "techName": "Increased Reaver Capacity",
       "cost": {
@@ -7780,7 +7852,7 @@
     },
     {
       "kind": "TechnologyCard",
-      "id": 304,
+      "id": 306,
       "printedName": "Increased Reaver Capacity",
       "techName": "Increased Reaver Capacity",
       "cost": {
@@ -7824,7 +7896,7 @@
     },
     {
       "kind": "TechnologyCard",
-      "id": 305,
+      "id": 307,
       "printedName": "Mind Control",
       "techName": "Mind Control",
       "cost": {
@@ -7851,7 +7923,7 @@
     },
     {
       "kind": "TechnologyCard",
-      "id": 306,
+      "id": 308,
       "printedName": "Khaydarin Core",
       "techName": "Khaydarin Core",
       "cost": {
@@ -7877,7 +7949,7 @@
     },
     {
       "kind": "TechnologyCard",
-      "id": 307,
+      "id": 309,
       "printedName": "Summon Archon and Dark Archon",
       "techName": "Summon Archon and Dark Archon",
       "cost": {
@@ -7912,8 +7984,35 @@
       "availability": "BROOD_WAR_ONLY"
     },
     {
+      "kind": "TechnologyCard",
+      "id": 31,
+      "printedName": "Improved Carapace",
+      "techName": "Improved Carapace",
+      "cost": {
+        "mineral": 1,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Any"
+        },
+        "matchesSupportUnits": false,
+        "abilities": [
+          {
+            "kind": "Gain",
+            "attackBonus": 0,
+            "healthBonus": 1,
+            "conditions": []
+          }
+        ]
+      },
+      "cardText": "Gain +1 health.",
+      "availability": "BOTH"
+    },
+    {
       "kind": "Standard",
-      "id": 308,
+      "id": 310,
       "printedName": "Protoss Combat 1",
       "majorAttack": 6,
       "majorHealth": 7,
@@ -7949,7 +8048,7 @@
     },
     {
       "kind": "Standard",
-      "id": 309,
+      "id": 311,
       "printedName": "Protoss Combat 2",
       "majorAttack": 7,
       "majorHealth": 5,
@@ -8001,35 +8100,8 @@
       "availability": "BROOD_WAR_ONLY"
     },
     {
-      "kind": "TechnologyCard",
-      "id": 31,
-      "printedName": "Improved Carapace",
-      "techName": "Improved Carapace",
-      "cost": {
-        "mineral": 1,
-        "gas": 1
-      },
-      "outcome": {
-        "kind": "JoinsCombatDeckAsReinforcement",
-        "matchingUnits": {
-          "kind": "Any"
-        },
-        "matchesSupportUnits": false,
-        "abilities": [
-          {
-            "kind": "Gain",
-            "attackBonus": 0,
-            "healthBonus": 1,
-            "conditions": []
-          }
-        ]
-      },
-      "cardText": "Gain +1 health.",
-      "availability": "BOTH"
-    },
-    {
       "kind": "Standard",
-      "id": 310,
+      "id": 312,
       "printedName": "Protoss Combat 9",
       "majorAttack": 7,
       "majorHealth": 8,
@@ -8060,7 +8132,7 @@
     },
     {
       "kind": "Reinforcement",
-      "id": 311,
+      "id": 313,
       "printedName": "Protoss Combat 19",
       "matchingUnits": {
         "kind": "Any"
@@ -8079,7 +8151,7 @@
     },
     {
       "kind": "Standard",
-      "id": 312,
+      "id": 314,
       "printedName": "Protoss Combat 20",
       "majorAttack": 7,
       "majorHealth": 6,
@@ -8119,7 +8191,79 @@
     },
     {
       "kind": "TechnologyCard",
-      "id": 313,
+      "id": 315,
+      "printedName": "Disruptive Web",
+      "techName": "Disruptive Web",
+      "cost": {
+        "mineral": 0,
+        "gas": 2
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "protoss_corsair"
+          ]
+        },
+        "matchesSupportUnits": true,
+        "abilities": [
+          {
+            "kind": "StripsOpposingCapability",
+            "targets": {
+              "kind": "OfType",
+              "type": "GROUND"
+            },
+            "ground": false,
+            "air": true
+          },
+          {
+            "kind": "SuppressesOpposingAntiAircraftDefenses"
+          }
+        ]
+      },
+      "cardText": "All opposing ground units in this skirmish lose air attack capability. In addition, your opponent's Air Support modules lose the \"Anti-Aircraft Defense\" ability in this skirmish.",
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 316,
+      "printedName": "Disruptive Web",
+      "techName": "Disruptive Web",
+      "cost": {
+        "mineral": 0,
+        "gas": 2
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "protoss_corsair"
+          ]
+        },
+        "matchesSupportUnits": true,
+        "abilities": [
+          {
+            "kind": "StripsOpposingCapability",
+            "targets": {
+              "kind": "OfType",
+              "type": "GROUND"
+            },
+            "ground": false,
+            "air": true
+          },
+          {
+            "kind": "SuppressesOpposingAntiAircraftDefenses"
+          }
+        ]
+      },
+      "cardText": "All opposing ground units in this skirmish lose air attack capability. In addition, your opponent's Air Support modules lose the \"Anti-Aircraft Defense\" ability in this skirmish.",
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 317,
       "printedName": "Increased Reaver Capacity",
       "techName": "Increased Reaver Capacity",
       "cost": {
@@ -8163,7 +8307,7 @@
     },
     {
       "kind": "TechnologyCard",
-      "id": 314,
+      "id": 318,
       "printedName": "Increased Reaver Capacity",
       "techName": "Increased Reaver Capacity",
       "cost": {
@@ -8207,7 +8351,7 @@
     },
     {
       "kind": "TechnologyCard",
-      "id": 315,
+      "id": 319,
       "printedName": "Increased Reaver Capacity",
       "techName": "Increased Reaver Capacity",
       "cost": {
@@ -8251,7 +8395,34 @@
     },
     {
       "kind": "TechnologyCard",
-      "id": 316,
+      "id": 32,
+      "printedName": "Improved Carapace",
+      "techName": "Improved Carapace",
+      "cost": {
+        "mineral": 1,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Any"
+        },
+        "matchesSupportUnits": false,
+        "abilities": [
+          {
+            "kind": "Gain",
+            "attackBonus": 0,
+            "healthBonus": 1,
+            "conditions": []
+          }
+        ]
+      },
+      "cardText": "Gain +1 health.",
+      "availability": "BOTH"
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 320,
       "printedName": "Mind Control",
       "techName": "Mind Control",
       "cost": {
@@ -8278,7 +8449,7 @@
     },
     {
       "kind": "TechnologyCard",
-      "id": 317,
+      "id": 321,
       "printedName": "Khaydarin Core",
       "techName": "Khaydarin Core",
       "cost": {
@@ -8304,7 +8475,7 @@
     },
     {
       "kind": "TechnologyCard",
-      "id": 318,
+      "id": 322,
       "printedName": "Summon Archon and Dark Archon",
       "techName": "Summon Archon and Dark Archon",
       "cost": {
@@ -8337,33 +8508,6 @@
       },
       "cardText": "After purchasing, place in your play area. You may now build Archons and Dark Archons by paying their cost and destroying 2 High Templars (for an Archon) or 1 Dark Templar (for a Dark Archon) on the active planet.",
       "availability": "BROOD_WAR_ONLY"
-    },
-    {
-      "kind": "TechnologyCard",
-      "id": 32,
-      "printedName": "Improved Carapace",
-      "techName": "Improved Carapace",
-      "cost": {
-        "mineral": 1,
-        "gas": 1
-      },
-      "outcome": {
-        "kind": "JoinsCombatDeckAsReinforcement",
-        "matchingUnits": {
-          "kind": "Any"
-        },
-        "matchesSupportUnits": false,
-        "abilities": [
-          {
-            "kind": "Gain",
-            "attackBonus": 0,
-            "healthBonus": 1,
-            "conditions": []
-          }
-        ]
-      },
-      "cardText": "Gain +1 health.",
-      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -12380,18 +12524,7 @@
       "componentCount": 1,
       "abilities": [
         {
-          "kind": "Gain",
-          "attackBonus": 1,
-          "healthBonus": 0,
-          "conditions": [
-            {
-              "kind": "OwnBaseInBattleArea"
-            },
-            {
-              "kind": "OpposingFrontLineType",
-              "type": "FLYING"
-            }
-          ]
+          "kind": "GrantsAntiAircraftDefensesIfOwnBaseInArea"
         },
         {
           "kind": "GrantsDetectorIfOwnBaseInArea"
@@ -12476,18 +12609,7 @@
       "componentCount": 1,
       "abilities": [
         {
-          "kind": "Gain",
-          "attackBonus": 1,
-          "healthBonus": 0,
-          "conditions": [
-            {
-              "kind": "OwnBaseInBattleArea"
-            },
-            {
-              "kind": "OpposingFrontLineType",
-              "type": "FLYING"
-            }
-          ]
+          "kind": "GrantsAntiAircraftDefensesIfOwnBaseInArea"
         },
         {
           "kind": "GrantsDetectorIfOwnBaseInArea"
@@ -12572,18 +12694,7 @@
       "componentCount": 1,
       "abilities": [
         {
-          "kind": "Gain",
-          "attackBonus": 1,
-          "healthBonus": 0,
-          "conditions": [
-            {
-              "kind": "OwnBaseInBattleArea"
-            },
-            {
-              "kind": "OpposingFrontLineType",
-              "type": "FLYING"
-            }
-          ]
+          "kind": "GrantsAntiAircraftDefensesIfOwnBaseInArea"
         },
         {
           "kind": "GrantsDetectorIfOwnBaseInArea"
@@ -14446,8 +14557,6 @@
         234,
         235,
         236,
-        308,
-        309,
         310,
         311,
         312,
@@ -14456,7 +14565,11 @@
         315,
         316,
         317,
-        318
+        318,
+        319,
+        320,
+        321,
+        322
       ]
     },
     {
@@ -14748,7 +14861,9 @@
         304,
         305,
         306,
-        307
+        307,
+        308,
+        309
       ]
     }
   ],
