@@ -383,12 +383,18 @@ final class SetupDecider {
      * {@code RuleId.SET_BG_090}: for every seated player, partitions {@code
      * catalog.factionCardPool().get(player.faction())} into a technology deck (every {@code
      * CardDef.TechnologyCard}) and a combat draw pile (every remaining {@code CardDef.CombatCard})
-     * — a deterministic catalog read, no RNG involved. One {@code Event.FactionDecksSplit} per
-     * player (see that event's own Javadoc for why it's per-player rather than a shared pool), in
-     * {@code RoundQuery.seatingOrder}, then advances the step cursor to {@code
-     * SetupStep.DRAW_STARTING_HANDS}.
+     * — a deterministic catalog read, no RNG involved. {@code catalog.factionCardPool()} holds a
+     * faction's full physical pool across both rulesets ({@code docs/architecture.md §11}: {@code
+     * Catalog} never shrinks or forks), so each card is first gated through {@link
+     * CatalogAvailabilityQuery#isReachable} — a base-game game never deals a {@code
+     * BROOD_WAR_ONLY} replacement, and a Brood War game never deals a {@code BASE_ONLY} card
+     * {@code SET-BW-006}/{@code 007} removed (`docs/plans/bw9-combat-technology-cards-plan.md`
+     * BW9.2). One {@code Event.FactionDecksSplit} per player (see that event's own Javadoc for why
+     * it's per-player rather than a shared pool), in {@code RoundQuery.seatingOrder}, then advances
+     * the step cursor to {@code SetupStep.DRAW_STARTING_HANDS}.
      */
     private static List<Event> splitFactionDecks(GameState state, Catalog catalog) {
+        boolean broodWar = state.ruleset().broodWar();
         List<Event> events = new ArrayList<>();
         for (PlayerId playerId : RoundQuery.seatingOrder(state)) {
             Player player = state.players().get(playerId);
@@ -396,7 +402,11 @@ final class SetupDecider {
             PSet<CardId> technologyDeck = HashTreePSet.empty();
             List<CardId> combatCards = new ArrayList<>();
             for (CardId cardId : pool) {
-                if (catalog.cards().get(cardId) instanceof CardDef.TechnologyCard) {
+                CardDef card = catalog.cards().get(cardId);
+                if (!CatalogAvailabilityQuery.isReachable(card, broodWar)) {
+                    continue;
+                }
+                if (card instanceof CardDef.TechnologyCard) {
                     technologyDeck = technologyDeck.plus(cardId);
                 } else {
                     combatCards.add(cardId);

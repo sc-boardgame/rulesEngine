@@ -488,9 +488,18 @@ public final class CatalogFixtures {
      * not per-faction), each getting its own globally unique {@link CardId} copies since {@code
      * CORE-BG-020} allows both factions of a race in the same game, each needing an independently
      * shufflable deck.
+     *
+     * <p>{@code SET-BW-006}'s "add" half (`docs/plans/bw9-combat-technology-cards-plan.md` BW9.2,
+     * Finding F1) appends each race's Brood War replacement/addition Combat cards in a
+     * <em>second</em> pass over every faction, run only once every faction's base-game cards have
+     * already claimed their ids — Finding F2's reserved-block allocation, so no existing base-game
+     * {@link CardId} ever moves. {@link #perFactionBroodWarTechCards} is the same pass's hook for a
+     * Technology card scoped to one {@link Faction} rather than a whole {@link Race} (Decision D6)
+     * — empty until BW9.16's <em>Psionic Storm and Cloaking</em> lands, but given one shape here
+     * rather than reopening deck assembly later.
      */
     private static Map<Faction, PVector<CardDef>> factionDecks() {
-        Map<Faction, PVector<CardDef>> decks = new LinkedHashMap<>();
+        Map<Faction, List<CardDef>> decks = new LinkedHashMap<>();
         int nextId = 3;
         for (Faction faction : Faction.values()) {
             Race race = faction.race();
@@ -513,9 +522,38 @@ public final class CatalogFixtures {
                         id, spec.name(), spec.name(), new Cost(spec.mineralCost(), spec.gasCost()),
                         spec.outcome(), spec.cardText(), availability));
             }
-            decks.put(faction, TreePVector.from(deck));
+            decks.put(faction, deck);
         }
-        return decks;
+        for (Faction faction : Faction.values()) {
+            Race race = faction.race();
+            List<CardDef> deck = decks.get(faction);
+            for (CombatCardFixtures.BroodWarCombatCardEntry entry : CombatCardFixtures.broodWarCombatCardSpecs(race)) {
+                CardId id = new CardId(nextId++);
+                String name = CombatCardFixtures.raceDisplayName(race) + " Combat " + entry.printedNumber();
+                deck.add(CombatCardFixtures.toCombatCard(id, name, entry.spec(), ComponentAvailability.BROOD_WAR_ONLY));
+            }
+            for (TechCardFixtures.TechCardSpec spec : perFactionBroodWarTechCards(faction)) {
+                CardId id = new CardId(nextId++);
+                deck.add(new CardDef.TechnologyCard(
+                        id, spec.name(), spec.name(), new Cost(spec.mineralCost(), spec.gasCost()),
+                        spec.outcome(), spec.cardText(), ComponentAvailability.BROOD_WAR_ONLY));
+            }
+        }
+        Map<Faction, PVector<CardDef>> result = new LinkedHashMap<>();
+        for (Map.Entry<Faction, List<CardDef>> entry : decks.entrySet()) {
+            result.put(entry.getKey(), TreePVector.from(entry.getValue()));
+        }
+        return result;
+    }
+
+    /**
+     * Decision D6's per-{@link Faction} (rather than per-{@link Race}) Brood War Technology-card
+     * hook — every Brood War Technology design authored so far is race-scoped, so this returns
+     * empty for every faction until `docs/plans/bw9-combat-technology-cards-plan.md` BW9.16 wires
+     * in Kerrigan's own <em>Psionic Storm and Cloaking</em>.
+     */
+    private static List<TechCardFixtures.TechCardSpec> perFactionBroodWarTechCards(Faction faction) {
+        return List.of();
     }
 
     private static Map<Faction, PVector<CardId>> factionCardPool() {

@@ -1,6 +1,7 @@
 package engine.reduce.decider;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -10,6 +11,7 @@ import engine.catalog.Catalog;
 import engine.catalog.CatalogFixtures;
 import engine.catalog.Faction;
 import engine.event.Event;
+import engine.query.CatalogAvailabilityQuery;
 import engine.query.RoundQuery;
 import engine.reduce.applier.Applier;
 import engine.state.BuildingType;
@@ -97,16 +99,26 @@ class SetupDeciderStartingHandsTest {
                 planningBegan.pending());
     }
 
-    /** {@code RuleId.SET_BG_090}: every pool card lands in exactly one of the two decks, partitioned by {@code CardDef} kind. */
+    /**
+     * {@code RuleId.SET_BG_090}: every <em>reachable</em> pool card (`docs/plans/
+     * bw9-combat-technology-cards-plan.md` BW9.2: {@code catalog.factionCardPool()} holds a
+     * faction's full physical pool across both rulesets, so a base-game split must still exclude
+     * the {@code BROOD_WAR_ONLY} replacement cards BW9.2 added) lands in exactly one of the two
+     * decks, partitioned by {@code CardDef} kind.
+     */
     @Test
     void splitPartitionsTheFullFactionPoolByCardKind() {
         GameState state = stateAtSplitDecks(7L);
+        assertFalse(state.ruleset().broodWar());
 
         List<Event> events = SetupDecider.resolveAutoSteps(state, CATALOG);
 
         Event.FactionDecksSplit splitZerg = assertInstanceOf(Event.FactionDecksSplit.class, events.get(0));
         PVector<CardId> pool = CATALOG.factionCardPool().get(Faction.OVERMIND);
-        assertEquals(pool.size(), splitZerg.technologyDeck().size() + splitZerg.combatCardDrawPile().size());
+        long reachable = pool.stream()
+                .filter(id -> CatalogAvailabilityQuery.isReachable(CATALOG.cards().get(id), false))
+                .count();
+        assertEquals(reachable, splitZerg.technologyDeck().size() + splitZerg.combatCardDrawPile().size());
         for (CardId id : splitZerg.technologyDeck()) {
             assertInstanceOf(CardDef.TechnologyCard.class, CATALOG.cards().get(id));
         }
@@ -181,8 +193,11 @@ class SetupDeciderStartingHandsTest {
         assertEquals(8, terran.hand().size());
         assertTrue(zerg.technologyDeck().size() >= 1);
         assertTrue(terran.technologyDeck().size() >= 1);
+        long reachableOvermindPool = CATALOG.factionCardPool().get(Faction.OVERMIND).stream()
+                .filter(id -> CatalogAvailabilityQuery.isReachable(CATALOG.cards().get(id), false))
+                .count();
         assertEquals(
-                CATALOG.factionCardPool().get(Faction.OVERMIND).size(),
+                reachableOvermindPool,
                 zerg.technologyDeck().size() + zerg.hand().size() + zerg.combatCardDrawPile().size());
     }
 

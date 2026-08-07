@@ -533,7 +533,24 @@
 > `Optional.empty()` in every game reachable today, base game or Brood War alike; this is by
 > construction (no producer exists yet), not a `Ruleset` gate.
 >
-> The rest of the expansion (BW9…BW14) is not yet implemented — commands/fields for it are noted
+> **BW9.1 — the 19 Brood War Combat cards.** Zero new shape: all 19 designs (`SET-BW-006`) ride the
+> existing `Ability`/`GainCondition` vocabulary, authored only as `CombatCardFixtures`-internal spec
+> lists (`broodWarCombatCardSpecs(Race)`) — not yet wired into any faction's deck, so no
+> `Catalog`/`CatalogExporter` change.
+>
+> **BW9.2 — Ruleset-aware deck assembly (`SET-BW-006`'s "add" half).** `CatalogFixtures
+> .factionDecks()` now appends BW9.1's 19 designs into every faction's real Combat deck, one
+> `CardId` block per race allocated strictly after every base-game faction's own ids (so no existing
+> id moves), each marked `ComponentAvailability.BROOD_WAR_ONLY`. `SetupDecider.splitFactionDecks`
+> (`SET-BG-090`) now gates `catalog.factionCardPool()` through `CatalogAvailabilityQuery
+> .isReachable` before partitioning it into the technology deck/combat draw pile — previously
+> unfiltered, which was harmless only because no `BROOD_WAR_ONLY` card existed in the pool yet. A
+> Brood War game's Combat draw pile is now the real 20 cards per race (`SET-BW-006`); a base-game
+> game's stays the printed 18. New `Catalog` content (not shape) bumped `CatalogExporter
+> .CATALOG_SCHEMA_VERSION` 43→44. No new `Command`/`Event`/`Rejection`/`PlayerView` field —
+> `Event.FactionDecksSplit`'s own shape is unchanged, only which `CardId`s it can now carry.
+>
+> The rest of the expansion (BW9.3…BW14) is not yet implemented — commands/fields for it are noted
 > where relevant. Rule IDs like `PLAN-BG-040` reference [`rules.md`](rules.md).
 >
 > **Keeping this current:** this document has no build-time check keeping it honest — nothing

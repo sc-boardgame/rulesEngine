@@ -420,6 +420,45 @@ deferred (F1).
 **Exit:** a Brood War game deals a 20-card Combat deck for all three races; base-game golden
 replays are byte-identical; no `CardId` in the exported catalog changed value.
 
+**As implemented.** Shipped as planned, with one discovered gap fixed along the way (below).
+
+- **`CatalogFixtures.factionDecks()` restructured into two passes.** The existing per-faction loop
+  (base-game Combat + Technology cards) is unchanged and still claims ids `3..K` contiguously; a
+  second loop over `Faction.values()` then appends, per faction, BW9.1's
+  `CombatCardFixtures.broodWarCombatCardSpecs(race)` entries (ids `K+1...`) each marked
+  `ComponentAvailability.BROOD_WAR_ONLY`, followed by `perFactionBroodWarTechCards(faction)` — the
+  D6 per-faction hook, returning `List.of()` for every faction today (Kerrigan's own *Psionic Storm
+  and Cloaking* is BW9.16's job). No existing base-game `CardId` moved, proved by a new
+  min/max-id-ordering test rather than by re-deriving the exact allocated numbers (F2).
+- **Found gap: `SetupDecider.splitFactionDecks` never filtered by `ComponentAvailability` at
+  all.** Not a BW9.2 regression — it dates to before `ComponentAvailability` existed and was
+  harmless as long as `catalog.factionCardPool()` held no `BROOD_WAR_ONLY` entries, which stayed
+  true through BW8. Fixed by gating each pool card through `CatalogAvailabilityQuery.isReachable`
+  before partitioning, mirroring `drawPlanets`'s existing use of the same query family (`docs/
+  brood-war-plan.md §3` D2a) rather than an inline predicate. This is the actual mechanism behind
+  the completeness assertion below, not the deck-assembly change alone.
+- **The completeness assertion, proved end to end through the real `SPLIT_DECKS` cascade** (not by
+  counting catalog entries): under `Ruleset.broodWar`, every one of the six factions' Combat draw
+  pile is exactly 20 cards; under the base game, every one is exactly 18.
+  `SetupDeciderBroodWarDeckAssemblyTest` (new file, `engine.reduce.decider`) covers all six
+  factions under both rulesets, plus a "pool is exactly accounted for" regression under Brood War
+  mirroring `SetupDeciderStartingHandsTest`'s existing base-game version of the same check.
+- **`SetupDeciderStartingHandsTest`'s two pool-size assertions updated.** Both compared
+  `splitZerg.technologyDeck().size() + splitZerg.combatCardDrawPile().size()` against
+  `catalog.factionCardPool().get(faction).size()` directly — true only because the pool was
+  previously 100% reachable under every ruleset. Now that the pool also carries `BROOD_WAR_ONLY`
+  entries, both compare against the *reachable* subset of the pool instead (`CatalogAvailabilityQuery
+  .isReachable(..., false)`), preserving the same base-game behavior the tests were already proving.
+- **`CatalogExporter.CATALOG_SCHEMA_VERSION` bumped 43→44** and `catalog.golden.json` regenerated
+  (`./gradlew catalogExport`) — the exported `Catalog` gained real content (19 new `CombatCard`
+  entries across the six factions), following this project's standing convention of bumping the
+  version on every `m1Stub()` content change, not only a shape change.
+- No new `Command`/`Event`/`Rejection`/`PlayerView` field; `docs/api-reference.md` updated for the
+  `Catalog` content/schema-version change and the `splitFactionDecks` gating fix (BW9.1/BW9.2 bullets
+  added to the Scope/status blockquote).
+- Verified with a clean `./gradlew verify`: full suite (1532+ tests) green, including every existing
+  base-game golden replay test, byte-identical.
+
 ### BW9.3 — The eleven zero-new-vocabulary Technology designs
 
 *Depends on: BW9.2.*

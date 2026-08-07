@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 43,
+  "schemaVersion": 44,
   "cards": [
     {
       "kind": "Standard",
@@ -4707,6 +4707,90 @@
       "availability": "BASE_ONLY"
     },
     {
+      "kind": "Standard",
+      "id": 237,
+      "printedName": "Zerg Combat 6",
+      "majorAttack": 6,
+      "majorHealth": 6,
+      "minorAttack": 2,
+      "minorHealth": 5,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "zerg_hydralisk",
+          "zerg_lurker"
+        ]
+      },
+      "cardText": "Gain +1 attack vs. a flying unit. If your front-line unit is a Lurker, gain Ground Splash Damage.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 1,
+          "healthBonus": 0,
+          "conditions": [
+            {
+              "kind": "OpposingFrontLineType",
+              "type": "FLYING"
+            }
+          ]
+        },
+        {
+          "kind": "Splash",
+          "restriction": "GROUND",
+          "eligibleTargets": {
+            "kind": "Any"
+          },
+          "triggersWithoutDestruction": false,
+          "conditions": [
+            {
+              "kind": "OwnFrontLineIs",
+              "unit": "zerg_lurker"
+            }
+          ],
+          "requiresOpposingLacksDetector": false
+        }
+      ],
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "kind": "Standard",
+      "id": 238,
+      "printedName": "Zerg Combat 10",
+      "majorAttack": 7,
+      "majorHealth": 5,
+      "minorAttack": 5,
+      "minorHealth": 2,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "zerg_scourge",
+          "zerg_infested_terran"
+        ]
+      },
+      "cardText": "",
+      "abilities": [],
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "kind": "Standard",
+      "id": 239,
+      "printedName": "Zerg Combat 11",
+      "majorAttack": 8,
+      "majorHealth": 6,
+      "minorAttack": 5,
+      "minorHealth": 2,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "zerg_scourge",
+          "zerg_infested_terran"
+        ]
+      },
+      "cardText": "",
+      "abilities": [],
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
       "kind": "TechnologyCard",
       "id": 24,
       "printedName": "Chitinous Plating",
@@ -4731,6 +4815,368 @@
       },
       "cardText": "",
       "availability": "BOTH"
+    },
+    {
+      "kind": "Standard",
+      "id": 240,
+      "printedName": "Zerg Combat 12",
+      "majorAttack": 9,
+      "majorHealth": 6,
+      "minorAttack": 5,
+      "minorHealth": 2,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "zerg_scourge",
+          "zerg_infested_terran"
+        ]
+      },
+      "cardText": "",
+      "abilities": [],
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "kind": "Standard",
+      "id": 241,
+      "printedName": "Zerg Combat 14",
+      "majorAttack": 7,
+      "majorHealth": 8,
+      "minorAttack": 3,
+      "minorHealth": 4,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "zerg_mutalisk",
+          "zerg_devourer"
+        ]
+      },
+      "cardText": "If your front-line unit is a Mutalisk, gain Ground Splash Damage. This splash damage can only destroy a Marine, Zealot, or Zergling unit. If your front-line unit is a Devourer, gain +1 attack.",
+      "abilities": [
+        {
+          "kind": "Splash",
+          "restriction": "GROUND",
+          "eligibleTargets": {
+            "kind": "Specific",
+            "units": [
+              "terran_marine",
+              "protoss_zealot",
+              "zerg_zergling"
+            ]
+          },
+          "triggersWithoutDestruction": false,
+          "conditions": [
+            {
+              "kind": "OwnFrontLineIs",
+              "unit": "zerg_mutalisk"
+            }
+          ],
+          "requiresOpposingLacksDetector": false
+        },
+        {
+          "kind": "Gain",
+          "attackBonus": 1,
+          "healthBonus": 0,
+          "conditions": [
+            {
+              "kind": "OwnFrontLineIs",
+              "unit": "zerg_devourer"
+            }
+          ]
+        }
+      ],
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "kind": "Standard",
+      "id": 242,
+      "printedName": "Zerg Combat 19",
+      "majorAttack": 8,
+      "majorHealth": 7,
+      "minorAttack": 3,
+      "minorHealth": 4,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "zerg_lurker",
+          "zerg_devourer"
+        ]
+      },
+      "cardText": "If your front-line unit is a Lurker, gain Ground Splash Damage. If your front-line unit is a Devourer, gain +1 health.",
+      "abilities": [
+        {
+          "kind": "Splash",
+          "restriction": "GROUND",
+          "eligibleTargets": {
+            "kind": "Any"
+          },
+          "triggersWithoutDestruction": false,
+          "conditions": [
+            {
+              "kind": "OwnFrontLineIs",
+              "unit": "zerg_lurker"
+            }
+          ],
+          "requiresOpposingLacksDetector": false
+        },
+        {
+          "kind": "Gain",
+          "attackBonus": 0,
+          "healthBonus": 1,
+          "conditions": [
+            {
+              "kind": "OwnFrontLineIs",
+              "unit": "zerg_devourer"
+            }
+          ]
+        }
+      ],
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "kind": "Standard",
+      "id": 243,
+      "printedName": "Zerg Combat 20",
+      "majorAttack": 7,
+      "majorHealth": 7,
+      "minorAttack": 3,
+      "minorHealth": 4,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "zerg_lurker",
+          "zerg_devourer"
+        ]
+      },
+      "cardText": "If your front-line unit is a Lurker, gain Ground Splash Damage. If your front-line unit is a Devourer, gain +2 health.",
+      "abilities": [
+        {
+          "kind": "Splash",
+          "restriction": "GROUND",
+          "eligibleTargets": {
+            "kind": "Any"
+          },
+          "triggersWithoutDestruction": false,
+          "conditions": [
+            {
+              "kind": "OwnFrontLineIs",
+              "unit": "zerg_lurker"
+            }
+          ],
+          "requiresOpposingLacksDetector": false
+        },
+        {
+          "kind": "Gain",
+          "attackBonus": 0,
+          "healthBonus": 2,
+          "conditions": [
+            {
+              "kind": "OwnFrontLineIs",
+              "unit": "zerg_devourer"
+            }
+          ]
+        }
+      ],
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "kind": "Standard",
+      "id": 244,
+      "printedName": "Zerg Combat 6",
+      "majorAttack": 6,
+      "majorHealth": 6,
+      "minorAttack": 2,
+      "minorHealth": 5,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "zerg_hydralisk",
+          "zerg_lurker"
+        ]
+      },
+      "cardText": "Gain +1 attack vs. a flying unit. If your front-line unit is a Lurker, gain Ground Splash Damage.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 1,
+          "healthBonus": 0,
+          "conditions": [
+            {
+              "kind": "OpposingFrontLineType",
+              "type": "FLYING"
+            }
+          ]
+        },
+        {
+          "kind": "Splash",
+          "restriction": "GROUND",
+          "eligibleTargets": {
+            "kind": "Any"
+          },
+          "triggersWithoutDestruction": false,
+          "conditions": [
+            {
+              "kind": "OwnFrontLineIs",
+              "unit": "zerg_lurker"
+            }
+          ],
+          "requiresOpposingLacksDetector": false
+        }
+      ],
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "kind": "Standard",
+      "id": 245,
+      "printedName": "Zerg Combat 10",
+      "majorAttack": 7,
+      "majorHealth": 5,
+      "minorAttack": 5,
+      "minorHealth": 2,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "zerg_scourge",
+          "zerg_infested_terran"
+        ]
+      },
+      "cardText": "",
+      "abilities": [],
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "kind": "Standard",
+      "id": 246,
+      "printedName": "Zerg Combat 11",
+      "majorAttack": 8,
+      "majorHealth": 6,
+      "minorAttack": 5,
+      "minorHealth": 2,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "zerg_scourge",
+          "zerg_infested_terran"
+        ]
+      },
+      "cardText": "",
+      "abilities": [],
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "kind": "Standard",
+      "id": 247,
+      "printedName": "Zerg Combat 12",
+      "majorAttack": 9,
+      "majorHealth": 6,
+      "minorAttack": 5,
+      "minorHealth": 2,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "zerg_scourge",
+          "zerg_infested_terran"
+        ]
+      },
+      "cardText": "",
+      "abilities": [],
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "kind": "Standard",
+      "id": 248,
+      "printedName": "Zerg Combat 14",
+      "majorAttack": 7,
+      "majorHealth": 8,
+      "minorAttack": 3,
+      "minorHealth": 4,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "zerg_mutalisk",
+          "zerg_devourer"
+        ]
+      },
+      "cardText": "If your front-line unit is a Mutalisk, gain Ground Splash Damage. This splash damage can only destroy a Marine, Zealot, or Zergling unit. If your front-line unit is a Devourer, gain +1 attack.",
+      "abilities": [
+        {
+          "kind": "Splash",
+          "restriction": "GROUND",
+          "eligibleTargets": {
+            "kind": "Specific",
+            "units": [
+              "terran_marine",
+              "protoss_zealot",
+              "zerg_zergling"
+            ]
+          },
+          "triggersWithoutDestruction": false,
+          "conditions": [
+            {
+              "kind": "OwnFrontLineIs",
+              "unit": "zerg_mutalisk"
+            }
+          ],
+          "requiresOpposingLacksDetector": false
+        },
+        {
+          "kind": "Gain",
+          "attackBonus": 1,
+          "healthBonus": 0,
+          "conditions": [
+            {
+              "kind": "OwnFrontLineIs",
+              "unit": "zerg_devourer"
+            }
+          ]
+        }
+      ],
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "kind": "Standard",
+      "id": 249,
+      "printedName": "Zerg Combat 19",
+      "majorAttack": 8,
+      "majorHealth": 7,
+      "minorAttack": 3,
+      "minorHealth": 4,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "zerg_lurker",
+          "zerg_devourer"
+        ]
+      },
+      "cardText": "If your front-line unit is a Lurker, gain Ground Splash Damage. If your front-line unit is a Devourer, gain +1 health.",
+      "abilities": [
+        {
+          "kind": "Splash",
+          "restriction": "GROUND",
+          "eligibleTargets": {
+            "kind": "Any"
+          },
+          "triggersWithoutDestruction": false,
+          "conditions": [
+            {
+              "kind": "OwnFrontLineIs",
+              "unit": "zerg_lurker"
+            }
+          ],
+          "requiresOpposingLacksDetector": false
+        },
+        {
+          "kind": "Gain",
+          "attackBonus": 0,
+          "healthBonus": 1,
+          "conditions": [
+            {
+              "kind": "OwnFrontLineIs",
+              "unit": "zerg_devourer"
+            }
+          ]
+        }
+      ],
+      "availability": "BROOD_WAR_ONLY"
     },
     {
       "kind": "TechnologyCard",
@@ -4759,6 +5205,401 @@
       },
       "cardText": "After purchasing, place in your play area. At the start of a battle: If you have a Defiler in the battle, you may destroy one of your units in the battle or a worker from your Worker Pool to draw 3 Combat cards.",
       "availability": "BOTH"
+    },
+    {
+      "kind": "Standard",
+      "id": 250,
+      "printedName": "Zerg Combat 20",
+      "majorAttack": 7,
+      "majorHealth": 7,
+      "minorAttack": 3,
+      "minorHealth": 4,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "zerg_lurker",
+          "zerg_devourer"
+        ]
+      },
+      "cardText": "If your front-line unit is a Lurker, gain Ground Splash Damage. If your front-line unit is a Devourer, gain +2 health.",
+      "abilities": [
+        {
+          "kind": "Splash",
+          "restriction": "GROUND",
+          "eligibleTargets": {
+            "kind": "Any"
+          },
+          "triggersWithoutDestruction": false,
+          "conditions": [
+            {
+              "kind": "OwnFrontLineIs",
+              "unit": "zerg_lurker"
+            }
+          ],
+          "requiresOpposingLacksDetector": false
+        },
+        {
+          "kind": "Gain",
+          "attackBonus": 0,
+          "healthBonus": 2,
+          "conditions": [
+            {
+              "kind": "OwnFrontLineIs",
+              "unit": "zerg_devourer"
+            }
+          ]
+        }
+      ],
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "kind": "Standard",
+      "id": 251,
+      "printedName": "Terran Combat 4",
+      "majorAttack": 6,
+      "majorHealth": 6,
+      "minorAttack": 3,
+      "minorHealth": 4,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "terran_firebat",
+          "terran_marine"
+        ]
+      },
+      "cardText": "If your front-line unit is a Firebat, gain Ground Splash Damage. This splash damage can only destroy a Marine, Zealot, or Zergling unit.",
+      "abilities": [
+        {
+          "kind": "Splash",
+          "restriction": "GROUND",
+          "eligibleTargets": {
+            "kind": "Specific",
+            "units": [
+              "terran_marine",
+              "protoss_zealot",
+              "zerg_zergling"
+            ]
+          },
+          "triggersWithoutDestruction": false,
+          "conditions": [
+            {
+              "kind": "OwnFrontLineIs",
+              "unit": "terran_firebat"
+            }
+          ],
+          "requiresOpposingLacksDetector": false
+        }
+      ],
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "kind": "Standard",
+      "id": 252,
+      "printedName": "Terran Combat 5",
+      "majorAttack": 5,
+      "majorHealth": 5,
+      "minorAttack": 3,
+      "minorHealth": 4,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "terran_firebat",
+          "terran_marine"
+        ]
+      },
+      "cardText": "If your front-line unit is a Firebat, gain +1 attack and Ground Splash Damage. This splash damage can only destroy a Marine, Zealot, or Zergling unit.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 1,
+          "healthBonus": 0,
+          "conditions": [
+            {
+              "kind": "OwnFrontLineIs",
+              "unit": "terran_firebat"
+            }
+          ]
+        },
+        {
+          "kind": "Splash",
+          "restriction": "GROUND",
+          "eligibleTargets": {
+            "kind": "Specific",
+            "units": [
+              "terran_marine",
+              "protoss_zealot",
+              "zerg_zergling"
+            ]
+          },
+          "triggersWithoutDestruction": false,
+          "conditions": [
+            {
+              "kind": "OwnFrontLineIs",
+              "unit": "terran_firebat"
+            }
+          ],
+          "requiresOpposingLacksDetector": false
+        }
+      ],
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "kind": "Standard",
+      "id": 253,
+      "printedName": "Terran Combat 15",
+      "majorAttack": 7,
+      "majorHealth": 7,
+      "minorAttack": 2,
+      "minorHealth": 5,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "terran_vulture",
+          "terran_valkyrie",
+          "terran_siege_tank"
+        ]
+      },
+      "cardText": "If your front-line unit is a Siege Tank, gain +1 health.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 0,
+          "healthBonus": 1,
+          "conditions": [
+            {
+              "kind": "OwnFrontLineIs",
+              "unit": "terran_siege_tank"
+            }
+          ]
+        }
+      ],
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "kind": "Reinforcement",
+      "id": 254,
+      "printedName": "Terran Combat 17",
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "terran_battlecruiser",
+          "terran_wraith",
+          "terran_valkyrie",
+          "terran_vulture",
+          "terran_siege_tank",
+          "terran_goliath"
+        ]
+      },
+      "matchesSupportUnits": false,
+      "cardText": "Gain +1 health and, if able, move one worker from your Worker Pool to your Unavailable Pool.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 0,
+          "healthBonus": 1,
+          "conditions": []
+        },
+        {
+          "kind": "MovesWorkerToUnavailablePool"
+        }
+      ],
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "kind": "Reinforcement",
+      "id": 255,
+      "printedName": "Terran Combat 18",
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "terran_battlecruiser",
+          "terran_wraith",
+          "terran_valkyrie",
+          "terran_vulture",
+          "terran_siege_tank",
+          "terran_goliath"
+        ]
+      },
+      "matchesSupportUnits": false,
+      "cardText": "Gain +1 health and, if able, move one worker from your Worker Pool to your Unavailable Pool.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 0,
+          "healthBonus": 1,
+          "conditions": []
+        },
+        {
+          "kind": "MovesWorkerToUnavailablePool"
+        }
+      ],
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "kind": "Standard",
+      "id": 256,
+      "printedName": "Terran Combat 19",
+      "majorAttack": 6,
+      "majorHealth": 7,
+      "minorAttack": 1,
+      "minorHealth": 6,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "terran_goliath",
+          "terran_valkyrie"
+        ]
+      },
+      "cardText": "Gain +2 attack vs. a flying unit. If your front-line unit is a Valkyrie, gain Flying Splash Damage.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 2,
+          "healthBonus": 0,
+          "conditions": [
+            {
+              "kind": "OpposingFrontLineType",
+              "type": "FLYING"
+            }
+          ]
+        },
+        {
+          "kind": "Splash",
+          "restriction": "FLYING",
+          "eligibleTargets": {
+            "kind": "Any"
+          },
+          "triggersWithoutDestruction": false,
+          "conditions": [
+            {
+              "kind": "OwnFrontLineIs",
+              "unit": "terran_valkyrie"
+            }
+          ],
+          "requiresOpposingLacksDetector": false
+        }
+      ],
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "kind": "Standard",
+      "id": 257,
+      "printedName": "Terran Combat 20",
+      "majorAttack": 9,
+      "majorHealth": 6,
+      "minorAttack": 6,
+      "minorHealth": 1,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "terran_valkyrie"
+        ]
+      },
+      "cardText": "Flying Splash Damage",
+      "abilities": [
+        {
+          "kind": "Splash",
+          "restriction": "FLYING",
+          "eligibleTargets": {
+            "kind": "Any"
+          },
+          "triggersWithoutDestruction": false,
+          "conditions": [],
+          "requiresOpposingLacksDetector": false
+        }
+      ],
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "kind": "Standard",
+      "id": 258,
+      "printedName": "Terran Combat 4",
+      "majorAttack": 6,
+      "majorHealth": 6,
+      "minorAttack": 3,
+      "minorHealth": 4,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "terran_firebat",
+          "terran_marine"
+        ]
+      },
+      "cardText": "If your front-line unit is a Firebat, gain Ground Splash Damage. This splash damage can only destroy a Marine, Zealot, or Zergling unit.",
+      "abilities": [
+        {
+          "kind": "Splash",
+          "restriction": "GROUND",
+          "eligibleTargets": {
+            "kind": "Specific",
+            "units": [
+              "terran_marine",
+              "protoss_zealot",
+              "zerg_zergling"
+            ]
+          },
+          "triggersWithoutDestruction": false,
+          "conditions": [
+            {
+              "kind": "OwnFrontLineIs",
+              "unit": "terran_firebat"
+            }
+          ],
+          "requiresOpposingLacksDetector": false
+        }
+      ],
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "kind": "Standard",
+      "id": 259,
+      "printedName": "Terran Combat 5",
+      "majorAttack": 5,
+      "majorHealth": 5,
+      "minorAttack": 3,
+      "minorHealth": 4,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "terran_firebat",
+          "terran_marine"
+        ]
+      },
+      "cardText": "If your front-line unit is a Firebat, gain +1 attack and Ground Splash Damage. This splash damage can only destroy a Marine, Zealot, or Zergling unit.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 1,
+          "healthBonus": 0,
+          "conditions": [
+            {
+              "kind": "OwnFrontLineIs",
+              "unit": "terran_firebat"
+            }
+          ]
+        },
+        {
+          "kind": "Splash",
+          "restriction": "GROUND",
+          "eligibleTargets": {
+            "kind": "Specific",
+            "units": [
+              "terran_marine",
+              "protoss_zealot",
+              "zerg_zergling"
+            ]
+          },
+          "triggersWithoutDestruction": false,
+          "conditions": [
+            {
+              "kind": "OwnFrontLineIs",
+              "unit": "terran_firebat"
+            }
+          ],
+          "requiresOpposingLacksDetector": false
+        }
+      ],
+      "availability": "BROOD_WAR_ONLY"
     },
     {
       "kind": "TechnologyCard",
@@ -4797,6 +5638,332 @@
       "availability": "BASE_ONLY"
     },
     {
+      "kind": "Standard",
+      "id": 260,
+      "printedName": "Terran Combat 15",
+      "majorAttack": 7,
+      "majorHealth": 7,
+      "minorAttack": 2,
+      "minorHealth": 5,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "terran_vulture",
+          "terran_valkyrie",
+          "terran_siege_tank"
+        ]
+      },
+      "cardText": "If your front-line unit is a Siege Tank, gain +1 health.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 0,
+          "healthBonus": 1,
+          "conditions": [
+            {
+              "kind": "OwnFrontLineIs",
+              "unit": "terran_siege_tank"
+            }
+          ]
+        }
+      ],
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "kind": "Reinforcement",
+      "id": 261,
+      "printedName": "Terran Combat 17",
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "terran_battlecruiser",
+          "terran_wraith",
+          "terran_valkyrie",
+          "terran_vulture",
+          "terran_siege_tank",
+          "terran_goliath"
+        ]
+      },
+      "matchesSupportUnits": false,
+      "cardText": "Gain +1 health and, if able, move one worker from your Worker Pool to your Unavailable Pool.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 0,
+          "healthBonus": 1,
+          "conditions": []
+        },
+        {
+          "kind": "MovesWorkerToUnavailablePool"
+        }
+      ],
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "kind": "Reinforcement",
+      "id": 262,
+      "printedName": "Terran Combat 18",
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "terran_battlecruiser",
+          "terran_wraith",
+          "terran_valkyrie",
+          "terran_vulture",
+          "terran_siege_tank",
+          "terran_goliath"
+        ]
+      },
+      "matchesSupportUnits": false,
+      "cardText": "Gain +1 health and, if able, move one worker from your Worker Pool to your Unavailable Pool.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 0,
+          "healthBonus": 1,
+          "conditions": []
+        },
+        {
+          "kind": "MovesWorkerToUnavailablePool"
+        }
+      ],
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "kind": "Standard",
+      "id": 263,
+      "printedName": "Terran Combat 19",
+      "majorAttack": 6,
+      "majorHealth": 7,
+      "minorAttack": 1,
+      "minorHealth": 6,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "terran_goliath",
+          "terran_valkyrie"
+        ]
+      },
+      "cardText": "Gain +2 attack vs. a flying unit. If your front-line unit is a Valkyrie, gain Flying Splash Damage.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 2,
+          "healthBonus": 0,
+          "conditions": [
+            {
+              "kind": "OpposingFrontLineType",
+              "type": "FLYING"
+            }
+          ]
+        },
+        {
+          "kind": "Splash",
+          "restriction": "FLYING",
+          "eligibleTargets": {
+            "kind": "Any"
+          },
+          "triggersWithoutDestruction": false,
+          "conditions": [
+            {
+              "kind": "OwnFrontLineIs",
+              "unit": "terran_valkyrie"
+            }
+          ],
+          "requiresOpposingLacksDetector": false
+        }
+      ],
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "kind": "Standard",
+      "id": 264,
+      "printedName": "Terran Combat 20",
+      "majorAttack": 9,
+      "majorHealth": 6,
+      "minorAttack": 6,
+      "minorHealth": 1,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "terran_valkyrie"
+        ]
+      },
+      "cardText": "Flying Splash Damage",
+      "abilities": [
+        {
+          "kind": "Splash",
+          "restriction": "FLYING",
+          "eligibleTargets": {
+            "kind": "Any"
+          },
+          "triggersWithoutDestruction": false,
+          "conditions": [],
+          "requiresOpposingLacksDetector": false
+        }
+      ],
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "kind": "Standard",
+      "id": 265,
+      "printedName": "Protoss Combat 1",
+      "majorAttack": 6,
+      "majorHealth": 7,
+      "minorAttack": 2,
+      "minorHealth": 5,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "protoss_zealot",
+          "protoss_dark_templar"
+        ]
+      },
+      "cardText": "If your front-line unit is a Dark Templar, gain +1 attack.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 1,
+          "healthBonus": 0,
+          "conditions": [
+            {
+              "kind": "OwnFrontLineIs",
+              "unit": "protoss_dark_templar"
+            }
+          ]
+        }
+      ],
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "kind": "Standard",
+      "id": 266,
+      "printedName": "Protoss Combat 2",
+      "majorAttack": 7,
+      "majorHealth": 5,
+      "minorAttack": 2,
+      "minorHealth": 5,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "protoss_zealot",
+          "protoss_corsair",
+          "protoss_dark_templar"
+        ]
+      },
+      "cardText": "If your front-line unit is a Corsair, gain +2 health. If your front-line unit is a Dark Templar, gain +1 attack and +2 health.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 0,
+          "healthBonus": 2,
+          "conditions": [
+            {
+              "kind": "OwnFrontLineIs",
+              "unit": "protoss_corsair"
+            }
+          ]
+        },
+        {
+          "kind": "Gain",
+          "attackBonus": 1,
+          "healthBonus": 2,
+          "conditions": [
+            {
+              "kind": "OwnFrontLineIs",
+              "unit": "protoss_dark_templar"
+            }
+          ]
+        }
+      ],
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "kind": "Standard",
+      "id": 267,
+      "printedName": "Protoss Combat 9",
+      "majorAttack": 7,
+      "majorHealth": 8,
+      "minorAttack": 4,
+      "minorHealth": 3,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "protoss_scout",
+          "protoss_corsair"
+        ]
+      },
+      "cardText": "Gain +1 attack vs. a flying unit.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 1,
+          "healthBonus": 0,
+          "conditions": [
+            {
+              "kind": "OpposingFrontLineType",
+              "type": "FLYING"
+            }
+          ]
+        }
+      ],
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "kind": "Reinforcement",
+      "id": 268,
+      "printedName": "Protoss Combat 19",
+      "matchingUnits": {
+        "kind": "Any"
+      },
+      "matchesSupportUnits": false,
+      "cardText": "Gain +1 health.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 0,
+          "healthBonus": 1,
+          "conditions": []
+        }
+      ],
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "kind": "Standard",
+      "id": 269,
+      "printedName": "Protoss Combat 20",
+      "majorAttack": 7,
+      "majorHealth": 6,
+      "minorAttack": 3,
+      "minorHealth": 4,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "protoss_corsair",
+          "protoss_dark_templar"
+        ]
+      },
+      "cardText": "If your front-line unit is a Corsair, gain +1 attack vs. a flying unit.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 1,
+          "healthBonus": 0,
+          "conditions": [
+            {
+              "kind": "OwnFrontLineIs",
+              "unit": "protoss_corsair"
+            },
+            {
+              "kind": "OpposingFrontLineType",
+              "type": "FLYING"
+            }
+          ]
+        }
+      ],
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
       "kind": "TechnologyCard",
       "id": 27,
       "printedName": "Dark Swarm",
@@ -4831,6 +5998,165 @@
       },
       "cardText": "All units in this skirmish except Firebats, Zerglings, Ultralisks and Zealots lose ground attack capability.",
       "availability": "BASE_ONLY"
+    },
+    {
+      "kind": "Standard",
+      "id": 270,
+      "printedName": "Protoss Combat 1",
+      "majorAttack": 6,
+      "majorHealth": 7,
+      "minorAttack": 2,
+      "minorHealth": 5,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "protoss_zealot",
+          "protoss_dark_templar"
+        ]
+      },
+      "cardText": "If your front-line unit is a Dark Templar, gain +1 attack.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 1,
+          "healthBonus": 0,
+          "conditions": [
+            {
+              "kind": "OwnFrontLineIs",
+              "unit": "protoss_dark_templar"
+            }
+          ]
+        }
+      ],
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "kind": "Standard",
+      "id": 271,
+      "printedName": "Protoss Combat 2",
+      "majorAttack": 7,
+      "majorHealth": 5,
+      "minorAttack": 2,
+      "minorHealth": 5,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "protoss_zealot",
+          "protoss_corsair",
+          "protoss_dark_templar"
+        ]
+      },
+      "cardText": "If your front-line unit is a Corsair, gain +2 health. If your front-line unit is a Dark Templar, gain +1 attack and +2 health.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 0,
+          "healthBonus": 2,
+          "conditions": [
+            {
+              "kind": "OwnFrontLineIs",
+              "unit": "protoss_corsair"
+            }
+          ]
+        },
+        {
+          "kind": "Gain",
+          "attackBonus": 1,
+          "healthBonus": 2,
+          "conditions": [
+            {
+              "kind": "OwnFrontLineIs",
+              "unit": "protoss_dark_templar"
+            }
+          ]
+        }
+      ],
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "kind": "Standard",
+      "id": 272,
+      "printedName": "Protoss Combat 9",
+      "majorAttack": 7,
+      "majorHealth": 8,
+      "minorAttack": 4,
+      "minorHealth": 3,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "protoss_scout",
+          "protoss_corsair"
+        ]
+      },
+      "cardText": "Gain +1 attack vs. a flying unit.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 1,
+          "healthBonus": 0,
+          "conditions": [
+            {
+              "kind": "OpposingFrontLineType",
+              "type": "FLYING"
+            }
+          ]
+        }
+      ],
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "kind": "Reinforcement",
+      "id": 273,
+      "printedName": "Protoss Combat 19",
+      "matchingUnits": {
+        "kind": "Any"
+      },
+      "matchesSupportUnits": false,
+      "cardText": "Gain +1 health.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 0,
+          "healthBonus": 1,
+          "conditions": []
+        }
+      ],
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "kind": "Standard",
+      "id": 274,
+      "printedName": "Protoss Combat 20",
+      "majorAttack": 7,
+      "majorHealth": 6,
+      "minorAttack": 3,
+      "minorHealth": 4,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "protoss_corsair",
+          "protoss_dark_templar"
+        ]
+      },
+      "cardText": "If your front-line unit is a Corsair, gain +1 attack vs. a flying unit.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 1,
+          "healthBonus": 0,
+          "conditions": [
+            {
+              "kind": "OwnFrontLineIs",
+              "unit": "protoss_corsair"
+            },
+            {
+              "kind": "OpposingFrontLineType",
+              "type": "FLYING"
+            }
+          ]
+        }
+      ],
+      "availability": "BROOD_WAR_ONLY"
     },
     {
       "kind": "TechnologyCard",
@@ -11106,7 +12432,12 @@
         233,
         234,
         235,
-        236
+        236,
+        270,
+        271,
+        272,
+        273,
+        274
       ]
     },
     {
@@ -11151,7 +12482,14 @@
         79,
         80,
         81,
-        82
+        82,
+        244,
+        245,
+        246,
+        247,
+        248,
+        249,
+        250
       ]
     },
     {
@@ -11195,7 +12533,14 @@
         157,
         158,
         159,
-        160
+        160,
+        258,
+        259,
+        260,
+        261,
+        262,
+        263,
+        264
       ]
     },
     {
@@ -11240,7 +12585,14 @@
         39,
         40,
         41,
-        42
+        42,
+        237,
+        238,
+        239,
+        240,
+        241,
+        242,
+        243
       ]
     },
     {
@@ -11284,7 +12636,14 @@
         118,
         119,
         120,
-        121
+        121,
+        251,
+        252,
+        253,
+        254,
+        255,
+        256,
+        257
       ]
     },
     {
@@ -11327,7 +12686,12 @@
         195,
         196,
         197,
-        198
+        198,
+        265,
+        266,
+        267,
+        268,
+        269
       ]
     }
   ],
