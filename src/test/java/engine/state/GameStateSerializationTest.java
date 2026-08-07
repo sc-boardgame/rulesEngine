@@ -95,6 +95,32 @@ class GameStateSerializationTest {
     }
 
     /**
+     * {@code Unit.mindControlledBy} ({@code KEY-BW-260}, BW8.4, docs/brood-war-plan.md §3 Decision
+     * D5): a mind-controlled unit's stolen-controller fact round-trips too — the new trailing field
+     * {@link #unitIdOwnerRoundTripsThroughSerialization}'s bare-unit case leaves at its {@code
+     * Optional.empty()} default.
+     */
+    @Test
+    void mindControlledUnitRoundTripsThroughSerialization() {
+        PlayerId owner = new PlayerId("owner");
+        PlayerId controller = new PlayerId("controller");
+        UnitId unitId = new UnitId(owner, new UnitDefId("terran_marine"), 0);
+        GameState original = new GameStateBuilder()
+                .firstPlayer(owner)
+                .turnOrder(owner, controller)
+                .planet(new PlanetId("abaddon"), 2)
+                .mindControlledUnit(unitId, new PlanetId("abaddon"), 0, controller)
+                .build();
+
+        GameState restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+        assertEquals(java.util.Optional.of(controller), restored.units().get(unitId).mindControlledBy());
+        assertEquals(owner, restored.units().get(unitId).id().owner());
+    }
+
+    /**
      * {@code Installation}/{@code InstallationId} ({@code INST-BW-010}…{@code 050}, BW4.1): a thin
      * id+location entity mirroring {@link Base}'s own shape — the new state shape this step adds.
      * No producer wires it into the flow yet, so this is a hand-built fixture, the same treatment
@@ -291,6 +317,37 @@ class GameStateSerializationTest {
         assertNotSame(original, restored);
         assertEquals(original, restored);
         assertTrue(((Frame.ExecutionFrame) restored.flow().stack().get(0)).starTreatedAsSpecial());
+    }
+
+    /**
+     * {@code Frame.ExecutionFrame.rechargeDepletedThisPhase} ({@code KEY-BW-270}, BW8.5): the
+     * play-area Technology cards that have already recharged a discarded card once this Action
+     * Phase round-trip too — the field {@link #executionFrameWithStarTreatedAsSpecialRoundTripsThroughSerialization}'s
+     * own fixture leaves at its empty default.
+     */
+    @Test
+    void executionFrameWithRechargeDepletedThisPhaseRoundTripsThroughSerialization() {
+        PlayerId player1 = new PlayerId("player1");
+        PlayerId player2 = new PlayerId("player2");
+        OrderId order = new OrderId(player1, OrderType.MOBILIZE, false, 0);
+        CardId grantingTechnology = new CardId(700);
+        GameState original = new GameStateBuilder()
+                .firstPlayer(player1)
+                .turnOrder(player1, player2)
+                .planet(new PlanetId("abaddon"), 2)
+                .stack(new Frame.ExecutionFrame(
+                        player1, java.util.Optional.of(order), HashTreePSet.empty(), false,
+                        HashTreePSet.singleton(grantingTechnology)))
+                .order(order, new PlanetId("abaddon"))
+                .build();
+
+        GameState restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+        assertEquals(
+                HashTreePSet.singleton(grantingTechnology),
+                ((Frame.ExecutionFrame) restored.flow().stack().get(0)).rechargeDepletedThisPhase());
     }
 
     /** {@code Frame.BuildFrame} (M4.4): every new state shape gets this treatment. */

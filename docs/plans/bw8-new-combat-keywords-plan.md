@@ -863,6 +863,49 @@ no-op proof — a base-game ruleset game must be unable to reach Mind Control's 
 `Skirmish`/`Frame.ExecutionFrame` shape changes, and the `Ability`/`Catalog` schema notes; the
 `CLAUDE.md` status bullet.
 
+#### As implemented — BW8.7
+
+`./gradlew verify` was already clean going in (all six BW8.1–8.6 sub-milestones land with a green
+build). The self-review found two real, concrete gaps — not the general sweep of a first review —
+each fixed here:
+
+1. **`RuleId.BTL_BW_205` was never cited as a typed constant**, anywhere in `src/main`/`src/test`,
+   despite the rule being fully implemented: `SkirmishResolutionDecider
+   .resolveEndOfDestroyUnitsThenFinalize` is exactly `BTL-BW-205`'s own sub-step (c) placement of
+   Sacrifice/Collateral Damage (Resolve Skirmishes) and Mind Control (end of Destroy Units), and its
+   Javadoc already named the rule by its bare dashed string, but the coverage scanner
+   (`RuleCoverageReport`'s `RuleId\.([A-Z][A-Z0-9_]*)` token match) only counts the typed form. Fixed
+   by citing `{@code RuleId.BTL_BW_205}` in that method's own Javadoc (implemented) and in each of
+   the three BW8.2/8.3/8.4 `BattleDeciderTest` cases that already proves that timing
+   (`sacrificeSelfDestructsAPrintedInfestedTerranFrontLineRegardlessOfOpponentsFinalAttack`,
+   `collateralDamageAwaitsAChoiceWhenAnEnemyBaseIsPresent`,
+   `mindControlStealsTheOpposingFrontLineUnitAtEndOfDestroyUnits`) — tested, not just implemented.
+   `RuleCoverageReportTest.IMPLEMENTED_RULES` gained `BTL-BW-205`; the dashboard moved 44/82→45/82.
+2. **Two new state shapes had no dedicated serialization round-trip test**, the one standing
+   convention BW8.1–8.6 each otherwise followed without exception —
+   `Unit.mindControlledBy` and `Frame.ExecutionFrame.rechargeDepletedThisPhase` were each proven by
+   an `Applier`/`Decider` test but not by `GameStateSerializationTest`'s own "one test per new state
+   shape" pattern (`unitIdOwnerRoundTripsThroughSerialization`,
+   `executionFrameWithStarTreatedAsSpecialRoundTripsThroughSerialization`, etc.). Fixed by adding
+   `mindControlledUnitRoundTripsThroughSerialization` (via `GameStateBuilder.mindControlledUnit`,
+   already built for BW8.4's own decider tests) and
+   `executionFrameWithRechargeDepletedThisPhaseRoundTripsThroughSerialization`, mirroring the
+   existing fixtures' own style exactly.
+
+The BG/BW no-op proof itself needed no new test: `MindControlsOpponentFrontLine` is a card-granted
+`Ability` (never `Ability.Innate`) and — confirmed by `grep -rn
+"MindControlsOpponentFrontLine" src/main/java/engine/catalog` — no real `Catalog`/`CatalogFixtures`
+entry (only `BattleDeciderTest`'s own synthetic test fixture) grants it under either `Ruleset`
+today. `Unit.mindControlledBy` is therefore unreachable in every actual game right now, base game
+or Brood War, by construction (no producer exists yet) rather than by a `Ruleset` gate — exactly
+what BW9's real Mind Control card authoring is expected to close, at which point the card's own
+`ComponentAvailability.BROOD_WAR_ONLY` (via `CatalogAvailabilityQuery`, Decision D2a) becomes the
+mechanism that keeps a base-game deck from ever drawing it.
+
+`docs/api-reference.md` gained a **"BW8 is complete"** closing paragraph (mirroring BW7's own) and
+`CLAUDE.md`'s Brood War status list gained a BW8 bullet. Rule-ID coverage: **BW1–BW8 done, 45/82
+Brood War rule IDs implemented and tested** (290/351 overall).
+
 ---
 
 ## Mind Control: code design

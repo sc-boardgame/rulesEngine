@@ -3704,7 +3704,8 @@ class BattleDeciderTest {
     }
 
     /**
-     * {@code RuleId.KEY_BW_280} (BW8.2, {@code docs/plans/bw8-new-combat-keywords-plan.md}): the
+     * {@code RuleId.KEY_BW_280} (BW8.2, {@code docs/plans/bw8-new-combat-keywords-plan.md}), at
+     * {@code RuleId.BTL_BW_205}'s own Resolve-Skirmishes timing: the
      * attacker's Infested Terran carries {@code Ability.Sacrifice} directly on its printed catalog
      * entry (no overlay needed — it's a Brood-War-only unit). The defender's final attack (2) is
      * insufficient to destroy the Infested Terran's final health (3) through ordinary combat, and
@@ -3874,7 +3875,8 @@ class BattleDeciderTest {
     // -- BW8.3 (RuleId.KEY_BW_240): Collateral Damage --
 
     /**
-     * {@code RuleId.KEY_BW_240}: the attacker's own reinforcement grants Collateral Damage, his
+     * {@code RuleId.KEY_BW_240}, at {@code RuleId.BTL_BW_205}'s own Resolve-Skirmishes timing: the
+     * attacker's own reinforcement grants Collateral Damage, his
      * front-line Scourge survives ordinary combat (the same minor-value survival {@code
      * scourgesOverlayDoesNotApplyUnderABaseGameRuleset} already establishes for this exact card
      * pair), and the defender owns a base in the contested area — one legal candidate is enough to
@@ -4131,7 +4133,8 @@ class BattleDeciderTest {
     // -- BW8.4 (RuleId.KEY_BW_260): Mind Control --
 
     /**
-     * {@code RuleId.KEY_BW_260}: the attacker's Mind Control grant steals the defender's surviving
+     * {@code RuleId.KEY_BW_260}, at {@code RuleId.BTL_BW_205}'s own "end of the destroy units and
+     * discard cards step" timing: the attacker's Mind Control grant steals the defender's surviving
      * front-line unit at end-of-Destroy-Units — no player choice, so it resolves inline (like
      * {@code Ability.Scourge}/{@code Sacrifice}) straight into {@code Event.SkirmishResolved}, no
      * pause. A second, untouched skirmish keeps the battle from also cascading to its own

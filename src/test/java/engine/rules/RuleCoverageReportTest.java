@@ -525,7 +525,12 @@ class RuleCoverageReportTest {
             // .Recharged pairs, BattleApplier's hand-instead-of-discard fold and its
             // Frame.ExecutionFrame#rechargeDepletedThisPhase depletion tracking (preserved, not
             // reset, across ExecutionApplier's own order-reveal/turn-advance frame reconstructions).
-            "KEY-BW-270");
+            "KEY-BW-270",
+            // BW8.7 (docs/plans/bw8-new-combat-keywords-plan.md): the sub-step (c) timing all three
+            // of Sacrifice/Collateral Damage/Mind Control resolve at —
+            // SkirmishResolutionDecider#resolveEndOfDestroyUnitsThenFinalize's own Javadoc, plus a
+            // citation on each of the three's own BattleDeciderTest cases.
+            "BTL-BW-205");
 
     @Test
     void m3ThroughM104AreImplementedAndTestedAndNothingElseIsYet() {

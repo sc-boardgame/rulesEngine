@@ -1058,7 +1058,9 @@ final class SkirmishResolutionDecider {
      * {@code RuleId.BTL_BG_210} ({@code endOfDestroyUnits} timing): resolves {@code skirmish}'s
      * own end-of-Destroy-Units-step abilities (Scourge, Spawn Broodling, Nuke, {@code
      * RuleId.KEY_BW_280} Sacrifice, {@code RuleId.KEY_BW_240} Collateral Damage, {@code
-     * RuleId.KEY_BW_260} Mind Control) in
+     * RuleId.KEY_BW_260} Mind Control — {@code RuleId.BTL_BW_205}'s own sub-step (c) placement of
+     * all three, Sacrifice/Collateral Damage during Resolve Skirmishes and Mind Control at the end
+     * of this same step) in
      * {@code startSide}-then-other order ({@code RuleId.BTL_BG_220}: attacker's abilities resolve
      * before defender's — no more specific rule governs this pair, unlike {@code RuleId.KEY_BG_060}'s
      * own Cancel-specific instance of the same principle), then finalizes —

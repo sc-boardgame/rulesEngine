@@ -524,6 +524,15 @@
 > `Catalog`/`CatalogExporter` schema change: no real card wires either new `Ability` in yet (BW9's own
 > job).
 >
+> **BW8 is complete: `KEY-BW-240`…`280` and `BTL-BW-205` all have a real, tested effect**, plus the
+> `Ability` infrastructure (F12/F13) BW9/BW10's own cards will consume. None of BW8's five new
+> card-granted `Ability` variants (`GrantsCollateralDamage`, `MindControlsOpponentFrontLine`,
+> `GrantsRecharge`, `ForcesOpponentToDestroyMatchingUnit`, `IncreasesCombatCardHandLimit`) is wired
+> to a real catalog card yet — every one is proven only against synthetic test fixtures, authoring
+> the real cards is explicitly BW9/BW10's job — so `Unit.mindControlledBy` in particular stays
+> `Optional.empty()` in every game reachable today, base game or Brood War alike; this is by
+> construction (no producer exists yet), not a `Ruleset` gate.
+>
 > The rest of the expansion (BW9…BW14) is not yet implemented — commands/fields for it are noted
 > where relevant. Rule IDs like `PLAN-BG-040` reference [`rules.md`](rules.md).
 >
