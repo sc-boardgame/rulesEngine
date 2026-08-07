@@ -423,6 +423,10 @@ final class TechCardFixtures {
      * at BW1 as one-off {@code CardDef}s outside any faction's deck (Finding F4) — the {@link
      * TechRequiredUnitUnlock} data is unchanged here, only its home (a per-race spec list feeding
      * the same {@code CatalogFixtures#factionDecks()} pass every other Brood War card goes through).
+     *
+     * <p>BW9.4 adds this list's one exception to "no new mechanic": both copies of <em>Improved
+     * Flyer attack</em>, whose Guardian clause needs {@code Ability.GrantsCollateralDamage}'s new
+     * conditional form (F6) — the two designs otherwise slot into this same per-race spec list.
      */
     private static final List<TechCardSpec> BROOD_WAR_ZERG_TECH_CARDS = List.of(
             techReinforcement("Dark Swarm", 0, 2, icons(ZERG_DEFILER), true,
@@ -439,6 +443,20 @@ final class TechCardFixtures {
                     "After purchasing, place in your play area. Your hand limit is increased by 1. Once per "
                             + "Action Phase you may Recharge a Reinforcement Technology card.",
                     abilities(increasesCombatCardHandLimit(1), grantsRecharge(CombatCardSlot.REINFORCEMENT))),
+            techStandard("Improved Flyer attack", 1, 1, 9, 8, 5, 4, icons(ZERG_GUARDIAN, ZERG_DEVOURER),
+                    "If your front-line unit is a Guardian, gain +1 attack and Collateral Damage. If your "
+                            + "front-line unit is a Devourer, gain +1 health and Flying Splash Damage.",
+                    abilities(
+                            gain(1, 0, ownFrontLineIs(ZERG_GUARDIAN)),
+                            grantsCollateralDamage(ownFrontLineIs(ZERG_GUARDIAN)),
+                            gain(0, 1, ownFrontLineIs(ZERG_DEVOURER)),
+                            splash(SplashRestriction.FLYING, ownFrontLineIs(ZERG_DEVOURER)))),
+            techStandard("Improved Flyer attack", 1, 1, 9, 8, 5, 4, icons(ZERG_GUARDIAN, ZERG_DEVOURER),
+                    "If your front-line unit is a Guardian, gain Collateral Damage. If your front-line unit "
+                            + "is a Devourer, gain Flying Splash Damage.",
+                    abilities(
+                            grantsCollateralDamage(ownFrontLineIs(ZERG_GUARDIAN)),
+                            splash(SplashRestriction.FLYING, ownFrontLineIs(ZERG_DEVOURER)))),
             techPlayAreaUnlocks("Guardian And Devourer Aspect", 0, 1,
                     "After purchasing, place in your play area. You may now build Guardian or Devourer units "
                             + "by paying their cost and destroying 1 friendly Mutalisk on the active planet.",

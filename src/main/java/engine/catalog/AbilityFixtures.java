@@ -219,6 +219,11 @@ final class AbilityFixtures {
         return new Ability.GrantsCollateralDamage();
     }
 
+    /** {@code RuleId.KEY_BW_240} Collateral Damage, gated by {@code conditions}: Improved Flyer attack (BW9.4). */
+    static Ability.GrantsCollateralDamage grantsCollateralDamage(GainCondition... conditions) {
+        return new Ability.GrantsCollateralDamage(TreePVector.from(List.of(conditions)));
+    }
+
     /** {@code RuleId.KEY_BW_260} Mind Control. */
     static Ability.MindControlsOpponentFrontLine mindControlsOpponentFrontLine() {
         return new Ability.MindControlsOpponentFrontLine();

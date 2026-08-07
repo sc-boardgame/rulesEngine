@@ -366,9 +366,20 @@ public sealed interface Ability extends Serializable {
      * engine.reduce.decider.SkirmishResolutionDecider}'s own step ordering (this ability resolves
      * before Step 9's retreat is ever computed), not something this ability needs to encode. A
      * card grant only (Decision D4) — unlike {@link Sacrifice}, no printed unit carries this as a
-     * trait. No fields: every printed carrier grants the same three-way choice.
+     * trait. {@code conditions} (F6, BW9.4): most printed carriers (Siege Mode, Increased Reaver
+     * Capacity) grant the same three-way choice unconditionally, but Brood War's <em>Improved
+     * Flyer attack</em> grants it only "if your front-line unit is a Guardian" — gated by the same
+     * {@code engine.effect.ValuePipeline#conditionsHold} evaluator {@link Splash}'s own {@code
+     * conditions} already use, evaluated at the moment this ability would otherwise fire (end of
+     * the Destroy Units step) rather than at value-computation time, since the choice itself is
+     * not a value. The compact constructor keeps every existing fieldless call site unchanged.
      */
-    record GrantsCollateralDamage() implements Ability {
+    record GrantsCollateralDamage(PVector<GainCondition> conditions) implements Ability {
+
+        /** Unconditional grant — Siege Mode, Increased Reaver Capacity. */
+        public GrantsCollateralDamage() {
+            this(TreePVector.empty());
+        }
     }
 
     /**

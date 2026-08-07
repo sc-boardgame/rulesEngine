@@ -95,11 +95,12 @@ class SetupDeciderBroodWarDeckAssemblyTest {
      * designs (16 copies) added to the reachable pool. Zerg 16 reachable-under-BW + 5 added = 21;
      * Terran 17 + 5 = 22; Protoss 16 + 6 = 22 — see that plan's own §1.2/§5 arithmetic. Base-game
      * totals are untouched (22/21/20), since only {@code BROOD_WAR_ONLY} entries were added.
+     * BW9.4 (F6) then adds Zerg's own <em>Improved Flyer attack</em> (2 copies): 21 + 2 = 23.
      */
     @Test
     void aBroodWarGameHasTheExpandedTechnologyDeckSizePerRace() {
-        assertEquals(21, split(true, Faction.OVERMIND).technologyDeck().size(), "Zerg (Overmind)");
-        assertEquals(21, split(true, Faction.KERRIGAN).technologyDeck().size(), "Zerg (Kerrigan)");
+        assertEquals(23, split(true, Faction.OVERMIND).technologyDeck().size(), "Zerg (Overmind)");
+        assertEquals(23, split(true, Faction.KERRIGAN).technologyDeck().size(), "Zerg (Kerrigan)");
         assertEquals(22, split(true, Faction.RAYNOR).technologyDeck().size(), "Terran (Raynor)");
         assertEquals(22, split(true, Faction.MENGSK).technologyDeck().size(), "Terran (Mengsk)");
         assertEquals(22, split(true, Faction.TASSADAR).technologyDeck().size(), "Protoss (Tassadar)");

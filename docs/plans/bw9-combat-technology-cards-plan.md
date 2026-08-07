@@ -566,6 +566,43 @@ Then author both copies, whose printed texts genuinely differ (`SPO-BG-110` agai
 **Exit:** a Guardian front line triggers Collateral Damage and a Devourer front line does not, on
 the same card, in the same battle.
 
+**As implemented.** Shipped as planned. `Ability.GrantsCollateralDamage` gained `PVector<GainCondition>
+conditions` plus a fieldless compact constructor, mirroring `Ability.Splash`'s own shape exactly;
+`SkirmishResolutionDecider`'s end-of-Destroy-Units branch for the ability now gates on a new
+`collateralDamageConditionsHold` helper (fed the identical facts `splashTriggersFor` already computes
+for `Splash`'s own conditions) before checking for a legal candidate. Both copies were added to
+`TechCardFixtures.BROOD_WAR_ZERG_TECH_CARDS`.
+
+- **One corrected assumption while writing the `Decider`-level tests: unit type restrictions are
+  real.** Guardian is air-to-ground only and Devourer is air-to-air only
+  (`CatalogFixtures`'s own `UnitDef` entries), so the mechanism test's Guardian front line needed a
+  *ground* opponent and the Devourer front line a *flying* one — a Guardian cannot legally destroy
+  a flying unit at all (`CombatValueRules.canTarget`), which would have made that half of the proof
+  vacuous.
+- **One corrected assumption about `Event.SplashTriggerCredited`: it is not proof a `Splash` ability
+  fired.** `SkirmishResolutionDecider.destroyOrCloak` emits it unconditionally for *any* ordinary
+  destruction, crediting "this side destroyed the opposing front line" bookkeeping that a later,
+  separate `evaluateSplashTriggers` pass (folded into `Event.SkirmishResolved.triggeredSplash`, not
+  its own event) actually gates by conditions. Both new `Decider` tests were corrected to expect the
+  credit event on the Guardian side too (it destroys the Marine via ordinary combat regardless of
+  its own inapplicable Splash half) and to assert the *resolved* `triggeredSplash` list on the
+  Devourer side.
+- **Renumbering, expected and accepted.** Inserting two new entries into
+  `BROOD_WAR_ZERG_TECH_CARDS` shifted every `CardId` allocated afterward in
+  `CatalogFixtures#factionDecks()`'s second pass (Finding F2's own concern, but here **within**
+  Brood War content added across two different sub-milestones rather than against base-game ids) —
+  67 ids in the golden catalog moved. No production or test code names a Brood War `CardId` by raw
+  number (`broodWarTechCardNamed`/`cardFor` both look up by printed name), so this is inert churn:
+  `CatalogExporter.CATALOG_SCHEMA_VERSION` bumped 45→46 and `catalog.golden.json` regenerated, per
+  that test's own drift-check contract.
+- Two `Decider` tests added to `BattleDeciderTest` prove the mechanism through the real card (not
+  just a synthetic double, unlike BW8.3's own `GRANTS_COLLATERAL_DAMAGE_REINFORCEMENT`, which stays
+  as the unconditional-grant fixture other tests still use): a Guardian front line pauses for
+  `Command.ChooseCollateralDamageTarget`, a Devourer front line on the same card does not.
+  `BroodWarTechCardCatalogTest` gained a transcription test for both copies' distinct ability lists
+  and its own completeness count moved 5→7 (Zerg). `SetupDeciderBroodWarDeckAssemblyTest`'s Zerg
+  Technology deck size moved 21→23 for the same reason.
+
 ### BW9.5 — `GainCondition.OwnFrontLineIs` over a set → *Heal* ×2
 
 *Depends on: nothing (but composes with BW9.8).*

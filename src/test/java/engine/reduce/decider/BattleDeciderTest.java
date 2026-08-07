@@ -128,6 +128,9 @@ class BattleDeciderTest {
     private static final CardId ZERG_STANDARD_GUARDIAN = CATALOG.factionCardPool().get(Faction.OVERMIND).get(6);
     private static final UnitId GUARDIAN_UNIT = new UnitId(ATTACKER, CatalogFixtures.ZERG_GUARDIAN, 0);
     private static final UnitId WRAITH_UNIT = new UnitId(DEFENDER, CatalogFixtures.TERRAN_WRAITH, 0);
+    // BW9.4 (F6, Improved Flyer attack): Devourer is air-to-air only (canTargetGround false),
+    // unlike Guardian's air-to-ground only — see CatalogFixtures's own UnitDef entries.
+    private static final UnitId DEVOURER_UNIT = new UnitId(ATTACKER, CatalogFixtures.ZERG_DEVOURER, 0);
     // M9.2: ZERG_STANDARD_GUARDIAN also carries Ability.Gain(0, 1, [OwnFrontLineIs(ZERG_ULTRALISK)])
     // — "if your front-line unit is an Ultralisk, gain +1 health" — silent for the Guardian front
     // line above, real for this one.
@@ -4049,6 +4052,104 @@ class BattleDeciderTest {
                 decided.events().subList(1, decided.events().size()),
                 "Siege Tank's own printed attack destroys the Marine outright, crediting Splash, before "
                         + "Collateral Damage's own end-of-Destroy-Units check pauses");
+    }
+
+    /**
+     * `docs/plans/bw9-combat-technology-cards-plan.md` BW9.4 (F6): the real printed carrier —
+     * Improved Flyer attack (Zerg) — proves {@code Ability.GrantsCollateralDamage}'s new {@code
+     * conditions} field actually gates the ability rather than merely compiling. A Guardian front
+     * line (canTargetGround only) destroys the ground-type Marine outright — crediting
+     * {@code Event.SplashTriggerCredited} the same way {@link
+     * #collateralDamageFiresThroughTheRealSiegeModeCard}'s Siege Tank does, since that credit fires
+     * on any ordinary destruction regardless of whether the destroying side's own ability list has
+     * an applicable {@code Ability.Splash} (the real gating happens later, folded into {@code
+     * Event.SkirmishResolved.triggeredSplash} — see {@link
+     * #improvedFlyerAttackDoesNotGrantCollateralDamageOnADevourerFrontLine} for that resolved
+     * shape) — and its own "if your front-line unit is a Guardian" condition holds, so Collateral
+     * Damage pauses for {@code Command.ChooseCollateralDamageTarget}.
+     */
+    @Test
+    void improvedFlyerAttackGrantsCollateralDamageOnAGuardianFrontLine() {
+        CardId improvedFlyerAttack = broodWarTechCardNamed(Faction.OVERMIND, "Improved Flyer attack");
+        Skirmish resolvingThis = new Skirmish(
+                GUARDIAN_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(improvedFlyerAttack), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        Skirmish stillOpen = new Skirmish(
+                ATTACKER_UNIT_2, DEFENDER_UNIT_2, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        GameState state = resolveSkirmishesState(
+                        TreePVector.from(List.of(resolvingThis, stillOpen)), Optional.empty())
+                .unit(GUARDIAN_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, PLANET, 0)
+                .unit(DEFENDER_UNIT_2, PLANET, 0)
+                .base(new BaseId(DEFENDER, 0), PLANET, 0)
+                .order(ORDER, PLANET)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertInstanceOf(Event.SkirmishCardsRevealed.class, decided.events().get(0));
+        assertEquals(
+                List.of(
+                        new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT),
+                        new Event.SplashTriggerCredited(ORDER, 0, BattleSide.ATTACKER),
+                        new Event.CollateralDamageChoiceAwaited(ORDER, 0, BattleSide.ATTACKER)),
+                decided.events().subList(1, decided.events().size()),
+                "the Guardian front line destroys the ground-type Marine, then its own conditional "
+                        + "Collateral Damage grant pauses");
+    }
+
+    /**
+     * `docs/plans/bw9-combat-technology-cards-plan.md` BW9.4 (F6): the same real card, this time
+     * with a Devourer front line — the ability's own "if your front-line unit is a Guardian"
+     * condition does not hold, so Collateral Damage never pauses at all, even though a legal
+     * candidate (the defender's own base) exists and the Devourer itself survives. The Devourer's
+     * own half of the card (Flying Splash Damage, gated the opposite way) resolves instead:
+     * Devourer is air-to-air only, so it can and does destroy the flying Wraith, and — unlike the
+     * Guardian test's own inapplicable Splash — this side's Splash condition genuinely holds, so
+     * {@code Event.SkirmishResolved.triggeredSplash} names the card, proving this test's {@code
+     * Ability.GrantsCollateralDamage} silence isn't just "nothing happened this skirmish."
+     */
+    @Test
+    void improvedFlyerAttackDoesNotGrantCollateralDamageOnADevourerFrontLine() {
+        CardId improvedFlyerAttack = broodWarTechCardNamed(Faction.OVERMIND, "Improved Flyer attack");
+        Skirmish resolvingThis = new Skirmish(
+                DEVOURER_UNIT, WRAITH_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(improvedFlyerAttack), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        Skirmish stillOpen = new Skirmish(
+                ATTACKER_UNIT_2, DEFENDER_UNIT_2, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        GameState state = resolveSkirmishesState(
+                        TreePVector.from(List.of(resolvingThis, stillOpen)), Optional.empty())
+                .unit(DEVOURER_UNIT, PLANET, 0)
+                .unit(WRAITH_UNIT, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, PLANET, 0)
+                .unit(DEFENDER_UNIT_2, PLANET, 0)
+                .base(new BaseId(DEFENDER, 0), PLANET, 0)
+                .order(ORDER, PLANET)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertInstanceOf(Event.SkirmishCardsRevealed.class, decided.events().get(0));
+        assertEquals(
+                List.of(
+                        new Event.UnitDestroyed(DEFENDER, WRAITH_UNIT),
+                        new Event.SplashTriggerCredited(ORDER, 0, BattleSide.ATTACKER),
+                        new Event.SkirmishResolved(ORDER, 0, HashTreePSet.empty(),
+                                TreePVector.<TriggeredSplash>empty().plus(
+                                        new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, improvedFlyerAttack)))),
+                decided.events().subList(1, decided.events().size()),
+                "no Event.CollateralDamageChoiceAwaited despite a legal candidate (the defender's own base) "
+                        + "and the Devourer's own survival: the ability's Guardian-only condition doesn't hold, "
+                        + "while the Devourer-gated Splash half genuinely resolves");
     }
 
     /**

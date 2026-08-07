@@ -26,6 +26,10 @@ import org.pcollections.TreePVector;
  * own DSL (raw {@code new Ability...(...)} construction) so this test cannot pass merely by
  * mirroring the production call it's checking.
  *
+ * <p>BW9.4 adds this class's one exception to "no new mechanic": both copies of <em>Improved
+ * Flyer attack</em>, whose Guardian clause needs {@code Ability.GrantsCollateralDamage}'s new
+ * conditional form (F6).
+ *
  * <p>Cards are built directly off {@link TechCardFixtures#broodWarTechCards} with a synthetic id,
  * the same way {@link BroodWarCombatCardCatalogTest} builds off {@code broodWarCombatCardSpecs}
  * before {@code CatalogFixtures#factionDecks} assigns the real one.
@@ -59,8 +63,8 @@ class BroodWarTechCardCatalogTest {
     // ---------------------------------------------------------------------------------------
 
     @Test
-    void elevenDesignsSixteenCopiesAcrossAllThreeRaces() {
-        assertEquals(5, TechCardFixtures.broodWarTechCards(Race.ZERG).size());
+    void elevenDesignsSixteenCopiesAcrossAllThreeRacesPlusBw94sImprovedFlyerAttack() {
+        assertEquals(7, TechCardFixtures.broodWarTechCards(Race.ZERG).size(), "5 BW9.3 copies + 2 Improved Flyer attack");
         assertEquals(5, TechCardFixtures.broodWarTechCards(Race.TERRAN).size());
         assertEquals(6, TechCardFixtures.broodWarTechCards(Race.PROTOSS).size());
     }
@@ -109,6 +113,51 @@ class BroodWarTechCardCatalogTest {
                 new TechRequiredUnitUnlock(CatalogFixtures.ZERG_GUARDIAN, new Cost(0, 1), CatalogFixtures.ZERG_MUTALISK, 1),
                 new TechRequiredUnitUnlock(CatalogFixtures.ZERG_DEVOURER, new Cost(1, 0), CatalogFixtures.ZERG_MUTALISK, 1)),
                 outcome.unlock());
+    }
+
+    /**
+     * BW9.4 (F6): the two copies' printed texts genuinely differ — copy 1 grants Guardian both
+     * +1 attack and Collateral Damage (and Devourer both +1 health and Flying Splash Damage), copy
+     * 2 grants only the keyword each side. Both are gated by {@code
+     * Ability.Gain}/{@code Ability.GrantsCollateralDamage}/{@code Ability.Splash}'s own {@code
+     * GainCondition}s rather than firing unconditionally, proving the transcription actually wired
+     * {@code GrantsCollateralDamage}'s new conditional form rather than silently falling back to
+     * its old unconditional one.
+     */
+    @Test
+    void improvedFlyerAttackGatesEachCopysAbilitiesToTheNamedFrontLine() {
+        CardDef.TechnologyCard first = cardFor(Race.ZERG, "Improved Flyer attack", 0);
+        TechnologyOutcome.JoinsCombatDeckAsStandard firstOutcome =
+                assertInstanceOf(TechnologyOutcome.JoinsCombatDeckAsStandard.class, first.outcome());
+        assertEquals(new Cost(1, 1), first.cost());
+        assertEquals(9, firstOutcome.majorAttack());
+        assertEquals(8, firstOutcome.majorHealth());
+        assertEquals(5, firstOutcome.minorAttack());
+        assertEquals(4, firstOutcome.minorHealth());
+        assertTrue(firstOutcome.matchingUnits().matches(CatalogFixtures.ZERG_GUARDIAN));
+        assertTrue(firstOutcome.matchingUnits().matches(CatalogFixtures.ZERG_DEVOURER));
+        assertEquals(abilitiesOf(
+                new Ability.Gain(1, 0, TreePVector.<GainCondition>empty()
+                        .plus(new GainCondition.OwnFrontLineIs(CatalogFixtures.ZERG_GUARDIAN))),
+                new Ability.GrantsCollateralDamage(TreePVector.<GainCondition>empty()
+                        .plus(new GainCondition.OwnFrontLineIs(CatalogFixtures.ZERG_GUARDIAN))),
+                new Ability.Gain(0, 1, TreePVector.<GainCondition>empty()
+                        .plus(new GainCondition.OwnFrontLineIs(CatalogFixtures.ZERG_DEVOURER))),
+                new Ability.Splash(SplashRestriction.FLYING, UnitIconSet.any(), false,
+                        TreePVector.<GainCondition>empty().plus(new GainCondition.OwnFrontLineIs(CatalogFixtures.ZERG_DEVOURER)),
+                        false)),
+                firstOutcome.abilities());
+
+        CardDef.TechnologyCard second = cardFor(Race.ZERG, "Improved Flyer attack", 1);
+        TechnologyOutcome.JoinsCombatDeckAsStandard secondOutcome =
+                assertInstanceOf(TechnologyOutcome.JoinsCombatDeckAsStandard.class, second.outcome());
+        assertEquals(abilitiesOf(
+                new Ability.GrantsCollateralDamage(TreePVector.<GainCondition>empty()
+                        .plus(new GainCondition.OwnFrontLineIs(CatalogFixtures.ZERG_GUARDIAN))),
+                new Ability.Splash(SplashRestriction.FLYING, UnitIconSet.any(), false,
+                        TreePVector.<GainCondition>empty().plus(new GainCondition.OwnFrontLineIs(CatalogFixtures.ZERG_DEVOURER)),
+                        false)),
+                secondOutcome.abilities());
     }
 
     @Test

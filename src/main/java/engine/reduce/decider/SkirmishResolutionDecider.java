@@ -1132,8 +1132,9 @@ final class SkirmishResolutionDecider {
                         events.add(new Event.UnitDestroyed(ownController, ownFrontLine));
                         destroyed.add(ownFrontLine);
                     }
-                } else if (ability instanceof Ability.GrantsCollateralDamage) {
+                } else if (ability instanceof Ability.GrantsCollateralDamage grantsCollateralDamage) {
                     if (!isDestroyed(state, destroyed, ownFrontLine)
+                            && collateralDamageConditionsHold(state, catalog, frame, skirmish, side, grantsCollateralDamage)
                             && !collateralDamageCandidates(state, frame, side).isEmpty()) {
                         events.add(new Event.CollateralDamageChoiceAwaited(order, skirmishIndex, side));
                         return events;
@@ -1265,6 +1266,29 @@ final class SkirmishResolutionDecider {
             }
         }
         throw new IllegalStateException("awaitingEndOfDestroyChoice with no matching Ability.SpawnBroodling");
+    }
+
+    /**
+     * F6 (BW9.4, Improved Flyer attack): whether {@code grantsCollateralDamage}'s own {@code
+     * conditions} hold for {@code side}'s front line — evaluated through the identical {@code
+     * ValuePipeline#conditionsHold} switch {@link Ability.Gain}/{@link Ability.Splash} already use,
+     * fed the same facts {@link #splashTriggersFor} computes for its own conditions check. Every
+     * other printed carrier (Siege Mode, Increased Reaver Capacity) has an empty condition list,
+     * which trivially holds.
+     */
+    private static boolean collateralDamageConditionsHold(
+            GameState state, Catalog catalog, Frame.BattleFrame frame, Skirmish skirmish, BattleSide side,
+            Ability.GrantsCollateralDamage grantsCollateralDamage) {
+        PlayerId controller = side == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
+        UnitId frontLine = side == BattleSide.ATTACKER ? skirmish.attackerUnit() : skirmish.defenderUnit();
+        UnitId opposingFrontLine = side == BattleSide.ATTACKER ? skirmish.defenderUnit() : skirmish.attackerUnit();
+        Set<UnitId> ownSupport = ownSupportingUnits(state, skirmish, controller);
+        UnitType opposingFrontLineType = catalog.units().get(opposingFrontLine.type()).type();
+        boolean ownBaseInBattleArea =
+                ConstructionQuery.hasFriendlyBaseInArea(state, controller, frame.planet(), frame.areaIndex());
+        boolean isAttacker = side == BattleSide.ATTACKER;
+        return ValuePipeline.conditionsHold(catalog, grantsCollateralDamage.conditions(), frontLine, ownSupport,
+                opposingFrontLineType, opposingFrontLine.type(), ownBaseInBattleArea, isAttacker);
     }
 
     /**

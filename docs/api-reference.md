@@ -567,7 +567,18 @@
 > `Ability` grants with no `Ruleset` gate of their own) even a base-game one that somehow owns the
 > card, though `RCH-BG-060` purchase never offers a `BROOD_WAR_ONLY` card outside Brood War.
 >
-> The rest of the expansion (BW9.4…BW14) is not yet implemented — commands/fields for it are noted
+> **BW9.4 — Conditional Collateral Damage (`Improved Flyer attack` ×2).** One shape change: `Ability
+> .GrantsCollateralDamage` gains a `PVector<GainCondition> conditions` field (F6), gated by the same
+> `ValuePipeline.conditionsHold` evaluator `Splash`'s own `conditions` already use — empty (and so
+> unconditional) for every printed carrier before this card (`Siege Mode`, `Increased Reaver
+> Capacity`), whose old fieldless-constructor call sites are unchanged. Two more Technology copies
+> land in `TechCardFixtures.BROOD_WAR_ZERG_TECH_CARDS`, bumping `CatalogExporter
+> .CATALOG_SCHEMA_VERSION` 45→46; inserting them into that list also shifted every `CardId`
+> `CatalogFixtures#factionDecks()`'s second pass allocates afterward (67 ids in the golden catalog),
+> harmless since no production or test code names a Brood War `CardId` by raw number. No new
+> `Command`/`Event`/`Rejection`/`PlayerView` field.
+>
+> The rest of the expansion (BW9.5…BW14) is not yet implemented — commands/fields for it are noted
 > where relevant. Rule IDs like `PLAN-BG-040` reference [`rules.md`](rules.md).
 >
 > **Keeping this current:** this document has no build-time check keeping it honest — nothing
@@ -2122,7 +2133,11 @@ front-line unit; no secondary "opposing flying unit also destroyed" clause, unli
 if the card-playing side's own front-line unit isn't destroyed during Resolve Skirmishes, its owner
 immediately chooses one of `engine.command.CollateralDamageChoice`'s three variants; resolved by
 `SkirmishResolutionDecider.decideChooseCollateralDamageTarget` via `Command.
-ChooseCollateralDamageTarget`), `MindControlsOpponentFrontLine` (BW8.4, `KEY-BW-260` — also
+ChooseCollateralDamageTarget`. BW9.4, F6 added a `PVector<GainCondition> conditions` field —
+empty for every printed carrier before *Improved Flyer attack* (`Siege Mode`, `Increased Reaver
+Capacity` keep their old fieldless-constructor call sites unchanged) — gated by the same
+`ValuePipeline.conditionsHold` evaluator `Splash`'s own `conditions` already use, checked
+immediately before the destroyed-front-line/candidate-existence gates above), `MindControlsOpponentFrontLine` (BW8.4, `KEY-BW-260` — also
 card-granted-only, never `Ability.Innate`: at end of Destroy Units, steals the opposing front-line
 unit via `Event.UnitMindControlled`, unless it was already destroyed this same call, the ability
 owner already controls `ComponentLimitQuery.MIND_CONTROL_TOKEN_LIMIT` mind-controlled units, or the
