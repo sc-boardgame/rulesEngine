@@ -209,6 +209,8 @@ final class PlanningDecider {
         // number of gold order tokens may be placed regardless of R&D module count — the branch
         // below is a base-game-only gate by construction (its own broodWar() guard), so a Brood
         // War player skips straight to the pooled per-type supply check that follows instead.
+        // RuleId.PLAN_BG_070's struck-through text is this exact same restriction, restated;
+        // this branch is its only implementation, alongside RuleId.SPO_BG_020's own gate below.
         if (special && !state.ruleset().broodWar() && !hasUnconventionalStrategy(state, catalog, player)) {
             Player p = state.players().get(player);
             Integer builtModules = p.moduleCounts().get(ModuleType.RESEARCH_AND_DEVELOPMENT);

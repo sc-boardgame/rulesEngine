@@ -257,10 +257,11 @@ class DeciderTest {
 
     /**
      * {@code RuleId.SPO_BG_010}/{@code RuleId.MOD_BG_030} ("building R&D modules allows special
-     * orders")/{@code RuleId.SPO_BG_020}/{@code RuleId.SPO_BG_030}: Kerrigan has built no R&D
-     * modules at all (round 1's own forced case), so a special order is refused outright —
-     * {@code RuleId.SPO_BG_030}'s "none placeable round 1" falls out of the same {@code 0 >= 0}
-     * comparison, not a separate check.
+     * orders")/{@code RuleId.SPO_BG_020}/{@code RuleId.SPO_BG_030}/{@code RuleId.PLAN_BG_070}
+     * (the same restriction, restated, superseded under Brood War by {@code SPO_BW_025}):
+     * Kerrigan has built no R&D modules at all (round 1's own forced case), so a special order
+     * is refused outright — {@code RuleId.SPO_BG_030}'s "none placeable round 1" falls out of the
+     * same {@code 0 >= 0} comparison, not a separate check.
      */
     @Test
     void placingASpecialOrderWithNoRAndDModulesIsRefused() {

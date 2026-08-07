@@ -279,13 +279,17 @@ public final class Applier {
     }
 
     /**
-     * {@code RuleId.UNIT_BG_070}: removes {@code event.unit()} from {@code GameState.units()}.
+     * {@code RuleId.CORE_BG_060}/{@code RuleId.UNIT_BG_070}: removes {@code event.unit()} from
+     * {@code GameState.units()} — returned to its owner's unused-components pile.
      */
     private static GameState applyUnitDestroyed(GameState state, Event.UnitDestroyed event) {
         return withUnits(state, state.units().minus(event.unit()));
     }
 
-    /** {@code RuleId.UNIT_BG_070}: removes {@code event.base()} from {@code GameState.bases()}. */
+    /**
+     * {@code RuleId.CORE_BG_060}/{@code RuleId.UNIT_BG_070}: removes {@code event.base()} from
+     * {@code GameState.bases()} — returned to its owner's unused-components pile.
+     */
     private static GameState applyBaseDestroyed(GameState state, Event.BaseDestroyed event) {
         return withBases(state, state.bases().minus(event.base()));
     }
@@ -295,7 +299,10 @@ public final class Applier {
         return withInstallations(state, state.installations().minus(event.installation()));
     }
 
-    /** {@code RuleId.UNIT_BG_070}: removes {@code event.transport()} from {@code GameState.transports()}. */
+    /**
+     * {@code RuleId.CORE_BG_060}/{@code RuleId.UNIT_BG_070}: removes {@code event.transport()} from
+     * {@code GameState.transports()} — returned to its owner's unused-components pile.
+     */
     private static GameState applyTransportDestroyed(GameState state, Event.TransportDestroyed event) {
         return withTransports(state, state.transports().minus(event.transport()));
     }

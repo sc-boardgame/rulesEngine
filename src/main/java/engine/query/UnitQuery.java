@@ -12,6 +12,10 @@ import engine.state.Unit;
  * physical-component supply, and Mind Control's own "original owner's Combat deck" draw — stay on
  * {@code id().owner()} directly, since both are textually about the *original* owner, not the
  * current controller.
+ *
+ * <p>{@code RuleId.CORE_BG_020}'s friendly/enemy definition — "friendly" is whoever equals
+ * {@link #controllerOf}, "enemy" is anyone else — is the base-game special case of the same
+ * reading, before Mind Control adds a controller distinct from the permanent owner.
  */
 public final class UnitQuery {
 

@@ -477,8 +477,8 @@ final class RegroupingDecider {
      * both kinds sharing the identical {@code RegroupingQuery.hasEnemyUnitInArea} trigger per
      * {@code REGR-BW-025}'s own "same time and in the same manner as bases" text); only then,
      * against the post-destruction state, is any transport left without a friendly base on either
-     * connected planet destroyed — installations never count toward that support check
-     * ({@code RuleId.INST_BW_020}: they don't function as bases).
+     * connected planet destroyed ({@code RuleId.CORE_BG_090}) — installations never count toward
+     * that support check ({@code RuleId.INST_BW_020}: they don't function as bases).
      *
      * <p>{@code DEF-BW-070} (BW6): every guard token whose owner no longer controls its own area is
      * discarded here too, judged the same "enemy unit remains present once this round's battles

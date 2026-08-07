@@ -530,7 +530,16 @@ class RuleCoverageReportTest {
             // of Sacrifice/Collateral Damage/Mind Control resolve at —
             // SkirmishResolutionDecider#resolveEndOfDestroyUnitsThenFinalize's own Javadoc, plus a
             // citation on each of the three's own BattleDeciderTest cases.
-            "BTL-BW-205");
+            "BTL-BW-205",
+            // Citation-only gap-fix: these four base-game rules were already implemented (and
+            // already exercised by an existing test) since the milestones named above, just never
+            // cited by their own RuleId — RegroupingDecider's unsupported-transport destruction
+            // (CORE-BG-090, alongside REGR-BG-030), Applier's unit/base/transport-destroyed folds
+            // (CORE-BG-060, alongside UNIT-BG-070), UnitQuery#controllerOf's friendly/enemy
+            // definition (CORE-BG-020, alongside KEY-BW-260), and PlanningDecider's base-game-only
+            // R&D-module gate (PLAN-BG-070, the struck-through rule SPO-BG-020 restates, alongside
+            // SPO-BG-020 itself).
+            "CORE-BG-090", "CORE-BG-060", "CORE-BG-020", "PLAN-BG-070");
 
     @Test
     void m3ThroughM104AreImplementedAndTestedAndNothingElseIsYet() {

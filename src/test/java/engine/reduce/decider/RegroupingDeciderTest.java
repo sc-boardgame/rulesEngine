@@ -234,7 +234,7 @@ class RegroupingDeciderTest {
                 cascadeTail(state));
     }
 
-    /** {@code RuleId.REGR_BG_030}: a transport with no friendly base on either connected planet is destroyed. */
+    /** {@code RuleId.REGR_BG_030}/{@code RuleId.CORE_BG_090}: a transport with no friendly base on either connected planet is destroyed. */
     @Test
     void transportWithNoFriendlyBaseOnEitherConnectedPlanetIsDestroyed() {
         RouteId route = new RouteId(0);

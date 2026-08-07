@@ -23,6 +23,7 @@ class UnitQueryTest {
     private static final PlayerId RAYNOR = GameStateFixtures.RAYNOR;
     private static final UnitId MARINE = new UnitId(RAYNOR, CatalogFixtures.TERRAN_MARINE, 0);
 
+    /** {@code RuleId.CORE_BG_020}: with no mind-controller present, the controller is the permanent owner. */
     @Test
     void controllerOfIsTheOwnerWhenNeverMindControlled() {
         Unit unit = new Unit(MARINE, new UnitLocation.InArea(GameStateFixtures.PRIDEWATER, 0), Optional.empty());

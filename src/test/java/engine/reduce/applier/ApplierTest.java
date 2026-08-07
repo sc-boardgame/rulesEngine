@@ -695,7 +695,7 @@ class ApplierTest {
         assertTrue(frame.modulePurchased());
     }
 
-    /** {@code RuleId.UNIT_BG_070}: removes the unit from {@code GameState.units()}; nothing else changes. */
+    /** {@code RuleId.CORE_BG_060}/{@code RuleId.UNIT_BG_070}: removes the unit from {@code GameState.units()}; nothing else changes. */
     @Test
     void unitDestroyedRemovesTheUnit() {
         GameState state = GameStateFixtures.twoPlayerExecutionPhase();
@@ -707,7 +707,7 @@ class ApplierTest {
         assertEquals(state.flow(), next.flow(), "destruction is not tied to any order or frame");
     }
 
-    /** {@code RuleId.UNIT_BG_070}: removes the base from {@code GameState.bases()}. */
+    /** {@code RuleId.CORE_BG_060}/{@code RuleId.UNIT_BG_070}: removes the base from {@code GameState.bases()}. */
     @Test
     void baseDestroyedRemovesTheBase() {
         GameState state = GameStateFixtures.twoPlayerExecutionPhase();
@@ -738,7 +738,7 @@ class ApplierTest {
         assertEquals(before.hand(), after.hand());
     }
 
-    /** {@code RuleId.UNIT_BG_070}: removes the transport from {@code GameState.transports()}. */
+    /** {@code RuleId.CORE_BG_060}/{@code RuleId.UNIT_BG_070}: removes the transport from {@code GameState.transports()}. */
     @Test
     void transportDestroyedRemovesTheTransport() {
         RouteId route = new RouteId(0);
