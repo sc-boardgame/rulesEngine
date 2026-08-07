@@ -1,0 +1,699 @@
+# BW9 — Brood War Combat & Technology cards
+
+The implementation plan for `docs/brood-war-plan.md §6`'s BW9 milestone: all 43 Brood War Combat
+and Technology card designs authored onto M9's `Ability` hierarchy, and `SET-BW-006`'s deck
+assembly completed so a Brood War game finally deals from a real 20-card Combat deck.
+
+This is the expansion's analogue of M9, and — like M9 — it is split into many small,
+independently-scoped sub-milestones rather than a handful of large ones. §4 explains the split
+axis; §5 is the sub-milestone list.
+
+> **Scope note.** BW9 authors *card content*. It does **not** build heroes (`HERO-BW-*`, BW10),
+> Stage II/III Leadership cards (BW10/BW11), or Brood War Event cards (BW11). Where a card's
+> printed text reaches into one of those (*Psionic Storm and Cloaking*'s "your Sarah Kerrigan hero
+> gains Cloaking"), the clause is named here and explicitly handed to its owning milestone.
+
+---
+
+## 1. What the data actually says
+
+The milestone brief in `docs/brood-war-plan.md §6` was written before the card data was read in
+detail. Reading `docs/data/bw_combat_cards.ods` and `docs/data/bw_tech_cards.ods` against the
+current `Ability`/`GainCondition`/`CardDef` surface reshapes the milestone substantially, and the
+corrections are recorded here rather than silently absorbed — the same discipline
+`docs/brood-war-plan.md`'s own revision note applies to D4/F4.
+
+### 1.1 The 19 Combat cards need **zero** new vocabulary
+
+Every one of the 19 Brood War Combat card designs (Zerg 7, Terran 7, Protoss 5) is expressible
+with `Ability.Gain`, `Ability.Splash`, `Ability.MovesWorkerToUnavailablePool`, and the existing
+`GainCondition` vocabulary. There is no new mechanic anywhere in the Combat half. Concretely:
+
+| Race | # | Printed clause | Typed as |
+|------|---|----------------|----------|
+| Zerg | 6 | +1 attack vs. flying; Lurker front line → Ground Splash | `Gain` + `Splash(GROUND, OwnFrontLineIs)` |
+| Zerg | 10/11/12 | *(no text)* | none |
+| Zerg | 14 | Mutalisk → restricted Ground Splash; Devourer → +1 attack | `Splash` + `Gain` |
+| Zerg | 19/20 | Lurker → Ground Splash; Devourer → +1/+2 health | `Splash` + `Gain` |
+| Terran | 4/5 | Firebat → restricted Ground Splash (+1 attack on 5) | `Splash` (+ `Gain`) |
+| Terran | 15 | Siege Tank → +1 health | `Gain` |
+| Terran | 17/18 | +1 health; move a worker to the Unavailable Pool | `Gain` + `MovesWorkerToUnavailablePool` |
+| Terran | 19 | +2 attack vs. flying; Valkyrie → Flying Splash | `Gain` + `Splash` |
+| Terran | 20 | Flying Splash Damage | `Splash` |
+| Protoss | 1 | Dark Templar → +1 attack | `Gain` |
+| Protoss | 2 | Corsair → +2 health; Dark Templar → +1 attack and +2 health | two `Gain`s |
+| Protoss | 9 | +1 attack vs. flying | `Gain` |
+| Protoss | 19 | +1 health (reinforcement) | `Gain` |
+| Protoss | 20 | Corsair → +1 attack vs. flying | `Gain` |
+
+Two incidental confirmations worth recording:
+
+- **Finding F5 holds exactly.** Brood War's replacement Terran 17/18 carry the same
+  `KEY-BG-290` worker-move clause, so `Ability.MovesWorkerToUnavailablePool` keeps a carrier
+  under both rulesets.
+- **The Scourge card→unit migration is real.** Base-game Zerg Combat 10/11/12 are the three
+  `Ability.Scourge` carriers (attack 0, the self-destruct clause printed on the *card*). Their
+  Brood War replacements print ordinary values (7/5, 8/6, 9/6) and **no text at all** — because
+  `bw_replaced_units.csv` moved the trait onto the Scourge *unit* as `KEY-BW-280` Sacrifice, which
+  BW8.2 already implemented as `Ability.Sacrifice` on the unit's overlay entry. Nothing is lost;
+  the two shapes are deliberately distinct and `Ability.Sacrifice`'s own Javadoc already says so.
+
+**Consequence for the plan:** the Combat half is one homogeneous authoring task (BW9.1), not a
+per-race series. All the design weight is in the Technology half.
+
+### 1.2 The 24 Technology designs are where the work is
+
+24 designs / **34** physical copies (Kerrigan 2, Zerg 10, Terran 10, Protoss 12). Eleven designs
+need no new vocabulary; the other thirteen need eight distinct new or reshaped mechanisms. §5's
+sub-milestone list is organized around exactly those mechanisms.
+
+### 1.3 Corrections to `docs/brood-war-plan.md`
+
+Three, all to be applied to that file when BW9 lands:
+
+1. **§2's card table: 35 physical Technology copies → 34** (and the grand total 103 → 102).
+   `bw_tech_cards.ods` holds 34 rows across 24 designs; the 35 was an arithmetic slip in the
+   original plan. Owner-confirmed: the data is authoritative. The per-race Combat deck arithmetic
+   is unaffected and still reconciles exactly against `SET-BW-006` (see §3, F1).
+2. **§6's BW9 bullet lists *Metabolic Boost* as needing "a `GainCondition` over a computed
+   comparison, not a printed fact"** — correct, and it turns out the base-game card of the same
+   name has the same clause and was transcribed at M9 as a plain `OpposingFrontLineType(GROUND)`.
+   BW9 corrects both (§2, D3).
+3. **§6's BW9 bullet says "One faction-scoped Technology card: *Psionic Storm and Cloaking* is
+   keyed to Kerrigan... a faction association is needed here."** Owner-confirmed: no new `Catalog`
+   field is needed. The card sits in Kerrigan's own Technology deck and is ordinarily purchasable
+   — it simply has no matching unit until the Sarah Kerrigan hero exists, so buying it early is a
+   legal-but-pointless choice, not something the engine must prohibit (§2, D6).
+
+---
+
+## 2. Decisions settled with the repo owner
+
+Answered during this planning session; recorded so no sub-milestone re-litigates them. Numbered
+BW9-locally (`D1`…`D8`) to avoid collision with `docs/brood-war-plan.md §3`'s own `D1`…`D14`.
+
+### D1 — All three "At the start of a battle" Technology cards consume `BTL-BG-030`'s one-ability slot
+
+*Charon Boosters*, *Leg Enhancements* and *Restoration* all print "At the start of a battle:".
+The first two are mandatory in tone ("your opponent **must** destroy..."), the third optional
+("you **may** draw"). **Owner ruling: all three go through `Command.UseStartOfBattleAbility` and
+consume the player's one start-of-battle ability per battle** (`BTL-BG-030`), exactly like
+Observers, Scanner Sweep and Consume already do.
+
+So a play-area technology's start-of-battle trigger is always a *used* ability, never an automatic
+one, and a player holding both *Leg Enhancements* and *Consume* must choose between them in a
+given battle. `LegalCommandGenerator` already enumerates start-of-battle abilities off
+`Player.playAreaTechnologies` (`LegalCommandGenerator.java:1110`+); these three extend that same
+enumeration rather than adding a parallel path.
+
+### D2 — `UnitPredicate` becomes inert data; a query evaluates it
+
+BW8.6 shipped `Ability.ForcesOpponentToDestroyMatchingUnit(UnitPredicate)` with `UnitPredicate`
+deliberately stubbed to a single `Any` variant carrying a `boolean matches(UnitDefId)` method, and
+explicitly deferred the real signature to BW9 (see `UnitPredicate`'s own Javadoc and
+`docs/plans/bw8-new-combat-keywords-plan.md` BW9.6 item 1). The three real cards settle it:
+
+| Card | Printed condition | Needs |
+|------|-------------------|-------|
+| Charon Boosters | "his participating flying units" | a unit *type* class |
+| Feedback | "his assist units in the skirmish" | `UnitDef.assist`, and a skirmish-scoped candidate set |
+| Leg Enhancements | "his ground units participating in the battle with cost (gas + mineral) less than the number of your Zealots in the battle" | catalog cost **and** a live count of the ability owner's own units in the battle |
+
+`boolean matches(UnitDefId)` cannot express the third at all. **Decision: strip the behavior method
+entirely.** `UnitPredicate` becomes pure, exportable, `switch`-able catalog data, and a new
+evaluator in `engine.query` resolves candidates with full `GameState`/`Catalog`/`BattleFrame`
+context. This is the same "typed data, never code" rule `Ability` itself already follows, for the
+same reason (`Ability`'s own Javadoc: a Java handler object can never be exported by
+`CatalogExporter`, typed data can).
+
+### D3 — "Sufficient strength" is a real comparison, on **both** printings of Metabolic Boost
+
+Brood War's *Metabolic Boost* reads "gain +2 health if your front-line Zergling unit has sufficient
+strength to destroy an opposing ground unit." M9 transcribed the base-game card's near-identical
+clause ("has sufficient strength vs. an enemy ground unit") as merely
+`GainCondition.OpposingFrontLineType(GROUND)` — i.e. it checks only that the opponent is a ground
+unit and never compares strength (see `TechCardFixtures.java`'s own comment on that entry).
+
+**Owner ruling: implement the real comparison and apply it to both cards**, correcting the M9
+reading rather than propagating it. This is a base-game behavior change and is treated as one:
+its own sub-milestone (BW9.6), with an explicit before/after `Decider` test and a check that the
+base-game golden replays either stay byte-identical or change for a stated, correct reason.
+
+### D4 — `ForcesOpponentToDestroyMatchingUnit` carries its timing and scope as data
+
+BW8.6 hard-classified the variant at `HookPoint.END_OF_DESTROY_UNITS` with a battle-wide candidate
+set, and flagged in its own Javadoc that "BW9/BW10's four real cards may need reclassifying once
+their own printed timings are known." They do — three different timings across three cards:
+
+| Card | Timing | Candidate scope |
+|------|--------|-----------------|
+| Charon Boosters | `START_OF_BATTLE` (Step 2) | battle |
+| Leg Enhancements | `START_OF_BATTLE` (Step 2) | battle |
+| Feedback | `ON_CARDS_REVEALED` (Step 7, after Cancel, **before** value computation) | skirmish |
+| *(BW10)* Zeratul | TBD at BW10 | TBD |
+
+**Decision: two data fields on the variant** — `HookPoint timing` and a new
+`CandidateScope { BATTLE, SKIRMISH }` enum. `HookRegistry.pointOf` reads the field for this one
+variant instead of returning a constant. One resolution mechanism, one pending-decision facet, and
+the three cards' differences expressed purely as catalog data.
+
+### D5 — Feedback's "then canceled" clause is **implied**, not a second `Ability`
+
+*Feedback*: "Your opponent must destroy 1 of his assist units in the skirmish. His Reinforcement
+card is then canceled if he does not have any matching units."
+
+Investigated against the current tree (findings in §3, F3/F4). The decisive facts: reinforcement
+eligibility is recomputed **live** on every call rather than snapshotted, and an ineligible
+reinforcement contributes *nothing at all* — not just no `Gain`, but no abilities either. So once
+Feedback resolves at `ON_CARDS_REVEALED` (after the Cancel sub-step, before `revealEvent`), the
+destroyed assist unit leaves `state.units()`, `CombatValueRules.reinforcementEligible` recomputes
+`false` at value time, and the opponent's whole reinforcement goes inert on its own.
+
+**Owner ruling: author Feedback with only the forced-destroy ability**, plus a `Decider` test
+proving the opponent's reinforcement contributes zero bonus **and** zero abilities once its last
+matching unit dies, and a written justification in the authoring audit — the same "implemented, but
+deliberately not as an `Ability`" shape *Summon Archon*/*Guardian Aspect* already carry in
+`AbilityAuthoringAuditTest.DELIBERATELY_DEFERRED`.
+
+An explicit `Cancel` was considered and rejected: it would be a second mechanism enforcing a rule
+the eligibility path already enforces, and the two would have to agree forever.
+
+### D6 — *Psionic Storm and Cloaking* lives in Kerrigan's deck and is ordinarily purchasable
+
+Owner ruling. The two copies join **Kerrigan's** Technology deck only — not Overmind's, not the
+shared Zerg content — and `RCH-BG-060` purchase is *not* prohibited. The card matches only the
+Sarah Kerrigan hero unit, so a player who buys it before BW10's hero exists simply owns a card
+that never matches anything. That is a legal-but-pointless choice, not an engine concern.
+
+**Consequence:** this is the first per-*faction* (rather than per-*race*) deck divergence in the
+codebase. `CatalogFixtures.factionDecks()` currently builds identical content for both factions of
+a race, and its own Javadoc argues that is correct because `SET-BW-006` names "Terran Combat 4",
+not "Raynor Combat 4". That reasoning still holds for everything else — this card is the single
+documented exception, keyed off `Faction.KERRIGAN`.
+
+### D7 — Adopted interpretation of *Infest Command Center* (`INST-BW-050`)
+
+"At the end of a battle, if you have a Queen present, you may destroy 1 Terran base in the area
+and replace it with 1 of your Infested Command Centers." Owner ruling, to be recorded as an
+interpretation note under `INST-BW-050` in `docs/rules.md`:
+
+- **"Present"** = a Queen its owner still controls in the contested area *after* Step 9 resolves.
+  A Queen destroyed during the battle does not enable the swap.
+- **"Terran base"** = a base owned by a player whose `Faction.race()` is `TERRAN` (Raynor or
+  Mengsk) — read literally, not as flavour for "any opposing base". A Protoss base is never a
+  legal target.
+- Fires whether the Zerg player attacked or defended.
+- Blocked when the owner already has both of his Infested Command Centers on the board
+  (`InstallationDef` already carries the count of 2, per A15).
+
+### D8 — Maelstrom stores the blocking *player*, resolving blocked areas live
+
+*Maelstrom*: "You may return this card to your Technology deck when an opponent reveals a Mobilize
+order to prevent him from moving units into area(s) containing your Dark Archon unit(s)."
+
+**Decision:** `Frame.ExecutionFrame` gains a set of `PlayerId`s who played Maelstrom against the
+currently-revealed order; `MobilizeDecider` recomputes "areas containing that player's Dark
+Archons" at each move. A snapshot of concrete `(planet, areaIndex)` pairs was considered and
+rejected — it would be wrong the moment a Dark Archon is destroyed or moves mid-order, and it
+duplicates derivable state, which `docs/architecture.md §4`'s normalization rule already forbids.
+
+---
+
+## 3. Findings from the current tree
+
+Established by reading the code, not assumed.
+
+**F1 — `SET-BW-006`'s deck arithmetic reconciles exactly, and BW9 is what closes it.** BW1 marked
+every removed core card `ComponentAvailability.BASE_ONLY`
+(`CombatCardFixtures.combatCardIndexesRemovedUnderBroodWar`,
+`TechCardFixtures.techNamesRemovedUnderBroodWar`), but nothing has ever added the Brood War
+replacements: `CatalogFixtures.factionDecks()` is still base-game-only, and BW3's own plan records
+the "add" half as explicitly deferred to BW9
+(`docs/plans/bw3-leadership-framework-setup-plan.md:223`). A Brood War game today therefore deals
+from an *undersized* Combat deck (13 Zerg, 13 Terran, 15 Protoss). Adding the Brood War cards
+restores all three to exactly 20:
+
+| Race | Base | Removed | Added | Total |
+|------|------|---------|-------|-------|
+| Zerg | 18 | 5 (6, 10, 11, 12, 14) | 7 | **20** |
+| Terran | 18 | 5 (4, 5, 15, 17, 18) | 7 | **20** |
+| Protoss | 18 | 3 (1, 2, 9) | 5 | **20** |
+
+This is the milestone's single sharpest completeness gate and becomes an assertion, not prose.
+
+**F2 — `CardId`s are allocated by a running counter, so naive insertion renumbers the whole
+catalog.** `factionDecks()` walks `Faction.values()` with a shared `int nextId = 3`. Appending
+Brood War cards inside each faction's block would shift every subsequent faction's base-game ids
+and break every golden replay that names a `CardId`. **BW9 allocates Brood War card ids from a
+block that starts after all base-game ids** (a second pass over the factions), keeping every
+existing id byte-identical. BW1 already set this precedent with the reserved `9101`–`9103` range
+for the three F4 unlock carriers.
+
+**F3 — Reinforcement eligibility is live, not snapshotted.**
+`SkirmishResolutionDecider.activeAbilitiesFor` (`:295`) and `sideResult` (`:238`) each recompute
+`CombatValueRules.reinforcementEligible` fresh on every invocation, against
+`ownSupportingUnits(state, skirmish, controller)` (`:562`), which filters
+`skirmish.supportingUnits()` by `state.units().get(unit) != null`. A destroyed supporting unit
+therefore drops out of eligibility automatically, with no explicit bookkeeping. This is what makes
+D5 correct.
+
+**F4 — Step 7's sequence has exactly one existing pre-reveal pause, and it is the template.**
+`decideResolveSkirmish` runs: `resolveCancels` (sub-step (a), attacker before defender per
+`KEY-BG-060`; a canceled *standard* slot emits `Event.CancelReplacementAwaited` and pauses) →
+`continueSkirmishResolution` → `revealEvent` (publishes both sides' final values) →
+`resolveDestruction` (may pause on `ChooseSkirmishTarget`) → `resolveEndOfDestroyUnitsThenFinalize`.
+Feedback must land between `resolveCancels` and `revealEvent`: at `END_OF_DESTROY_UNITS` the
+opponent's reinforcement has already been folded into a *published* `SkirmishCardsRevealed` and
+has already applied any capability strips, so canceling it there would require retracting an
+emitted event. `CancelReplacementAwaited`'s pause-and-resume shape is the exact precedent for the
+new pause point.
+
+**F5 — `UnitIconSet` cannot express a unit *type* class, and three consumers now want one.**
+`UnitIconSet` is `Specific(Set<UnitDefId>) | Any`, with `boolean matches(UnitDefId)`. *Disruptive
+Web* ("all opposing ground units"), *Charon Boosters* ("his participating flying units") and
+BW10's Zeratul ("his ground units") all need a type class. A `UnitDefId` is an opaque string id
+carrying no type, so any `OfType` variant needs the catalog to resolve it. There are **17
+`.matches(` call sites across 6 files** — a tractable sweep. Enumerating every ground unit id by
+hand was rejected outright: it is silently wrong the moment a milestone adds a ground unit, which
+is precisely the failure mode `docs/plans/gap-fix-assist-printed-unit-property-plan.md` cost three
+milestones.
+
+**F6 — `Ability.GrantsCollateralDamage` has no fields, and one card needs it conditional.**
+BW8.3 shipped it fieldless ("every printed carrier grants the same three-way choice"). True of
+*Siege Mode* and *Increased Reaver Capacity*, but **not** of *Improved Flyer attack*, whose two
+copies read "If your front-line unit is a Guardian, gain [+1 attack and] Collateral Damage."
+`Ability.Splash` already solved this exact problem with a `PVector<GainCondition> conditions`
+field; `GrantsCollateralDamage` takes the same field for the same reason.
+
+**F7 — `GainCondition.OwnFrontLineIs` is single-unit, and *Heal* needs a set.** "If your Medic is
+supporting a front-line Marine, Firebat, or Ghost" is one condition over three unit types, and
+`GainCondition`'s list is an AND-list by design (never an OR — see its own Javadoc), so three
+conditions cannot express it. Generalizing `OwnFrontLineIs(UnitDefId)` to
+`OwnFrontLineIs(UnitIconSet)` is preferred over adding a near-duplicate variant: it composes with
+F5's new `OfType` for free, and every existing call site becomes `UnitIconSet.of(x)`.
+
+**F8 — `Catalog.broodWarUnitOverlays()` is read at exactly one call site, and BW9 is the first
+milestone that can build an Archon.** BW8 wired `UnitDefQuery.of` only into
+`SkirmishResolutionDecider.innateAbilitiesFor` (the one site Scourge's Sacrifice needed) and named
+the rest an explicitly BW9-owned gap (`docs/plans/bw8-new-combat-keywords-plan.md`, "Known gap this
+milestone deliberately does not close"; `UnitDefQuery`'s own Javadoc). Protoss Archon's overlay
+changes its **cost** (0m/1g → 0m/2g), and BW9 authors *Summon Archon and Dark Archon* — the only
+way to build one. There are **52 raw `units().get(...)` reads across 19 files**. Owner ruling:
+full sweep, every site either routed through `UnitDefQuery.of` or annotated with why the base entry
+is correct there.
+
+**F9 — D12's order-reveal reaction roster already exists and already names Maelstrom as its second
+consumer.** `ExecutionDecider.orderRevealReactionRoster` (`:121`) is gated to
+`OrderType.MOBILIZE` and currently enrolls only Conclave Fleet holders; its Javadoc says
+"Maelstrom (BW9) extends this with a second, Technology-card-granted check later." BW9 adds that
+check; no new mechanism.
+
+**F10 — `Ability.SetsBothAttackToZero` is symmetric and unconditional; *Optic Flare* is neither.**
+"If your opponent does not have a supporting unit in this skirmish, reduce **his** final attack
+value to 0." The condition reads the *opposing* side's facts, which `GainCondition`'s vocabulary
+deliberately does not cover (it reads only the ability owner's own facts — see
+`Ability.Splash.requiresOpposingLacksDetector`'s own Javadoc for why that boundary exists and why
+that card got a dedicated boolean gate rather than a `GainCondition` variant). *Optic Flare* takes
+the same treatment: a dedicated, fieldless variant whose printed condition is part of its own
+identity.
+
+---
+
+## 4. Why the split is by mechanism, and this fine
+
+Owner-confirmed axis. Three reasons it beats the obvious per-race split:
+
+1. **The Combat half is homogeneous** (§1.1) — 19 cards, one vocabulary, one test pattern. Splitting
+   it by race would be three copies of the same task.
+2. **The Technology half's real seams are mechanisms, not races.** A per-race split would bundle
+   3–4 unrelated new mechanisms into each batch, and several vocabulary changes (`UnitIconSet
+   .OfType`, the `UnitPredicate` reshape, the timing/scope fields) would each be needed by two
+   different races' cards — landing twice, or landing in one race's batch and being consumed
+   invisibly by another's.
+3. **Most mechanism tasks touch disjoint files**, so they are individually reviewable and, in
+   orchestration mode, largely parallelizable.
+
+The infrastructure sub-milestones (BW9.9, BW9.10) deliberately land *before* the cards that consume
+them, each proved against synthetic fixtures — the same sequencing BW8.6 used to de-risk BW9's own
+inputs.
+
+---
+
+## 5. Sub-milestones
+
+Eighteen. Each ends with `./gradlew verify` green, its own `Decider`/`Applier` tests, and — where
+it changes a shape — a serialization round-trip and a `docs/api-reference.md` update.
+
+Dependency edges are named explicitly; everything else may run in any order.
+
+### BW9.1 — The 19 Brood War Combat cards
+
+*Depends on: nothing.*
+
+Author all 19 designs (§1.1) as `CombatCardFixtures` Brood War spec lists per race, alongside the
+existing base-game lists, marked `ComponentAvailability.BROOD_WAR_ONLY`. Pure authoring: no new
+`Ability`, no new `GainCondition`, no decider change.
+
+- New per-race `BROOD_WAR_*_COMBAT_CARDS` lists and a `broodWarCombatCardSpecs(Race)` accessor
+  mirroring `combatCardSpecs(Race)`.
+- Printed card numbers are preserved (Brood War's Zerg 6 replaces core Zerg 6), so the display
+  name stays `"Zerg Combat 6"` and the two are distinguished by `availability()`.
+- Tests: one `Decider`/value test per design with a printed ability; a transcription test
+  asserting values and icon sets against `docs/data/bw_combat_cards.ods` row-for-row.
+
+**Rules:** `SET-BW-006` (Combat half, content).
+**Exit:** all 19 designs exist as `CardDef.CombatCard`s in the catalog, each with typed effect data
+or an empty ability list matching an empty `cardText`.
+
+### BW9.2 — Ruleset-aware deck assembly (`SET-BW-006`'s "add" half)
+
+*Depends on: BW9.1.*
+
+The plumbing that turns authored cards into a real Brood War deck — closing the gap BW3 explicitly
+deferred (F1).
+
+- `CatalogFixtures.factionDecks()` gains a second pass appending each race's Brood War Combat cards
+  and (as they land, BW9.3 onward) Technology cards, from a **reserved id block after all base-game
+  ids** (F2), so no existing `CardId` moves.
+- A per-faction extension hook for D6's Kerrigan divergence — unused until BW9.16, but built here
+  so deck assembly has one shape rather than being reopened later.
+- `SetupDecider`'s `splitFactionDecks` filters by `ComponentAvailability` via
+  `CatalogAvailabilityQuery` (`docs/brood-war-plan.md §3` D2a's standing mechanism — **not** an
+  inline `.filter(reachableUnder(...))`).
+- **The completeness assertion:** under `Ruleset.broodWar`, every race's post-`SET-BG-090` Combat
+  deck is exactly 20 cards, and under the base game exactly 18.
+
+**Rules:** `SET-BW-006`, `SET-BG-090`, `SET-BG-100`.
+**Exit:** a Brood War game deals a 20-card Combat deck for all three races; base-game golden
+replays are byte-identical; no `CardId` in the exported catalog changed value.
+
+### BW9.3 — The eleven zero-new-vocabulary Technology designs
+
+*Depends on: BW9.2.*
+
+Author every Technology design expressible on today's vocabulary, and wire BW1's three already-
+authored F4 unlock carriers into the decks they belong to.
+
+| Design | Copies | Typed as |
+|--------|--------|----------|
+| Dark Swarm (Zerg) | 2 | `StripsGroundCapabilityExcept` (+ Dark Templar, new vs. the core card) |
+| Lockdown (Terran) | 2 | `StripsOpposingCapability` (+ Valkyrie, Corsair) |
+| Siege Mode (Terran) | 2 | `Splash(GROUND)` + `GrantsCollateralDamage` |
+| Increased Reaver Capacity (Protoss) | 3 | `GrantsCollateralDamage` + `Splash(GROUND)` + `ReturnsToTechnologyDeck`; **three different printed value sets** (`SPO-BG-110` non-fungible copies) |
+| Mind Control (Protoss) | 1 | `MindControlsOpponentFrontLine` (BW8.4) |
+| Gamete Meiosis / Improved Reactors / Khaydarin Core | 1 each | `IncreasesCombatCardHandLimit(1)` + `GrantsRecharge(REINFORCEMENT)` (BW8.5/BW8.6) |
+| Lurker Aspect / Guardian And Devourer Aspect / Summon Archon and Dark Archon | 1 each | `TechRequiredUnitUnlock` — **already authored at BW1**, wired into decks here |
+
+This sub-milestone is where BW8's synthetic-fixture-only keywords finally get **real printed
+carriers**: `KEY-BW-240` (Collateral Damage), `KEY-BW-260` (Mind Control), `KEY-BW-270` (Recharge),
+and F12's hand-limit overlay. Each gets a test driving it through a real card rather than
+`BattleDeciderTest`'s out-of-band fixtures.
+
+**Rules:** `SET-BW-006`, `KEY-BW-240`, `KEY-BW-260`, `KEY-BW-270`, `SPO-BG-110`, `BLG-BG-070`…`090`.
+**Exit:** 11 designs / 16 copies in the decks; every BW8 keyword has a real card exercising it.
+
+### BW9.4 — Conditional Collateral Damage → *Improved Flyer attack* ×2
+
+*Depends on: BW9.3.*
+
+F6: `Ability.GrantsCollateralDamage` gains `PVector<GainCondition> conditions`, evaluated by the
+same `ValuePipeline#conditionsHold` path `Ability.Splash` already uses. Compact constructor keeps
+the existing fieldless call sites (*Siege Mode*, *Increased Reaver Capacity*) unchanged.
+
+Then author both copies, whose printed texts genuinely differ (`SPO-BG-110` again):
+
+- copy 1: Guardian → +1 attack **and** Collateral Damage; Devourer → +1 health **and** Flying Splash
+- copy 2: Guardian → Collateral Damage; Devourer → Flying Splash
+
+**Rules:** `KEY-BW-240`, `SPO-BG-110`.
+**Exit:** a Guardian front line triggers Collateral Damage and a Devourer front line does not, on
+the same card, in the same battle.
+
+### BW9.5 — `GainCondition.OwnFrontLineIs` over a set → *Heal* ×2
+
+*Depends on: nothing (but composes with BW9.8).*
+
+F7: generalize `OwnFrontLineIs(UnitDefId)` to `OwnFrontLineIs(UnitIconSet)`; every existing call
+site becomes `UnitIconSet.of(x)`. Then author *Heal*: `Gain(0, 2, [OwnSupportingUnitIs(Medic),
+OwnFrontLineIs({Marine, Firebat, Ghost})])`.
+
+A mechanical refactor with no base-game behavior change, so it carries an explicit
+"base-game golden replays byte-identical" check.
+
+**Rules:** `KEY-BG-110`.
+**Exit:** *Heal* grants +2 health for each of the three named front lines and nothing for a fourth.
+
+### BW9.6 — "Sufficient strength" as a real comparison → *Metabolic Boost* (both printings)
+
+*Depends on: nothing.*
+
+D3. A new `GainCondition` expressing "the ability owner's own final attack is at least the
+opposing side's final health" — `BTL-BG-200`'s own sufficiency test, reused rather than re-derived.
+
+Care is needed on evaluation order: the condition gates a **health** bonus and reads **attack**, so
+it does not feed itself, but it must be evaluated against the value state at the additive-bonus
+stage of `ValuePipeline` and its exact position documented.
+
+Applied to **both** the base-game and the Brood War *Metabolic Boost*, replacing M9's
+`OpposingFrontLineType(GROUND)` reading. Because this changes base-game behavior, the sub-milestone
+carries: a `Decider` test for each side of the comparison, and an explicit statement of whether any
+base-game golden replay changed and why.
+
+**Rules:** `KEY-BG-110`, `KEY-BG-130`, `BTL-BG-200`.
+**Exit:** the bonus applies only when the Zergling can actually destroy the opposing ground unit;
+the M9 mis-transcription is gone from both cards.
+
+### BW9.7 — One-sided conditional attack override → *Optic Flare*
+
+*Depends on: nothing.*
+
+F10. A new fieldless `Ability` variant setting the **opposing** side's final attack to 0, gated on
+the opposing side having no supporting unit in the skirmish — resolved at `ValuePipeline`'s
+absolute-override stage alongside `SetsBothAttackToZero`. Fieldless and with the condition baked
+into the variant's own identity, following `Splash.requiresOpposingLacksDetector`'s precedent for a
+gate that reads the other side.
+
+**Rules:** `BTL-BG-160`.
+**Exit:** an unsupported opponent's attack drops to 0; a supported one's does not; the ability
+owner's own attack is untouched either way.
+
+### BW9.8 — `UnitIconSet.OfType` + the `matches` sweep, and MOD-BG-050 suppression → *Disruptive Web* ×2
+
+*Depends on: BW9.5 (both touch `UnitIconSet`/`OwnFrontLineIs`).*
+
+F5. Two parts:
+
+1. **`UnitIconSet` gains `record OfType(UnitType type)`.** Because a `UnitDefId` carries no type,
+   `matches` changes signature from `matches(UnitDefId)` to `matches(UnitDef)`, and each of the 17
+   call sites resolves its `UnitDef` first. This lands in `engine.catalog` (not `engine.query`), so
+   the package dependency direction of `docs/architecture.md §9` is untouched — and it dovetails
+   with BW9.17's overlay sweep, which pushes those same call sites through `UnitDefQuery.of`
+   anyway.
+2. **A new `Ability` suppressing `MOD-BG-050` Anti-aircraft Defenses** for the opposing side in
+   this skirmish, read at the module-bonus site.
+
+Then author both copies of *Disruptive Web*: `StripsOpposingCapability(OfType(GROUND), ground=false,
+air=true)` + the suppression ability.
+
+**Rules:** `GVF-BG-020`, `MOD-BG-050`.
+**Exit:** every opposing ground unit loses air attack regardless of type, an opposing Air Support
+module's +1-vs-flying bonus is suppressed for that skirmish only, and both are unaffected in a
+skirmish where the card is not played.
+
+### BW9.9 — Forced-destroy timing/scope fields and the pre-reveal pause point *(infrastructure)*
+
+*Depends on: nothing. Blocks BW9.11.*
+
+D4 + F4. No card content — the mechanism, proved against synthetic fixtures, exactly as BW8.6 did.
+
+- `Ability.ForcesOpponentToDestroyMatchingUnit` gains `HookPoint timing` and
+  `CandidateScope { BATTLE, SKIRMISH }`; `HookRegistry.pointOf` reads the field for this variant.
+- `SKIRMISH` scope resolves candidates from the skirmish's own front-line + supporting units rather
+  than `BattleQuery.unitsInContestedArea`.
+- **A new pre-reveal pause point** in `decideResolveSkirmish`, between `resolveCancels` and
+  `continueSkirmishResolution`, mirroring `Event.CancelReplacementAwaited`'s pause-and-resume shape.
+  BW8.6's `PendingBattleDecision.SkirmishResolution.awaitingForcedDestroyChoice` facet,
+  `Command.ChooseForcedDestroyTarget`, `Event.ForcedDestroyChoiceAwaited` and
+  `Rejection.UnitNotAnEligibleCasualty` are all reused unchanged — only the insertion point becomes
+  timing-dependent.
+- `START_OF_BATTLE` timing routes through `BattleAbilityDecider`'s existing Step-2 machinery
+  (per D1).
+- The existing `END_OF_DESTROY_UNITS` path stays, for BW10's Zeratul.
+
+**Rules:** `BTL-BG-130`, `BTL-BG-140`, `BTL-BG-030`.
+**Exit:** a synthetic ability at each of the three timings resolves at the right point, with an
+`Applier` fold test per pending facet and a serialization round-trip for the new frame shape; a
+pre-reveal forced destroy is proven to change the subsequently-published `SkirmishCardsRevealed`
+values.
+
+### BW9.10 — `UnitPredicate` as inert data + its query evaluator *(infrastructure)*
+
+*Depends on: BW9.8 (`UnitType` vocabulary). Blocks BW9.11.*
+
+D2. Strip `boolean matches(UnitDefId)` from `UnitPredicate`; the hierarchy becomes pure data with
+the variants the three real cards need — a type class, an assist-unit test, and a
+cost-below-a-live-unit-count comparison. A new `engine.query` evaluator resolves candidates with
+full state/catalog/battle context and becomes the single reading for every forced-destroy candidate
+set.
+
+`CatalogExporter` exports the new variants; `docs/api-reference.md`'s `Catalog` section is updated.
+
+**Rules:** none of its own — infrastructure BW9.11 and BW10 cite.
+**Exit:** each variant has a query-level test against a synthetic fixture, independent of any real
+card; `CatalogExporter` round-trips them.
+
+### BW9.11 — The F13 trio: *Feedback* ×2, *Charon Boosters*, *Leg Enhancements*
+
+*Depends on: BW9.9, BW9.10.*
+
+Authoring only, onto the two infrastructure sub-milestones above.
+
+- *Feedback* — `ON_CARDS_REVEALED`, `SKIRMISH` scope, assist-unit predicate. Plus D5's implied-cancel
+  test: the opponent's reinforcement contributes **zero bonus and zero abilities** once its last
+  matching unit dies, and a written justification entry in the authoring audit.
+- *Charon Boosters* — `START_OF_BATTLE`, `BATTLE` scope, flying-type predicate, gated on the owner
+  being the defender and having a Goliath in the battle; consumes `BTL-BG-030`'s slot (D1).
+- *Leg Enhancements* — `START_OF_BATTLE`, `BATTLE` scope, ground type **and** cost below the live
+  count of the owner's Zealots in the battle; gated on the owner being the attacker; consumes the
+  slot (D1).
+
+**Rules:** `BTL-BG-030`, `BTL-BG-130`, `GVF-BG-040`.
+**Exit:** each card's printed eligibility predicate is tested at both its boundary conditions, and
+the `BTL-BG-030` one-ability cap is proven to refuse a second start-of-battle ability in the same
+battle.
+
+### BW9.12 — *Restoration*
+
+*Depends on: nothing.*
+
+A new `Ability`: at start of battle, if the owner has a Medic in the battle, he may draw 1
+additional Combat card. A used, optional start-of-battle ability consuming `BTL-BG-030`'s slot
+(D1), routed through the existing `Command.UseStartOfBattleAbility` path and
+`LegalCommandGenerator`'s existing play-area enumeration.
+
+**Rules:** `BTL-BG-030`, `BTL-BG-040`.
+**Exit:** the extra card is drawn from the owner's own Combat deck with the in-state `Rng`, is
+refused without a Medic in the battle, and is refused as a second start-of-battle ability.
+
+### BW9.13 — *Pneumatic Carapace*
+
+*Depends on: nothing.*
+
+"When attacking, you may exceed the area's unit limit by 3 (instead of 2)." A new `Ability` read as
+a per-player runtime overlay on `MOB-BG-090`'s allowance — the same "derived reading, not a stored
+field" shape F12's hand-limit overlay uses. Consumed at `MobilizeDecider`'s limit check
+(`MobilizeDecider.java:238`) and mirrored in `legalCommands`' movement enumeration.
+
+**Rules:** `MOB-BG-090`, `UNIT-BG-010`.
+**Exit:** an attacking owner may move a third unit past the limit and a non-owner may not; the
+allowance does not apply when the owner is not attacking.
+
+### BW9.14 — *Maelstrom*
+
+*Depends on: nothing (D12's roster already exists, F9).*
+
+- A new `Ability`, and `ExecutionDecider.orderRevealReactionRoster` extended to enroll players
+  holding it (the second consumer its Javadoc already anticipates).
+- A command playing it from the reaction window: the card returns to the owner's Technology deck
+  and the owner is recorded on `Frame.ExecutionFrame` per D8.
+- `MobilizeDecider` refuses moves into any area containing a recorded player's Dark Archon,
+  recomputed live; `legalCommands` stops offering those destinations.
+
+**Rules:** `EXEC-BG-030`, `MOB-BG-030`, `KEY-BG-120`.
+**Exit:** a revealed Mobilize order enrolls a Maelstrom holder; playing it blocks exactly the areas
+holding his Dark Archons for that order and no others; declining leaves movement unchanged; the new
+frame field round-trips.
+
+### BW9.15 — *Infest Command Center*
+
+*Depends on: nothing (BW4's `Installation` entity already exists).*
+
+D7's adopted interpretation, plus the `docs/rules.md` note recording it under `INST-BW-050`.
+
+- A new `Ability` firing at end of battle (Step 9 close-out), offering its owner an optional swap.
+- A command naming the target base; events destroying it and placing an `Installation`.
+- Gated on: a surviving Queen the owner controls in the contested area, a target base owned by a
+  `TERRAN`-race faction in that area, and the owner's Infested Command Center component count
+  (`InstallationDef` count 2, via `ComponentLimitQuery`).
+- `INST-BW-050`'s "no base needed on that planet to build Infested Terrans" clause is verified
+  against BW4's existing implementation and tested through a real card for the first time.
+
+**Rules:** `INST-BW-050`, `INST-BW-010`, `BTL-BG-240`, `UNIT-BG-050`.
+**Exit:** the swap fires only under all four gates; a Protoss base and a dead Queen each refuse it;
+a third Infested Command Center is refused on component count.
+
+### BW9.16 — *Psionic Storm and Cloaking* ×2 (Kerrigan's per-faction deck entry)
+
+*Depends on: BW9.2.*
+
+D6. Both copies enter **Kerrigan's** Technology deck via BW9.2's per-faction hook, ordinarily
+purchasable. Typed as `Gain(2, 0)` + `GrantsDetector` + `Splash(GROUND_OR_FLYING)`, matching the
+Sarah Kerrigan hero unit with a specialty support icon.
+
+The printed clause "Your Sarah Kerrigan hero gains Cloaking" is **explicitly handed to BW10**: no
+hero exists yet, so there is nothing for a `GrantsCloaking` to target. Recorded as a named, tracked
+gap in this plan's own close-out rather than a silent omission — the same treatment BW8 gave
+`HERO-BW-070`.
+
+**Rules:** `SET-BW-006`, `RCH-BG-060`.
+**Exit:** Kerrigan's deck contains both copies and Overmind's contains neither; the card is
+purchasable; the hero clause is documented as BW10's.
+
+### BW9.17 — The `broodWarUnitOverlays` full sweep
+
+*Depends on: BW9.3 (Archon becomes buildable there).*
+
+F8, owner-ruled as a full sweep and given its own sub-milestone so a large mechanical diff does not
+obscure card content. All 52 `units().get(...)` reads across 19 files are either routed through
+`UnitDefQuery.of` or annotated with why the base entry is correct at that site.
+
+**Rules:** `SET-BW-008`, `BLG-BG-070`…`090`, `UNIT-BG-050`.
+**Exit:** an Archon built under Brood War costs 2 gas everywhere cost is read; no
+`catalog.units().get(...)` read remains unexamined; base-game behavior is unchanged and its golden
+replays byte-identical.
+
+### BW9.18 — Close-out
+
+*Depends on: everything above.*
+
+- **The authoring audit**, at M9.8's bar: every one of the 43 Brood War designs has typed effect
+  data or a written justification in `AbilityAuthoringAuditTest.DELIBERATELY_DEFERRED`.
+- **The completeness assertions**: 20-card Combat decks for all three races under Brood War; 24
+  Technology designs / 34 copies; both `SET-BW-006` consistency checks from
+  `docs/brood-war-plan.md §5` as assertions.
+- A Brood War golden replay exercising a battle with Brood War cards on both sides.
+- `docs/brood-war-plan.md` corrected per §1.3; `docs/rules.md` gains D7's `INST-BW-050` note and
+  D3's Metabolic Boost note; `docs/api-reference.md` updated (`Catalog` schema bump, new
+  `Command`s/`Event`s/`Rejection`s, new `Frame` fields, "Scope / status" line); `CLAUDE.md`'s
+  status bullet added; `./gradlew ruleCoverage` re-read.
+
+**Exit:** `docs/brood-war-plan.md §6`'s own BW9 exit criterion — "every printed Brood War Combat
+and Technology card has typed effect data or a written justification for having none."
+
+---
+
+## 6. Rule IDs in scope
+
+BW9 has no `-BW-` rule IDs of its own beyond completing `SET-BW-006` and giving `INST-BW-050`,
+`KEY-BW-240`, `KEY-BW-260` and `KEY-BW-270` their first real printed carriers. It is a content
+milestone, and most of its citations are base-game IDs the cards exercise:
+
+`SET-BW-006`, `SET-BW-008`, `INST-BW-050`, `INST-BW-010`, `KEY-BW-240`, `KEY-BW-260`,
+`KEY-BW-270`, `SET-BG-090`, `SET-BG-100`, `RCH-BG-060`, `SPO-BG-110`, `BTL-BG-030`, `BTL-BG-040`,
+`BTL-BG-130`, `BTL-BG-140`, `BTL-BG-160`, `BTL-BG-200`, `BTL-BG-240`, `GVF-BG-020`, `GVF-BG-040`,
+`KEY-BG-110`, `KEY-BG-120`, `KEY-BG-130`, `MOD-BG-050`, `MOB-BG-030`, `MOB-BG-090`, `UNIT-BG-010`,
+`UNIT-BG-050`, `EXEC-BG-030`, `BLG-BG-070`…`090`.
+
+---
+
+## 7. Known gaps this milestone deliberately does not close
+
+Named now so they are not rediscovered as surprises.
+
+- **The Sarah Kerrigan hero clause** on *Psionic Storm and Cloaking* (BW9.16) — no hero exists
+  until BW10.
+- **BW10's Zeratul** is the fourth F13 card; BW9.9's timing field is built to accept whatever
+  timing it turns out to need, but that timing is not chosen here.
+- **`Frame.ExecutionFrame`'s Maelstrom field is per-order** and cleared with the frame; if BW11's
+  Stage III cards need a longer-lived movement prohibition, that is their own design problem, not a
+  retrofit of this one.
