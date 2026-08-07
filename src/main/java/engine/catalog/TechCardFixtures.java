@@ -52,6 +52,7 @@ import static engine.catalog.CatalogFixtures.TERRAN_FIREBAT;
 import static engine.catalog.CatalogFixtures.TERRAN_GHOST;
 import static engine.catalog.CatalogFixtures.TERRAN_GOLIATH;
 import static engine.catalog.CatalogFixtures.TERRAN_MARINE;
+import static engine.catalog.CatalogFixtures.TERRAN_MEDIC;
 import static engine.catalog.CatalogFixtures.TERRAN_SCIENCE_VESSEL;
 import static engine.catalog.CatalogFixtures.TERRAN_SIEGE_TANK;
 import static engine.catalog.CatalogFixtures.TERRAN_VALKYRIE;
@@ -492,6 +493,14 @@ final class TechCardFixtures {
             techStandard("Siege Mode", 1, 1, 9, 8, 6, 5, icons(TERRAN_SIEGE_TANK),
                     "Ground Splash Damage Collateral Damage",
                     abilities(splash(SplashRestriction.GROUND), grantsCollateralDamage())),
+            techReinforcement("Heal", 0, 1, icons(TERRAN_MEDIC), true,
+                    "If your Medic is supporting a front-line Marine, Firebat, or Ghost, gain +2 health.",
+                    abilities(gain(0, 2, ownSupportUnitIs(TERRAN_MEDIC),
+                            ownFrontLineIs(TERRAN_MARINE, TERRAN_FIREBAT, TERRAN_GHOST)))),
+            techReinforcement("Heal", 0, 1, icons(TERRAN_MEDIC), true,
+                    "If your Medic is supporting a front-line Marine, Firebat, or Ghost, gain +2 health.",
+                    abilities(gain(0, 2, ownSupportUnitIs(TERRAN_MEDIC),
+                            ownFrontLineIs(TERRAN_MARINE, TERRAN_FIREBAT, TERRAN_GHOST)))),
             techPlayArea("Improved Reactors", 0, 2,
                     "After purchasing, place in your play area. Your hand limit is increased by 1. Once per "
                             + "Action Phase you may Recharge a Reinforcement Technology card.",

@@ -578,7 +578,16 @@
 > harmless since no production or test code names a Brood War `CardId` by raw number. No new
 > `Command`/`Event`/`Rejection`/`PlayerView` field.
 >
-> The rest of the expansion (BW9.5…BW14) is not yet implemented — commands/fields for it are noted
+> **BW9.5 — `GainCondition.OwnFrontLineIs` generalized to a set (`Heal` ×2).** One shape change:
+> `OwnFrontLineIs`'s single `UnitDefId unit` field became `UnitIconSet units` (F7), so the condition
+> can express "if your front-line unit is a Marine, Firebat, or Ghost" — several eligible front
+> lines at once — not just one; `ValuePipeline.conditionsHold`'s matching switch arm now reads
+> `c.units().matches(frontLine.type())` instead of an equality check, and every existing call site
+> (all single-unit) is unaffected in behavior. Two new Technology copies land in `TechCardFixtures
+> .BROOD_WAR_TERRAN_TECH_CARDS`, bumping `CatalogExporter.CATALOG_SCHEMA_VERSION` 46→47. No new
+> `Command`/`Event`/`Rejection`/`PlayerView` field.
+>
+> The rest of the expansion (BW9.6…BW14) is not yet implemented — commands/fields for it are noted
 > where relevant. Rule IDs like `PLAN-BG-040` reference [`rules.md`](rules.md).
 >
 > **Keeping this current:** this document has no build-time check keeping it honest — nothing

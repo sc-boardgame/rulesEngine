@@ -13,6 +13,7 @@ import engine.catalog.GainCondition;
 import engine.catalog.Race;
 import engine.catalog.TechnologyOutcome;
 import engine.catalog.UnitDefId;
+import engine.catalog.UnitIconSet;
 import engine.catalog.UnitType;
 import engine.rules.CombatValueRules;
 import engine.state.PlayerId;
@@ -352,6 +353,44 @@ class ValuePipelineTest {
                 "no bonus when the supporting unit isn't a Science Vessel");
         assertEquals(baseWithRightSupport.finalHealth() + 1, withRightSupport.finalHealth(),
                 "the +1 bonus applies once a Science Vessel is supporting");
+    }
+
+    /**
+     * {@code KEY-BG-110} (BW9.5, F7, Heal): {@code GainCondition.OwnFrontLineIs} generalized from a
+     * single unit to a {@link engine.catalog.UnitIconSet} — "if your front-line unit is a Marine,
+     * Firebat, or Ghost" needs an OR across several eligible front lines, not just one.
+     */
+    @Test
+    void gainOwnFrontLineIsConditionGatesOnAnyUnitInItsSet() {
+        Ability.Gain ifOneOfThreeFrontLines = new Ability.Gain(0, 2, TreePVector.<GainCondition>empty()
+                .plus(new GainCondition.OwnFrontLineIs(
+                        UnitIconSet.of(HYDRALISK.type(), ULTRALISK.type(), GUARDIAN.type()))));
+
+        CombatValueRules.SideValues withFirstNamedFrontLine = ValuePipeline.compute(
+                CATALOG, ZERG_STANDARD_1, HYDRALISK, Set.of(), UnitType.GROUND, ZERGLING.type(),
+                NO_ABILITIES, TreePVector.<Ability>empty().plus(ifOneOfThreeFrontLines), NO_ABILITIES, NO_ABILITIES,
+                NONE, false, false);
+        CombatValueRules.SideValues withThirdNamedFrontLine = ValuePipeline.compute(
+                CATALOG, ZERG_STANDARD_1, GUARDIAN, Set.of(), UnitType.GROUND, ZERGLING.type(),
+                NO_ABILITIES, TreePVector.<Ability>empty().plus(ifOneOfThreeFrontLines), NO_ABILITIES, NO_ABILITIES,
+                NONE, false, false);
+        CombatValueRules.SideValues withUnnamedFrontLine = ValuePipeline.compute(
+                CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(), UnitType.GROUND, ZERGLING.type(),
+                NO_ABILITIES, TreePVector.<Ability>empty().plus(ifOneOfThreeFrontLines), NO_ABILITIES, NO_ABILITIES,
+                NONE, false, false);
+
+        CombatValueRules.SideValues baseHydralisk =
+                CombatValueRules.finalValues(CATALOG, ZERG_STANDARD_1, HYDRALISK, Set.of(), UnitType.GROUND);
+        CombatValueRules.SideValues baseGuardian =
+                CombatValueRules.finalValues(CATALOG, ZERG_STANDARD_1, GUARDIAN, Set.of(), UnitType.GROUND);
+        CombatValueRules.SideValues baseZergling =
+                CombatValueRules.finalValues(CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(), UnitType.GROUND);
+        assertEquals(baseHydralisk.finalHealth() + 2, withFirstNamedFrontLine.finalHealth(),
+                "the bonus applies for the first named front line");
+        assertEquals(baseGuardian.finalHealth() + 2, withThirdNamedFrontLine.finalHealth(),
+                "the bonus applies for the third named front line too");
+        assertEquals(baseZergling.finalHealth(), withUnnamedFrontLine.finalHealth(),
+                "no bonus for a front line outside the named set");
     }
 
     /** {@code KEY-BG-130} (M9.5, Metabolic Boost): "when you are the attacker" — gated on the {@code isAttacker} flag, not derived. */

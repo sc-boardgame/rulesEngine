@@ -76,9 +76,9 @@ final class AbilityFixtures {
         return new Ability.SetsBothAttackToZero();
     }
 
-    /** {@code RuleId.KEY_BG_110}: "if your front-line unit is a/an X". */
-    static GainCondition ownFrontLineIs(UnitDefId unit) {
-        return new GainCondition.OwnFrontLineIs(unit);
+    /** {@code RuleId.KEY_BG_110}: "if your front-line unit is a/an X [, Y, or Z]". */
+    static GainCondition ownFrontLineIs(UnitDefId... units) {
+        return new GainCondition.OwnFrontLineIs(icons(units));
     }
 
     /** {@code RuleId.KEY_BG_070} **vs.**: "vs. a ground/flying unit". */

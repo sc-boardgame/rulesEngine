@@ -1,7 +1,9 @@
 package engine.catalog;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -17,10 +19,22 @@ import org.junit.jupiter.api.Test;
 class GainConditionTest {
 
     @Test
-    void ownFrontLineIsCarriesItsUnit() {
-        GainCondition.OwnFrontLineIs condition = new GainCondition.OwnFrontLineIs(CatalogFixtures.ZERG_ULTRALISK);
+    void ownFrontLineIsCarriesItsUnits() {
+        GainCondition.OwnFrontLineIs condition =
+                new GainCondition.OwnFrontLineIs(UnitIconSet.of(CatalogFixtures.ZERG_ULTRALISK));
 
-        assertEquals(CatalogFixtures.ZERG_ULTRALISK, condition.unit());
+        assertEquals(UnitIconSet.of(CatalogFixtures.ZERG_ULTRALISK), condition.units());
+    }
+
+    @Test
+    void ownFrontLineIsMatchesAnyUnitInItsSet() {
+        GainCondition.OwnFrontLineIs condition = new GainCondition.OwnFrontLineIs(
+                UnitIconSet.of(CatalogFixtures.TERRAN_MARINE, CatalogFixtures.TERRAN_FIREBAT, CatalogFixtures.TERRAN_GHOST));
+
+        assertTrue(condition.units().matches(CatalogFixtures.TERRAN_MARINE));
+        assertTrue(condition.units().matches(CatalogFixtures.TERRAN_FIREBAT));
+        assertTrue(condition.units().matches(CatalogFixtures.TERRAN_GHOST));
+        assertFalse(condition.units().matches(CatalogFixtures.TERRAN_MEDIC));
     }
 
     @Test
@@ -40,7 +54,7 @@ class GainConditionTest {
 
     @Test
     void everyVariantRoundTripsThroughSerialization() throws IOException, ClassNotFoundException {
-        assertRoundTrips(new GainCondition.OwnFrontLineIs(CatalogFixtures.TERRAN_BATTLECRUISER));
+        assertRoundTrips(new GainCondition.OwnFrontLineIs(UnitIconSet.of(CatalogFixtures.TERRAN_BATTLECRUISER)));
         assertRoundTrips(new GainCondition.OpposingFrontLineType(UnitType.GROUND));
         assertRoundTrips(new GainCondition.OwnSupportingUnitPresent());
         assertRoundTrips(new GainCondition.OwnBaseInBattleArea());

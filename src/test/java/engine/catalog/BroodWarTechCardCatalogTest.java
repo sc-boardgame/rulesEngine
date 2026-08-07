@@ -30,6 +30,9 @@ import org.pcollections.TreePVector;
  * Flyer attack</em>, whose Guardian clause needs {@code Ability.GrantsCollateralDamage}'s new
  * conditional form (F6).
  *
+ * <p>BW9.5 adds both copies of <em>Heal</em>, authored onto {@code GainCondition.OwnFrontLineIs}
+ * generalized from a single unit to a {@link UnitIconSet} (F7).
+ *
  * <p>Cards are built directly off {@link TechCardFixtures#broodWarTechCards} with a synthetic id,
  * the same way {@link BroodWarCombatCardCatalogTest} builds off {@code broodWarCombatCardSpecs}
  * before {@code CatalogFixtures#factionDecks} assigns the real one.
@@ -63,9 +66,9 @@ class BroodWarTechCardCatalogTest {
     // ---------------------------------------------------------------------------------------
 
     @Test
-    void elevenDesignsSixteenCopiesAcrossAllThreeRacesPlusBw94sImprovedFlyerAttack() {
+    void thirteenDesignsTwentyCopiesAcrossAllThreeRacesPlusBw94AndBw95Additions() {
         assertEquals(7, TechCardFixtures.broodWarTechCards(Race.ZERG).size(), "5 BW9.3 copies + 2 Improved Flyer attack");
-        assertEquals(5, TechCardFixtures.broodWarTechCards(Race.TERRAN).size());
+        assertEquals(7, TechCardFixtures.broodWarTechCards(Race.TERRAN).size(), "5 BW9.3 copies + 2 Heal (BW9.5)");
         assertEquals(6, TechCardFixtures.broodWarTechCards(Race.PROTOSS).size());
     }
 
@@ -138,13 +141,13 @@ class BroodWarTechCardCatalogTest {
         assertTrue(firstOutcome.matchingUnits().matches(CatalogFixtures.ZERG_DEVOURER));
         assertEquals(abilitiesOf(
                 new Ability.Gain(1, 0, TreePVector.<GainCondition>empty()
-                        .plus(new GainCondition.OwnFrontLineIs(CatalogFixtures.ZERG_GUARDIAN))),
+                        .plus(new GainCondition.OwnFrontLineIs(UnitIconSet.of(CatalogFixtures.ZERG_GUARDIAN)))),
                 new Ability.GrantsCollateralDamage(TreePVector.<GainCondition>empty()
-                        .plus(new GainCondition.OwnFrontLineIs(CatalogFixtures.ZERG_GUARDIAN))),
+                        .plus(new GainCondition.OwnFrontLineIs(UnitIconSet.of(CatalogFixtures.ZERG_GUARDIAN)))),
                 new Ability.Gain(0, 1, TreePVector.<GainCondition>empty()
-                        .plus(new GainCondition.OwnFrontLineIs(CatalogFixtures.ZERG_DEVOURER))),
+                        .plus(new GainCondition.OwnFrontLineIs(UnitIconSet.of(CatalogFixtures.ZERG_DEVOURER)))),
                 new Ability.Splash(SplashRestriction.FLYING, UnitIconSet.any(), false,
-                        TreePVector.<GainCondition>empty().plus(new GainCondition.OwnFrontLineIs(CatalogFixtures.ZERG_DEVOURER)),
+                        TreePVector.<GainCondition>empty().plus(new GainCondition.OwnFrontLineIs(UnitIconSet.of(CatalogFixtures.ZERG_DEVOURER))),
                         false)),
                 firstOutcome.abilities());
 
@@ -153,9 +156,9 @@ class BroodWarTechCardCatalogTest {
                 assertInstanceOf(TechnologyOutcome.JoinsCombatDeckAsStandard.class, second.outcome());
         assertEquals(abilitiesOf(
                 new Ability.GrantsCollateralDamage(TreePVector.<GainCondition>empty()
-                        .plus(new GainCondition.OwnFrontLineIs(CatalogFixtures.ZERG_GUARDIAN))),
+                        .plus(new GainCondition.OwnFrontLineIs(UnitIconSet.of(CatalogFixtures.ZERG_GUARDIAN)))),
                 new Ability.Splash(SplashRestriction.FLYING, UnitIconSet.any(), false,
-                        TreePVector.<GainCondition>empty().plus(new GainCondition.OwnFrontLineIs(CatalogFixtures.ZERG_DEVOURER)),
+                        TreePVector.<GainCondition>empty().plus(new GainCondition.OwnFrontLineIs(UnitIconSet.of(CatalogFixtures.ZERG_DEVOURER))),
                         false)),
                 secondOutcome.abilities());
     }
@@ -219,6 +222,37 @@ class BroodWarTechCardCatalogTest {
         assertEquals(8, secondOutcome.majorHealth());
         assertEquals(abilitiesOf(new Ability.Splash(SplashRestriction.GROUND), new Ability.GrantsCollateralDamage()),
                 secondOutcome.abilities());
+    }
+
+    /**
+     * BW9.5 (F7): {@code GainCondition.OwnFrontLineIs} generalized from a single {@link UnitDefId}
+     * to a {@link UnitIconSet}, since Heal's printed condition names three eligible front lines at
+     * once ("a front-line Marine, Firebat, or Ghost") rather than one.
+     */
+    @Test
+    void healGrantsBonusForEachOfTheThreeNamedFrontLinesAndNothingForAFourth() {
+        for (int copy = 0; copy < 2; copy++) {
+            CardDef.TechnologyCard card = cardFor(Race.TERRAN, "Heal", copy);
+            TechnologyOutcome.JoinsCombatDeckAsReinforcement outcome =
+                    assertInstanceOf(TechnologyOutcome.JoinsCombatDeckAsReinforcement.class, card.outcome());
+            assertEquals(new Cost(0, 1), card.cost());
+            assertTrue(outcome.matchesSupportUnits());
+            assertTrue(outcome.matchingUnits().matches(CatalogFixtures.TERRAN_MEDIC));
+            assertEquals("If your Medic is supporting a front-line Marine, Firebat, or Ghost, gain +2 health.",
+                    card.cardText());
+
+            Ability.Gain expected = new Ability.Gain(0, 2, TreePVector.<GainCondition>empty()
+                    .plus(new GainCondition.OwnSupportingUnitIs(CatalogFixtures.TERRAN_MEDIC))
+                    .plus(new GainCondition.OwnFrontLineIs(UnitIconSet.of(
+                            CatalogFixtures.TERRAN_MARINE, CatalogFixtures.TERRAN_FIREBAT, CatalogFixtures.TERRAN_GHOST))));
+            assertEquals(abilitiesOf(expected), outcome.abilities());
+
+            GainCondition.OwnFrontLineIs frontLineCondition = (GainCondition.OwnFrontLineIs) expected.conditions().get(1);
+            assertTrue(frontLineCondition.units().matches(CatalogFixtures.TERRAN_MARINE));
+            assertTrue(frontLineCondition.units().matches(CatalogFixtures.TERRAN_FIREBAT));
+            assertTrue(frontLineCondition.units().matches(CatalogFixtures.TERRAN_GHOST));
+            assertFalse(frontLineCondition.units().matches(CatalogFixtures.TERRAN_VULTURE));
+        }
     }
 
     @Test

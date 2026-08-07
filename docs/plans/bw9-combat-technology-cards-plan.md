@@ -617,6 +617,46 @@ A mechanical refactor with no base-game behavior change, so it carries an explic
 **Rules:** `KEY-BG-110`.
 **Exit:** *Heal* grants +2 health for each of the three named front lines and nothing for a fourth.
 
+**As implemented.** Shipped as planned, no surprises.
+
+- **`GainCondition.OwnFrontLineIs(UnitDefId unit)` → `OwnFrontLineIs(UnitIconSet units)`** (F7).
+  `AbilityFixtures.ownFrontLineIs` became a varargs `UnitDefId...` wrapper over `icons(...)`, so
+  every existing single-unit call site (`Metabolic Boost`, the M9.2 Ultralisk-conditional Combat
+  card, both BW9.4 *Improved Flyer attack* copies) needed no behavior change — only the two test
+  files that raw-construct `Ability`/`GainCondition` independently of the DSL
+  (`BroodWarCombatCardCatalogTest`, `BroodWarTechCardCatalogTest`) needed their bare `UnitDefId`
+  arguments wrapped in `UnitIconSet.of(...)`, since those are deliberately not built through
+  `AbilityFixtures`.
+- **`ValuePipeline.conditionsHold`'s matching arm** changed from `frontLine.type().equals(c.unit())`
+  to `c.units().matches(frontLine.type())` — the one production behavior site, and the only line
+  that had to change to make every printed carrier keep working under the new shape.
+- **Base-game behavior is unchanged and its golden replays byte-identical** — proved by a clean
+  `./gradlew verify` with every pre-existing base-game test still green; only the *Catalog* export
+  shape for this one condition changed (a nested `UnitIconSet` object instead of a bare unit-id
+  string), which is a client/UI contract change, not a rules change.
+- **`Heal` ×2** authored into `TechCardFixtures.BROOD_WAR_TERRAN_TECH_CARDS`: a reinforcement card
+  (cost 0m/1g, matching the Medic as a *supporting* unit per `matches_support_units`), abilities
+  `Gain(0, 2, [OwnSupportingUnitIs(Medic), OwnFrontLineIs({Marine, Firebat, Ghost})])` — exactly the
+  two-condition shape §5's own brief named, needing no further mechanism.
+- **Tests:** `GainConditionTest` updated for the new field/shape (`ownFrontLineIsCarriesItsUnits`,
+  a new `ownFrontLineIsMatchesAnyUnitInItsSet`, and the round-trip case rewrapped). A new
+  `ValuePipelineTest#gainOwnFrontLineIsConditionGatesOnAnyUnitInItsSet` proves the mechanism
+  end-to-end through `ValuePipeline.compute` (not just data equality): the bonus applies for the
+  first and third named front lines and not for a front line outside the set — mirroring the
+  existing `OwnSupportingUnitIs`/`IsAttacker` mechanism tests' own shape, passed through the
+  reinforcement-abilities slot (ungated by `BTL-BG-180`'s icon match, matching how `Heal`'s own
+  card type works). `BroodWarTechCardCatalogTest` gained
+  `healGrantsBonusForEachOfTheThreeNamedFrontLinesAndNothingForAFourth` (row-for-row transcription
+  plus the same three-named/one-excluded proof at the catalog level) and its own completeness count
+  moved 5→7 (Terran). `SetupDeciderBroodWarDeckAssemblyTest`'s Terran Technology deck size moved
+  22→24 for the same reason.
+- **`CatalogExporter.CATALOG_SCHEMA_VERSION` bumped 46→47** and `catalog.golden.json` regenerated
+  (`./gradlew catalogExport`) — both the `OwnFrontLineIs` shape change and Heal's new content.
+- `docs/api-reference.md` updated: a new BW9.5 bullet (shape change + schema bump), and the "rest
+  of the expansion" pointer moved from BW9.5 to BW9.6.
+- Verified with a clean `./gradlew verify`: full suite (1557 tests) green, including every existing
+  base-game golden replay test, byte-identical.
+
 ### BW9.6 — "Sufficient strength" as a real comparison → *Metabolic Boost* (both printings)
 
 *Depends on: nothing.*

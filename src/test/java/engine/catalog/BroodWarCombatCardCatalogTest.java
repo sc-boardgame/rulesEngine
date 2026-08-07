@@ -132,7 +132,7 @@ class BroodWarCombatCardCatalogTest {
         assertEquals(abilitiesOf(
                 new Ability.Gain(1, 0, conditions(new GainCondition.OpposingFrontLineType(UnitType.FLYING))),
                 new Ability.Splash(SplashRestriction.GROUND, UnitIconSet.any(), false,
-                        conditions(new GainCondition.OwnFrontLineIs(CatalogFixtures.ZERG_LURKER)), false)),
+                        conditions(new GainCondition.OwnFrontLineIs(UnitIconSet.of(CatalogFixtures.ZERG_LURKER))), false)),
                 card.abilities());
 
         assertEquals(7, compute(card, CatalogFixtures.ZERG_HYDRALISK, UnitType.FLYING).finalAttack());
@@ -173,8 +173,8 @@ class BroodWarCombatCardCatalogTest {
         assertEquals(abilitiesOf(
                 new Ability.Splash(SplashRestriction.GROUND,
                         UnitIconSet.of(CatalogFixtures.TERRAN_MARINE, CatalogFixtures.PROTOSS_ZEALOT, CatalogFixtures.ZERG_ZERGLING),
-                        false, conditions(new GainCondition.OwnFrontLineIs(CatalogFixtures.ZERG_MUTALISK)), false),
-                new Ability.Gain(1, 0, conditions(new GainCondition.OwnFrontLineIs(CatalogFixtures.ZERG_DEVOURER)))),
+                        false, conditions(new GainCondition.OwnFrontLineIs(UnitIconSet.of(CatalogFixtures.ZERG_MUTALISK))), false),
+                new Ability.Gain(1, 0, conditions(new GainCondition.OwnFrontLineIs(UnitIconSet.of(CatalogFixtures.ZERG_DEVOURER))))),
                 card.abilities());
 
         assertEquals(8, compute(card, CatalogFixtures.ZERG_DEVOURER, UnitType.GROUND).finalAttack());
@@ -189,8 +189,8 @@ class BroodWarCombatCardCatalogTest {
                         + "Devourer, gain +1 health.");
         assertEquals(abilitiesOf(
                 new Ability.Splash(SplashRestriction.GROUND, UnitIconSet.any(), false,
-                        conditions(new GainCondition.OwnFrontLineIs(CatalogFixtures.ZERG_LURKER)), false),
-                new Ability.Gain(0, 1, conditions(new GainCondition.OwnFrontLineIs(CatalogFixtures.ZERG_DEVOURER)))),
+                        conditions(new GainCondition.OwnFrontLineIs(UnitIconSet.of(CatalogFixtures.ZERG_LURKER))), false),
+                new Ability.Gain(0, 1, conditions(new GainCondition.OwnFrontLineIs(UnitIconSet.of(CatalogFixtures.ZERG_DEVOURER))))),
                 card.abilities());
 
         assertEquals(8, compute(card, CatalogFixtures.ZERG_DEVOURER, UnitType.GROUND).finalHealth());
@@ -205,8 +205,8 @@ class BroodWarCombatCardCatalogTest {
                         + "Devourer, gain +2 health.");
         assertEquals(abilitiesOf(
                 new Ability.Splash(SplashRestriction.GROUND, UnitIconSet.any(), false,
-                        conditions(new GainCondition.OwnFrontLineIs(CatalogFixtures.ZERG_LURKER)), false),
-                new Ability.Gain(0, 2, conditions(new GainCondition.OwnFrontLineIs(CatalogFixtures.ZERG_DEVOURER)))),
+                        conditions(new GainCondition.OwnFrontLineIs(UnitIconSet.of(CatalogFixtures.ZERG_LURKER))), false),
+                new Ability.Gain(0, 2, conditions(new GainCondition.OwnFrontLineIs(UnitIconSet.of(CatalogFixtures.ZERG_DEVOURER))))),
                 card.abilities());
 
         assertEquals(9, compute(card, CatalogFixtures.ZERG_DEVOURER, UnitType.GROUND).finalHealth());
@@ -225,7 +225,7 @@ class BroodWarCombatCardCatalogTest {
                         + "destroy a Marine, Zealot, or Zergling unit.");
         assertEquals(abilitiesOf(new Ability.Splash(SplashRestriction.GROUND,
                         UnitIconSet.of(CatalogFixtures.TERRAN_MARINE, CatalogFixtures.PROTOSS_ZEALOT, CatalogFixtures.ZERG_ZERGLING),
-                        false, conditions(new GainCondition.OwnFrontLineIs(CatalogFixtures.TERRAN_FIREBAT)), false)),
+                        false, conditions(new GainCondition.OwnFrontLineIs(UnitIconSet.of(CatalogFixtures.TERRAN_FIREBAT))), false)),
                 card.abilities());
     }
 
@@ -236,10 +236,10 @@ class BroodWarCombatCardCatalogTest {
                 "If your front-line unit is a Firebat, gain +1 attack and Ground Splash Damage. This splash "
                         + "damage can only destroy a Marine, Zealot, or Zergling unit.");
         assertEquals(abilitiesOf(
-                new Ability.Gain(1, 0, conditions(new GainCondition.OwnFrontLineIs(CatalogFixtures.TERRAN_FIREBAT))),
+                new Ability.Gain(1, 0, conditions(new GainCondition.OwnFrontLineIs(UnitIconSet.of(CatalogFixtures.TERRAN_FIREBAT)))),
                 new Ability.Splash(SplashRestriction.GROUND,
                         UnitIconSet.of(CatalogFixtures.TERRAN_MARINE, CatalogFixtures.PROTOSS_ZEALOT, CatalogFixtures.ZERG_ZERGLING),
-                        false, conditions(new GainCondition.OwnFrontLineIs(CatalogFixtures.TERRAN_FIREBAT)), false)),
+                        false, conditions(new GainCondition.OwnFrontLineIs(UnitIconSet.of(CatalogFixtures.TERRAN_FIREBAT))), false)),
                 card.abilities());
 
         assertEquals(6, compute(card, CatalogFixtures.TERRAN_FIREBAT, UnitType.GROUND).finalAttack());
@@ -254,7 +254,7 @@ class BroodWarCombatCardCatalogTest {
         assertTrue(card.matchingUnits().matches(CatalogFixtures.TERRAN_VALKYRIE));
         assertTrue(card.matchingUnits().matches(CatalogFixtures.TERRAN_SIEGE_TANK));
         assertEquals(
-                abilitiesOf(new Ability.Gain(0, 1, conditions(new GainCondition.OwnFrontLineIs(CatalogFixtures.TERRAN_SIEGE_TANK)))),
+                abilitiesOf(new Ability.Gain(0, 1, conditions(new GainCondition.OwnFrontLineIs(UnitIconSet.of(CatalogFixtures.TERRAN_SIEGE_TANK))))),
                 card.abilities());
 
         assertEquals(8, compute(card, CatalogFixtures.TERRAN_SIEGE_TANK, UnitType.GROUND).finalHealth());
@@ -283,7 +283,7 @@ class BroodWarCombatCardCatalogTest {
         assertEquals(abilitiesOf(
                 new Ability.Gain(2, 0, conditions(new GainCondition.OpposingFrontLineType(UnitType.FLYING))),
                 new Ability.Splash(SplashRestriction.FLYING, UnitIconSet.any(), false,
-                        conditions(new GainCondition.OwnFrontLineIs(CatalogFixtures.TERRAN_VALKYRIE)), false)),
+                        conditions(new GainCondition.OwnFrontLineIs(UnitIconSet.of(CatalogFixtures.TERRAN_VALKYRIE))), false)),
                 card.abilities());
 
         assertEquals(8, compute(card, CatalogFixtures.TERRAN_GOLIATH, UnitType.FLYING).finalAttack());
@@ -308,7 +308,7 @@ class BroodWarCombatCardCatalogTest {
         CardDef.CombatCard.Standard card = standard(Race.PROTOSS, 1);
         assertStandardValues(card, 6, 7, 2, 5, "If your front-line unit is a Dark Templar, gain +1 attack.");
         assertEquals(
-                abilitiesOf(new Ability.Gain(1, 0, conditions(new GainCondition.OwnFrontLineIs(CatalogFixtures.PROTOSS_DARK_TEMPLAR)))),
+                abilitiesOf(new Ability.Gain(1, 0, conditions(new GainCondition.OwnFrontLineIs(UnitIconSet.of(CatalogFixtures.PROTOSS_DARK_TEMPLAR))))),
                 card.abilities());
 
         assertEquals(7, compute(card, CatalogFixtures.PROTOSS_DARK_TEMPLAR, UnitType.GROUND).finalAttack());
@@ -322,8 +322,8 @@ class BroodWarCombatCardCatalogTest {
                 "If your front-line unit is a Corsair, gain +2 health. If your front-line unit is a Dark "
                         + "Templar, gain +1 attack and +2 health.");
         assertEquals(abilitiesOf(
-                new Ability.Gain(0, 2, conditions(new GainCondition.OwnFrontLineIs(CatalogFixtures.PROTOSS_CORSAIR))),
-                new Ability.Gain(1, 2, conditions(new GainCondition.OwnFrontLineIs(CatalogFixtures.PROTOSS_DARK_TEMPLAR)))),
+                new Ability.Gain(0, 2, conditions(new GainCondition.OwnFrontLineIs(UnitIconSet.of(CatalogFixtures.PROTOSS_CORSAIR)))),
+                new Ability.Gain(1, 2, conditions(new GainCondition.OwnFrontLineIs(UnitIconSet.of(CatalogFixtures.PROTOSS_DARK_TEMPLAR))))),
                 card.abilities());
 
         assertEquals(7, compute(card, CatalogFixtures.PROTOSS_CORSAIR, UnitType.GROUND).finalHealth());
@@ -358,7 +358,7 @@ class BroodWarCombatCardCatalogTest {
         CardDef.CombatCard.Standard card = standard(Race.PROTOSS, 20);
         assertStandardValues(card, 7, 6, 3, 4, "If your front-line unit is a Corsair, gain +1 attack vs. a flying unit.");
         assertEquals(abilitiesOf(new Ability.Gain(1, 0, conditions(
-                        new GainCondition.OwnFrontLineIs(CatalogFixtures.PROTOSS_CORSAIR),
+                        new GainCondition.OwnFrontLineIs(UnitIconSet.of(CatalogFixtures.PROTOSS_CORSAIR)),
                         new GainCondition.OpposingFrontLineType(UnitType.FLYING)))),
                 card.abilities());
 

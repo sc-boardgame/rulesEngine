@@ -58,7 +58,7 @@ class AbilityTest {
     @Test
     void gainWithConditionsRoundTripsThroughSerialization() throws IOException, ClassNotFoundException {
         Ability original = new Ability.Gain(1, 0, TreePVector.<GainCondition>empty()
-                .plus(new GainCondition.OwnFrontLineIs(CatalogFixtures.ZERG_ULTRALISK))
+                .plus(new GainCondition.OwnFrontLineIs(UnitIconSet.of(CatalogFixtures.ZERG_ULTRALISK)))
                 .plus(new GainCondition.OpposingFrontLineType(UnitType.FLYING)));
 
         Ability restored = roundTrip(original);

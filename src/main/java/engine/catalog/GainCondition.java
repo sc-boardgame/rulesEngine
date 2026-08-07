@@ -16,12 +16,15 @@ import java.io.Serializable;
 public sealed interface GainCondition extends Serializable {
 
     /**
-     * {@code RuleId.KEY_BG_110}: the bonus applies only if the player's own front-line unit is
-     * exactly {@code unit} — narrower than the card's printed {@code matchingUnits} (which may
-     * name several units for major/minor purposes, {@code BTL-BG-170}/{@code BTL-BG-180}) when the
-     * ability text itself names just one of them, e.g. "if your front-line unit is an Ultralisk".
+     * {@code RuleId.KEY_BG_110}: the bonus applies only if the player's own front-line unit is one
+     * of {@code units} — narrower than the card's printed {@code matchingUnits} (which may name
+     * several units for major/minor purposes, {@code BTL-BG-170}/{@code BTL-BG-180}) when the
+     * ability text itself names only some of them, e.g. "if your front-line unit is an Ultralisk".
+     * A {@link UnitIconSet} rather than a bare {@link UnitDefId} (BW9.5) since some printed
+     * conditions name several eligible front-line units at once, e.g. Brood War's <em>Heal</em>:
+     * "if your Medic is supporting a front-line Marine, Firebat, or Ghost".
      */
-    record OwnFrontLineIs(UnitDefId unit) implements GainCondition {
+    record OwnFrontLineIs(UnitIconSet units) implements GainCondition {
     }
 
     /**

@@ -228,7 +228,7 @@ public final class ValuePipeline {
             boolean isAttacker) {
         for (GainCondition condition : conditions) {
             boolean holds = switch (condition) {
-                case GainCondition.OwnFrontLineIs c -> frontLine.type().equals(c.unit());
+                case GainCondition.OwnFrontLineIs c -> c.units().matches(frontLine.type());
                 case GainCondition.OpposingFrontLineType c -> c.type() == opposingFrontLineType;
                 case GainCondition.OwnSupportingUnitPresent c -> !ownSupportingUnits.isEmpty();
                 case GainCondition.OwnBaseInBattleArea c -> ownBaseInBattleArea;
