@@ -213,4 +213,24 @@ final class AbilityFixtures {
     static Ability.MovesWorkerToUnavailablePool movesWorkerToUnavailablePool() {
         return new Ability.MovesWorkerToUnavailablePool();
     }
+
+    /** {@code RuleId.KEY_BW_240} Collateral Damage: Siege Mode, Increased Reaver Capacity. */
+    static Ability.GrantsCollateralDamage grantsCollateralDamage() {
+        return new Ability.GrantsCollateralDamage();
+    }
+
+    /** {@code RuleId.KEY_BW_260} Mind Control. */
+    static Ability.MindControlsOpponentFrontLine mindControlsOpponentFrontLine() {
+        return new Ability.MindControlsOpponentFrontLine();
+    }
+
+    /** {@code RuleId.KEY_BW_270} Recharge: Gamete Meiosis, Improved Reactors, Khaydarin Core. */
+    static Ability.GrantsRecharge grantsRecharge(CombatCardSlot cardType) {
+        return new Ability.GrantsRecharge(cardType);
+    }
+
+    /** F12: Gamete Meiosis, Improved Reactors, Khaydarin Core — raises the printed Combat-card hand limit. */
+    static Ability.IncreasesCombatCardHandLimit increasesCombatCardHandLimit(int amount) {
+        return new Ability.IncreasesCombatCardHandLimit(amount);
+    }
 }

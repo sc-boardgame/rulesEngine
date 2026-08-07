@@ -484,6 +484,71 @@ and F12's hand-limit overlay. Each gets a test driving it through a real card ra
 **Rules:** `SET-BW-006`, `KEY-BW-240`, `KEY-BW-260`, `KEY-BW-270`, `SPO-BG-110`, `BLG-BG-070`…`090`.
 **Exit:** 11 designs / 16 copies in the decks; every BW8 keyword has a real card exercising it.
 
+**As implemented.** Shipped as planned, plus one restructuring of BW1's own out-of-band mechanism
+(below) and one pre-existing test bug this milestone's own arithmetic exposed.
+
+- **`TechCardFixtures` gained `BROOD_WAR_{ZERG,TERRAN,PROTOSS}_TECH_CARDS`** (5/5/6 = 16 copies
+  across 11 designs) and a `broodWarTechCards(Race)` accessor mirroring `techCards(Race)` — no
+  wrapper entry type needed the way `CombatCardFixtures.BroodWarCombatCardEntry` was (a Technology
+  card's printed name is its own identity, never derived from list position). `CatalogFixtures
+  .factionDecks()`'s existing second pass (BW9.2) now appends this list per race, right alongside
+  `perFactionBroodWarTechCards`'s per-faction hook, from the same reserved id block.
+- **BW1's three F4 unlock carriers moved into that same per-race list**, replacing their old
+  standalone treatment: `CatalogFixtures.broodWarTechRequiredUnitUnlockCards()` (the fixed
+  `9101`–`9103` ids, added directly to `cards()` outside `factionDecks()`/`factionCardPool()`) is
+  gone entirely. *Lurker Aspect*, *Guardian And Devourer Aspect*, and *Summon Archon and Dark
+  Archon* now go through the exact same per-faction duplication every other Brood War card gets —
+  two Zerg-faction copies of the first two, two Protoss-faction copies of the third — rather than
+  one shared catalog entry nobody's deck referenced. `BuildingModuleAuthoringAuditTest`'s own
+  unlock-count regression guard was updated from "one shared copy each" to "two copies each, same
+  as Guardian Aspect/Summon Archon" to match.
+- **A new `AbilityFixtures.techPlayAreaUnlocks` (plural) helper** authors the two multi-unlock
+  cards without a variadic-overload collision with the existing single-unlock `techPlayAreaUnlock`.
+- **Four new `AbilityFixtures` one-line helpers** (`grantsCollateralDamage`,
+  `mindControlsOpponentFrontLine`, `grantsRecharge`, `increasesCombatCardHandLimit`) — BW8 shipped
+  these `Ability` variants but never gave them authoring-DSL wrappers, since nothing used them from
+  a real card list until now.
+- **Found and fixed a pre-existing test bug, the same shape BW9.2's own `F1` finding described**:
+  `EngineTest#twoPlayerGalaxyPlacementRunsEndToEndThroughStartingForcesIntoTheFirstPlanningFrame`
+  counted a faction's *whole* `factionCardPool()` Technology-card population, unfiltered by
+  `ComponentAvailability`, and compared it against `Player.technologyDeck().size()` (which *is*
+  filtered, by `SetupDecider.splitFactionDecks`). Harmless before this milestone because the pool
+  held no `BROOD_WAR_ONLY` Technology cards; now fixed to gate through
+  `CatalogAvailabilityQuery.isReachable(card, false)`, mirroring `SetupDeciderStartingHandsTest`'s
+  own BW9.2 fix for the identical reason.
+- **The completeness assertion, proved through the real `SPLIT_DECKS` cascade**
+  (`SetupDeciderBroodWarDeckAssemblyTest`, extending BW9.2's own test): under Brood War, Zerg's
+  Technology deck grows from 16 reachable base-game entries to 21 (+5: Dark Swarm ×2, Guardian And
+  Devourer Aspect, Gamete Meiosis, Lurker Aspect), Terran's from 17 to 22 (+5: Lockdown ×2, Siege
+  Mode ×2, Improved Reactors), Protoss's from 16 to 22 (+6: Increased Reaver Capacity ×3, Mind
+  Control, Khaydarin Core, Summon Archon and Dark Archon) — matching this section's own 5/5/6 = 16
+  copy count exactly. Base-game deck sizes (22/21/20) are unchanged and asserted byte-identical.
+- **Every BW8 keyword now has a real-card proof**, not just its BW8 synthetic fixture (which stays,
+  proving the mechanism's edge cases independent of any one card): `BattleDeciderTest` gained
+  `collateralDamageFiresThroughTheRealSiegeModeCard`, `mindControlFiresThroughTheRealMindControlCard`,
+  and `rechargeFiresThroughTheRealGameteMeiosisGrant`; `EventCardTurnQueryTest` gained
+  `combatCardHandLimitIncludesAnActiveGameteMeiosisGrant` for F12's hand-limit half. One subtlety
+  each test had to account for: Siege Mode/Lockdown/Increased Reaver Capacity keep their base-game
+  printed name for a revised Brood War card, so a bare "first tech card named X" lookup silently
+  returns the *base-game* copy — `BattleDeciderTest` gained a `broodWarTechCardNamed` helper
+  filtering on `ComponentAvailability.BROOD_WAR_ONLY` specifically; Mind Control's reinforcement
+  eligibility (`matchesSupportUnits`) needed a genuine Dark-Archon front line, unlike the BW8
+  fixture's `UnitIconSet.any()`; Gamete Meiosis's Recharge proof needed the front-line values held
+  neutral (reusing `rechargeState`'s own zero-attack pair) so mutual destruction wouldn't obscure
+  the Recharge pause.
+- **`BroodWarTechCardCatalogTest`** (new file, `engine.catalog`): row-for-row transcription of all
+  11 designs against `docs/data/bw_tech_cards.ods` — cost, values, card text, and every `Ability`
+  checked for equality against independently-raw-constructed `Ability` objects, the same
+  can't-pass-by-mirroring-the-SUT discipline `BroodWarCombatCardCatalogTest` (BW9.1) established.
+- **`CatalogExporter.CATALOG_SCHEMA_VERSION` bumped 44→45** and `catalog.golden.json` regenerated
+  (`./gradlew catalogExport`) — real content growth (16 new `TechnologyCard` entries), following
+  this project's standing convention.
+- `docs/api-reference.md` updated: the `Catalog` schema-version bump, and a note that
+  `GrantsCollateralDamage`/`MindControlsOpponentFrontLine`/`GrantsRecharge`/
+  `IncreasesCombatCardHandLimit` are no longer synthetic-fixture-only.
+- Verified with a clean `./gradlew verify`: full suite (1551+ tests) green, including every
+  existing base-game golden replay test, byte-identical.
+
 ### BW9.4 — Conditional Collateral Damage → *Improved Flyer attack* ×2
 
 *Depends on: BW9.3.*

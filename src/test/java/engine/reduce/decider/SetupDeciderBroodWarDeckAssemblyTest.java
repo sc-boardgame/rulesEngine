@@ -91,10 +91,32 @@ class SetupDeciderBroodWarDeckAssemblyTest {
     }
 
     /**
+     * `docs/plans/bw9-combat-technology-cards-plan.md` BW9.3: the eleven Brood War Technology
+     * designs (16 copies) added to the reachable pool. Zerg 16 reachable-under-BW + 5 added = 21;
+     * Terran 17 + 5 = 22; Protoss 16 + 6 = 22 — see that plan's own §1.2/§5 arithmetic. Base-game
+     * totals are untouched (22/21/20), since only {@code BROOD_WAR_ONLY} entries were added.
+     */
+    @Test
+    void aBroodWarGameHasTheExpandedTechnologyDeckSizePerRace() {
+        assertEquals(21, split(true, Faction.OVERMIND).technologyDeck().size(), "Zerg (Overmind)");
+        assertEquals(21, split(true, Faction.KERRIGAN).technologyDeck().size(), "Zerg (Kerrigan)");
+        assertEquals(22, split(true, Faction.RAYNOR).technologyDeck().size(), "Terran (Raynor)");
+        assertEquals(22, split(true, Faction.MENGSK).technologyDeck().size(), "Terran (Mengsk)");
+        assertEquals(22, split(true, Faction.TASSADAR).technologyDeck().size(), "Protoss (Tassadar)");
+        assertEquals(22, split(true, Faction.ALDARIS).technologyDeck().size(), "Protoss (Aldaris)");
+    }
+
+    @Test
+    void aBaseGameGameStillHasTheOriginalTechnologyDeckSizePerRace() {
+        assertEquals(22, split(false, Faction.OVERMIND).technologyDeck().size(), "Zerg");
+        assertEquals(21, split(false, Faction.RAYNOR).technologyDeck().size(), "Terran");
+        assertEquals(20, split(false, Faction.TASSADAR).technologyDeck().size(), "Protoss");
+    }
+
+    /**
      * Regression: {@code SetupDeciderStartingHandsTest} already proves a base-game split partitions
      * the whole *reachable* pool with no leftovers; here the same is proven for a Brood War split,
-     * confirming the added Brood War Technology copies (none yet — BW9.3+) don't silently change
-     * the technology-deck side either.
+     * now that BW9.3 added real Brood War Technology copies to the pool.
      */
     @Test
     void aBroodWarSplitAccountsForExactlyTheReachablePool() {

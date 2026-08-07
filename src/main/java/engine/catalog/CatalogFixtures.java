@@ -156,15 +156,6 @@ public final class CatalogFixtures {
     public static final CardId COMBAT_CARD_1 = new CardId(1);
     public static final CardId TECH_CARD_1 = new CardId(2);
 
-    // -- Brood War Finding F4's three tech-required-unit unlock carriers (docs/data/bw_tech_cards.ods)
-    // — catalog data only in this milestone (BW1); not wired into any faction's playable pool yet
-    // (SET-BW-006's deck assembly is BW3's job), so given ids well outside the generated range
-    // rather than folded into factionDecks(), mirroring BattleDeciderTest's own out-of-band test
-    // card id convention. --
-    public static final CardId BW_TECH_LURKER_ASPECT = new CardId(9101);
-    public static final CardId BW_TECH_GUARDIAN_AND_DEVOURER_ASPECT = new CardId(9102);
-    public static final CardId BW_TECH_SUMMON_ARCHON_AND_DARK_ARCHON = new CardId(9103);
-
     /** {@code RuleId.PLAN_BG_010}: four orders per player per round, constant across BG/BW. */
     public static final int ORDERS_PER_ROUND = 4;
 
@@ -221,65 +212,7 @@ public final class CatalogFixtures {
                 all.put(def.id(), def);
             }
         }
-        for (CardDef def : broodWarTechRequiredUnitUnlockCards()) {
-            all.put(def.id(), def);
-        }
         return all;
-    }
-
-    /**
-     * Brood War Finding F4's three replacement tech-required-unit unlock carriers — the
-     * {@code BLG-BG-070}…{@code 090} carriers Summon Archon/Guardian Aspect leave behind once
-     * {@code SET-BW-006} removes them. {@code TechnologyOutcome.PermanentPlayAreaEffect.unlock}'s
-     * own BW1 pluralization (Finding F4) is what lets two of these three unlock <em>two</em> units
-     * off one card, each with its own cost/destroy-cost. {@code BROOD_WAR_ONLY}: real catalog data,
-     * but deliberately not wired into any faction's {@link #factionDecks()}/{@link
-     * #factionCardPool()} yet — {@code SET-BW-006}'s actual ruleset-aware deck assembly is BW3's
-     * job, and Brood War's other 16 Combat/16 remaining Technology card designs are BW9's (the
-     * milestone that authors their {@link Ability} content) — so adding these three into a
-     * playable pool now, alone, would misrepresent both a Zerg's and a Protoss's real 20-card Brood
-     * War deck.
-     */
-    private static PVector<CardDef> broodWarTechRequiredUnitUnlockCards() {
-        return TreePVector.<CardDef>empty()
-                .plus(new CardDef.TechnologyCard(
-                        BW_TECH_LURKER_ASPECT, "Lurker Aspect", "Lurker Aspect", new Cost(0, 1),
-                        new TechnologyOutcome.PermanentPlayAreaEffect(
-                                TreePVector.empty(),
-                                // Lurker's own printed build cost (bw_units.csv: 1 mineral, 1 gas) — the
-                                // card's own text spells out the number rather than saying "its cost".
-                                new TechRequiredUnitUnlock(ZERG_LURKER, new Cost(1, 1), ZERG_HYDRALISK, 1)),
-                        "After purchasing, place in your play area. You may now build Lurker units by paying "
-                                + "1 gas and 1 mineral and destroying 1 friendly Hydralisk on the active planet.",
-                        ComponentAvailability.BROOD_WAR_ONLY))
-                .plus(new CardDef.TechnologyCard(
-                        BW_TECH_GUARDIAN_AND_DEVOURER_ASPECT, "Guardian And Devourer Aspect",
-                        "Guardian And Devourer Aspect", new Cost(0, 1),
-                        new TechnologyOutcome.PermanentPlayAreaEffect(
-                                TreePVector.empty(),
-                                // "paying their cost": each unlocked unit's own printed build cost (Guardian
-                                // 0m/1g unchanged from the base game; Devourer 1m/0g, bw_units.csv).
-                                TreePVector.<TechRequiredUnitUnlock>empty()
-                                        .plus(new TechRequiredUnitUnlock(ZERG_GUARDIAN, new Cost(0, 1), ZERG_MUTALISK, 1))
-                                        .plus(new TechRequiredUnitUnlock(ZERG_DEVOURER, new Cost(1, 0), ZERG_MUTALISK, 1))),
-                        "After purchasing, place in your play area. You may now build Guardian or Devourer units "
-                                + "by paying their cost and destroying 1 friendly Mutalisk on the active planet.",
-                        ComponentAvailability.BROOD_WAR_ONLY))
-                .plus(new CardDef.TechnologyCard(
-                        BW_TECH_SUMMON_ARCHON_AND_DARK_ARCHON, "Summon Archon and Dark Archon",
-                        "Summon Archon and Dark Archon", new Cost(0, 1),
-                        new TechnologyOutcome.PermanentPlayAreaEffect(
-                                TreePVector.empty(),
-                                // "paying their cost": Archon's own restatted BW cost (0m/2g,
-                                // bw_replaced_units.csv — not the base game's 0m/1g) and Dark Archon's own
-                                // printed cost (0m/0g, bw_units.csv).
-                                TreePVector.<TechRequiredUnitUnlock>empty()
-                                        .plus(new TechRequiredUnitUnlock(PROTOSS_ARCHON, new Cost(0, 2), PROTOSS_HIGH_TEMPLAR, 2))
-                                        .plus(new TechRequiredUnitUnlock(PROTOSS_DARK_ARCHON, new Cost(0, 0), PROTOSS_DARK_TEMPLAR, 1))),
-                        "After purchasing, place in your play area. You may now build Archons and Dark Archons by "
-                                + "paying their cost and destroying 2 High Templars (for an Archon) or 1 Dark "
-                                + "Templar (for a Dark Archon) on the active planet.",
-                        ComponentAvailability.BROOD_WAR_ONLY));
     }
 
     /**
@@ -531,6 +464,12 @@ public final class CatalogFixtures {
                 CardId id = new CardId(nextId++);
                 String name = CombatCardFixtures.raceDisplayName(race) + " Combat " + entry.printedNumber();
                 deck.add(CombatCardFixtures.toCombatCard(id, name, entry.spec(), ComponentAvailability.BROOD_WAR_ONLY));
+            }
+            for (TechCardFixtures.TechCardSpec spec : TechCardFixtures.broodWarTechCards(race)) {
+                CardId id = new CardId(nextId++);
+                deck.add(new CardDef.TechnologyCard(
+                        id, spec.name(), spec.name(), new Cost(spec.mineralCost(), spec.gasCost()),
+                        spec.outcome(), spec.cardText(), ComponentAvailability.BROOD_WAR_ONLY));
             }
             for (TechCardFixtures.TechCardSpec spec : perFactionBroodWarTechCards(faction)) {
                 CardId id = new CardId(nextId++);

@@ -10,6 +10,7 @@ import engine.catalog.Ability;
 import engine.catalog.CardDef;
 import engine.catalog.Catalog;
 import engine.catalog.CatalogFixtures;
+import engine.catalog.ComponentAvailability;
 import engine.catalog.Cost;
 import engine.catalog.EventCardDef;
 import engine.catalog.Faction;
@@ -327,6 +328,24 @@ class BattleDeciderTest {
             }
         }
         throw new IllegalStateException("no such tech card in " + faction + "'s pool: " + techName);
+    }
+
+    /**
+     * `docs/plans/bw9-combat-technology-cards-plan.md` BW9.3: same as {@link #techCardNamed}, but
+     * for the {@code ComponentAvailability.BROOD_WAR_ONLY} copy specifically — several Brood War
+     * Technology designs (Siege Mode, Lockdown, Increased Reaver Capacity) keep the base game's own
+     * printed name for a revised card, so {@link #techCardNamed}'s first-match-by-name would
+     * silently return the wrong (base-game) copy.
+     */
+    private static CardId broodWarTechCardNamed(Faction faction, String techName) {
+        for (CardId id : CATALOG.factionCardPool().get(faction)) {
+            if (CATALOG.cards().get(id) instanceof CardDef.TechnologyCard tech
+                    && tech.techName().equals(techName)
+                    && tech.availability() == ComponentAvailability.BROOD_WAR_ONLY) {
+                return id;
+            }
+        }
+        throw new IllegalStateException("no such Brood War tech card in " + faction + "'s pool: " + techName);
     }
 
     /**
@@ -3988,6 +4007,51 @@ class BattleDeciderTest {
     }
 
     /**
+     * `docs/plans/bw9-combat-technology-cards-plan.md` BW9.3: the real printed carrier — Siege
+     * Mode (Terran), placed as the attacker's own standard card and resolved through {@code
+     * engine.query.CombatCardQuery.asStandard} (a {@code CardDef.TechnologyCard} whose outcome is
+     * {@code JoinsCombatDeckAsStandard}, not a native {@code CombatCard.Standard}) — proves the
+     * real per-race deck wiring reaches the same {@code SkirmishResolutionDecider} path {@link
+     * #collateralDamageAwaitsAChoiceWhenAnEnemyBaseIsPresent}'s synthetic fixture already proves
+     * the mechanism itself for.
+     */
+    @Test
+    void collateralDamageFiresThroughTheRealSiegeModeCard() {
+        CardId siegeMode = broodWarTechCardNamed(Faction.RAYNOR, "Siege Mode");
+        UnitId attackerSiegeTank = new UnitId(ATTACKER, CatalogFixtures.TERRAN_SIEGE_TANK, 0);
+        Skirmish resolvingThis = new Skirmish(
+                attackerSiegeTank, DEFENDER_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(siegeMode), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        Skirmish stillOpen = new Skirmish(
+                ATTACKER_UNIT_2, DEFENDER_UNIT_2, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        GameState state = resolveSkirmishesState(
+                        TreePVector.from(List.of(resolvingThis, stillOpen)), Optional.empty())
+                .unit(attackerSiegeTank, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, PLANET, 0)
+                .unit(DEFENDER_UNIT_2, PLANET, 0)
+                .base(new BaseId(DEFENDER, 0), PLANET, 0)
+                .order(ORDER, PLANET)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertInstanceOf(Event.SkirmishCardsRevealed.class, decided.events().get(0));
+        assertEquals(
+                List.of(
+                        new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT),
+                        new Event.SplashTriggerCredited(ORDER, 0, BattleSide.ATTACKER),
+                        new Event.CollateralDamageChoiceAwaited(ORDER, 0, BattleSide.ATTACKER)),
+                decided.events().subList(1, decided.events().size()),
+                "Siege Tank's own printed attack destroys the Marine outright, crediting Splash, before "
+                        + "Collateral Damage's own end-of-Destroy-Units check pauses");
+    }
+
+    /**
      * The paused skirmish {@code Command.ChooseCollateralDamageTarget}'s own tests share: {@code
      * Frame.BattleFrame.pending}'s own {@code awaitingCollateralDamageChoice} pre-set as if {@code
      * Command.ResolveSkirmish} had already paused there — mirrors {@code
@@ -4162,6 +4226,48 @@ class BattleDeciderTest {
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, testCatalog, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertInstanceOf(Event.SkirmishCardsRevealed.class, decided.events().get(0));
+        assertEquals(
+                List.of(new Event.UnitMindControlled(WRAITH_UNIT, ATTACKER), new Event.SkirmishResolved(ORDER, 0)),
+                decided.events().subList(1, decided.events().size()));
+    }
+
+    /**
+     * `docs/plans/bw9-combat-technology-cards-plan.md` BW9.3: the real printed carrier — Mind
+     * Control (Protoss), placed as the attacker's own reinforcement card and resolved through
+     * {@code engine.query.CombatCardQuery.asReinforcement} (a {@code CardDef.TechnologyCard} whose
+     * outcome is {@code JoinsCombatDeckAsReinforcement}) — proves the real per-race deck wiring
+     * reaches the same end-of-Destroy-Units path {@link
+     * #mindControlStealsTheOpposingFrontLineUnitAtEndOfDestroyUnits}'s synthetic fixture already
+     * proves the mechanism itself for. The front line is a Dark Archon — Mind Control's own printed
+     * matching unit — rather than {@code SCOURGE_UNIT}, since {@code CombatValueRules
+     * .reinforcementEligible} requires a genuine match (F3: an ineligible reinforcement contributes
+     * nothing at all, unlike the synthetic {@code UnitIconSet.any()} fixture above).
+     */
+    @Test
+    void mindControlFiresThroughTheRealMindControlCard() {
+        CardId mindControl = techCardNamed(Faction.TASSADAR, "Mind Control");
+        UnitId attackerDarkArchon = new UnitId(ATTACKER, CatalogFixtures.PROTOSS_DARK_ARCHON, 0);
+        Skirmish resolvingThis = new Skirmish(
+                attackerDarkArchon, WRAITH_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.of(mindControl), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        Skirmish stillOpen = new Skirmish(
+                ATTACKER_UNIT_2, DEFENDER_UNIT_2, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        GameState state = resolveSkirmishesState(
+                        TreePVector.from(List.of(resolvingThis, stillOpen)), Optional.empty())
+                .unit(attackerDarkArchon, PLANET, 0)
+                .unit(WRAITH_UNIT, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, PLANET, 0)
+                .unit(DEFENDER_UNIT_2, PLANET, 0)
+                .order(ORDER, PLANET)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertInstanceOf(Event.SkirmishCardsRevealed.class, decided.events().get(0));
@@ -4349,6 +4455,51 @@ class BattleDeciderTest {
                 decided.events().subList(1, decided.events().size()));
         assertTrue(decided.events().stream().noneMatch(Event.SkirmishResolved.class::isInstance),
                 "the skirmish stays open until the Recharge choice settles");
+    }
+
+    /**
+     * `docs/plans/bw9-combat-technology-cards-plan.md` BW9.3: the real printed carrier — Gamete
+     * Meiosis (Zerg) — replaces {@link #rechargeAwaitsAChoiceWhenAnActiveGrantMatchesTheDiscardedCard}'s
+     * synthetic play-area Technology for one focused proof that a genuine purchasable card reaches
+     * the same {@code BattleQuery}/{@code SkirmishResolutionDecider} Recharge path. Front lines are
+     * {@link #rechargeState}'s own zero-attack pair, so neither is destroyed and the mechanism under
+     * test isn't obscured by mutual destruction/splash noise; {@code ZERG_REINFORCEMENT_1} (real
+     * catalog data, "gain +1 attack if you have at least one supporting unit", printed condition
+     * false here) is the discarded Reinforcement-slot card, matching Gamete Meiosis's own printed
+     * "Recharge a Reinforcement Technology card" slot.
+     */
+    @Test
+    void rechargeFiresThroughTheRealGameteMeiosisGrant() {
+        CardId gameteMeiosis = techCardNamed(Faction.OVERMIND, "Gamete Meiosis");
+        Player attacker = playerWithPlayAreaTech(
+                ATTACKER, Faction.OVERMIND, List.of(), HashTreePSet.singleton(gameteMeiosis));
+        Skirmish resolvingThis = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(RECHARGE_ATTACKER_CARD), Optional.of(ZERG_REINFORCEMENT_1), false),
+                new Skirmish.CardPlacement(Optional.of(RECHARGE_DEFENDER_CARD), Optional.empty(), false));
+        Skirmish stillOpen = new Skirmish(
+                ATTACKER_UNIT_2, DEFENDER_UNIT_2, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(RECHARGE_ATTACKER_CARD_2), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(RECHARGE_DEFENDER_CARD_2), Optional.empty(), false));
+        Catalog testCatalog = withExtraCards(
+                RECHARGE_ATTACKER_STANDARD, RECHARGE_DEFENDER_STANDARD,
+                RECHARGE_ATTACKER_STANDARD_2, RECHARGE_DEFENDER_STANDARD_2);
+        GameState state = resolveSkirmishesStateWithAttacker(
+                        attacker, TreePVector.from(List.of(resolvingThis, stillOpen)), Optional.empty())
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, PLANET, 0)
+                .unit(DEFENDER_UNIT_2, PLANET, 0)
+                .order(ORDER, PLANET)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, testCatalog, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(new Event.RechargeChoiceAwaited(
+                        ORDER, 0, BattleSide.ATTACKER, CombatCardSlot.REINFORCEMENT, ZERG_REINFORCEMENT_1, gameteMeiosis)),
+                decided.events().subList(1, decided.events().size()));
     }
 
     /**

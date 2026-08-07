@@ -19,6 +19,7 @@ import engine.command.EventCardResolution;
 import engine.command.Rejection;
 import engine.event.Event;
 import engine.rules.RuleId;
+import engine.query.CatalogAvailabilityQuery;
 import engine.query.FactionSheetQuery;
 import engine.query.GalaxyPlacementQuery;
 import engine.query.ResourcePaymentQuery.CardPayment;
@@ -3379,8 +3380,14 @@ class EngineTest {
             assertEquals(1, transportCount, "each player ends with exactly one starting transport");
             assertEquals(sheet.startingWorkers(), p.workerPool().available());
             assertEquals(sheet.combatCardHandLimit(), p.hand().size());
+            // docs/plans/bw9-combat-technology-cards-plan.md BW9.3: factionCardPool() now also
+            // carries BROOD_WAR_ONLY Technology cards, so the raw pool count must be filtered by
+            // reachability under this (base-game) ruleset the same way SetupDecider.splitFactionDecks
+            // itself gates p.technologyDeck() — mirrors the SetupDeciderStartingHandsTest fix BW9.2
+            // already made for the same underlying reason.
             long technologyCardCount = CatalogFixtures.m1Stub().factionCardPool().get(p.faction()).stream()
-                    .filter(id -> CatalogFixtures.m1Stub().cards().get(id) instanceof CardDef.TechnologyCard)
+                    .map(id -> CatalogFixtures.m1Stub().cards().get(id))
+                    .filter(card -> card instanceof CardDef.TechnologyCard && CatalogAvailabilityQuery.isReachable(card, false))
                     .count();
             assertEquals(technologyCardCount, p.technologyDeck().size());
         }

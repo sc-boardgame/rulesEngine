@@ -128,14 +128,17 @@ class BuildingModuleAuthoringAuditTest {
      * a {@code TechRequiredUnitUnlock} — Summon Archon and Guardian Aspect, already pinned by name
      * in {@code TechnologyOutcomeCatalogTest} — each printed once per faction of its own race (two
      * Protoss factions each get their own "Summon Archon" copy; two Zerg factions each get their
-     * own "Guardian Aspect" copy), so four physical cards total. Plus Brood War Finding F4's three
-     * replacement carriers ({@code docs/plans/bw1-*.md}), each a single {@code
-     * ComponentAvailability.BROOD_WAR_ONLY} catalog entry rather than duplicated per faction (they
-     * aren't wired into any faction's pool yet). This is the regression guard that a future data
-     * change can't silently add or drop a named unlock without a corresponding test.
+     * own "Guardian Aspect" copy), so four physical cards total. Brood War Finding F4's three
+     * replacement carriers (`docs/plans/bw1-*.md`, wired into real per-race decks at
+     * `docs/plans/bw9-combat-technology-cards-plan.md` BW9.3) go through the exact same per-faction
+     * duplication as every other Brood War card — two Protoss factions each get their own "Summon
+     * Archon and Dark Archon" copy, two Zerg factions each get their own "Guardian And Devourer
+     * Aspect"/"Lurker Aspect" copy — so five named designs, two physical copies apiece. This is the
+     * regression guard that a future data change can't silently add or drop a named unlock without
+     * a corresponding test.
      */
     @Test
-    void exactlyTwoNamedTechnologiesCarryABuildOrderUnitUnlockOncePerFactionOfTheirRace() {
+    void exactlyFiveNamedTechnologiesCarryABuildOrderUnitUnlockOncePerFactionOfTheirRace() {
         Map<String, Integer> countsByName = new HashMap<>();
         for (CardDef card : CatalogFixtures.m1Stub().cards().values()) {
             if (card instanceof CardDef.TechnologyCard tech
@@ -144,12 +147,10 @@ class BuildingModuleAuthoringAuditTest {
                 countsByName.merge(tech.techName(), 1, Integer::sum);
             }
         }
-        Map<String, Integer> expected = new HashMap<>(Map.of("Guardian Aspect", 2, "Summon Archon", 2));
-        expected.put("Lurker Aspect", 1);
-        expected.put("Guardian And Devourer Aspect", 1);
-        expected.put("Summon Archon and Dark Archon", 1);
+        Map<String, Integer> expected = Map.of(
+                "Guardian Aspect", 2, "Summon Archon", 2,
+                "Lurker Aspect", 2, "Guardian And Devourer Aspect", 2, "Summon Archon and Dark Archon", 2);
         assertEquals(expected, countsByName,
-                "one physical copy per faction of the unlocking race (two Protoss, two Zerg factions), "
-                        + "plus one each for Brood War Finding F4's three replacement carriers");
+                "one physical copy per faction of the unlocking race, both base-game and Brood War alike");
     }
 }

@@ -550,7 +550,24 @@
 > .CATALOG_SCHEMA_VERSION` 43→44. No new `Command`/`Event`/`Rejection`/`PlayerView` field —
 > `Event.FactionDecksSplit`'s own shape is unchanged, only which `CardId`s it can now carry.
 >
-> The rest of the expansion (BW9.3…BW14) is not yet implemented — commands/fields for it are noted
+> **BW9.3 — the eleven zero-new-vocabulary Technology designs.** Zero new shape here either: all 11
+> designs (16 copies) ride `Ability` variants BW8 already shipped (`GrantsCollateralDamage`,
+> `MindControlsOpponentFrontLine`, `GrantsRecharge`, `IncreasesCombatCardHandLimit`) or BW1's own
+> `TechRequiredUnitUnlock`. `CatalogFixtures.factionDecks()`'s BW9.2 second pass now also appends a
+> `TechCardFixtures.broodWarTechCards(Race)` list per race, from the same reserved id block, each
+> marked `ComponentAvailability.BROOD_WAR_ONLY`. BW1's three F4 unlock carriers (*Lurker Aspect*,
+> *Guardian And Devourer Aspect*, *Summon Archon and Dark Archon*) moved out of their old standalone
+> `cards()`-only treatment (fixed `9101`–`9103` ids, no faction pool membership) into this same
+> per-race list, so they're real per-faction deck entries — two copies each — for the first time.
+> New `Catalog` content (not shape) bumped `CatalogExporter.CATALOG_SCHEMA_VERSION` 44→45. No new
+> `Command`/`Event`/`Rejection`/`PlayerView` field. One behavioral note: `GrantsCollateralDamage`,
+> `MindControlsOpponentFrontLine`, `GrantsRecharge`, and `IncreasesCombatCardHandLimit` are no
+> longer synthetic-fixture-only — a real purchased/played Technology card can now trigger each of
+> them in an actual game, Brood War or (for the hand-limit/Recharge trio, which are ordinary
+> `Ability` grants with no `Ruleset` gate of their own) even a base-game one that somehow owns the
+> card, though `RCH-BG-060` purchase never offers a `BROOD_WAR_ONLY` card outside Brood War.
+>
+> The rest of the expansion (BW9.4…BW14) is not yet implemented — commands/fields for it are noted
 > where relevant. Rule IDs like `PLAN-BG-040` reference [`rules.md`](rules.md).
 >
 > **Keeping this current:** this document has no build-time check keeping it honest — nothing

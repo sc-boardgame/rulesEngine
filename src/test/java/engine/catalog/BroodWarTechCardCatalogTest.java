@@ -1,0 +1,268 @@
+package engine.catalog;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import engine.state.CardId;
+import engine.state.CombatCardSlot;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.pcollections.PVector;
+import org.pcollections.TreePVector;
+
+/**
+ * `docs/plans/bw9-combat-technology-cards-plan.md` BW9.3: the eleven Brood War Technology designs
+ * expressible on today's {@code Ability}/{@code GainCondition} vocabulary — no new mechanic —
+ * transcribed row-for-row against {@code docs/data/bw_tech_cards.ods}: printed cost, values, card
+ * text, and typed {@link Ability} content, each built independently of {@link AbilityFixtures}'s
+ * own DSL (raw {@code new Ability...(...)} construction) so this test cannot pass merely by
+ * mirroring the production call it's checking.
+ *
+ * <p>Cards are built directly off {@link TechCardFixtures#broodWarTechCards} with a synthetic id,
+ * the same way {@link BroodWarCombatCardCatalogTest} builds off {@code broodWarCombatCardSpecs}
+ * before {@code CatalogFixtures#factionDecks} assigns the real one.
+ */
+class BroodWarTechCardCatalogTest {
+
+    private static PVector<Ability> abilitiesOf(Ability... a) {
+        return TreePVector.from(List.of(a));
+    }
+
+    /** The {@code occurrence}-th (0-based) spec named {@code name} in {@code race}'s Brood War Technology list. */
+    private static CardDef.TechnologyCard cardFor(Race race, String name, int occurrence) {
+        int seen = 0;
+        for (TechCardFixtures.TechCardSpec spec : TechCardFixtures.broodWarTechCards(race)) {
+            if (!spec.name().equals(name)) {
+                continue;
+            }
+            if (seen == occurrence) {
+                return new CardDef.TechnologyCard(
+                        new CardId(9200 + occurrence), spec.name(), spec.name(),
+                        new Cost(spec.mineralCost(), spec.gasCost()), spec.outcome(), spec.cardText(),
+                        ComponentAvailability.BROOD_WAR_ONLY);
+            }
+            seen++;
+        }
+        throw new IllegalArgumentException("no Brood War " + race + " Technology card named " + name + " #" + occurrence);
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // Completeness
+    // ---------------------------------------------------------------------------------------
+
+    @Test
+    void elevenDesignsSixteenCopiesAcrossAllThreeRaces() {
+        assertEquals(5, TechCardFixtures.broodWarTechCards(Race.ZERG).size());
+        assertEquals(5, TechCardFixtures.broodWarTechCards(Race.TERRAN).size());
+        assertEquals(6, TechCardFixtures.broodWarTechCards(Race.PROTOSS).size());
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // Zerg
+    // ---------------------------------------------------------------------------------------
+
+    @Test
+    void darkSwarmExemptsDarkTemplarsInAdditionToTheBaseGameList() {
+        for (int copy = 0; copy < 2; copy++) {
+            CardDef.TechnologyCard card = cardFor(Race.ZERG, "Dark Swarm", copy);
+            TechnologyOutcome.JoinsCombatDeckAsReinforcement outcome =
+                    assertInstanceOf(TechnologyOutcome.JoinsCombatDeckAsReinforcement.class, card.outcome());
+            assertEquals(new Cost(0, 2), card.cost());
+            assertTrue(outcome.matchesSupportUnits());
+            assertTrue(outcome.matchingUnits().matches(CatalogFixtures.ZERG_DEFILER));
+            assertEquals("All units in this skirmish except Firebats, Zerglings, Ultralisks, Zealots, and Dark "
+                    + "Templars lose ground attack capabilities.", card.cardText());
+            assertEquals(abilitiesOf(new Ability.StripsGroundCapabilityExcept(UnitIconSet.of(
+                    CatalogFixtures.TERRAN_FIREBAT, CatalogFixtures.ZERG_ZERGLING, CatalogFixtures.ZERG_ULTRALISK,
+                    CatalogFixtures.PROTOSS_ZEALOT, CatalogFixtures.PROTOSS_DARK_TEMPLAR))), outcome.abilities());
+        }
+    }
+
+    @Test
+    void gameteMeiosisRaisesHandLimitAndGrantsReinforcementRecharge() {
+        CardDef.TechnologyCard card = cardFor(Race.ZERG, "Gamete Meiosis", 0);
+        TechnologyOutcome.PermanentPlayAreaEffect outcome =
+                assertInstanceOf(TechnologyOutcome.PermanentPlayAreaEffect.class, card.outcome());
+        assertEquals(new Cost(0, 2), card.cost());
+        assertTrue(outcome.unlock().isEmpty());
+        assertEquals(abilitiesOf(
+                new Ability.IncreasesCombatCardHandLimit(1), new Ability.GrantsRecharge(CombatCardSlot.REINFORCEMENT)),
+                outcome.abilities());
+    }
+
+    @Test
+    void guardianAndDevourerAspectUnlocksBothUnitsOffOnePurchase() {
+        CardDef.TechnologyCard card = cardFor(Race.ZERG, "Guardian And Devourer Aspect", 0);
+        TechnologyOutcome.PermanentPlayAreaEffect outcome =
+                assertInstanceOf(TechnologyOutcome.PermanentPlayAreaEffect.class, card.outcome());
+        assertEquals(new Cost(0, 1), card.cost());
+        assertTrue(outcome.abilities().isEmpty());
+        assertEquals(List.of(
+                new TechRequiredUnitUnlock(CatalogFixtures.ZERG_GUARDIAN, new Cost(0, 1), CatalogFixtures.ZERG_MUTALISK, 1),
+                new TechRequiredUnitUnlock(CatalogFixtures.ZERG_DEVOURER, new Cost(1, 0), CatalogFixtures.ZERG_MUTALISK, 1)),
+                outcome.unlock());
+    }
+
+    @Test
+    void lurkerAspectUnlocksTheLurker() {
+        CardDef.TechnologyCard card = cardFor(Race.ZERG, "Lurker Aspect", 0);
+        TechnologyOutcome.PermanentPlayAreaEffect outcome =
+                assertInstanceOf(TechnologyOutcome.PermanentPlayAreaEffect.class, card.outcome());
+        assertEquals(new Cost(0, 1), card.cost());
+        assertTrue(outcome.abilities().isEmpty());
+        assertEquals(
+                new TechRequiredUnitUnlock(CatalogFixtures.ZERG_LURKER, new Cost(1, 1), CatalogFixtures.ZERG_HYDRALISK, 1),
+                outcome.unlock().get(0));
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // Terran
+    // ---------------------------------------------------------------------------------------
+
+    @Test
+    void lockdownAddsValkyrieAndCorsairToTheBaseGameTargetList() {
+        for (int copy = 0; copy < 2; copy++) {
+            CardDef.TechnologyCard card = cardFor(Race.TERRAN, "Lockdown", copy);
+            TechnologyOutcome.JoinsCombatDeckAsReinforcement outcome =
+                    assertInstanceOf(TechnologyOutcome.JoinsCombatDeckAsReinforcement.class, card.outcome());
+            assertEquals(new Cost(0, 1), card.cost());
+            assertTrue(outcome.matchesSupportUnits());
+            assertTrue(outcome.matchingUnits().matches(CatalogFixtures.TERRAN_GHOST));
+            Ability.StripsOpposingCapability expected = new Ability.StripsOpposingCapability(
+                    UnitIconSet.of(
+                            CatalogFixtures.TERRAN_VULTURE, CatalogFixtures.TERRAN_GOLIATH, CatalogFixtures.TERRAN_SIEGE_TANK,
+                            CatalogFixtures.TERRAN_BATTLECRUISER, CatalogFixtures.TERRAN_WRAITH, CatalogFixtures.TERRAN_SCIENCE_VESSEL,
+                            CatalogFixtures.TERRAN_VALKYRIE, CatalogFixtures.PROTOSS_DRAGOON, CatalogFixtures.PROTOSS_CORSAIR,
+                            CatalogFixtures.PROTOSS_SCOUT, CatalogFixtures.PROTOSS_CARRIER, CatalogFixtures.PROTOSS_REAVER),
+                    true, true);
+            assertEquals(abilitiesOf(expected), outcome.abilities());
+            assertTrue(expected.targets().matches(CatalogFixtures.TERRAN_VALKYRIE));
+            assertTrue(expected.targets().matches(CatalogFixtures.PROTOSS_CORSAIR));
+        }
+    }
+
+    @Test
+    void siegeModeGrantsGroundSplashAndCollateralDamageWithTwoDistinctValueSets() {
+        CardDef.TechnologyCard first = cardFor(Race.TERRAN, "Siege Mode", 0);
+        TechnologyOutcome.JoinsCombatDeckAsStandard firstOutcome =
+                assertInstanceOf(TechnologyOutcome.JoinsCombatDeckAsStandard.class, first.outcome());
+        assertEquals(new Cost(1, 1), first.cost());
+        assertEquals(8, firstOutcome.majorAttack());
+        assertEquals(9, firstOutcome.majorHealth());
+        assertEquals(6, firstOutcome.minorAttack());
+        assertEquals(5, firstOutcome.minorHealth());
+        assertTrue(firstOutcome.matchingUnits().matches(CatalogFixtures.TERRAN_SIEGE_TANK));
+        assertEquals(abilitiesOf(new Ability.Splash(SplashRestriction.GROUND), new Ability.GrantsCollateralDamage()),
+                firstOutcome.abilities());
+
+        CardDef.TechnologyCard second = cardFor(Race.TERRAN, "Siege Mode", 1);
+        TechnologyOutcome.JoinsCombatDeckAsStandard secondOutcome =
+                assertInstanceOf(TechnologyOutcome.JoinsCombatDeckAsStandard.class, second.outcome());
+        assertEquals(9, secondOutcome.majorAttack());
+        assertEquals(8, secondOutcome.majorHealth());
+        assertEquals(abilitiesOf(new Ability.Splash(SplashRestriction.GROUND), new Ability.GrantsCollateralDamage()),
+                secondOutcome.abilities());
+    }
+
+    @Test
+    void improvedReactorsRaisesHandLimitAndGrantsReinforcementRecharge() {
+        CardDef.TechnologyCard card = cardFor(Race.TERRAN, "Improved Reactors", 0);
+        TechnologyOutcome.PermanentPlayAreaEffect outcome =
+                assertInstanceOf(TechnologyOutcome.PermanentPlayAreaEffect.class, card.outcome());
+        assertEquals(new Cost(0, 2), card.cost());
+        assertEquals(abilitiesOf(
+                new Ability.IncreasesCombatCardHandLimit(1), new Ability.GrantsRecharge(CombatCardSlot.REINFORCEMENT)),
+                outcome.abilities());
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // Protoss
+    // ---------------------------------------------------------------------------------------
+
+    @Test
+    void increasedReaverCapacityHasThreeCopiesWithDistinctPrintedValues() {
+        int[][] values = {{9, 7}, {9, 8}, {10, 9}};
+        for (int copy = 0; copy < 3; copy++) {
+            CardDef.TechnologyCard card = cardFor(Race.PROTOSS, "Increased Reaver Capacity", copy);
+            TechnologyOutcome.JoinsCombatDeckAsStandard outcome =
+                    assertInstanceOf(TechnologyOutcome.JoinsCombatDeckAsStandard.class, card.outcome());
+            assertEquals(new Cost(1, 0), card.cost());
+            assertEquals(values[copy][0], outcome.majorAttack(), "copy " + copy);
+            assertEquals(values[copy][1], outcome.majorHealth(), "copy " + copy);
+            assertEquals(6, outcome.minorAttack());
+            assertEquals(5, outcome.minorHealth());
+            assertTrue(outcome.matchingUnits().matches(CatalogFixtures.PROTOSS_REAVER));
+            assertEquals(abilitiesOf(new Ability.GrantsCollateralDamage(), new Ability.Splash(SplashRestriction.GROUND),
+                    new Ability.ReturnsToTechnologyDeck()), outcome.abilities());
+        }
+    }
+
+    @Test
+    void mindControlMatchesTheDarkArchonAndStealsTheOpposingFrontLine() {
+        CardDef.TechnologyCard card = cardFor(Race.PROTOSS, "Mind Control", 0);
+        TechnologyOutcome.JoinsCombatDeckAsReinforcement outcome =
+                assertInstanceOf(TechnologyOutcome.JoinsCombatDeckAsReinforcement.class, card.outcome());
+        assertEquals(new Cost(2, 2), card.cost());
+        assertTrue(outcome.matchesSupportUnits());
+        assertTrue(outcome.matchingUnits().matches(CatalogFixtures.PROTOSS_DARK_ARCHON));
+        assertFalse(outcome.matchingUnits().matches(CatalogFixtures.PROTOSS_ARCHON));
+        assertEquals(abilitiesOf(new Ability.MindControlsOpponentFrontLine()), outcome.abilities());
+    }
+
+    @Test
+    void khaydarinCoreRaisesHandLimitAndGrantsReinforcementRecharge() {
+        CardDef.TechnologyCard card = cardFor(Race.PROTOSS, "Khaydarin Core", 0);
+        TechnologyOutcome.PermanentPlayAreaEffect outcome =
+                assertInstanceOf(TechnologyOutcome.PermanentPlayAreaEffect.class, card.outcome());
+        assertEquals(new Cost(0, 2), card.cost());
+        assertEquals(abilitiesOf(
+                new Ability.IncreasesCombatCardHandLimit(1), new Ability.GrantsRecharge(CombatCardSlot.REINFORCEMENT)),
+                outcome.abilities());
+    }
+
+    @Test
+    void summonArchonAndDarkArchonUnlocksBothUnitsOffOnePurchase() {
+        CardDef.TechnologyCard card = cardFor(Race.PROTOSS, "Summon Archon and Dark Archon", 0);
+        TechnologyOutcome.PermanentPlayAreaEffect outcome =
+                assertInstanceOf(TechnologyOutcome.PermanentPlayAreaEffect.class, card.outcome());
+        assertEquals(new Cost(0, 1), card.cost());
+        assertTrue(outcome.abilities().isEmpty());
+        assertEquals(List.of(
+                new TechRequiredUnitUnlock(CatalogFixtures.PROTOSS_ARCHON, new Cost(0, 2), CatalogFixtures.PROTOSS_HIGH_TEMPLAR, 2),
+                new TechRequiredUnitUnlock(CatalogFixtures.PROTOSS_DARK_ARCHON, new Cost(0, 0), CatalogFixtures.PROTOSS_DARK_TEMPLAR, 1)),
+                outcome.unlock());
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // Serialization
+    // ---------------------------------------------------------------------------------------
+
+    @Test
+    void broodWarTechCardRoundTripsThroughSerialization() throws IOException, ClassNotFoundException {
+        CardDef.TechnologyCard original = cardFor(Race.TERRAN, "Siege Mode", 0);
+
+        CardDef.TechnologyCard restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T> T roundTrip(T value) throws IOException, ClassNotFoundException {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (ObjectOutputStream out = new ObjectOutputStream(bytes)) {
+            out.writeObject(value);
+        }
+        try (ObjectInputStream in = new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {
+            return (T) in.readObject();
+        }
+    }
+}

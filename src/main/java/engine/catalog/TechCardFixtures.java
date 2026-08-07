@@ -10,10 +10,14 @@ import static engine.catalog.AbilityFixtures.grantsBattleWideDetectorForCardRetu
 import static engine.catalog.AbilityFixtures.grantsBattleWideDetectorForCost;
 import static engine.catalog.AbilityFixtures.grantsCloaking;
 import static engine.catalog.AbilityFixtures.grantsCloakingIfSupporting;
+import static engine.catalog.AbilityFixtures.grantsCollateralDamage;
 import static engine.catalog.AbilityFixtures.grantsDetector;
 import static engine.catalog.AbilityFixtures.grantsDetectorIfUnitPresent;
+import static engine.catalog.AbilityFixtures.grantsRecharge;
 import static engine.catalog.AbilityFixtures.icons;
+import static engine.catalog.AbilityFixtures.increasesCombatCardHandLimit;
 import static engine.catalog.AbilityFixtures.isAttacker;
+import static engine.catalog.AbilityFixtures.mindControlsOpponentFrontLine;
 import static engine.catalog.AbilityFixtures.nukeExtraCasualties;
 import static engine.catalog.AbilityFixtures.nullifiesOpposingSupport;
 import static engine.catalog.AbilityFixtures.opposingFrontLineIs;
@@ -35,6 +39,9 @@ import static engine.catalog.AbilityFixtures.vsOpposingType;
 import static engine.catalog.CatalogFixtures.PROTOSS_ARBITER;
 import static engine.catalog.CatalogFixtures.PROTOSS_ARCHON;
 import static engine.catalog.CatalogFixtures.PROTOSS_CARRIER;
+import static engine.catalog.CatalogFixtures.PROTOSS_CORSAIR;
+import static engine.catalog.CatalogFixtures.PROTOSS_DARK_ARCHON;
+import static engine.catalog.CatalogFixtures.PROTOSS_DARK_TEMPLAR;
 import static engine.catalog.CatalogFixtures.PROTOSS_DRAGOON;
 import static engine.catalog.CatalogFixtures.PROTOSS_HIGH_TEMPLAR;
 import static engine.catalog.CatalogFixtures.PROTOSS_REAVER;
@@ -47,11 +54,14 @@ import static engine.catalog.CatalogFixtures.TERRAN_GOLIATH;
 import static engine.catalog.CatalogFixtures.TERRAN_MARINE;
 import static engine.catalog.CatalogFixtures.TERRAN_SCIENCE_VESSEL;
 import static engine.catalog.CatalogFixtures.TERRAN_SIEGE_TANK;
+import static engine.catalog.CatalogFixtures.TERRAN_VALKYRIE;
 import static engine.catalog.CatalogFixtures.TERRAN_VULTURE;
 import static engine.catalog.CatalogFixtures.TERRAN_WRAITH;
 import static engine.catalog.CatalogFixtures.ZERG_DEFILER;
+import static engine.catalog.CatalogFixtures.ZERG_DEVOURER;
 import static engine.catalog.CatalogFixtures.ZERG_GUARDIAN;
 import static engine.catalog.CatalogFixtures.ZERG_HYDRALISK;
+import static engine.catalog.CatalogFixtures.ZERG_LURKER;
 import static engine.catalog.CatalogFixtures.ZERG_MUTALISK;
 import static engine.catalog.CatalogFixtures.ZERG_QUEEN;
 import static engine.catalog.CatalogFixtures.ZERG_SCOURGE;
@@ -62,6 +72,7 @@ import engine.state.CombatCardSlot;
 import java.util.List;
 import java.util.Set;
 import org.pcollections.PVector;
+import org.pcollections.TreePVector;
 
 /**
  * Every base-game race's real Technology deck ({@code docs/data/*_tech_cards.ods}): printed cost,
@@ -162,6 +173,20 @@ final class TechCardFixtures {
         return new TechCardSpec(
                 name, mineralCost, gasCost,
                 new TechnologyOutcome.PermanentPlayAreaEffect(NO_ABILITIES, unlock), cardText);
+    }
+
+    /**
+     * Brood War Finding F4's own reason {@code PermanentPlayAreaEffect.unlock} pluralized from
+     * {@code Optional} to {@code PVector} in the first place: <em>Guardian And Devourer Aspect</em>
+     * and <em>Summon Archon and Dark Archon</em> each unlock two units off one purchase, each with
+     * its own cost/destroy-cost.
+     */
+    private static TechCardSpec techPlayAreaUnlocks(
+            String name, int mineralCost, int gasCost, String cardText, TechRequiredUnitUnlock... unlocks) {
+        return new TechCardSpec(
+                name, mineralCost, gasCost,
+                new TechnologyOutcome.PermanentPlayAreaEffect(NO_ABILITIES, TreePVector.from(List.of(unlocks))),
+                cardText);
     }
 
     private static final List<TechCardSpec> PROTOSS_TECH_CARDS = List.of(
@@ -384,6 +409,115 @@ final class TechCardFixtures {
             case ZERG -> ZERG_TECH_CARDS;
             case TERRAN -> TERRAN_TECH_CARDS;
             case PROTOSS -> PROTOSS_TECH_CARDS;
+        };
+    }
+
+    /**
+     * `docs/plans/bw9-combat-technology-cards-plan.md` BW9.3: the eleven Brood War Technology
+     * designs expressible on today's {@code Ability}/{@code GainCondition} vocabulary — no new
+     * mechanic, unlike the thirteen designs BW9.4 onward still need. Two of the three F4 tech-
+     * required-unit unlock carriers (`docs/data/bw_tech_cards.ods`) replace a same-race base-game
+     * design under a new printed name (Guardian Aspect → Guardian And Devourer Aspect, Summon
+     * Archon → Summon Archon and Dark Archon, both already marked {@code BASE_ONLY} by {@link
+     * #techNamesRemovedUnderBroodWar}); Lurker Aspect is purely additive. All three were authored
+     * at BW1 as one-off {@code CardDef}s outside any faction's deck (Finding F4) — the {@link
+     * TechRequiredUnitUnlock} data is unchanged here, only its home (a per-race spec list feeding
+     * the same {@code CatalogFixtures#factionDecks()} pass every other Brood War card goes through).
+     */
+    private static final List<TechCardSpec> BROOD_WAR_ZERG_TECH_CARDS = List.of(
+            techReinforcement("Dark Swarm", 0, 2, icons(ZERG_DEFILER), true,
+                    "All units in this skirmish except Firebats, Zerglings, Ultralisks, Zealots, and Dark "
+                            + "Templars lose ground attack capabilities.",
+                    abilities(stripsGroundCapabilityExcept(
+                            TERRAN_FIREBAT, ZERG_ZERGLING, ZERG_ULTRALISK, PROTOSS_ZEALOT, PROTOSS_DARK_TEMPLAR))),
+            techReinforcement("Dark Swarm", 0, 2, icons(ZERG_DEFILER), true,
+                    "All units in this skirmish except Firebats, Zerglings, Ultralisks, Zealots, and Dark "
+                            + "Templars lose ground attack capabilities.",
+                    abilities(stripsGroundCapabilityExcept(
+                            TERRAN_FIREBAT, ZERG_ZERGLING, ZERG_ULTRALISK, PROTOSS_ZEALOT, PROTOSS_DARK_TEMPLAR))),
+            techPlayArea("Gamete Meiosis", 0, 2,
+                    "After purchasing, place in your play area. Your hand limit is increased by 1. Once per "
+                            + "Action Phase you may Recharge a Reinforcement Technology card.",
+                    abilities(increasesCombatCardHandLimit(1), grantsRecharge(CombatCardSlot.REINFORCEMENT))),
+            techPlayAreaUnlocks("Guardian And Devourer Aspect", 0, 1,
+                    "After purchasing, place in your play area. You may now build Guardian or Devourer units "
+                            + "by paying their cost and destroying 1 friendly Mutalisk on the active planet.",
+                    new TechRequiredUnitUnlock(ZERG_GUARDIAN, new Cost(0, 1), ZERG_MUTALISK, 1),
+                    new TechRequiredUnitUnlock(ZERG_DEVOURER, new Cost(1, 0), ZERG_MUTALISK, 1)),
+            techPlayAreaUnlock("Lurker Aspect", 0, 1,
+                    "After purchasing, place in your play area. You may now build Lurker units by paying 1 gas "
+                            + "and 1 mineral and destroying 1 friendly Hydralisk on the active planet.",
+                    new TechRequiredUnitUnlock(ZERG_LURKER, new Cost(1, 1), ZERG_HYDRALISK, 1))
+    );
+
+    /** {@code docs/data/bw_tech_cards.ods}, Terran rows — see {@link #BROOD_WAR_ZERG_TECH_CARDS}. */
+    private static final List<TechCardSpec> BROOD_WAR_TERRAN_TECH_CARDS = List.of(
+            techReinforcement("Lockdown", 0, 1, icons(TERRAN_GHOST), true,
+                    "Opposing Vultures, Goliaths, Siege Tanks, Battlecruisers, Wraiths, Science Vessels, "
+                            + "Valkyries, Dragoons, Corsairs, Scouts, Carriers, and Reavers lose ground and air "
+                            + "attack capabilities.",
+                    abilities(stripsOpposingCapability(true, true,
+                            TERRAN_VULTURE, TERRAN_GOLIATH, TERRAN_SIEGE_TANK, TERRAN_BATTLECRUISER, TERRAN_WRAITH,
+                            TERRAN_SCIENCE_VESSEL, TERRAN_VALKYRIE, PROTOSS_DRAGOON, PROTOSS_CORSAIR, PROTOSS_SCOUT,
+                            PROTOSS_CARRIER, PROTOSS_REAVER))),
+            techReinforcement("Lockdown", 0, 1, icons(TERRAN_GHOST), true,
+                    "Opposing Vultures, Goliaths, Siege Tanks, Battlecruisers, Wraiths, Science Vessels, "
+                            + "Valkyries, Dragoons, Corsairs, Scouts, Carriers, and Reavers lose ground and air "
+                            + "attack capabilities.",
+                    abilities(stripsOpposingCapability(true, true,
+                            TERRAN_VULTURE, TERRAN_GOLIATH, TERRAN_SIEGE_TANK, TERRAN_BATTLECRUISER, TERRAN_WRAITH,
+                            TERRAN_SCIENCE_VESSEL, TERRAN_VALKYRIE, PROTOSS_DRAGOON, PROTOSS_CORSAIR, PROTOSS_SCOUT,
+                            PROTOSS_CARRIER, PROTOSS_REAVER))),
+            techStandard("Siege Mode", 1, 1, 8, 9, 6, 5, icons(TERRAN_SIEGE_TANK),
+                    "Ground Splash Damage Collateral Damage",
+                    abilities(splash(SplashRestriction.GROUND), grantsCollateralDamage())),
+            techStandard("Siege Mode", 1, 1, 9, 8, 6, 5, icons(TERRAN_SIEGE_TANK),
+                    "Ground Splash Damage Collateral Damage",
+                    abilities(splash(SplashRestriction.GROUND), grantsCollateralDamage())),
+            techPlayArea("Improved Reactors", 0, 2,
+                    "After purchasing, place in your play area. Your hand limit is increased by 1. Once per "
+                            + "Action Phase you may Recharge a Reinforcement Technology card.",
+                    abilities(increasesCombatCardHandLimit(1), grantsRecharge(CombatCardSlot.REINFORCEMENT)))
+    );
+
+    /** {@code docs/data/bw_tech_cards.ods}, Protoss rows — see {@link #BROOD_WAR_ZERG_TECH_CARDS}. */
+    private static final List<TechCardSpec> BROOD_WAR_PROTOSS_TECH_CARDS = List.of(
+            techStandard("Increased Reaver Capacity", 1, 0, 9, 7, 6, 5, icons(PROTOSS_REAVER),
+                    "Collateral Damage Ground Splash Damage Return to your Technology deck after use.",
+                    abilities(grantsCollateralDamage(), splash(SplashRestriction.GROUND), returnsToTechnologyDeck())),
+            techStandard("Increased Reaver Capacity", 1, 0, 9, 8, 6, 5, icons(PROTOSS_REAVER),
+                    "Collateral Damage Ground Splash Damage Return to your Technology deck after use.",
+                    abilities(grantsCollateralDamage(), splash(SplashRestriction.GROUND), returnsToTechnologyDeck())),
+            techStandard("Increased Reaver Capacity", 1, 0, 10, 9, 6, 5, icons(PROTOSS_REAVER),
+                    "Collateral Damage Ground Splash Damage Return to your Technology deck after use.",
+                    abilities(grantsCollateralDamage(), splash(SplashRestriction.GROUND), returnsToTechnologyDeck())),
+            techReinforcement("Mind Control", 2, 2, icons(PROTOSS_DARK_ARCHON), true,
+                    "Mind Control your opponent's front-line unit.",
+                    abilities(mindControlsOpponentFrontLine())),
+            techPlayArea("Khaydarin Core", 0, 2,
+                    "After purchasing, place in your play area. Your hand limit is increased by 1. Once per "
+                            + "Action Phase you may Recharge a Reinforcement Technology card.",
+                    abilities(increasesCombatCardHandLimit(1), grantsRecharge(CombatCardSlot.REINFORCEMENT))),
+            techPlayAreaUnlocks("Summon Archon and Dark Archon", 0, 1,
+                    "After purchasing, place in your play area. You may now build Archons and Dark Archons by "
+                            + "paying their cost and destroying 2 High Templars (for an Archon) or 1 Dark Templar "
+                            + "(for a Dark Archon) on the active planet.",
+                    new TechRequiredUnitUnlock(PROTOSS_ARCHON, new Cost(0, 2), PROTOSS_HIGH_TEMPLAR, 2),
+                    new TechRequiredUnitUnlock(PROTOSS_DARK_ARCHON, new Cost(0, 0), PROTOSS_DARK_TEMPLAR, 1))
+    );
+
+    /**
+     * {@link #BROOD_WAR_ZERG_TECH_CARDS}/{@link #BROOD_WAR_TERRAN_TECH_CARDS}/
+     * {@link #BROOD_WAR_PROTOSS_TECH_CARDS} — mirrors {@link #techCards(Race)}. Unlike {@link
+     * CombatCardFixtures#broodWarCombatCardSpecs}, no wrapper entry type is needed: a Technology
+     * card's printed name is its own identity (never derived from list position), so a bare {@link
+     * TechCardSpec} list suffices.
+     */
+    static List<TechCardSpec> broodWarTechCards(Race race) {
+        return switch (race) {
+            case ZERG -> BROOD_WAR_ZERG_TECH_CARDS;
+            case TERRAN -> BROOD_WAR_TERRAN_TECH_CARDS;
+            case PROTOSS -> BROOD_WAR_PROTOSS_TECH_CARDS;
         };
     }
 

@@ -9,6 +9,7 @@ import engine.catalog.Catalog;
 import engine.catalog.CatalogFixtures;
 import engine.catalog.Cost;
 import engine.catalog.EventCardDef;
+import engine.catalog.Faction;
 import engine.catalog.TechnologyOutcome;
 import engine.state.CardId;
 import engine.state.EventCardId;
@@ -102,6 +103,37 @@ class EventCardTurnQueryTest {
 
         assertEquals(kerriganPrintedLimit + 1, EventCardTurnQuery.combatCardHandLimit(state, testCatalog, KERRIGAN));
         assertEquals(raynorPrintedLimit, EventCardTurnQuery.combatCardHandLimit(state, testCatalog, RAYNOR));
+    }
+
+    /** {@code CATALOG}'s own real per-race pool, addressed by printed {@code techName}. */
+    private static CardId technologyCardNamed(Faction faction, String techName) {
+        for (CardId id : CATALOG.factionCardPool().get(faction)) {
+            if (CATALOG.cards().get(id) instanceof CardDef.TechnologyCard tech && tech.techName().equals(techName)) {
+                return id;
+            }
+        }
+        throw new IllegalStateException("no such tech card in " + faction + "'s pool: " + techName);
+    }
+
+    /**
+     * `docs/plans/bw9-combat-technology-cards-plan.md` BW9.3: the real printed carrier — Gamete
+     * Meiosis (Zerg) — replaces {@link #combatCardHandLimitIncludesAnActivePlayAreaTechnologyGrant}'s
+     * synthetic fixture for the hand-limit half of F12's proof (the Recharge half is proven through
+     * this same card in {@code engine.reduce.decider.BattleDeciderTest
+     * #rechargeFiresThroughTheRealGameteMeiosisGrant}).
+     */
+    @Test
+    void combatCardHandLimitIncludesAnActiveGameteMeiosisGrant() {
+        CardId gameteMeiosis = technologyCardNamed(Faction.KERRIGAN, "Gamete Meiosis");
+        Player holder = playerWithPlayAreaTechnology(KERRIGAN, gameteMeiosis);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, RAYNOR)
+                .player(holder).player(player(RAYNOR))
+                .build();
+        int kerriganPrintedLimit =
+                FactionSheetQuery.of(CATALOG, GameStateFixtures.factionOf(KERRIGAN), false).combatCardHandLimit();
+
+        assertEquals(kerriganPrintedLimit + 1, EventCardTurnQuery.combatCardHandLimit(state, CATALOG, KERRIGAN));
     }
 
     /**
