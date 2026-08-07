@@ -677,6 +677,70 @@ base-game golden replay changed and why.
 **Exit:** the bonus applies only when the Zergling can actually destroy the opposing ground unit;
 the M9 mis-transcription is gone from both cards.
 
+**As implemented.** Shipped as planned; the evaluation-order question turned out to have a real
+answer, not just a documentation obligation.
+
+- **`GainCondition.HasSufficientStrength()`** (fieldless): "own final attack ≥ opposing final
+  health." `ValuePipeline.conditionsHold` gained two trailing `int` parameters, `ownFinalAttack`/
+  `opposingFinalHealth`, to carry the values this one condition reads — every other variant reads
+  only pre-derived facts already in scope. `compute`/`applyAdditiveBonuses` thread `opposingFinalHealth`
+  through; `ownFinalAttack` needs no new parameter at the `compute` level, since it's just the
+  running `attack` accumulator already local to `applyAdditiveBonuses`'s own loop — correct for
+  every currently-printed carrier because Metabolic Boost only ever adds *health*, so nothing later
+  in the same side's own ability list changes what "own final attack" means. Documented, not solved:
+  Stage 4's own override (Stasis Field) can still zero the *true* final attack after this condition
+  already ran — no printed card combines the two, so this is named in `applyAdditiveBonuses`'s own
+  Javadoc rather than chased further.
+- **The real cross-side dependency: `opposingFinalHealth` must be the opposing side's own fully
+  resolved final health, not its pre-bonus base value** — reading BTL-BG-200 literally, "final
+  health" already includes the opponent's own Gain bonuses (Improved Carapace, Bunker, Sunken
+  Colony, …), and Stage 4 never modifies health (only attack), so a side's own `ValuePipeline
+  .compute` output for `finalHealth` genuinely *is* BTL-BG-200's own value with no further caveat.
+  Getting this right required a real ordering decision, not just a signature change:
+  `SkirmishResolutionDecider.revealEvent` now always computes the **defender's** `SideResult`
+  before the attacker's, and threads the defender's `finalHealth()` into the attacker's own
+  `sideResult`/`ValuePipeline.compute` call. This is sound and not merely convenient: the only
+  currently-printed carrier of `HasSufficientStrength` is `IsAttacker`-gated, so nothing on the
+  defender's own side ever needs the reverse (the attacker's final health) — a true one-directional
+  dependency, not an arbitrary tie-break. The defender's own (unused) `opposingFinalHealth` input,
+  and both values at the two call sites that can never carry this condition at all today
+  (`splashTriggersFor`/`collateralDamageConditionsHold`, since no printed `Splash`/
+  `GrantsCollateralDamage` carries it), get sentinel values (`Integer.MIN_VALUE`/`MAX_VALUE`) chosen
+  so the condition provably evaluates `false` rather than silently `true` if that ever changes.
+- **One more documented, deliberately-unsolved gap:** `RuleId.SPO_BG_080`'s special-Mobilize-order
+  +1 attack is applied by `sideResult` *after* `ValuePipeline.compute` returns (unchanged from
+  before this milestone), so `HasSufficientStrength`'s own "own final attack" reading never sees
+  it. No printed card combines Metabolic Boost with a special/gold Mobilize order's own bonus in
+  the same skirmish, so this is named at both call sites rather than restructured.
+- **Both printings corrected**, per D3: base-game `TechCardFixtures`'s own `Metabolic Boost` entry
+  gained `hasSufficientStrength()` as a fourth AND-condition alongside the pre-existing three
+  (`isAttacker`, `ownFrontLineIs(ZERGLING)`, `vsOpposingType(GROUND)` — the last one kept, since the
+  printed text still names "an opposing **ground** unit" specifically). The Brood War printing
+  (`bw_tech_cards.ods`: **one copy, not two**) joins `TechCardFixtures.BROOD_WAR_ZERG_TECH_CARDS`
+  with the identical four-condition `Gain`.
+- **Tests:** `GainConditionTest` round-trip; two new `ValuePipelineTest` mechanism proofs (the
+  equals-or-exceeds comparison itself, and that `ownFinalAttack` reads the *running* accumulator —
+  i.e. reflects an earlier attack-adding ability in the same list, not the pre-bonus base value);
+  a `BroodWarTechCardCatalogTest` transcription proof for the real Brood War card; and — the sharpest
+  proof, per this sub-milestone's own "Decider test for each side of the comparison" requirement —
+  two `BattleDeciderTest` cases through the real base-game card and a real full `ResolveSkirmish`:
+  one where the baseline attacker-attack-vs-defender-health pairing is already exactly sufficient
+  (bonus applies), and one where the defender's own real Bunker reinforcement (`ownBaseInArea`,
+  unrelated to Metabolic Boost) pushes his final health strictly above the attacker's final attack
+  (bonus withheld) — the second case is the one that would have silently passed with a Stage-0
+  (pre-bonus) reading instead of the real post-bonus one, so it's the regression test for the
+  ordering decision above, not just for the condition's arithmetic.
+- **No base-game golden replay changed.** No existing golden-replay fixture places Metabolic Boost
+  in a scenario where the corrected condition disagrees with the old (wrong) one — `./gradlew
+  verify` confirms every pre-existing base-game test, golden replays included, stays green.
+- **`CatalogExporter.CATALOG_SCHEMA_VERSION` bumped 47→48** (new catalog content: the Brood War
+  Metabolic Boost card, and the corrected base-game one's new fourth condition) and
+  `catalog.golden.json` regenerated. `SetupDeciderBroodWarDeckAssemblyTest`'s Zerg Technology deck
+  size moved 23→24 for the same reason.
+- `docs/api-reference.md` updated: a new BW9.6 bullet, and the "rest of the expansion" pointer moved
+  from BW9.6 to BW9.7.
+- Verified with a clean `./gradlew verify`.
+
 ### BW9.7 — One-sided conditional attack override → *Optic Flare*
 
 *Depends on: nothing.*

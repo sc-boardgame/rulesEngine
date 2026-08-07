@@ -587,7 +587,19 @@
 > .BROOD_WAR_TERRAN_TECH_CARDS`, bumping `CatalogExporter.CATALOG_SCHEMA_VERSION` 46→47. No new
 > `Command`/`Event`/`Rejection`/`PlayerView` field.
 >
-> The rest of the expansion (BW9.6…BW14) is not yet implemented — commands/fields for it are noted
+> **BW9.6 — real "sufficient strength" (`Metabolic Boost`, both printings).** One new `GainCondition`
+> variant: fieldless `HasSufficientStrength`, `BTL-BG-200`'s own "final attack ≥ opposing final
+> health" test — replacing M9's mis-transcription of this same base-game card as a plain
+> `OpposingFrontLineType(GROUND)`, which only checked the opponent's unit type and never actually
+> compared strength; both the base-game and the new Brood War printing carry the correction.
+> `ValuePipeline.compute`/`applyAdditiveBonuses`/`conditionsHold` each gain a trailing `int`
+> parameter or two to carry the values this condition reads (a side's own running attack total, and
+> the opposing side's already-fully-resolved final health) — an internal signature change only, no
+> `Command`/`Event`/`Rejection`/`PlayerView` field. One new Technology copy (not two) lands in
+> `TechCardFixtures.BROOD_WAR_ZERG_TECH_CARDS`, bumping `CatalogExporter.CATALOG_SCHEMA_VERSION`
+> 47→48.
+>
+> The rest of the expansion (BW9.7…BW14) is not yet implemented — commands/fields for it are noted
 > where relevant. Rule IDs like `PLAN-BG-040` reference [`rules.md`](rules.md).
 >
 > **Keeping this current:** this document has no build-time check keeping it honest — nothing

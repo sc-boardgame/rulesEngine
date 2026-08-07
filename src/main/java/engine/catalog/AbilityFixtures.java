@@ -121,6 +121,11 @@ final class AbilityFixtures {
         return new GainCondition.OpposingFrontLineIsNot(unit);
     }
 
+    /** {@code BTL-BG-200} (BW9.6): "has sufficient strength [to destroy an opposing unit]" (Metabolic Boost). */
+    static GainCondition hasSufficientStrength() {
+        return new GainCondition.HasSufficientStrength();
+    }
+
     /** {@code RuleId.KEY_BG_120}: Increased Carrier/Reaver Capacity, Nuke. */
     static Ability.ReturnsToTechnologyDeck returnsToTechnologyDeck() {
         return new Ability.ReturnsToTechnologyDeck();

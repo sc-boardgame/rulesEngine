@@ -14,6 +14,7 @@ import static engine.catalog.AbilityFixtures.grantsCollateralDamage;
 import static engine.catalog.AbilityFixtures.grantsDetector;
 import static engine.catalog.AbilityFixtures.grantsDetectorIfUnitPresent;
 import static engine.catalog.AbilityFixtures.grantsRecharge;
+import static engine.catalog.AbilityFixtures.hasSufficientStrength;
 import static engine.catalog.AbilityFixtures.icons;
 import static engine.catalog.AbilityFixtures.increasesCombatCardHandLimit;
 import static engine.catalog.AbilityFixtures.isAttacker;
@@ -362,14 +363,17 @@ final class TechCardFixtures {
             techReinforcement("Improved Carapace", 1, 1, UnitIconSet.any(), false, "Gain +1 health.", abilities(gain(0, 1))),
             techStandard("Improved Flyer Attack", 1, 1, 9, 8, 5, 4, ZERG_GUARDIAN, ""),
             techStandard("Improved Flyer Attack", 1, 1, 10, 8, 5, 4, ZERG_GUARDIAN, ""),
-            // "has sufficient strength vs. an enemy ground unit" reads as KEY-BG-070's own "vs."
-            // gate (GainCondition.OpposingFrontLineType(GROUND)) — the same condition Sunken Colony
-            // already uses for its own "vs. a ground unit" text — combined with "when you are the
-            // attacker" (GainCondition.IsAttacker, new this milestone) and "your front-line Zergling"
-            // (OwnFrontLineIs).
+            // "has sufficient strength vs. an enemy ground unit" is BTL-BG-200's own real
+            // sufficiency test (GainCondition.HasSufficientStrength, BW9.6) — M9 originally
+            // mis-transcribed it as merely GainCondition.OpposingFrontLineType(GROUND), which only
+            // checked that the opponent was a ground unit and never compared strength; corrected
+            // here alongside "vs. an enemy ground unit" (still needed: sufficient strength against
+            // a flying front line shouldn't grant this bonus at all), "when you are the attacker"
+            // (GainCondition.IsAttacker), and "your front-line Zergling" (OwnFrontLineIs).
             techPlayArea("Metabolic Boost", 0, 2,
                     "After purchasing, place in your play area. When you are the attacker, gain +2 health in each skirmish that your front-line Zergling has sufficient strength vs. an enemy ground unit.",
-                    abilities(gain(0, 2, isAttacker(), ownFrontLineIs(ZERG_ZERGLING), vsOpposingType(UnitType.GROUND)))),
+                    abilities(gain(0, 2, isAttacker(), ownFrontLineIs(ZERG_ZERGLING), vsOpposingType(UnitType.GROUND),
+                            hasSufficientStrength()))),
             techPlayArea("Parasite", 0, 2,
                     "After purchasing, place in your play area. Your Queen units gain Detector. In addition when you are the defender, your opponent must play his Combat cards faceup in skirmishes containing your Queen unit(s).",
                     abilities(grantsDetectorIfUnitPresent(ZERG_QUEEN), forcesOpponentCardsFaceUpIfUnitPresent(ZERG_QUEEN))),
@@ -428,6 +432,8 @@ final class TechCardFixtures {
      * <p>BW9.4 adds this list's one exception to "no new mechanic": both copies of <em>Improved
      * Flyer attack</em>, whose Guardian clause needs {@code Ability.GrantsCollateralDamage}'s new
      * conditional form (F6) — the two designs otherwise slot into this same per-race spec list.
+     * BW9.6 adds <em>Metabolic Boost</em> (one copy, not two — {@code bw_tech_cards.ods}) the same
+     * way, needing {@code GainCondition.HasSufficientStrength} (D3).
      */
     private static final List<TechCardSpec> BROOD_WAR_ZERG_TECH_CARDS = List.of(
             techReinforcement("Dark Swarm", 0, 2, icons(ZERG_DEFILER), true,
@@ -466,7 +472,14 @@ final class TechCardFixtures {
             techPlayAreaUnlock("Lurker Aspect", 0, 1,
                     "After purchasing, place in your play area. You may now build Lurker units by paying 1 gas "
                             + "and 1 mineral and destroying 1 friendly Hydralisk on the active planet.",
-                    new TechRequiredUnitUnlock(ZERG_LURKER, new Cost(1, 1), ZERG_HYDRALISK, 1))
+                    new TechRequiredUnitUnlock(ZERG_LURKER, new Cost(1, 1), ZERG_HYDRALISK, 1)),
+            // BW9.6 (D3): the same GainCondition.HasSufficientStrength correction as the base-game
+            // printing (see that card's own comment) — one copy here, not two (bw_tech_cards.ods).
+            techPlayArea("Metabolic Boost", 0, 2,
+                    "After purchasing, place in your play area. When you are the attacker, gain +2 health if your "
+                            + "front-line Zergling unit has sufficient strength to destroy an opposing ground unit.",
+                    abilities(gain(0, 2, isAttacker(), ownFrontLineIs(ZERG_ZERGLING), vsOpposingType(UnitType.GROUND),
+                            hasSufficientStrength())))
     );
 
     /** {@code docs/data/bw_tech_cards.ods}, Terran rows — see {@link #BROOD_WAR_ZERG_TECH_CARDS}. */

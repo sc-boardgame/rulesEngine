@@ -2717,6 +2717,78 @@ class BattleDeciderTest {
                 "TERRAN_MARINE is GROUND — the Hydralisk-vs-flying condition must not fire (major attack 5, no bonus)");
     }
 
+    /**
+     * `docs/plans/bw9-combat-technology-cards-plan.md` BW9.6/D3: the real Metabolic Boost card's
+     * corrected condition ({@code GainCondition.HasSufficientStrength}, {@code RuleId.BTL_BG_200}) —
+     * the baseline {@code ATTACKER_UNIT}/{@code DEFENDER_UNIT} pairing already has the attacker's
+     * final attack (4) equal to the defender's unboosted final health (4), so "sufficient strength"
+     * holds and the +2 health bonus applies on top of the Zergling's own major health (5 → 7).
+     * {@code finalAttack} stays 4 — Metabolic Boost only ever adds health, never attack.
+     */
+    @Test
+    void metabolicBoostGrantsHealthWhenTheZerglingHasSufficientStrengthToDestroyTheOpposingGroundUnit() {
+        CardId metabolicBoost = techCardNamed(Faction.OVERMIND, "Metabolic Boost");
+        Skirmish skirmish = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        Player attacker =
+                playerWithPlayAreaTech(ATTACKER, Faction.OVERMIND, List.of(), HashTreePSet.singleton(metabolicBoost));
+        GameState state = resolveSkirmishesStateWithAttacker(attacker, TreePVector.singleton(skirmish), Optional.empty())
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
+                .order(ORDER, PLANET)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        Event.SkirmishCardsRevealed revealed = (Event.SkirmishCardsRevealed) decided.events().get(0);
+        assertEquals(4, revealed.attacker().finalAttack(), "Metabolic Boost never adds attack, only health");
+        assertEquals(7, revealed.attacker().finalHealth(),
+                "attack 4 >= the Marine's own final health 4 — sufficient strength, so +2 applies on top of 5");
+        assertEquals(4, revealed.defender().finalHealth());
+    }
+
+    /**
+     * `docs/plans/bw9-combat-technology-cards-plan.md` BW9.6/D3: the defender's own Bunker
+     * reinforcement (a real card, {@code KEY-BG-070}-unrelated) pushes his final health from 4 to 7
+     * — now higher than the attacker's own final attack (4), so "sufficient strength" no longer
+     * holds and Metabolic Boost's own +2 health bonus must NOT apply. This is the case that would
+     * silently pass if {@code GainCondition.HasSufficientStrength} were evaluated against the
+     * defender's <em>pre</em>-bonus base health (4, same as {@link
+     * #metabolicBoostGrantsHealthWhenTheZerglingHasSufficientStrengthToDestroyTheOpposingGroundUnit}'s)
+     * instead of his real, fully-resolved one — proving {@link
+     * engine.reduce.decider.SkirmishResolutionDecider#revealEvent} really does compute the defender
+     * first and thread his true final health into the attacker's own {@code ValuePipeline#compute}.
+     */
+    @Test
+    void metabolicBoostWithholdsHealthWhenTheDefendersOwnReinforcementRaisesHisRealFinalHealthAboveTheAttack() {
+        CardId metabolicBoost = techCardNamed(Faction.OVERMIND, "Metabolic Boost");
+        CardId bunker = techCardNamed(Faction.RAYNOR, "Bunker");
+        Skirmish skirmish = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.of(bunker), false));
+        Player attacker =
+                playerWithPlayAreaTech(ATTACKER, Faction.OVERMIND, List.of(), HashTreePSet.singleton(metabolicBoost));
+        GameState state = resolveSkirmishesStateWithAttacker(attacker, TreePVector.singleton(skirmish), Optional.empty())
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
+                .base(new BaseId(DEFENDER, 0), PLANET, 0)
+                .order(ORDER, PLANET)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        Event.SkirmishCardsRevealed revealed = (Event.SkirmishCardsRevealed) decided.events().get(0);
+        assertEquals(4, revealed.attacker().finalAttack());
+        assertEquals(7, revealed.defender().finalHealth(), "Bunker's own +3 gated on ownBaseInArea, real catalog data");
+        assertEquals(5, revealed.attacker().finalHealth(),
+                "attack 4 < the defender's real final health 7 — no longer sufficient, so no +2 bonus");
+    }
+
     // -- M9.3: KEY-BG-050/060 Cancel, BTL-BG-210/220 timing and ordering, Scourge, Spawn Broodling --
 
     /**

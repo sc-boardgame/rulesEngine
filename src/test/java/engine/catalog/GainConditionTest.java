@@ -60,6 +60,7 @@ class GainConditionTest {
         assertRoundTrips(new GainCondition.OwnBaseInBattleArea());
         assertRoundTrips(new GainCondition.OwnSupportingUnitIs(CatalogFixtures.TERRAN_SCIENCE_VESSEL));
         assertRoundTrips(new GainCondition.IsAttacker());
+        assertRoundTrips(new GainCondition.HasSufficientStrength());
     }
 
     private static void assertRoundTrips(GainCondition original) throws IOException, ClassNotFoundException {

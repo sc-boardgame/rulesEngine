@@ -92,4 +92,17 @@ public sealed interface GainCondition extends Serializable {
      */
     record OpposingFrontLineIsNot(UnitDefId unit) implements GainCondition {
     }
+
+    /**
+     * {@code RuleId.BTL_BG_200} (BW9.6, Metabolic Boost, both printings): the bonus applies only
+     * if the ability owner's own final attack value is at least the opposing side's final health
+     * value — {@code BTL-BG-200}'s own sufficiency test, reused rather than re-derived, replacing
+     * M9's mis-transcription of this same card as a plain {@link OpposingFrontLineType}. Unlike
+     * every other condition here, this one reads a live numeric fact computed earlier in the same
+     * combat resolution rather than a printed/derived catalog fact — see {@code
+     * engine.effect.ValuePipeline#conditionsHold}'s own Javadoc for exactly which values it reads
+     * and why.
+     */
+    record HasSufficientStrength() implements GainCondition {
+    }
 }

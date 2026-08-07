@@ -66,8 +66,9 @@ class BroodWarTechCardCatalogTest {
     // ---------------------------------------------------------------------------------------
 
     @Test
-    void thirteenDesignsTwentyCopiesAcrossAllThreeRacesPlusBw94AndBw95Additions() {
-        assertEquals(7, TechCardFixtures.broodWarTechCards(Race.ZERG).size(), "5 BW9.3 copies + 2 Improved Flyer attack");
+    void thirteenDesignsTwentyCopiesAcrossAllThreeRacesPlusBw94AndBw95AndBw96Additions() {
+        assertEquals(8, TechCardFixtures.broodWarTechCards(Race.ZERG).size(),
+                "5 BW9.3 copies + 2 Improved Flyer attack (BW9.4) + 1 Metabolic Boost (BW9.6)");
         assertEquals(7, TechCardFixtures.broodWarTechCards(Race.TERRAN).size(), "5 BW9.3 copies + 2 Heal (BW9.5)");
         assertEquals(6, TechCardFixtures.broodWarTechCards(Race.PROTOSS).size());
     }
@@ -173,6 +174,31 @@ class BroodWarTechCardCatalogTest {
         assertEquals(
                 new TechRequiredUnitUnlock(CatalogFixtures.ZERG_LURKER, new Cost(1, 1), CatalogFixtures.ZERG_HYDRALISK, 1),
                 outcome.unlock().get(0));
+    }
+
+    /**
+     * BW9.6 (D3): the Brood War printing of Metabolic Boost — one copy, not two (unlike every other
+     * design in this class) — carries the same {@code GainCondition.HasSufficientStrength}
+     * correction as the base-game card of the same name ({@code
+     * engine.effect.ValuePipelineTest}'s own mechanism proof covers the condition itself; this test
+     * proves the real catalog card carries it).
+     */
+    @Test
+    void metabolicBoostCarriesTheRealSufficiencyCondition() {
+        CardDef.TechnologyCard card = cardFor(Race.ZERG, "Metabolic Boost", 0);
+        TechnologyOutcome.PermanentPlayAreaEffect outcome =
+                assertInstanceOf(TechnologyOutcome.PermanentPlayAreaEffect.class, card.outcome());
+        assertEquals(new Cost(0, 2), card.cost());
+        assertEquals("After purchasing, place in your play area. When you are the attacker, gain +2 health if your "
+                        + "front-line Zergling unit has sufficient strength to destroy an opposing ground unit.",
+                card.cardText());
+
+        Ability.Gain expected = new Ability.Gain(0, 2, TreePVector.<GainCondition>empty()
+                .plus(new GainCondition.IsAttacker())
+                .plus(new GainCondition.OwnFrontLineIs(UnitIconSet.of(CatalogFixtures.ZERG_ZERGLING)))
+                .plus(new GainCondition.OpposingFrontLineType(UnitType.GROUND))
+                .plus(new GainCondition.HasSufficientStrength()));
+        assertEquals(abilitiesOf(expected), outcome.abilities());
     }
 
     // ---------------------------------------------------------------------------------------

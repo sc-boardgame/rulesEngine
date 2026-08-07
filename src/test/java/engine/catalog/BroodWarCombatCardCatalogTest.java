@@ -91,7 +91,7 @@ class BroodWarCombatCardCatalogTest {
                 opposingType == UnitType.GROUND ? CatalogFixtures.ZERG_ZERGLING : CatalogFixtures.ZERG_GUARDIAN;
         return ValuePipeline.compute(
                 CATALOG, card, unit(frontLineUnit), Set.of(), opposingType, opposingUnit,
-                card.abilities(), NO_ABILITIES, NO_ABILITIES, NO_ABILITIES, NONE, false, false);
+                card.abilities(), NO_ABILITIES, NO_ABILITIES, NO_ABILITIES, NONE, false, false, Integer.MAX_VALUE);
     }
 
     // ---------------------------------------------------------------------------------------

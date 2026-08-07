@@ -46,7 +46,12 @@ public final class ValuePipeline {
      * skirmish-wide result. {@code opposingFrontLineUnit} is the opposing front line's own printed
      * {@code UnitDefId} — {@code GainCondition.OpposingFrontLineIs}/{@code OpposingFrontLineRace}/
      * {@code OpposingFrontLineIsNot}'s own context (EMP Shockwave), alongside the coarser
-     * ground/flying {@code opposingFrontLineType} every other stage already used.
+     * ground/flying {@code opposingFrontLineType} every other stage already used. {@code
+     * opposingFinalHealth} is {@code GainCondition.HasSufficientStrength}'s own context (BW9.6,
+     * Metabolic Boost) — the opposing side's own already-fully-resolved final health (Stage 4 never
+     * modifies health, so this is genuinely {@code BTL-BG-200}'s final value, not an approximation);
+     * the caller must compute the opposing side first when it might be read. See {@link
+     * #applyAdditiveBonuses} for exactly where it's consumed.
      */
     public static CombatValueRules.SideValues compute(
             Catalog catalog, CardDef.CombatCard.Standard standard, UnitId frontLine,
@@ -54,7 +59,7 @@ public final class ValuePipeline {
             PVector<Ability> standardAbilities, PVector<Ability> reinforcementAbilities,
             PVector<Ability> playAreaAbilities,
             PVector<Ability> opposingActiveAbilities, CombatValueRules.CapabilityOverrides overrides,
-            boolean ownBaseInBattleArea, boolean isAttacker) {
+            boolean ownBaseInBattleArea, boolean isAttacker, int opposingFinalHealth) {
         PVector<Ability> activeAbilities =
                 activeAbilities(standard, frontLine, standardAbilities, reinforcementAbilities, playAreaAbilities);
 
@@ -65,7 +70,7 @@ public final class ValuePipeline {
                 CombatValueRules.finalValues(catalog, standard, frontLine, effectiveSupport, opposingFrontLineType);
         CombatValueRules.SideValues withBonuses = applyAdditiveBonuses(
                 catalog, base, activeAbilities, frontLine, ownSupportingUnits, opposingFrontLineType,
-                opposingFrontLineUnit, ownBaseInBattleArea, isAttacker);
+                opposingFrontLineUnit, ownBaseInBattleArea, isAttacker, opposingFinalHealth);
         return applyOverrides(withBonuses, activeAbilities, opposingActiveAbilities);
     }
 
@@ -195,17 +200,25 @@ public final class ValuePipeline {
      * GainCondition}s ({@code RuleId.KEY_BG_070} **vs.** among them). {@code Ability.
      * GrantsBattleWideBonus} (Flawless Defense/Attack Plan) is unconditional — a whole-battle
      * grant carries no {@link GainCondition} list of its own, unlike a per-card {@link Gain}.
+     *
+     * <p>{@code GainCondition.HasSufficientStrength} (BW9.6) reads {@code attack}, the running
+     * accumulator, as "the ability owner's own final attack" at the point its own {@code Gain} is
+     * reached in {@code activeAbilities}' own order — correct for every currently-printed carrier
+     * (Metabolic Boost only ever adds health, never attack, so no earlier-or-later ability in this
+     * same loop changes what "own final attack" means) but taken <em>before</em> {@link
+     * #applyOverrides}' own Stage 4 (Stasis Field can still zero the true final attack afterward);
+     * documented rather than solved, since no printed card combines the two.
      */
     private static CombatValueRules.SideValues applyAdditiveBonuses(
             Catalog catalog, CombatValueRules.SideValues base, PVector<Ability> activeAbilities, UnitId frontLine,
             Set<UnitId> ownSupportingUnits, UnitType opposingFrontLineType, UnitDefId opposingFrontLineUnit,
-            boolean ownBaseInBattleArea, boolean isAttacker) {
+            boolean ownBaseInBattleArea, boolean isAttacker, int opposingFinalHealth) {
         int attack = base.finalAttack();
         int health = base.finalHealth();
         for (Ability ability : HookRegistry.at(HookPoint.COMPUTE_VALUES, activeAbilities)) {
             if (ability instanceof Ability.Gain gain
                     && conditionsHold(catalog, gain.conditions(), frontLine, ownSupportingUnits, opposingFrontLineType,
-                            opposingFrontLineUnit, ownBaseInBattleArea, isAttacker)) {
+                            opposingFrontLineUnit, ownBaseInBattleArea, isAttacker, attack, opposingFinalHealth)) {
                 attack += gain.attackBonus();
                 health += gain.healthBonus();
             } else if (ability instanceof Ability.GrantsBattleWideBonus bonus) {
@@ -220,12 +233,16 @@ public final class ValuePipeline {
      * Every one of {@code conditions} must hold — an AND-list, per {@link GainCondition}'s own
      * Javadoc. Public so {@code engine.reduce.decider.BattleDecider} can gate {@code
      * Ability.Splash}'s own {@code conditions} through the identical evaluator {@link Ability.Gain}
-     * already uses, rather than duplicating the switch.
+     * already uses, rather than duplicating the switch. {@code ownFinalAttack}/{@code
+     * opposingFinalHealth} are {@link GainCondition.HasSufficientStrength}'s own context (BW9.6);
+     * no printed {@code Splash}/{@code GrantsCollateralDamage} carries that condition today, so
+     * those two callers pass values that make it provably evaluate {@code false} rather than
+     * recomputing a real answer nothing currently reads.
      */
     public static boolean conditionsHold(
             Catalog catalog, PVector<GainCondition> conditions, UnitId frontLine, Set<UnitId> ownSupportingUnits,
             UnitType opposingFrontLineType, UnitDefId opposingFrontLineUnit, boolean ownBaseInBattleArea,
-            boolean isAttacker) {
+            boolean isAttacker, int ownFinalAttack, int opposingFinalHealth) {
         for (GainCondition condition : conditions) {
             boolean holds = switch (condition) {
                 case GainCondition.OwnFrontLineIs c -> c.units().matches(frontLine.type());
@@ -239,6 +256,7 @@ public final class ValuePipeline {
                 case GainCondition.OpposingFrontLineRace c ->
                         catalog.units().get(opposingFrontLineUnit).race() == c.race();
                 case GainCondition.OpposingFrontLineIsNot c -> !opposingFrontLineUnit.equals(c.unit());
+                case GainCondition.HasSufficientStrength c -> ownFinalAttack >= opposingFinalHealth;
             };
             if (!holds) {
                 return false;

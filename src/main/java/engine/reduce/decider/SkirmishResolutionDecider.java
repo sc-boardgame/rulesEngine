@@ -67,6 +67,17 @@ final class SkirmishResolutionDecider {
     }
 
     /**
+     * {@code GainCondition.HasSufficientStrength} (BW9.6): sentinel values supplied wherever the
+     * condition's real inputs are unavailable or provably irrelevant (the defender's own {@code
+     * opposingFinalHealth} in {@link #revealEvent}, and both values in {@link #splashTriggersFor}/
+     * {@link #collateralDamageConditionsHold}, since no printed {@code Splash}/{@code
+     * GrantsCollateralDamage} carries this condition) — chosen so {@code ownFinalAttack >=
+     * opposingFinalHealth} is false regardless of what real attack/health values could ever be.
+     */
+    private static final int NO_SUFFICIENT_STRENGTH_ATTACK = Integer.MIN_VALUE;
+    private static final int NO_SUFFICIENT_STRENGTH_HEALTH = Integer.MAX_VALUE;
+
+    /**
      * {@code RuleId.BTL_BG_130} (Step 7): {@code resolve.player()} must be the open {@code
      * Frame.BattleFrame}'s {@code attacker}; no other skirmish may already be mid-resolution
      * ({@code frame.resolvingSkirmish()} empty — its four facets are concurrent, not alternative,
@@ -224,12 +235,18 @@ final class SkirmishResolutionDecider {
                 skirmish.attackerUnit(), ownSupportingUnits(state, skirmish, frame.attacker()), attackerActive,
                 skirmish.defenderUnit(), ownSupportingUnits(state, skirmish, frame.defender()), defenderActive);
 
-        Event.SkirmishCardsRevealed.SideResult attackerResult = sideResult(
-                state, catalog, frame, skirmish, BattleSide.ATTACKER, frame.attacker(), skirmish.attackerUnit(),
-                skirmish.defenderUnit(), defenderActive, overrides);
+        // GainCondition.HasSufficientStrength (BW9.6, Metabolic Boost) needs the OPPOSING side's
+        // own final health already resolved — a one-directional dependency, since the condition is
+        // only ever printed on an IsAttacker-gated Gain, so only the attacker's own SideResult ever
+        // reads it. The defender is therefore always computed first; its own "opposing final
+        // health" input is unused (no defender-side Gain reads it today) and gets a sentinel that
+        // provably makes the condition evaluate false rather than true if that ever changes.
         Event.SkirmishCardsRevealed.SideResult defenderResult = sideResult(
                 state, catalog, frame, skirmish, BattleSide.DEFENDER, frame.defender(), skirmish.defenderUnit(),
-                skirmish.attackerUnit(), attackerActive, overrides);
+                skirmish.attackerUnit(), attackerActive, overrides, NO_SUFFICIENT_STRENGTH_HEALTH);
+        Event.SkirmishCardsRevealed.SideResult attackerResult = sideResult(
+                state, catalog, frame, skirmish, BattleSide.ATTACKER, frame.attacker(), skirmish.attackerUnit(),
+                skirmish.defenderUnit(), defenderActive, overrides, defenderResult.finalHealth());
         return new Event.SkirmishCardsRevealed(order, skirmishIndex, attackerResult, defenderResult);
     }
 
@@ -241,12 +258,14 @@ final class SkirmishResolutionDecider {
      * ({@code RuleId.BTL_BG_180}) lives inside {@link ValuePipeline#compute} itself, since it needs
      * {@code majorUsed}, which isn't known until the pipeline runs. {@code opposingActiveAbilities}/
      * {@code overrides} are the opposing side's own already-gated active list and the
-     * skirmish-wide capability overrides {@link #revealEvent} computed once for both sides.
+     * skirmish-wide capability overrides {@link #revealEvent} computed once for both sides. {@code
+     * opposingFinalHealth} is {@code GainCondition.HasSufficientStrength}'s own context (BW9.6) —
+     * see {@link #revealEvent}'s own body for why the defender is always computed first.
      */
     private static Event.SkirmishCardsRevealed.SideResult sideResult(
             GameState state, Catalog catalog, Frame.BattleFrame frame, Skirmish skirmish, BattleSide side,
             PlayerId controller, UnitId frontLine, UnitId opposingFrontLine, PVector<Ability> opposingActiveAbilities,
-            CombatValueRules.CapabilityOverrides overrides) {
+            CombatValueRules.CapabilityOverrides overrides, int opposingFinalHealth) {
         Skirmish.CardPlacement placement = skirmish.cardsOf(side);
         CardDef.CombatCard.Standard standard =
                 CombatCardQuery.asStandard(catalog, placement.standard().orElseThrow()).orElseThrow();
@@ -268,12 +287,16 @@ final class SkirmishResolutionDecider {
         CombatValueRules.SideValues values = ValuePipeline.compute(
                 catalog, standard, frontLine, ownSupport, opposingType, opposingFrontLine.type(), standard.abilities(),
                 reinforcementAbilities, playAreaAbilitiesFor(state, catalog, frame, side), opposingActiveAbilities,
-                overrides, ownBaseInBattleArea, side == BattleSide.ATTACKER);
+                overrides, ownBaseInBattleArea, side == BattleSide.ATTACKER, opposingFinalHealth);
         // RuleId.SPO_BG_080: a special Mobilize order adds one to the attacker's own final attack
         // value in every skirmish of the battle it starts — a flat, order-level fact rather than a
         // card/technology Ability, so it's applied here directly instead of through ValuePipeline.
         // SpecialOrderQuery.executesAsSpecial (D6/SPO-BW-037): a strategic-area-promoted ordinary
-        // Mobilize order gets this bonus too, not just a genuinely gold one.
+        // Mobilize order gets this bonus too, not just a genuinely gold one. Applied after
+        // ValuePipeline.compute returns, so GainCondition.HasSufficientStrength's own "own final
+        // attack" reading (evaluated inside compute, BW9.6) does not see this +1 — a documented,
+        // narrow gap (ValuePipeline#applyAdditiveBonuses' own Javadoc) rather than a solved one,
+        // since no card combines Metabolic Boost with a special/gold Mobilize order's own bonus.
         int finalAttack = values.finalAttack()
                 + (side == BattleSide.ATTACKER && SpecialOrderQuery.executesAsSpecial(state, catalog, frame.order(), frame.planet()) ? 1 : 0);
 
@@ -792,7 +815,8 @@ final class SkirmishResolutionDecider {
                 continue;
             }
             if (!ValuePipeline.conditionsHold(catalog, splash.conditions(), frontLine, ownSupport,
-                    opposingFrontLineType, opposingFrontLine.type(), ownBaseInBattleArea, isAttacker)) {
+                    opposingFrontLineType, opposingFrontLine.type(), ownBaseInBattleArea, isAttacker,
+                    NO_SUFFICIENT_STRENGTH_ATTACK, NO_SUFFICIENT_STRENGTH_HEALTH)) {
                 continue;
             }
             if (splash.requiresOpposingLacksDetector() && hasActiveDetector(state, catalog, frame, skirmish, opposingSide)) {
@@ -1288,7 +1312,8 @@ final class SkirmishResolutionDecider {
                 ConstructionQuery.hasFriendlyBaseInArea(state, controller, frame.planet(), frame.areaIndex());
         boolean isAttacker = side == BattleSide.ATTACKER;
         return ValuePipeline.conditionsHold(catalog, grantsCollateralDamage.conditions(), frontLine, ownSupport,
-                opposingFrontLineType, opposingFrontLine.type(), ownBaseInBattleArea, isAttacker);
+                opposingFrontLineType, opposingFrontLine.type(), ownBaseInBattleArea, isAttacker,
+                NO_SUFFICIENT_STRENGTH_ATTACK, NO_SUFFICIENT_STRENGTH_HEALTH);
     }
 
     /**
