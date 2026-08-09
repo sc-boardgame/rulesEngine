@@ -428,8 +428,8 @@ public final class CatalogFixtures {
      * already claimed their ids — Finding F2's reserved-block allocation, so no existing base-game
      * {@link CardId} ever moves. {@link #perFactionBroodWarTechCards} is the same pass's hook for a
      * Technology card scoped to one {@link Faction} rather than a whole {@link Race} (Decision D6)
-     * — empty until BW9.16's <em>Psionic Storm and Cloaking</em> lands, but given one shape here
-     * rather than reopening deck assembly later.
+     * — BW9.16 wires in Kerrigan's own <em>Psionic Storm and Cloaking</em> here; every other
+     * faction still returns empty.
      */
     private static Map<Faction, PVector<CardDef>> factionDecks() {
         Map<Faction, List<CardDef>> decks = new LinkedHashMap<>();
@@ -487,12 +487,13 @@ public final class CatalogFixtures {
 
     /**
      * Decision D6's per-{@link Faction} (rather than per-{@link Race}) Brood War Technology-card
-     * hook — every Brood War Technology design authored so far is race-scoped, so this returns
-     * empty for every faction until `docs/plans/bw9-combat-technology-cards-plan.md` BW9.16 wires
-     * in Kerrigan's own <em>Psionic Storm and Cloaking</em>.
+     * hook — `docs/plans/bw9-combat-technology-cards-plan.md` BW9.16 wires in Kerrigan's own
+     * <em>Psionic Storm and Cloaking</em> ({@link TechCardFixtures#perFactionTechCards}); every
+     * other faction still returns empty, since every other Brood War Technology design authored so
+     * far is race-scoped.
      */
     private static List<TechCardFixtures.TechCardSpec> perFactionBroodWarTechCards(Faction faction) {
-        return List.of();
+        return TechCardFixtures.perFactionTechCards(faction);
     }
 
     private static Map<Faction, PVector<CardId>> factionCardPool() {

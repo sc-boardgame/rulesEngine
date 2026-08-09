@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 56,
+  "schemaVersion": 57,
   "cards": [
     {
       "kind": "Standard",
@@ -6283,8 +6283,90 @@
       "availability": "BROOD_WAR_ONLY"
     },
     {
-      "kind": "Standard",
+      "kind": "TechnologyCard",
       "id": 271,
+      "printedName": "Psionic Storm and Cloaking",
+      "techName": "Psionic Storm and Cloaking",
+      "cost": {
+        "mineral": 0,
+        "gas": 0
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": []
+        },
+        "matchesSupportUnits": true,
+        "abilities": [
+          {
+            "kind": "Gain",
+            "attackBonus": 2,
+            "healthBonus": 0,
+            "conditions": []
+          },
+          {
+            "kind": "GrantsDetector"
+          },
+          {
+            "kind": "Splash",
+            "restriction": "GROUND_OR_FLYING",
+            "eligibleTargets": {
+              "kind": "Any"
+            },
+            "triggersWithoutDestruction": false,
+            "conditions": [],
+            "requiresOpposingLacksDetector": false
+          }
+        ]
+      },
+      "cardText": "Gain +2 attack Detector, and Ground/Flying Splash Damage. Your Sarah Kerrigan hero gains Cloaking.",
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 272,
+      "printedName": "Psionic Storm and Cloaking",
+      "techName": "Psionic Storm and Cloaking",
+      "cost": {
+        "mineral": 0,
+        "gas": 0
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": []
+        },
+        "matchesSupportUnits": true,
+        "abilities": [
+          {
+            "kind": "Gain",
+            "attackBonus": 2,
+            "healthBonus": 0,
+            "conditions": []
+          },
+          {
+            "kind": "GrantsDetector"
+          },
+          {
+            "kind": "Splash",
+            "restriction": "GROUND_OR_FLYING",
+            "eligibleTargets": {
+              "kind": "Any"
+            },
+            "triggersWithoutDestruction": false,
+            "conditions": [],
+            "requiresOpposingLacksDetector": false
+          }
+        ]
+      },
+      "cardText": "Gain +2 attack Detector, and Ground/Flying Splash Damage. Your Sarah Kerrigan hero gains Cloaking.",
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "kind": "Standard",
+      "id": 273,
       "printedName": "Terran Combat 4",
       "majorAttack": 6,
       "majorHealth": 6,
@@ -6329,7 +6411,7 @@
     },
     {
       "kind": "Standard",
-      "id": 272,
+      "id": 274,
       "printedName": "Terran Combat 5",
       "majorAttack": 5,
       "majorHealth": 5,
@@ -6390,7 +6472,7 @@
     },
     {
       "kind": "Standard",
-      "id": 273,
+      "id": 275,
       "printedName": "Terran Combat 15",
       "majorAttack": 7,
       "majorHealth": 7,
@@ -6427,7 +6509,7 @@
     },
     {
       "kind": "Reinforcement",
-      "id": 274,
+      "id": 276,
       "printedName": "Terran Combat 17",
       "matchingUnits": {
         "kind": "Specific",
@@ -6457,7 +6539,7 @@
     },
     {
       "kind": "Reinforcement",
-      "id": 275,
+      "id": 277,
       "printedName": "Terran Combat 18",
       "matchingUnits": {
         "kind": "Specific",
@@ -6487,7 +6569,7 @@
     },
     {
       "kind": "Standard",
-      "id": 276,
+      "id": 278,
       "printedName": "Terran Combat 19",
       "majorAttack": 6,
       "majorHealth": 7,
@@ -6538,7 +6620,7 @@
     },
     {
       "kind": "Standard",
-      "id": 277,
+      "id": 279,
       "printedName": "Terran Combat 20",
       "majorAttack": 9,
       "majorHealth": 6,
@@ -6563,98 +6645,6 @@
           "requiresOpposingLacksDetector": false
         }
       ],
-      "availability": "BROOD_WAR_ONLY"
-    },
-    {
-      "kind": "TechnologyCard",
-      "id": 278,
-      "printedName": "Lockdown",
-      "techName": "Lockdown",
-      "cost": {
-        "mineral": 0,
-        "gas": 1
-      },
-      "outcome": {
-        "kind": "JoinsCombatDeckAsReinforcement",
-        "matchingUnits": {
-          "kind": "Specific",
-          "units": [
-            "terran_ghost"
-          ]
-        },
-        "matchesSupportUnits": true,
-        "abilities": [
-          {
-            "kind": "StripsOpposingCapability",
-            "targets": {
-              "kind": "Specific",
-              "units": [
-                "terran_vulture",
-                "terran_goliath",
-                "terran_siege_tank",
-                "terran_battlecruiser",
-                "terran_wraith",
-                "terran_science_vessel",
-                "terran_valkyrie",
-                "protoss_dragoon",
-                "protoss_corsair",
-                "protoss_scout",
-                "protoss_carrier",
-                "protoss_reaver"
-              ]
-            },
-            "ground": true,
-            "air": true
-          }
-        ]
-      },
-      "cardText": "Opposing Vultures, Goliaths, Siege Tanks, Battlecruisers, Wraiths, Science Vessels, Valkyries, Dragoons, Corsairs, Scouts, Carriers, and Reavers lose ground and air attack capabilities.",
-      "availability": "BROOD_WAR_ONLY"
-    },
-    {
-      "kind": "TechnologyCard",
-      "id": 279,
-      "printedName": "Lockdown",
-      "techName": "Lockdown",
-      "cost": {
-        "mineral": 0,
-        "gas": 1
-      },
-      "outcome": {
-        "kind": "JoinsCombatDeckAsReinforcement",
-        "matchingUnits": {
-          "kind": "Specific",
-          "units": [
-            "terran_ghost"
-          ]
-        },
-        "matchesSupportUnits": true,
-        "abilities": [
-          {
-            "kind": "StripsOpposingCapability",
-            "targets": {
-              "kind": "Specific",
-              "units": [
-                "terran_vulture",
-                "terran_goliath",
-                "terran_siege_tank",
-                "terran_battlecruiser",
-                "terran_wraith",
-                "terran_science_vessel",
-                "terran_valkyrie",
-                "protoss_dragoon",
-                "protoss_corsair",
-                "protoss_scout",
-                "protoss_carrier",
-                "protoss_reaver"
-              ]
-            },
-            "ground": true,
-            "air": true
-          }
-        ]
-      },
-      "cardText": "Opposing Vultures, Goliaths, Siege Tanks, Battlecruisers, Wraiths, Science Vessels, Valkyries, Dragoons, Corsairs, Scouts, Carriers, and Reavers lose ground and air attack capabilities.",
       "availability": "BROOD_WAR_ONLY"
     },
     {
@@ -6696,6 +6686,98 @@
     {
       "kind": "TechnologyCard",
       "id": 280,
+      "printedName": "Lockdown",
+      "techName": "Lockdown",
+      "cost": {
+        "mineral": 0,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "terran_ghost"
+          ]
+        },
+        "matchesSupportUnits": true,
+        "abilities": [
+          {
+            "kind": "StripsOpposingCapability",
+            "targets": {
+              "kind": "Specific",
+              "units": [
+                "terran_vulture",
+                "terran_goliath",
+                "terran_siege_tank",
+                "terran_battlecruiser",
+                "terran_wraith",
+                "terran_science_vessel",
+                "terran_valkyrie",
+                "protoss_dragoon",
+                "protoss_corsair",
+                "protoss_scout",
+                "protoss_carrier",
+                "protoss_reaver"
+              ]
+            },
+            "ground": true,
+            "air": true
+          }
+        ]
+      },
+      "cardText": "Opposing Vultures, Goliaths, Siege Tanks, Battlecruisers, Wraiths, Science Vessels, Valkyries, Dragoons, Corsairs, Scouts, Carriers, and Reavers lose ground and air attack capabilities.",
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 281,
+      "printedName": "Lockdown",
+      "techName": "Lockdown",
+      "cost": {
+        "mineral": 0,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "terran_ghost"
+          ]
+        },
+        "matchesSupportUnits": true,
+        "abilities": [
+          {
+            "kind": "StripsOpposingCapability",
+            "targets": {
+              "kind": "Specific",
+              "units": [
+                "terran_vulture",
+                "terran_goliath",
+                "terran_siege_tank",
+                "terran_battlecruiser",
+                "terran_wraith",
+                "terran_science_vessel",
+                "terran_valkyrie",
+                "protoss_dragoon",
+                "protoss_corsair",
+                "protoss_scout",
+                "protoss_carrier",
+                "protoss_reaver"
+              ]
+            },
+            "ground": true,
+            "air": true
+          }
+        ]
+      },
+      "cardText": "Opposing Vultures, Goliaths, Siege Tanks, Battlecruisers, Wraiths, Science Vessels, Valkyries, Dragoons, Corsairs, Scouts, Carriers, and Reavers lose ground and air attack capabilities.",
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 282,
       "printedName": "Siege Mode",
       "techName": "Siege Mode",
       "cost": {
@@ -6736,7 +6818,7 @@
     },
     {
       "kind": "TechnologyCard",
-      "id": 281,
+      "id": 283,
       "printedName": "Siege Mode",
       "techName": "Siege Mode",
       "cost": {
@@ -6777,99 +6859,99 @@
     },
     {
       "kind": "TechnologyCard",
-      "id": 282,
-      "printedName": "Heal",
-      "techName": "Heal",
-      "cost": {
-        "mineral": 0,
-        "gas": 1
-      },
-      "outcome": {
-        "kind": "JoinsCombatDeckAsReinforcement",
-        "matchingUnits": {
-          "kind": "Specific",
-          "units": [
-            "terran_medic"
-          ]
-        },
-        "matchesSupportUnits": true,
-        "abilities": [
-          {
-            "kind": "Gain",
-            "attackBonus": 0,
-            "healthBonus": 2,
-            "conditions": [
-              {
-                "kind": "OwnSupportingUnitIs",
-                "unit": "terran_medic"
-              },
-              {
-                "kind": "OwnFrontLineIs",
-                "units": {
-                  "kind": "Specific",
-                  "units": [
-                    "terran_marine",
-                    "terran_firebat",
-                    "terran_ghost"
-                  ]
-                }
-              }
-            ]
-          }
-        ]
-      },
-      "cardText": "If your Medic is supporting a front-line Marine, Firebat, or Ghost, gain +2 health.",
-      "availability": "BROOD_WAR_ONLY"
-    },
-    {
-      "kind": "TechnologyCard",
-      "id": 283,
-      "printedName": "Heal",
-      "techName": "Heal",
-      "cost": {
-        "mineral": 0,
-        "gas": 1
-      },
-      "outcome": {
-        "kind": "JoinsCombatDeckAsReinforcement",
-        "matchingUnits": {
-          "kind": "Specific",
-          "units": [
-            "terran_medic"
-          ]
-        },
-        "matchesSupportUnits": true,
-        "abilities": [
-          {
-            "kind": "Gain",
-            "attackBonus": 0,
-            "healthBonus": 2,
-            "conditions": [
-              {
-                "kind": "OwnSupportingUnitIs",
-                "unit": "terran_medic"
-              },
-              {
-                "kind": "OwnFrontLineIs",
-                "units": {
-                  "kind": "Specific",
-                  "units": [
-                    "terran_marine",
-                    "terran_firebat",
-                    "terran_ghost"
-                  ]
-                }
-              }
-            ]
-          }
-        ]
-      },
-      "cardText": "If your Medic is supporting a front-line Marine, Firebat, or Ghost, gain +2 health.",
-      "availability": "BROOD_WAR_ONLY"
-    },
-    {
-      "kind": "TechnologyCard",
       "id": 284,
+      "printedName": "Heal",
+      "techName": "Heal",
+      "cost": {
+        "mineral": 0,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "terran_medic"
+          ]
+        },
+        "matchesSupportUnits": true,
+        "abilities": [
+          {
+            "kind": "Gain",
+            "attackBonus": 0,
+            "healthBonus": 2,
+            "conditions": [
+              {
+                "kind": "OwnSupportingUnitIs",
+                "unit": "terran_medic"
+              },
+              {
+                "kind": "OwnFrontLineIs",
+                "units": {
+                  "kind": "Specific",
+                  "units": [
+                    "terran_marine",
+                    "terran_firebat",
+                    "terran_ghost"
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "cardText": "If your Medic is supporting a front-line Marine, Firebat, or Ghost, gain +2 health.",
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 285,
+      "printedName": "Heal",
+      "techName": "Heal",
+      "cost": {
+        "mineral": 0,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "terran_medic"
+          ]
+        },
+        "matchesSupportUnits": true,
+        "abilities": [
+          {
+            "kind": "Gain",
+            "attackBonus": 0,
+            "healthBonus": 2,
+            "conditions": [
+              {
+                "kind": "OwnSupportingUnitIs",
+                "unit": "terran_medic"
+              },
+              {
+                "kind": "OwnFrontLineIs",
+                "units": {
+                  "kind": "Specific",
+                  "units": [
+                    "terran_marine",
+                    "terran_firebat",
+                    "terran_ghost"
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "cardText": "If your Medic is supporting a front-line Marine, Firebat, or Ghost, gain +2 health.",
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 286,
       "printedName": "Optic Flare",
       "techName": "Optic Flare",
       "cost": {
@@ -6896,7 +6978,7 @@
     },
     {
       "kind": "TechnologyCard",
-      "id": 285,
+      "id": 287,
       "printedName": "Improved Reactors",
       "techName": "Improved Reactors",
       "cost": {
@@ -6922,7 +7004,7 @@
     },
     {
       "kind": "TechnologyCard",
-      "id": 286,
+      "id": 288,
       "printedName": "Charon Boosters",
       "techName": "Charon Boosters",
       "cost": {
@@ -6956,7 +7038,7 @@
     },
     {
       "kind": "TechnologyCard",
-      "id": 287,
+      "id": 289,
       "printedName": "Restoration",
       "techName": "Restoration",
       "cost": {
@@ -6983,8 +7065,44 @@
       "availability": "BROOD_WAR_ONLY"
     },
     {
+      "kind": "TechnologyCard",
+      "id": 29,
+      "printedName": "Ensnare",
+      "techName": "Ensnare",
+      "cost": {
+        "mineral": 0,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "zerg_queen"
+          ]
+        },
+        "matchesSupportUnits": true,
+        "abilities": [
+          {
+            "kind": "Gain",
+            "attackBonus": 0,
+            "healthBonus": 1,
+            "conditions": []
+          },
+          {
+            "kind": "GrantsDetector"
+          },
+          {
+            "kind": "NullifiesOpposingSupport"
+          }
+        ]
+      },
+      "cardText": "Detector Gain +1 health. Opposing units in this skirmish have their support values reduced to 0.",
+      "availability": "BOTH"
+    },
+    {
       "kind": "Standard",
-      "id": 288,
+      "id": 290,
       "printedName": "Terran Combat 4",
       "majorAttack": 6,
       "majorHealth": 6,
@@ -7029,7 +7147,7 @@
     },
     {
       "kind": "Standard",
-      "id": 289,
+      "id": 291,
       "printedName": "Terran Combat 5",
       "majorAttack": 5,
       "majorHealth": 5,
@@ -7089,44 +7207,8 @@
       "availability": "BROOD_WAR_ONLY"
     },
     {
-      "kind": "TechnologyCard",
-      "id": 29,
-      "printedName": "Ensnare",
-      "techName": "Ensnare",
-      "cost": {
-        "mineral": 0,
-        "gas": 1
-      },
-      "outcome": {
-        "kind": "JoinsCombatDeckAsReinforcement",
-        "matchingUnits": {
-          "kind": "Specific",
-          "units": [
-            "zerg_queen"
-          ]
-        },
-        "matchesSupportUnits": true,
-        "abilities": [
-          {
-            "kind": "Gain",
-            "attackBonus": 0,
-            "healthBonus": 1,
-            "conditions": []
-          },
-          {
-            "kind": "GrantsDetector"
-          },
-          {
-            "kind": "NullifiesOpposingSupport"
-          }
-        ]
-      },
-      "cardText": "Detector Gain +1 health. Opposing units in this skirmish have their support values reduced to 0.",
-      "availability": "BOTH"
-    },
-    {
       "kind": "Standard",
-      "id": 290,
+      "id": 292,
       "printedName": "Terran Combat 15",
       "majorAttack": 7,
       "majorHealth": 7,
@@ -7163,7 +7245,7 @@
     },
     {
       "kind": "Reinforcement",
-      "id": 291,
+      "id": 293,
       "printedName": "Terran Combat 17",
       "matchingUnits": {
         "kind": "Specific",
@@ -7193,7 +7275,7 @@
     },
     {
       "kind": "Reinforcement",
-      "id": 292,
+      "id": 294,
       "printedName": "Terran Combat 18",
       "matchingUnits": {
         "kind": "Specific",
@@ -7223,7 +7305,7 @@
     },
     {
       "kind": "Standard",
-      "id": 293,
+      "id": 295,
       "printedName": "Terran Combat 19",
       "majorAttack": 6,
       "majorHealth": 7,
@@ -7274,7 +7356,7 @@
     },
     {
       "kind": "Standard",
-      "id": 294,
+      "id": 296,
       "printedName": "Terran Combat 20",
       "majorAttack": 9,
       "majorHealth": 6,
@@ -7303,99 +7385,99 @@
     },
     {
       "kind": "TechnologyCard",
-      "id": 295,
-      "printedName": "Lockdown",
-      "techName": "Lockdown",
-      "cost": {
-        "mineral": 0,
-        "gas": 1
-      },
-      "outcome": {
-        "kind": "JoinsCombatDeckAsReinforcement",
-        "matchingUnits": {
-          "kind": "Specific",
-          "units": [
-            "terran_ghost"
-          ]
-        },
-        "matchesSupportUnits": true,
-        "abilities": [
-          {
-            "kind": "StripsOpposingCapability",
-            "targets": {
-              "kind": "Specific",
-              "units": [
-                "terran_vulture",
-                "terran_goliath",
-                "terran_siege_tank",
-                "terran_battlecruiser",
-                "terran_wraith",
-                "terran_science_vessel",
-                "terran_valkyrie",
-                "protoss_dragoon",
-                "protoss_corsair",
-                "protoss_scout",
-                "protoss_carrier",
-                "protoss_reaver"
-              ]
-            },
-            "ground": true,
-            "air": true
-          }
-        ]
-      },
-      "cardText": "Opposing Vultures, Goliaths, Siege Tanks, Battlecruisers, Wraiths, Science Vessels, Valkyries, Dragoons, Corsairs, Scouts, Carriers, and Reavers lose ground and air attack capabilities.",
-      "availability": "BROOD_WAR_ONLY"
-    },
-    {
-      "kind": "TechnologyCard",
-      "id": 296,
-      "printedName": "Lockdown",
-      "techName": "Lockdown",
-      "cost": {
-        "mineral": 0,
-        "gas": 1
-      },
-      "outcome": {
-        "kind": "JoinsCombatDeckAsReinforcement",
-        "matchingUnits": {
-          "kind": "Specific",
-          "units": [
-            "terran_ghost"
-          ]
-        },
-        "matchesSupportUnits": true,
-        "abilities": [
-          {
-            "kind": "StripsOpposingCapability",
-            "targets": {
-              "kind": "Specific",
-              "units": [
-                "terran_vulture",
-                "terran_goliath",
-                "terran_siege_tank",
-                "terran_battlecruiser",
-                "terran_wraith",
-                "terran_science_vessel",
-                "terran_valkyrie",
-                "protoss_dragoon",
-                "protoss_corsair",
-                "protoss_scout",
-                "protoss_carrier",
-                "protoss_reaver"
-              ]
-            },
-            "ground": true,
-            "air": true
-          }
-        ]
-      },
-      "cardText": "Opposing Vultures, Goliaths, Siege Tanks, Battlecruisers, Wraiths, Science Vessels, Valkyries, Dragoons, Corsairs, Scouts, Carriers, and Reavers lose ground and air attack capabilities.",
-      "availability": "BROOD_WAR_ONLY"
-    },
-    {
-      "kind": "TechnologyCard",
       "id": 297,
+      "printedName": "Lockdown",
+      "techName": "Lockdown",
+      "cost": {
+        "mineral": 0,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "terran_ghost"
+          ]
+        },
+        "matchesSupportUnits": true,
+        "abilities": [
+          {
+            "kind": "StripsOpposingCapability",
+            "targets": {
+              "kind": "Specific",
+              "units": [
+                "terran_vulture",
+                "terran_goliath",
+                "terran_siege_tank",
+                "terran_battlecruiser",
+                "terran_wraith",
+                "terran_science_vessel",
+                "terran_valkyrie",
+                "protoss_dragoon",
+                "protoss_corsair",
+                "protoss_scout",
+                "protoss_carrier",
+                "protoss_reaver"
+              ]
+            },
+            "ground": true,
+            "air": true
+          }
+        ]
+      },
+      "cardText": "Opposing Vultures, Goliaths, Siege Tanks, Battlecruisers, Wraiths, Science Vessels, Valkyries, Dragoons, Corsairs, Scouts, Carriers, and Reavers lose ground and air attack capabilities.",
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 298,
+      "printedName": "Lockdown",
+      "techName": "Lockdown",
+      "cost": {
+        "mineral": 0,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "terran_ghost"
+          ]
+        },
+        "matchesSupportUnits": true,
+        "abilities": [
+          {
+            "kind": "StripsOpposingCapability",
+            "targets": {
+              "kind": "Specific",
+              "units": [
+                "terran_vulture",
+                "terran_goliath",
+                "terran_siege_tank",
+                "terran_battlecruiser",
+                "terran_wraith",
+                "terran_science_vessel",
+                "terran_valkyrie",
+                "protoss_dragoon",
+                "protoss_corsair",
+                "protoss_scout",
+                "protoss_carrier",
+                "protoss_reaver"
+              ]
+            },
+            "ground": true,
+            "air": true
+          }
+        ]
+      },
+      "cardText": "Opposing Vultures, Goliaths, Siege Tanks, Battlecruisers, Wraiths, Science Vessels, Valkyries, Dragoons, Corsairs, Scouts, Carriers, and Reavers lose ground and air attack capabilities.",
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 299,
       "printedName": "Siege Mode",
       "techName": "Siege Mode",
       "cost": {
@@ -7432,93 +7514,6 @@
         ]
       },
       "cardText": "Ground Splash Damage Collateral Damage",
-      "availability": "BROOD_WAR_ONLY"
-    },
-    {
-      "kind": "TechnologyCard",
-      "id": 298,
-      "printedName": "Siege Mode",
-      "techName": "Siege Mode",
-      "cost": {
-        "mineral": 1,
-        "gas": 1
-      },
-      "outcome": {
-        "kind": "JoinsCombatDeckAsStandard",
-        "majorAttack": 9,
-        "majorHealth": 8,
-        "minorAttack": 6,
-        "minorHealth": 5,
-        "matchingUnits": {
-          "kind": "Specific",
-          "units": [
-            "terran_siege_tank"
-          ]
-        },
-        "abilities": [
-          {
-            "kind": "Splash",
-            "restriction": "GROUND",
-            "eligibleTargets": {
-              "kind": "Any"
-            },
-            "triggersWithoutDestruction": false,
-            "conditions": [],
-            "requiresOpposingLacksDetector": false
-          },
-          {
-            "kind": "GrantsCollateralDamage",
-            "conditions": []
-          }
-        ]
-      },
-      "cardText": "Ground Splash Damage Collateral Damage",
-      "availability": "BROOD_WAR_ONLY"
-    },
-    {
-      "kind": "TechnologyCard",
-      "id": 299,
-      "printedName": "Heal",
-      "techName": "Heal",
-      "cost": {
-        "mineral": 0,
-        "gas": 1
-      },
-      "outcome": {
-        "kind": "JoinsCombatDeckAsReinforcement",
-        "matchingUnits": {
-          "kind": "Specific",
-          "units": [
-            "terran_medic"
-          ]
-        },
-        "matchesSupportUnits": true,
-        "abilities": [
-          {
-            "kind": "Gain",
-            "attackBonus": 0,
-            "healthBonus": 2,
-            "conditions": [
-              {
-                "kind": "OwnSupportingUnitIs",
-                "unit": "terran_medic"
-              },
-              {
-                "kind": "OwnFrontLineIs",
-                "units": {
-                  "kind": "Specific",
-                  "units": [
-                    "terran_marine",
-                    "terran_firebat",
-                    "terran_ghost"
-                  ]
-                }
-              }
-            ]
-          }
-        ]
-      },
-      "cardText": "If your Medic is supporting a front-line Marine, Firebat, or Ghost, gain +2 health.",
       "availability": "BROOD_WAR_ONLY"
     },
     {
@@ -7569,6 +7564,47 @@
     {
       "kind": "TechnologyCard",
       "id": 300,
+      "printedName": "Siege Mode",
+      "techName": "Siege Mode",
+      "cost": {
+        "mineral": 1,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeckAsStandard",
+        "majorAttack": 9,
+        "majorHealth": 8,
+        "minorAttack": 6,
+        "minorHealth": 5,
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "terran_siege_tank"
+          ]
+        },
+        "abilities": [
+          {
+            "kind": "Splash",
+            "restriction": "GROUND",
+            "eligibleTargets": {
+              "kind": "Any"
+            },
+            "triggersWithoutDestruction": false,
+            "conditions": [],
+            "requiresOpposingLacksDetector": false
+          },
+          {
+            "kind": "GrantsCollateralDamage",
+            "conditions": []
+          }
+        ]
+      },
+      "cardText": "Ground Splash Damage Collateral Damage",
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 301,
       "printedName": "Heal",
       "techName": "Heal",
       "cost": {
@@ -7614,7 +7650,53 @@
     },
     {
       "kind": "TechnologyCard",
-      "id": 301,
+      "id": 302,
+      "printedName": "Heal",
+      "techName": "Heal",
+      "cost": {
+        "mineral": 0,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "terran_medic"
+          ]
+        },
+        "matchesSupportUnits": true,
+        "abilities": [
+          {
+            "kind": "Gain",
+            "attackBonus": 0,
+            "healthBonus": 2,
+            "conditions": [
+              {
+                "kind": "OwnSupportingUnitIs",
+                "unit": "terran_medic"
+              },
+              {
+                "kind": "OwnFrontLineIs",
+                "units": {
+                  "kind": "Specific",
+                  "units": [
+                    "terran_marine",
+                    "terran_firebat",
+                    "terran_ghost"
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "cardText": "If your Medic is supporting a front-line Marine, Firebat, or Ghost, gain +2 health.",
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 303,
       "printedName": "Optic Flare",
       "techName": "Optic Flare",
       "cost": {
@@ -7641,7 +7723,7 @@
     },
     {
       "kind": "TechnologyCard",
-      "id": 302,
+      "id": 304,
       "printedName": "Improved Reactors",
       "techName": "Improved Reactors",
       "cost": {
@@ -7667,7 +7749,7 @@
     },
     {
       "kind": "TechnologyCard",
-      "id": 303,
+      "id": 305,
       "printedName": "Charon Boosters",
       "techName": "Charon Boosters",
       "cost": {
@@ -7701,7 +7783,7 @@
     },
     {
       "kind": "TechnologyCard",
-      "id": 304,
+      "id": 306,
       "printedName": "Restoration",
       "techName": "Restoration",
       "cost": {
@@ -7729,7 +7811,7 @@
     },
     {
       "kind": "Standard",
-      "id": 305,
+      "id": 307,
       "printedName": "Protoss Combat 1",
       "majorAttack": 6,
       "majorHealth": 7,
@@ -7765,7 +7847,7 @@
     },
     {
       "kind": "Standard",
-      "id": 306,
+      "id": 308,
       "printedName": "Protoss Combat 2",
       "majorAttack": 7,
       "majorHealth": 5,
@@ -7818,7 +7900,7 @@
     },
     {
       "kind": "Standard",
-      "id": 307,
+      "id": 309,
       "printedName": "Protoss Combat 9",
       "majorAttack": 7,
       "majorHealth": 8,
@@ -7838,65 +7920,6 @@
           "attackBonus": 1,
           "healthBonus": 0,
           "conditions": [
-            {
-              "kind": "OpposingFrontLineType",
-              "type": "FLYING"
-            }
-          ]
-        }
-      ],
-      "availability": "BROOD_WAR_ONLY"
-    },
-    {
-      "kind": "Reinforcement",
-      "id": 308,
-      "printedName": "Protoss Combat 19",
-      "matchingUnits": {
-        "kind": "Any"
-      },
-      "matchesSupportUnits": false,
-      "cardText": "Gain +1 health.",
-      "abilities": [
-        {
-          "kind": "Gain",
-          "attackBonus": 0,
-          "healthBonus": 1,
-          "conditions": []
-        }
-      ],
-      "availability": "BROOD_WAR_ONLY"
-    },
-    {
-      "kind": "Standard",
-      "id": 309,
-      "printedName": "Protoss Combat 20",
-      "majorAttack": 7,
-      "majorHealth": 6,
-      "minorAttack": 3,
-      "minorHealth": 4,
-      "matchingUnits": {
-        "kind": "Specific",
-        "units": [
-          "protoss_corsair",
-          "protoss_dark_templar"
-        ]
-      },
-      "cardText": "If your front-line unit is a Corsair, gain +1 attack vs. a flying unit.",
-      "abilities": [
-        {
-          "kind": "Gain",
-          "attackBonus": 1,
-          "healthBonus": 0,
-          "conditions": [
-            {
-              "kind": "OwnFrontLineIs",
-              "units": {
-                "kind": "Specific",
-                "units": [
-                  "protoss_corsair"
-                ]
-              }
-            },
             {
               "kind": "OpposingFrontLineType",
               "type": "FLYING"
@@ -7934,80 +7957,139 @@
       "availability": "BOTH"
     },
     {
-      "kind": "TechnologyCard",
+      "kind": "Reinforcement",
       "id": 310,
-      "printedName": "Disruptive Web",
-      "techName": "Disruptive Web",
-      "cost": {
-        "mineral": 0,
-        "gas": 2
+      "printedName": "Protoss Combat 19",
+      "matchingUnits": {
+        "kind": "Any"
       },
-      "outcome": {
-        "kind": "JoinsCombatDeckAsReinforcement",
-        "matchingUnits": {
-          "kind": "Specific",
-          "units": [
-            "protoss_corsair"
-          ]
-        },
-        "matchesSupportUnits": true,
-        "abilities": [
-          {
-            "kind": "StripsOpposingCapability",
-            "targets": {
-              "kind": "OfType",
-              "type": "GROUND"
-            },
-            "ground": false,
-            "air": true
-          },
-          {
-            "kind": "SuppressesOpposingAntiAircraftDefenses"
-          }
-        ]
-      },
-      "cardText": "All opposing ground units in this skirmish lose air attack capability. In addition, your opponent's Air Support modules lose the \"Anti-Aircraft Defense\" ability in this skirmish.",
+      "matchesSupportUnits": false,
+      "cardText": "Gain +1 health.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 0,
+          "healthBonus": 1,
+          "conditions": []
+        }
+      ],
       "availability": "BROOD_WAR_ONLY"
     },
     {
-      "kind": "TechnologyCard",
+      "kind": "Standard",
       "id": 311,
-      "printedName": "Disruptive Web",
-      "techName": "Disruptive Web",
-      "cost": {
-        "mineral": 0,
-        "gas": 2
-      },
-      "outcome": {
-        "kind": "JoinsCombatDeckAsReinforcement",
-        "matchingUnits": {
-          "kind": "Specific",
-          "units": [
-            "protoss_corsair"
-          ]
-        },
-        "matchesSupportUnits": true,
-        "abilities": [
-          {
-            "kind": "StripsOpposingCapability",
-            "targets": {
-              "kind": "OfType",
-              "type": "GROUND"
-            },
-            "ground": false,
-            "air": true
-          },
-          {
-            "kind": "SuppressesOpposingAntiAircraftDefenses"
-          }
+      "printedName": "Protoss Combat 20",
+      "majorAttack": 7,
+      "majorHealth": 6,
+      "minorAttack": 3,
+      "minorHealth": 4,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "protoss_corsair",
+          "protoss_dark_templar"
         ]
       },
-      "cardText": "All opposing ground units in this skirmish lose air attack capability. In addition, your opponent's Air Support modules lose the \"Anti-Aircraft Defense\" ability in this skirmish.",
+      "cardText": "If your front-line unit is a Corsair, gain +1 attack vs. a flying unit.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 1,
+          "healthBonus": 0,
+          "conditions": [
+            {
+              "kind": "OwnFrontLineIs",
+              "units": {
+                "kind": "Specific",
+                "units": [
+                  "protoss_corsair"
+                ]
+              }
+            },
+            {
+              "kind": "OpposingFrontLineType",
+              "type": "FLYING"
+            }
+          ]
+        }
+      ],
       "availability": "BROOD_WAR_ONLY"
     },
     {
       "kind": "TechnologyCard",
       "id": 312,
+      "printedName": "Disruptive Web",
+      "techName": "Disruptive Web",
+      "cost": {
+        "mineral": 0,
+        "gas": 2
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "protoss_corsair"
+          ]
+        },
+        "matchesSupportUnits": true,
+        "abilities": [
+          {
+            "kind": "StripsOpposingCapability",
+            "targets": {
+              "kind": "OfType",
+              "type": "GROUND"
+            },
+            "ground": false,
+            "air": true
+          },
+          {
+            "kind": "SuppressesOpposingAntiAircraftDefenses"
+          }
+        ]
+      },
+      "cardText": "All opposing ground units in this skirmish lose air attack capability. In addition, your opponent's Air Support modules lose the \"Anti-Aircraft Defense\" ability in this skirmish.",
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 313,
+      "printedName": "Disruptive Web",
+      "techName": "Disruptive Web",
+      "cost": {
+        "mineral": 0,
+        "gas": 2
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "protoss_corsair"
+          ]
+        },
+        "matchesSupportUnits": true,
+        "abilities": [
+          {
+            "kind": "StripsOpposingCapability",
+            "targets": {
+              "kind": "OfType",
+              "type": "GROUND"
+            },
+            "ground": false,
+            "air": true
+          },
+          {
+            "kind": "SuppressesOpposingAntiAircraftDefenses"
+          }
+        ]
+      },
+      "cardText": "All opposing ground units in this skirmish lose air attack capability. In addition, your opponent's Air Support modules lose the \"Anti-Aircraft Defense\" ability in this skirmish.",
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 314,
       "printedName": "Increased Reaver Capacity",
       "techName": "Increased Reaver Capacity",
       "cost": {
@@ -8051,7 +8133,7 @@
     },
     {
       "kind": "TechnologyCard",
-      "id": 313,
+      "id": 315,
       "printedName": "Increased Reaver Capacity",
       "techName": "Increased Reaver Capacity",
       "cost": {
@@ -8095,7 +8177,7 @@
     },
     {
       "kind": "TechnologyCard",
-      "id": 314,
+      "id": 316,
       "printedName": "Increased Reaver Capacity",
       "techName": "Increased Reaver Capacity",
       "cost": {
@@ -8139,7 +8221,7 @@
     },
     {
       "kind": "TechnologyCard",
-      "id": 315,
+      "id": 317,
       "printedName": "Mind Control",
       "techName": "Mind Control",
       "cost": {
@@ -8166,132 +8248,74 @@
     },
     {
       "kind": "TechnologyCard",
-      "id": 316,
-      "printedName": "Feedback",
-      "techName": "Feedback",
-      "cost": {
-        "mineral": 0,
-        "gas": 1
-      },
-      "outcome": {
-        "kind": "JoinsCombatDeckAsReinforcement",
-        "matchingUnits": {
-          "kind": "Specific",
-          "units": [
-            "protoss_dark_archon"
-          ]
-        },
-        "matchesSupportUnits": true,
-        "abilities": [
-          {
-            "kind": "ForcesOpponentToDestroyMatchingUnit",
-            "predicate": {
-              "kind": "AssistUnit"
-            },
-            "timing": "ON_CARDS_REVEALED",
-            "scope": "SKIRMISH",
-            "requiredSide": null,
-            "requiredOwnUnitPresent": {
-              "kind": "Any"
-            }
-          }
-        ]
-      },
-      "cardText": "Your opponent must destroy 1 of his assist units in the skirmish. His Reinforcement card is then canceled if he does not have any matching units.",
-      "availability": "BROOD_WAR_ONLY"
-    },
-    {
-      "kind": "TechnologyCard",
-      "id": 317,
-      "printedName": "Feedback",
-      "techName": "Feedback",
-      "cost": {
-        "mineral": 0,
-        "gas": 1
-      },
-      "outcome": {
-        "kind": "JoinsCombatDeckAsReinforcement",
-        "matchingUnits": {
-          "kind": "Specific",
-          "units": [
-            "protoss_dark_archon"
-          ]
-        },
-        "matchesSupportUnits": true,
-        "abilities": [
-          {
-            "kind": "ForcesOpponentToDestroyMatchingUnit",
-            "predicate": {
-              "kind": "AssistUnit"
-            },
-            "timing": "ON_CARDS_REVEALED",
-            "scope": "SKIRMISH",
-            "requiredSide": null,
-            "requiredOwnUnitPresent": {
-              "kind": "Any"
-            }
-          }
-        ]
-      },
-      "cardText": "Your opponent must destroy 1 of his assist units in the skirmish. His Reinforcement card is then canceled if he does not have any matching units.",
-      "availability": "BROOD_WAR_ONLY"
-    },
-    {
-      "kind": "TechnologyCard",
       "id": 318,
-      "printedName": "Khaydarin Core",
-      "techName": "Khaydarin Core",
+      "printedName": "Feedback",
+      "techName": "Feedback",
       "cost": {
         "mineral": 0,
-        "gas": 2
+        "gas": 1
       },
       "outcome": {
-        "kind": "PermanentPlayAreaEffect",
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "protoss_dark_archon"
+          ]
+        },
+        "matchesSupportUnits": true,
         "abilities": [
           {
-            "kind": "IncreasesCombatCardHandLimit",
-            "amount": 1
-          },
-          {
-            "kind": "GrantsRecharge",
-            "cardType": "REINFORCEMENT"
+            "kind": "ForcesOpponentToDestroyMatchingUnit",
+            "predicate": {
+              "kind": "AssistUnit"
+            },
+            "timing": "ON_CARDS_REVEALED",
+            "scope": "SKIRMISH",
+            "requiredSide": null,
+            "requiredOwnUnitPresent": {
+              "kind": "Any"
+            }
           }
-        ],
-        "unlock": []
+        ]
       },
-      "cardText": "After purchasing, place in your play area. Your hand limit is increased by 1. Once per Action Phase you may Recharge a Reinforcement Technology card.",
+      "cardText": "Your opponent must destroy 1 of his assist units in the skirmish. His Reinforcement card is then canceled if he does not have any matching units.",
       "availability": "BROOD_WAR_ONLY"
     },
     {
       "kind": "TechnologyCard",
       "id": 319,
-      "printedName": "Leg Enhancements",
-      "techName": "Leg Enhancements",
+      "printedName": "Feedback",
+      "techName": "Feedback",
       "cost": {
-        "mineral": 1,
-        "gas": 2
+        "mineral": 0,
+        "gas": 1
       },
       "outcome": {
-        "kind": "PermanentPlayAreaEffect",
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "protoss_dark_archon"
+          ]
+        },
+        "matchesSupportUnits": true,
         "abilities": [
           {
             "kind": "ForcesOpponentToDestroyMatchingUnit",
             "predicate": {
-              "kind": "CostBelowUnitCount",
-              "type": "GROUND",
-              "countedUnit": "protoss_zealot"
+              "kind": "AssistUnit"
             },
-            "timing": "START_OF_BATTLE",
-            "scope": "BATTLE",
-            "requiredSide": "ATTACKER",
+            "timing": "ON_CARDS_REVEALED",
+            "scope": "SKIRMISH",
+            "requiredSide": null,
             "requiredOwnUnitPresent": {
               "kind": "Any"
             }
           }
-        ],
-        "unlock": []
+        ]
       },
-      "cardText": "After purchasing, place in your play area. At the start of a battle: If you are the attacker, your opponent must destroy 1 of his ground units participating in the battle with cost (gas + mineral) less than the number of your Zealots in the battle.",
+      "cardText": "Your opponent must destroy 1 of his assist units in the skirmish. His Reinforcement card is then canceled if he does not have any matching units.",
       "availability": "BROOD_WAR_ONLY"
     },
     {
@@ -8324,6 +8348,64 @@
     {
       "kind": "TechnologyCard",
       "id": 320,
+      "printedName": "Khaydarin Core",
+      "techName": "Khaydarin Core",
+      "cost": {
+        "mineral": 0,
+        "gas": 2
+      },
+      "outcome": {
+        "kind": "PermanentPlayAreaEffect",
+        "abilities": [
+          {
+            "kind": "IncreasesCombatCardHandLimit",
+            "amount": 1
+          },
+          {
+            "kind": "GrantsRecharge",
+            "cardType": "REINFORCEMENT"
+          }
+        ],
+        "unlock": []
+      },
+      "cardText": "After purchasing, place in your play area. Your hand limit is increased by 1. Once per Action Phase you may Recharge a Reinforcement Technology card.",
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 321,
+      "printedName": "Leg Enhancements",
+      "techName": "Leg Enhancements",
+      "cost": {
+        "mineral": 1,
+        "gas": 2
+      },
+      "outcome": {
+        "kind": "PermanentPlayAreaEffect",
+        "abilities": [
+          {
+            "kind": "ForcesOpponentToDestroyMatchingUnit",
+            "predicate": {
+              "kind": "CostBelowUnitCount",
+              "type": "GROUND",
+              "countedUnit": "protoss_zealot"
+            },
+            "timing": "START_OF_BATTLE",
+            "scope": "BATTLE",
+            "requiredSide": "ATTACKER",
+            "requiredOwnUnitPresent": {
+              "kind": "Any"
+            }
+          }
+        ],
+        "unlock": []
+      },
+      "cardText": "After purchasing, place in your play area. At the start of a battle: If you are the attacker, your opponent must destroy 1 of his ground units participating in the battle with cost (gas + mineral) less than the number of your Zealots in the battle.",
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 322,
       "printedName": "Maelstrom",
       "techName": "Maelstrom",
       "cost": {
@@ -8345,7 +8427,7 @@
     },
     {
       "kind": "TechnologyCard",
-      "id": 321,
+      "id": 323,
       "printedName": "Summon Archon and Dark Archon",
       "techName": "Summon Archon and Dark Archon",
       "cost": {
@@ -8381,7 +8463,7 @@
     },
     {
       "kind": "Standard",
-      "id": 322,
+      "id": 324,
       "printedName": "Protoss Combat 1",
       "majorAttack": 6,
       "majorHealth": 7,
@@ -8417,7 +8499,7 @@
     },
     {
       "kind": "Standard",
-      "id": 323,
+      "id": 325,
       "printedName": "Protoss Combat 2",
       "majorAttack": 7,
       "majorHealth": 5,
@@ -8470,7 +8552,7 @@
     },
     {
       "kind": "Standard",
-      "id": 324,
+      "id": 326,
       "printedName": "Protoss Combat 9",
       "majorAttack": 7,
       "majorHealth": 8,
@@ -8501,7 +8583,7 @@
     },
     {
       "kind": "Reinforcement",
-      "id": 325,
+      "id": 327,
       "printedName": "Protoss Combat 19",
       "matchingUnits": {
         "kind": "Any"
@@ -8520,7 +8602,7 @@
     },
     {
       "kind": "Standard",
-      "id": 326,
+      "id": 328,
       "printedName": "Protoss Combat 20",
       "majorAttack": 7,
       "majorHealth": 6,
@@ -8560,79 +8642,105 @@
     },
     {
       "kind": "TechnologyCard",
-      "id": 327,
-      "printedName": "Disruptive Web",
-      "techName": "Disruptive Web",
-      "cost": {
-        "mineral": 0,
-        "gas": 2
-      },
-      "outcome": {
-        "kind": "JoinsCombatDeckAsReinforcement",
-        "matchingUnits": {
-          "kind": "Specific",
-          "units": [
-            "protoss_corsair"
-          ]
-        },
-        "matchesSupportUnits": true,
-        "abilities": [
-          {
-            "kind": "StripsOpposingCapability",
-            "targets": {
-              "kind": "OfType",
-              "type": "GROUND"
-            },
-            "ground": false,
-            "air": true
-          },
-          {
-            "kind": "SuppressesOpposingAntiAircraftDefenses"
-          }
-        ]
-      },
-      "cardText": "All opposing ground units in this skirmish lose air attack capability. In addition, your opponent's Air Support modules lose the \"Anti-Aircraft Defense\" ability in this skirmish.",
-      "availability": "BROOD_WAR_ONLY"
-    },
-    {
-      "kind": "TechnologyCard",
-      "id": 328,
-      "printedName": "Disruptive Web",
-      "techName": "Disruptive Web",
-      "cost": {
-        "mineral": 0,
-        "gas": 2
-      },
-      "outcome": {
-        "kind": "JoinsCombatDeckAsReinforcement",
-        "matchingUnits": {
-          "kind": "Specific",
-          "units": [
-            "protoss_corsair"
-          ]
-        },
-        "matchesSupportUnits": true,
-        "abilities": [
-          {
-            "kind": "StripsOpposingCapability",
-            "targets": {
-              "kind": "OfType",
-              "type": "GROUND"
-            },
-            "ground": false,
-            "air": true
-          },
-          {
-            "kind": "SuppressesOpposingAntiAircraftDefenses"
-          }
-        ]
-      },
-      "cardText": "All opposing ground units in this skirmish lose air attack capability. In addition, your opponent's Air Support modules lose the \"Anti-Aircraft Defense\" ability in this skirmish.",
-      "availability": "BROOD_WAR_ONLY"
-    },
-    {
-      "kind": "TechnologyCard",
       "id": 329,
+      "printedName": "Disruptive Web",
+      "techName": "Disruptive Web",
+      "cost": {
+        "mineral": 0,
+        "gas": 2
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "protoss_corsair"
+          ]
+        },
+        "matchesSupportUnits": true,
+        "abilities": [
+          {
+            "kind": "StripsOpposingCapability",
+            "targets": {
+              "kind": "OfType",
+              "type": "GROUND"
+            },
+            "ground": false,
+            "air": true
+          },
+          {
+            "kind": "SuppressesOpposingAntiAircraftDefenses"
+          }
+        ]
+      },
+      "cardText": "All opposing ground units in this skirmish lose air attack capability. In addition, your opponent's Air Support modules lose the \"Anti-Aircraft Defense\" ability in this skirmish.",
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 33,
+      "printedName": "Improved Flyer Attack",
+      "techName": "Improved Flyer Attack",
+      "cost": {
+        "mineral": 1,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeckAsStandard",
+        "majorAttack": 9,
+        "majorHealth": 8,
+        "minorAttack": 5,
+        "minorHealth": 4,
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "zerg_guardian"
+          ]
+        },
+        "abilities": []
+      },
+      "cardText": "",
+      "availability": "BASE_ONLY"
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 330,
+      "printedName": "Disruptive Web",
+      "techName": "Disruptive Web",
+      "cost": {
+        "mineral": 0,
+        "gas": 2
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "protoss_corsair"
+          ]
+        },
+        "matchesSupportUnits": true,
+        "abilities": [
+          {
+            "kind": "StripsOpposingCapability",
+            "targets": {
+              "kind": "OfType",
+              "type": "GROUND"
+            },
+            "ground": false,
+            "air": true
+          },
+          {
+            "kind": "SuppressesOpposingAntiAircraftDefenses"
+          }
+        ]
+      },
+      "cardText": "All opposing ground units in this skirmish lose air attack capability. In addition, your opponent's Air Support modules lose the \"Anti-Aircraft Defense\" ability in this skirmish.",
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 331,
       "printedName": "Increased Reaver Capacity",
       "techName": "Increased Reaver Capacity",
       "cost": {
@@ -8676,33 +8784,7 @@
     },
     {
       "kind": "TechnologyCard",
-      "id": 33,
-      "printedName": "Improved Flyer Attack",
-      "techName": "Improved Flyer Attack",
-      "cost": {
-        "mineral": 1,
-        "gas": 1
-      },
-      "outcome": {
-        "kind": "JoinsCombatDeckAsStandard",
-        "majorAttack": 9,
-        "majorHealth": 8,
-        "minorAttack": 5,
-        "minorHealth": 4,
-        "matchingUnits": {
-          "kind": "Specific",
-          "units": [
-            "zerg_guardian"
-          ]
-        },
-        "abilities": []
-      },
-      "cardText": "",
-      "availability": "BASE_ONLY"
-    },
-    {
-      "kind": "TechnologyCard",
-      "id": 330,
+      "id": 332,
       "printedName": "Increased Reaver Capacity",
       "techName": "Increased Reaver Capacity",
       "cost": {
@@ -8746,7 +8828,7 @@
     },
     {
       "kind": "TechnologyCard",
-      "id": 331,
+      "id": 333,
       "printedName": "Increased Reaver Capacity",
       "techName": "Increased Reaver Capacity",
       "cost": {
@@ -8790,7 +8872,7 @@
     },
     {
       "kind": "TechnologyCard",
-      "id": 332,
+      "id": 334,
       "printedName": "Mind Control",
       "techName": "Mind Control",
       "cost": {
@@ -8817,79 +8899,79 @@
     },
     {
       "kind": "TechnologyCard",
-      "id": 333,
-      "printedName": "Feedback",
-      "techName": "Feedback",
-      "cost": {
-        "mineral": 0,
-        "gas": 1
-      },
-      "outcome": {
-        "kind": "JoinsCombatDeckAsReinforcement",
-        "matchingUnits": {
-          "kind": "Specific",
-          "units": [
-            "protoss_dark_archon"
-          ]
-        },
-        "matchesSupportUnits": true,
-        "abilities": [
-          {
-            "kind": "ForcesOpponentToDestroyMatchingUnit",
-            "predicate": {
-              "kind": "AssistUnit"
-            },
-            "timing": "ON_CARDS_REVEALED",
-            "scope": "SKIRMISH",
-            "requiredSide": null,
-            "requiredOwnUnitPresent": {
-              "kind": "Any"
-            }
-          }
-        ]
-      },
-      "cardText": "Your opponent must destroy 1 of his assist units in the skirmish. His Reinforcement card is then canceled if he does not have any matching units.",
-      "availability": "BROOD_WAR_ONLY"
-    },
-    {
-      "kind": "TechnologyCard",
-      "id": 334,
-      "printedName": "Feedback",
-      "techName": "Feedback",
-      "cost": {
-        "mineral": 0,
-        "gas": 1
-      },
-      "outcome": {
-        "kind": "JoinsCombatDeckAsReinforcement",
-        "matchingUnits": {
-          "kind": "Specific",
-          "units": [
-            "protoss_dark_archon"
-          ]
-        },
-        "matchesSupportUnits": true,
-        "abilities": [
-          {
-            "kind": "ForcesOpponentToDestroyMatchingUnit",
-            "predicate": {
-              "kind": "AssistUnit"
-            },
-            "timing": "ON_CARDS_REVEALED",
-            "scope": "SKIRMISH",
-            "requiredSide": null,
-            "requiredOwnUnitPresent": {
-              "kind": "Any"
-            }
-          }
-        ]
-      },
-      "cardText": "Your opponent must destroy 1 of his assist units in the skirmish. His Reinforcement card is then canceled if he does not have any matching units.",
-      "availability": "BROOD_WAR_ONLY"
-    },
-    {
-      "kind": "TechnologyCard",
       "id": 335,
+      "printedName": "Feedback",
+      "techName": "Feedback",
+      "cost": {
+        "mineral": 0,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "protoss_dark_archon"
+          ]
+        },
+        "matchesSupportUnits": true,
+        "abilities": [
+          {
+            "kind": "ForcesOpponentToDestroyMatchingUnit",
+            "predicate": {
+              "kind": "AssistUnit"
+            },
+            "timing": "ON_CARDS_REVEALED",
+            "scope": "SKIRMISH",
+            "requiredSide": null,
+            "requiredOwnUnitPresent": {
+              "kind": "Any"
+            }
+          }
+        ]
+      },
+      "cardText": "Your opponent must destroy 1 of his assist units in the skirmish. His Reinforcement card is then canceled if he does not have any matching units.",
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 336,
+      "printedName": "Feedback",
+      "techName": "Feedback",
+      "cost": {
+        "mineral": 0,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "protoss_dark_archon"
+          ]
+        },
+        "matchesSupportUnits": true,
+        "abilities": [
+          {
+            "kind": "ForcesOpponentToDestroyMatchingUnit",
+            "predicate": {
+              "kind": "AssistUnit"
+            },
+            "timing": "ON_CARDS_REVEALED",
+            "scope": "SKIRMISH",
+            "requiredSide": null,
+            "requiredOwnUnitPresent": {
+              "kind": "Any"
+            }
+          }
+        ]
+      },
+      "cardText": "Your opponent must destroy 1 of his assist units in the skirmish. His Reinforcement card is then canceled if he does not have any matching units.",
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 337,
       "printedName": "Khaydarin Core",
       "techName": "Khaydarin Core",
       "cost": {
@@ -8915,7 +8997,7 @@
     },
     {
       "kind": "TechnologyCard",
-      "id": 336,
+      "id": 338,
       "printedName": "Leg Enhancements",
       "techName": "Leg Enhancements",
       "cost": {
@@ -8947,7 +9029,7 @@
     },
     {
       "kind": "TechnologyCard",
-      "id": 337,
+      "id": 339,
       "printedName": "Maelstrom",
       "techName": "Maelstrom",
       "cost": {
@@ -8969,7 +9051,33 @@
     },
     {
       "kind": "TechnologyCard",
-      "id": 338,
+      "id": 34,
+      "printedName": "Improved Flyer Attack",
+      "techName": "Improved Flyer Attack",
+      "cost": {
+        "mineral": 1,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeckAsStandard",
+        "majorAttack": 10,
+        "majorHealth": 8,
+        "minorAttack": 5,
+        "minorHealth": 4,
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "zerg_guardian"
+          ]
+        },
+        "abilities": []
+      },
+      "cardText": "",
+      "availability": "BASE_ONLY"
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 340,
       "printedName": "Summon Archon and Dark Archon",
       "techName": "Summon Archon and Dark Archon",
       "cost": {
@@ -9002,32 +9110,6 @@
       },
       "cardText": "After purchasing, place in your play area. You may now build Archons and Dark Archons by paying their cost and destroying 2 High Templars (for an Archon) or 1 Dark Templar (for a Dark Archon) on the active planet.",
       "availability": "BROOD_WAR_ONLY"
-    },
-    {
-      "kind": "TechnologyCard",
-      "id": 34,
-      "printedName": "Improved Flyer Attack",
-      "techName": "Improved Flyer Attack",
-      "cost": {
-        "mineral": 1,
-        "gas": 1
-      },
-      "outcome": {
-        "kind": "JoinsCombatDeckAsStandard",
-        "majorAttack": 10,
-        "majorHealth": 8,
-        "minorAttack": 5,
-        "minorHealth": 4,
-        "matchingUnits": {
-          "kind": "Specific",
-          "units": [
-            "zerg_guardian"
-          ]
-        },
-        "abilities": []
-      },
-      "cardText": "",
-      "availability": "BASE_ONLY"
     },
     {
       "kind": "TechnologyCard",
@@ -15025,8 +15107,6 @@
         234,
         235,
         236,
-        322,
-        323,
         324,
         325,
         326,
@@ -15041,7 +15121,9 @@
         335,
         336,
         337,
-        338
+        338,
+        339,
+        340
       ]
     },
     {
@@ -15103,7 +15185,9 @@
         267,
         268,
         269,
-        270
+        270,
+        271,
+        272
       ]
     },
     {
@@ -15148,8 +15232,6 @@
         158,
         159,
         160,
-        288,
-        289,
         290,
         291,
         292,
@@ -15164,7 +15246,9 @@
         301,
         302,
         303,
-        304
+        304,
+        305,
+        306
       ]
     },
     {
@@ -15271,8 +15355,6 @@
         119,
         120,
         121,
-        271,
-        272,
         273,
         274,
         275,
@@ -15287,7 +15369,9 @@
         284,
         285,
         286,
-        287
+        287,
+        288,
+        289
       ]
     },
     {
@@ -15331,8 +15415,6 @@
         196,
         197,
         198,
-        305,
-        306,
         307,
         308,
         309,
@@ -15347,7 +15429,9 @@
         318,
         319,
         320,
-        321
+        321,
+        322,
+        323
       ]
     }
   ],

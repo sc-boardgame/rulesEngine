@@ -44,6 +44,11 @@ import org.pcollections.TreePVector;
  * engine.reduce.decider.DeciderTest}/{@code MobilizeDeciderTest}'s own real-card tests, this test
  * proves only the catalog card itself.
  *
+ * <p>BW9.16 adds the two copies of <em>Psionic Storm and Cloaking</em> (Decision D6), the one
+ * Technology design keyed to a {@link Faction} (Kerrigan) rather than a {@link Race} — reached
+ * through {@link TechCardFixtures#perFactionTechCards} instead of every other card's {@link
+ * TechCardFixtures#broodWarTechCards}.
+ *
  * <p>Cards are built directly off {@link TechCardFixtures#broodWarTechCards} with a synthetic id,
  * the same way {@link BroodWarCombatCardCatalogTest} builds off {@code broodWarCombatCardSpecs}
  * before {@code CatalogFixtures#factionDecks} assigns the real one.
@@ -78,6 +83,24 @@ class BroodWarTechCardCatalogTest {
         throw new IllegalArgumentException("no Brood War " + race + " Technology card named " + name + " #" + occurrence);
     }
 
+    /** The {@code occurrence}-th (0-based) spec named {@code name} in {@code faction}'s own per-faction Brood War Technology list (Decision D6). */
+    private static CardDef.TechnologyCard cardForFaction(Faction faction, String name, int occurrence) {
+        int seen = 0;
+        for (TechCardFixtures.TechCardSpec spec : TechCardFixtures.perFactionTechCards(faction)) {
+            if (!spec.name().equals(name)) {
+                continue;
+            }
+            if (seen == occurrence) {
+                return new CardDef.TechnologyCard(
+                        new CardId(9300 + occurrence), spec.name(), spec.name(),
+                        new Cost(spec.mineralCost(), spec.gasCost()), spec.outcome(), spec.cardText(),
+                        ComponentAvailability.BROOD_WAR_ONLY);
+            }
+            seen++;
+        }
+        throw new IllegalArgumentException("no " + faction + " Technology card named " + name + " #" + occurrence);
+    }
+
     // ---------------------------------------------------------------------------------------
     // Completeness
     // ---------------------------------------------------------------------------------------
@@ -93,6 +116,46 @@ class BroodWarTechCardCatalogTest {
         assertEquals(12, TechCardFixtures.broodWarTechCards(Race.PROTOSS).size(),
                 "6 BW9.3 copies + 2 Disruptive Web (BW9.8) + 2 Feedback + 1 Leg Enhancements (BW9.11) "
                         + "+ 1 Maelstrom (BW9.14)");
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // Kerrigan (per-faction hook, Decision D6)
+    // ---------------------------------------------------------------------------------------
+
+    /**
+     * BW9.16 (D6): <em>Psionic Storm and Cloaking</em> is keyed to the Kerrigan faction, not the
+     * Zerg race — reached through {@link TechCardFixtures#perFactionTechCards} rather than {@link
+     * TechCardFixtures#broodWarTechCards}. Both copies reuse the base game's own <em>Psionic
+     * Storm</em> triple verbatim; the printed matching unit is the Sarah Kerrigan hero, which does
+     * not exist until BW10, so {@code matchingUnits} matches no real unit today (`docs/plans/
+     * bw9-combat-technology-cards-plan.md §1.3`'s D6 correction).
+     */
+    @Test
+    void psionicStormAndCloakingIsKeyedToKerriganAndMatchesNoUnitYet() {
+        for (int copy = 0; copy < 2; copy++) {
+            CardDef.TechnologyCard card = cardForFaction(Faction.KERRIGAN, "Psionic Storm and Cloaking", copy);
+            TechnologyOutcome.JoinsCombatDeckAsReinforcement outcome =
+                    assertInstanceOf(TechnologyOutcome.JoinsCombatDeckAsReinforcement.class, card.outcome());
+            assertEquals(new Cost(0, 0), card.cost());
+            assertTrue(outcome.matchesSupportUnits());
+            assertFalse(outcome.matchingUnits().matches(unit(CatalogFixtures.ZERG_HYDRALISK)),
+                    "no Sarah Kerrigan hero unit exists yet (BW10)");
+            assertEquals("Gain +2 attack Detector, and Ground/Flying Splash Damage. Your Sarah Kerrigan hero "
+                            + "gains Cloaking.",
+                    card.cardText());
+            assertEquals(abilitiesOf(new Ability.Gain(2, 0), new Ability.GrantsDetector(),
+                    new Ability.Splash(SplashRestriction.GROUND_OR_FLYING)), outcome.abilities());
+        }
+    }
+
+    @Test
+    void everyOtherFactionsPerFactionHookStaysEmpty() {
+        for (Faction faction : Faction.values()) {
+            if (faction == Faction.KERRIGAN) {
+                continue;
+            }
+            assertTrue(TechCardFixtures.perFactionTechCards(faction).isEmpty(), faction.toString());
+        }
     }
 
     // ---------------------------------------------------------------------------------------

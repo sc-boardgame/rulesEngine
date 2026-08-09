@@ -650,6 +650,40 @@ final class TechCardFixtures {
     );
 
     /**
+     * `docs/plans/bw9-combat-technology-cards-plan.md` BW9.16 (D6): {@code bw_tech_cards.ods}
+     * keys <em>Psionic Storm and Cloaking</em> to the Kerrigan faction, not the Zerg race — the
+     * one Technology design in the whole Brood War library scoped narrower than a race — so it
+     * lives outside {@link #BROOD_WAR_ZERG_TECH_CARDS} and is reached through {@link
+     * #perFactionTechCards} instead of {@link #broodWarTechCards}. Both printed copies reuse the
+     * base game's own <em>Psionic Storm</em> triple ({@code gain(2, 0)} + {@code grantsDetector()}
+     * + {@code splash(GROUND_OR_FLYING)}) verbatim. The printed {@code matching_units} column
+     * names the Sarah Kerrigan hero, which does not exist until BW10 (no {@code UnitDefId} to
+     * build a {@link UnitIconSet} from), so {@code icons()} with no arguments is used — matching
+     * unit is empty, meaning today the card is legal to purchase but has no eligible front line or
+     * support unit to attach to (`docs/plans/bw9-combat-technology-cards-plan.md §1.3`'s D6
+     * correction: a legal-but-pointless early purchase, not something the engine must prohibit).
+     * The printed "Your Sarah Kerrigan hero gains Cloaking" clause is BW10's own job, once a
+     * {@code GrantsCloaking} has a hero unit to target.
+     */
+    private static final List<TechCardSpec> KERRIGAN_TECH_CARDS = List.of(
+            techReinforcement("Psionic Storm and Cloaking", 0, 0, icons(), true,
+                    "Gain +2 attack Detector, and Ground/Flying Splash Damage. Your Sarah Kerrigan hero gains Cloaking.",
+                    abilities(gain(2, 0), grantsDetector(), splash(SplashRestriction.GROUND_OR_FLYING))),
+            techReinforcement("Psionic Storm and Cloaking", 0, 0, icons(), true,
+                    "Gain +2 attack Detector, and Ground/Flying Splash Damage. Your Sarah Kerrigan hero gains Cloaking.",
+                    abilities(gain(2, 0), grantsDetector(), splash(SplashRestriction.GROUND_OR_FLYING)))
+    );
+
+    /**
+     * {@code CatalogFixtures#factionDecks()}'s Decision D6 per-{@link Faction} hook (BW9.2): every
+     * Brood War Technology design is race-scoped except Kerrigan's own <em>Psionic Storm and
+     * Cloaking</em> (BW9.16), so every other faction still returns empty.
+     */
+    static List<TechCardSpec> perFactionTechCards(Faction faction) {
+        return faction == Faction.KERRIGAN ? KERRIGAN_TECH_CARDS : List.of();
+    }
+
+    /**
      * {@link #BROOD_WAR_ZERG_TECH_CARDS}/{@link #BROOD_WAR_TERRAN_TECH_CARDS}/
      * {@link #BROOD_WAR_PROTOSS_TECH_CARDS} — mirrors {@link #techCards(Race)}. Unlike {@link
      * CombatCardFixtures#broodWarCombatCardSpecs}, no wrapper entry type is needed: a Technology

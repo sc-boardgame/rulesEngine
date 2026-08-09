@@ -827,7 +827,19 @@
 > ordinary unlock test and the friendly-base requirement in `decideBuildUnit` — bumping
 > `CatalogExporter.CATALOG_SCHEMA_VERSION` 55→56.
 >
-> The rest of the expansion (BW9.16…BW14) is not yet implemented — commands/fields for it are noted
+> **BW9.16 — *Psionic Storm and Cloaking* ×2 (Kerrigan's per-faction deck entry).** No new
+> `Command`/`Event`/`Rejection`/`Ability` — both copies reuse the base game's own Psionic Storm
+> triple (`Ability.Gain(2, 0)` + `GrantsDetector` + `Splash(GROUND_OR_FLYING)`) verbatim. The one
+> new thing is where the card lives: `CatalogFixtures.factionDecks()`'s Decision-D6 per-`Faction`
+> hook (built at BW9.2, empty until now) is wired to `TechCardFixtures.perFactionTechCards`, which
+> returns the two copies for `Faction.KERRIGAN` only — every other faction still gets `List.of()`.
+> The printed `matching_units` column names the Sarah Kerrigan hero, which doesn't exist until
+> BW10, so the card's `matchingUnits` is `UnitIconSet.of()` (matches no real unit today) — legal to
+> purchase, mechanically inert until BW10 gives it a hero to attach to. The printed "Your Sarah
+> Kerrigan hero gains Cloaking" clause itself is BW10's own job. Bumping
+> `CatalogExporter.CATALOG_SCHEMA_VERSION` 56→57.
+>
+> The rest of the expansion (BW9.17…BW14) is not yet implemented — commands/fields for it are noted
 > where relevant. Rule IDs like `PLAN-BG-040` reference [`rules.md`](rules.md).
 >
 > **Keeping this current:** this document has no build-time check keeping it honest — nothing

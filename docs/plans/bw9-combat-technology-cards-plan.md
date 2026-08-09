@@ -1492,6 +1492,44 @@ gap in this plan's own close-out rather than a silent omission — the same trea
 **Exit:** Kerrigan's deck contains both copies and Overmind's contains neither; the card is
 purchasable; the hero clause is documented as BW10's.
 
+#### As implemented — BW9.16
+
+Landed exactly to plan, no design fork.
+
+1. **New `TechCardFixtures.KERRIGAN_TECH_CARDS`**, a two-copy list living outside every per-race
+   list (`ZERG_TECH_CARDS`/`BROOD_WAR_ZERG_TECH_CARDS`), reached through a new `TechCardFixtures
+   .perFactionTechCards(Faction)` rather than `broodWarTechCards(Race)` — the one Technology design
+   in the whole Brood War library keyed narrower than a race. Both copies reuse the base game's own
+   *Psionic Storm* triple verbatim: `abilities(gain(2, 0), grantsDetector(),
+   splash(SplashRestriction.GROUND_OR_FLYING))`.
+2. **The printed `matching_units` column ("Sarah Kerrigan") has no `UnitDefId` to build a
+   `UnitIconSet` from** — the hero doesn't exist until BW10. Resolved by calling `icons()` with no
+   arguments, which `UnitIconSet.of(UnitDefId...)` already turns into an empty `Specific` set
+   (matches nothing) — not a new `UnitIconSet` variant, and not a placeholder unit. Confirms §1.3's
+   D6 correction: the card is legal to purchase and sits inert until BW10 gives it a hero to attach
+   to, which is exactly what an empty match set already means to every consumer of `matchingUnits`.
+3. **`CatalogFixtures.factionDecks()`'s existing D6 hook wired for real**: `perFactionBroodWarTechCards
+   (Faction)` (built empty at BW9.2) now delegates to `TechCardFixtures.perFactionTechCards`, which
+   returns `KERRIGAN_TECH_CARDS` for `Faction.KERRIGAN` and `List.of()` for every other faction —
+   the deck-assembly pass itself (`ComponentAvailability.BROOD_WAR_ONLY` tagging, reserved-id-block
+   placement) needed no change; it already ran this hook per faction, just over an empty list.
+4. **`CatalogExporter.CATALOG_SCHEMA_VERSION` bumped 56→57** and `catalog.golden.json` regenerated
+   (`./gradlew catalogExport`) — new content only (two `TechnologyCard` entries), no shape change.
+   No `docs/data/wire-manifest.json` regeneration needed: no new `Command`/`Event`/`Rejection`.
+5. **Tests.** `BroodWarTechCardCatalogTest` gained a `cardForFaction(Faction, String, int)` helper
+   (mirroring `cardFor(Race, String, int)`) plus two tests: the real catalog card carries the
+   `Gain`/`GrantsDetector`/`Splash` triple, costs 0/0, matches no real unit (checked against a
+   Hydralisk), and every non-Kerrigan faction's `perFactionTechCards` stays empty.
+   `SetupDeciderBroodWarDeckAssemblyTest`'s `aBroodWarGameHasTheExpandedTechnologyDeckSizePerRace`
+   moved Kerrigan's own Technology deck size 26→28 (Overmind's stays 26, proving the hook is
+   faction-scoped, not race-scoped, end to end through the real `SPLIT_DECKS` cascade).
+   `AbilityAuthoringAuditTest` needed no change: the card already carries abilities, so it was never
+   a candidate for `DELIBERATELY_DEFERRED` — that set is for cards with *no* typed `Ability` at all,
+   not for a card whose printed text has one clause (the hero grant) still outside `Ability` scope.
+- Verified with a clean `./gradlew verify`: full suite green, including every existing base-game
+  and Brood War golden replay, byte-identical; rule coverage unchanged (`SET-BW-006`/`RCH-BG-060`
+  were already implemented and tested).
+
 ### BW9.17 — The `broodWarUnitOverlays` full sweep
 
 *Depends on: BW9.3 (Archon becomes buildable there).*

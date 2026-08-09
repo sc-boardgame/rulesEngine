@@ -106,11 +106,14 @@ class SetupDeciderBroodWarDeckAssemblyTest {
      * BW9.13 then adds Zerg's own <em>Pneumatic Carapace</em> (1 copy): 24 + 1 = 25.
      * BW9.14 then adds Protoss's own <em>Maelstrom</em> (1 copy): 27 + 1 = 28.
      * BW9.15 then adds Zerg's own <em>Infest Command Center</em> (1 copy): 25 + 1 = 26.
+     * BW9.16 then adds <em>Psionic Storm and Cloaking</em> (2 copies) — unlike every other addition
+     * in this list, keyed to the Kerrigan faction rather than the whole Zerg race, so only
+     * Kerrigan's own Technology deck grows: 26 + 2 = 28; Overmind's stays at 26.
      */
     @Test
     void aBroodWarGameHasTheExpandedTechnologyDeckSizePerRace() {
         assertEquals(26, split(true, Faction.OVERMIND).technologyDeck().size(), "Zerg (Overmind)");
-        assertEquals(26, split(true, Faction.KERRIGAN).technologyDeck().size(), "Zerg (Kerrigan)");
+        assertEquals(28, split(true, Faction.KERRIGAN).technologyDeck().size(), "Zerg (Kerrigan)");
         assertEquals(27, split(true, Faction.RAYNOR).technologyDeck().size(), "Terran (Raynor)");
         assertEquals(27, split(true, Faction.MENGSK).technologyDeck().size(), "Terran (Mengsk)");
         assertEquals(28, split(true, Faction.TASSADAR).technologyDeck().size(), "Protoss (Tassadar)");
