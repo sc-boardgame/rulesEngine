@@ -422,6 +422,7 @@ class BattleDeciderTest {
     private static final CardId CLOAKING_FIELD_PLAY_AREA_CARD = techCardNamed(Faction.TASSADAR, "Cloaking Field");
     private static final CardId PARASITE_CARD = techCardNamed(Faction.OVERMIND, "Parasite");
     private static final CardId DEFENSE_MATRIX_CARD = techCardNamed(Faction.RAYNOR, "Defense Matrix");
+    private static final CardId RESTORATION_CARD = techCardNamed(Faction.RAYNOR, "Restoration");
 
     // GitHub issue #15: a Technology card whose outcome is JoinsCombatDeckAsReinforcement (e.g.
     // Singularity Charge) never became a real CardDef.CombatCard.Reinforcement once purchased —
@@ -5852,6 +5853,71 @@ class BattleDeciderTest {
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.NotYourTurn(DEFENDER, ATTACKER, RuleId.BTL_BG_030), refused.rejection());
+    }
+
+    // -- BW9.12: Command.UseStartOfBattleAbility for Ability.DrawsCombatCardsIfUnitPresent (Restoration) --
+
+    private static final UnitId ATTACKER_MEDIC_UNIT = new UnitId(ATTACKER, CatalogFixtures.TERRAN_MEDIC, 0);
+    private static final UnitId DEFENDER_MEDIC_UNIT = new UnitId(DEFENDER, CatalogFixtures.TERRAN_MEDIC, 0);
+
+    @Test
+    void useStartOfBattleAbilityRestorationDrawsOneExtraCombatCardWithAMedicPresent() {
+        GameState state = startOfBattleState(
+                        BattleSide.ATTACKER, HashTreePSet.singleton(RESTORATION_CARD), HashTreePSet.empty())
+                .unit(ATTACKER_MEDIC_UNIT, PLANET, 0)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.UseStartOfBattleAbility(ATTACKER, ORDER, RESTORATION_CARD, new Payment(Map.of())));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        Event.CombatCardsDrawn drawn = assertInstanceOf(Event.CombatCardsDrawn.class, decided.events().get(0));
+        assertEquals(ATTACKER, drawn.player());
+        assertEquals(1, drawn.hand().size());
+        assertEquals(new Event.BattleSideAwaited(ORDER, BattleSide.DEFENDER), decided.events().get(1));
+    }
+
+    @Test
+    void useStartOfBattleAbilityRestorationRefusesWithoutAMedicPresent() {
+        GameState state = startOfBattleState(
+                        BattleSide.ATTACKER, HashTreePSet.singleton(RESTORATION_CARD), HashTreePSet.empty())
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.UseStartOfBattleAbility(ATTACKER, ORDER, RESTORATION_CARD, new Payment(Map.of())));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.RestorationRequiresUnitPresent(RuleId.BTL_BG_030), refused.rejection());
+    }
+
+    /**
+     * The same regression shape {@code useConsumeAsTheDefenderClosingStepTwoDoesNotLoseItsOwnDrawToStepThrees}
+     * proves for Consume: when Restoration is the side that closes Step 2 (always the defender, per
+     * {@code BTL-BG-030}'s attacker-then-defender order), the immediately-following Step 3 draw must
+     * read the defender's own post-Restoration-draw pile, not {@code state}'s stale pre-draw one.
+     */
+    @Test
+    void useStartOfBattleAbilityRestorationAsTheDefenderClosingStepTwoDoesNotLoseItsOwnDrawToStepThrees() {
+        GameState state = startOfBattleState(
+                        BattleSide.DEFENDER, HashTreePSet.empty(), HashTreePSet.singleton(RESTORATION_CARD))
+                .unit(DEFENDER_MEDIC_UNIT, PLANET, 0)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.UseStartOfBattleAbility(DEFENDER, ORDER, RESTORATION_CARD, new Payment(Map.of())));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        Event.CombatCardsDrawn restorationDraw = assertInstanceOf(Event.CombatCardsDrawn.class, decided.events().get(0));
+        assertEquals(DEFENDER, restorationDraw.player());
+        assertEquals(1, restorationDraw.hand().size());
+        assertEquals(3, restorationDraw.combatCardDrawPile().size(), "one card left after Restoration's own 1-card draw");
+
+        Event.CombatCardsDrawn stepThreeDefenderDraw = assertInstanceOf(Event.CombatCardsDrawn.class, decided.events().get(3));
+        assertEquals(DEFENDER, stepThreeDefenderDraw.player());
+        assertEquals(2, stepThreeDefenderDraw.hand().size(), "cumulative: Restoration's own 1 plus Step 3's own 1");
+        assertTrue(stepThreeDefenderDraw.hand().containsAll(restorationDraw.hand()),
+                "Restoration's own drawn card must still be in hand, not overwritten by a re-derived draw");
+        assertEquals(2, stepThreeDefenderDraw.combatCardDrawPile().size());
     }
 
     private static final UnitId DEFILER_UNIT = new UnitId(ATTACKER, CatalogFixtures.ZERG_DEFILER, 0);

@@ -1192,6 +1192,46 @@ additional Combat card. A used, optional start-of-battle ability consuming `BTL-
 **Exit:** the extra card is drawn from the owner's own Combat deck with the in-state `Rng`, is
 refused without a Medic in the battle, and is refused as a second start-of-battle ability.
 
+#### As implemented — BW9.12
+
+Landed exactly to plan, with no design fork — unlike BW9.11's F13 trio, Restoration's own printed
+usability gate ("if you have a Medic in the battle") is the same shape `Ability.DestroyForCombatCards`
+(Consume) already carries, not a new axis.
+
+1. **New `Ability.DrawsCombatCardsIfUnitPresent(UnitIconSet requiredUnitPresent, int cardsDrawn)`**,
+   classified at `HookPoint.START_OF_BATTLE`. Deliberately not folded into `DestroyForCombatCards`
+   itself: that ability always destroys something to draw, and Restoration destroys nothing — a
+   third field defaulting to "no destruction" would make every existing Consume call site read an
+   inert argument for a distinction only one card ever needed.
+2. **`BattleAbilityDecider.decideUseStartOfBattleAbility` gained one more `else if` branch**,
+   mirroring `Command.UseConsume`'s own tail: refuse a non-empty `Payment` (free ability), refuse
+   `Rejection.RestorationRequiresUnitPresent` when no unit in the contested area matches
+   `requiredUnitPresent`, otherwise draw `cardsDrawn` cards via the existing `BattleDecider
+   .drawCombatCards`, fold the draw event locally (`Applier.applyAll`) before computing
+   `closeStartOfBattleTurn`, and thread the advanced `Rng` through — the same "don't lose the bonus
+   draw to a stale pre-draw pile" fix Consume's own defender-closes-Step-2 case already needed,
+   confirmed live again here by a dedicated regression test
+   (`useStartOfBattleAbilityRestorationAsTheDefenderClosingStepTwoDoesNotLoseItsOwnDrawToStepThrees`).
+3. **`LegalCommandGenerator.legalUseStartOfBattleAbilities` gained the matching branch** (free
+   payment, same as the forced-destroy pair) — the enumeration `decide` then filters down to
+   whether a Medic is actually present, per that method's own "small enumerable pool, let decide
+   filter" convention.
+4. **One real Technology card**: `TechCardFixtures.BROOD_WAR_TERRAN_TECH_CARDS` gains Restoration
+   (1 copy, 0 mineral/1 gas, matching `docs/data/bw_tech_cards.ods`'s single terran/play_area row).
+   `CatalogExporter.CATALOG_SCHEMA_VERSION` bumped 51→52 (the new `Ability` variant plus the new
+   catalog content); `catalog.golden.json` regenerated. `docs/data/wire-manifest.json` regenerated
+   for the new `Rejection` variant. `docs/api-reference.md` updated (new BW9.12 status paragraph,
+   `Ability` catalog prose, the `UseStartOfBattleAbility` command row and its rejection list, a new
+   `RestorationRequiresUnitPresent` rejection-table row, the `CATALOG_SCHEMA_VERSION` figure, and the
+   "rest of the expansion" pointer moved from BW9.12 to BW9.13).
+5. **Fixture fallout**: `BroodWarTechCardCatalogTest`'s Terran completeness count moved 9→10, plus a
+   dedicated `restorationDrawsAnExtraCombatCardIfAMedicIsPresent` catalog test built independent of
+   `AbilityFixtures`'s own DSL, per that file's own "cannot pass merely by mirroring the production
+   call" discipline. `SetupDeciderBroodWarDeckAssemblyTest`'s Terran (Raynor/Mengsk) Brood-War
+   technology-deck size moved 26→27.
+- Verified with a clean `./gradlew verify`: full suite green, rule coverage unchanged (every
+  citation here reuses an already-implemented-and-tested rule ID, per the plan's own scope note).
+
 ### BW9.13 — *Pneumatic Carapace*
 
 *Depends on: nothing.*

@@ -525,4 +525,18 @@ public sealed interface Ability extends Serializable {
             this(predicate, timing, scope, Optional.empty(), UnitIconSet.any());
         }
     }
+
+    /**
+     * {@code BTL-BG-030} (BW9.12, Terran Restoration): a start-of-battle ability usable only with a
+     * unit matching {@code requiredUnitPresent} (a Medic) anywhere in the contested area — the same
+     * presence gate {@link DestroyForCombatCards} (Consume) already uses — that draws {@code
+     * cardsDrawn} Combat cards with no cost and no destruction. D1 (`docs/plans/
+     * bw9-combat-technology-cards-plan.md`): the card's own "you may draw" wording is read as
+     * ordinary {@code Command.UseStartOfBattleAbility} optionality (declining is always
+     * {@code Command.PassStartOfBattleAbilities}), not a second, narrower choice layered on top —
+     * using the ability at all already consumes {@code BTL-BG-030}'s one-per-battle slot, exactly
+     * like Consume's own mandatory-once-used draw.
+     */
+    record DrawsCombatCardsIfUnitPresent(UnitIconSet requiredUnitPresent, int cardsDrawn) implements Ability {
+    }
 }

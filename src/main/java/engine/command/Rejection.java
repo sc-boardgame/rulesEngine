@@ -1258,6 +1258,14 @@ public sealed interface Rejection {
     }
 
     /**
+     * {@code Command.UseStartOfBattleAbility} (BW9.12, Restoration) named an {@code
+     * Ability.DrawsCombatCardsIfUnitPresent} whose own {@code requiredUnitPresent} (a Medic) matches
+     * none of the acting player's own units currently in the contested area.
+     */
+    record RestorationRequiresUnitPresent(RuleId rule) implements Rejection {
+    }
+
+    /**
      * {@code Command.UseConsume} (Consume) named an empty {@code unitToDestroy} (destroy a
      * worker instead), but the acting player has no worker currently {@code
      * WorkerPool.available} to destroy.

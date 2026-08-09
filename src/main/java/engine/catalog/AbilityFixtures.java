@@ -205,6 +205,11 @@ final class AbilityFixtures {
         return new Ability.DestroyForCombatCards(icons(requiredUnit), cardsDrawn);
     }
 
+    /** {@code BTL-BG-030} (BW9.12, Restoration): if {@code requiredUnit} is present, draw {@code cardsDrawn} — no cost, no destruction. */
+    static Ability.DrawsCombatCardsIfUnitPresent drawsCombatCardsIfUnitPresent(int cardsDrawn, UnitDefId requiredUnit) {
+        return new Ability.DrawsCombatCardsIfUnitPresent(icons(requiredUnit), cardsDrawn);
+    }
+
     /** {@code KEY-BG-130} (Cloaking Field — Protoss): conditioned on a supporting {@code requiredSupportingUnit}. */
     static Ability.GrantsCloakingIfSupportingUnitPresent grantsCloakingIfSupporting(
             UnitDefId requiredSupportingUnit, UnitDefId... targets) {

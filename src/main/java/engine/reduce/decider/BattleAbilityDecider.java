@@ -62,23 +62,29 @@ final class BattleAbilityDecider {
      * {@code RuleId.BTL_BG_030} (Step 2): {@code use.player()} — named by the open {@code
      * Frame.BattleFrame.awaiting} — uses the start-of-battle ability on {@code use.ability()}, one
      * of his own owned {@code Player.playAreaTechnologies} (Observers/Scanner Sweep/D4's Charon
-     * Boosters/Leg Enhancements). {@code use.payment()} is validated via {@code
-     * BuildDecider.classifyPayment} against {@code Ability.GrantsBattleWideDetectorForCost}'s own
-     * printed cost (Observers); a card whose own ability is instead {@code
-     * Ability.GrantsBattleWideDetectorForCardReturn} (Scanner Sweep) or {@code
+     * Boosters/Leg Enhancements/BW9.12's Restoration). {@code use.payment()} is validated via
+     * {@code BuildDecider.classifyPayment} against {@code Ability.GrantsBattleWideDetectorForCost}'s
+     * own printed cost (Observers); a card whose own ability is instead {@code
+     * Ability.GrantsBattleWideDetectorForCardReturn} (Scanner Sweep), {@code
      * Ability.ForcesOpponentToDestroyMatchingUnit} at {@code AbilityTiming#START_OF_BATTLE} (D4,
-     * BW9.9) must submit an empty payment, being free (its own cost being {@code
-     * Event.PlayAreaTechnologyReturnedToDeck} for Scanner Sweep, nothing at all for the
-     * forced-destroy pair). The Detector grant ({@code Event.BattleWideDetectorGranted}) is
-     * followed immediately by {@link #closeStartOfBattleTurn}; the forced-destroy trigger instead
-     * pauses on {@link Event.StartOfBattleForcedDestroyChoiceAwaited} when its opponent has a live
-     * candidate ({@code Command.ChooseStartOfBattleForcedDestroyTarget} resumes the turn-close from
-     * there), or fizzles straight into {@link #closeStartOfBattleTurn} with no destroy event when
-     * it doesn't — either way the slot is consumed once used, per D1. Before any of that, a forced-
-     * destroy ability is first checked against its own {@code Ability.ForcesOpponentToDestroyMatchingUnit
+     * BW9.9), or {@code Ability.DrawsCombatCardsIfUnitPresent} (BW9.12, Restoration) must submit an
+     * empty payment, being free (its own cost being {@code Event.PlayAreaTechnologyReturnedToDeck}
+     * for Scanner Sweep, nothing at all for the forced-destroy pair or Restoration). The Detector
+     * grant ({@code Event.BattleWideDetectorGranted}) is followed immediately by {@link
+     * #closeStartOfBattleTurn}; the forced-destroy trigger instead pauses on {@link
+     * Event.StartOfBattleForcedDestroyChoiceAwaited} when its opponent has a live candidate ({@code
+     * Command.ChooseStartOfBattleForcedDestroyTarget} resumes the turn-close from there), or
+     * fizzles straight into {@link #closeStartOfBattleTurn} with no destroy event when it doesn't —
+     * either way the slot is consumed once used, per D1. Before any of that, a forced-destroy
+     * ability is first checked against its own {@code Ability.ForcesOpponentToDestroyMatchingUnit
      * .requiredSide}/{@code requiredOwnUnitPresent} (BW9.11, Charon Boosters/Leg Enhancements) —
      * refused outright, consuming no slot, if {@code use.player()}'s own current {@code BattleSide}
-     * or unit roster doesn't satisfy them.
+     * or unit roster doesn't satisfy them. Restoration is checked the same way against its own
+     * {@code requiredUnitPresent} (a Medic, {@code Rejection.RestorationRequiresUnitPresent}), then
+     * draws {@code cardsDrawn} Combat cards ({@code Event.CombatCardsDrawn}, reusing {@code
+     * BattleDecider.drawCombatCards}) folded locally before {@link #closeStartOfBattleTurn}, the
+     * same "don't lose the bonus draw to a stale pre-draw pile" shape {@code Command.UseConsume}'s
+     * own tail already established.
      */
     static Decider.DecideOutcome decideUseStartOfBattleAbility(
             GameState state, Catalog catalog, Command.UseStartOfBattleAbility use) {
@@ -136,6 +142,26 @@ final class BattleAbilityDecider {
             } else {
                 events.add(new Event.StartOfBattleForcedDestroyChoiceAwaited(use.order(), side));
             }
+            return new Decider.DecideOutcome.Decided(events);
+        } else if (ability.isPresent() && ability.get() instanceof Ability.DrawsCombatCardsIfUnitPresent drawsCards) {
+            if (!use.payment().workers().isEmpty() || !use.payment().tokens().isEmpty()) {
+                return new Decider.DecideOutcome.Refused(
+                        new Rejection.IncorrectResourcePayment(new Cost(0, 0), RuleId.BTL_BG_030));
+            }
+            boolean requiredUnitPresent = BattleQuery.unitsInContestedArea(state, frame, use.player()).stream()
+                    .anyMatch(unit -> drawsCards.requiredUnitPresent()
+                            .matches(UnitDefQuery.of(catalog, state.ruleset().broodWar(), unit.type())));
+            if (!requiredUnitPresent) {
+                return new Decider.DecideOutcome.Refused(
+                        new Rejection.RestorationRequiresUnitPresent(RuleId.BTL_BG_030));
+            }
+            BattleDecider.DrawResult draw = BattleDecider.drawCombatCards(state.rng(), player, drawsCards.cardsDrawn());
+            events.add(new Event.CombatCardsDrawn(use.player(), draw.hand(), draw.drawPile(), draw.discardPile(), draw.rng()));
+            // RuleId.BTL_BG_040: same "fold locally before closing Step 2" reasoning UseConsume's
+            // own tail already documents — a subsequent Step 3 draw for use.player() must read this
+            // draw's post-draw hand/pile, not state's stale pre-draw one.
+            GameState afterDraw = Applier.applyAll(state, events);
+            events.addAll(closeStartOfBattleTurn(afterDraw, catalog, draw.rng(), frame, side));
             return new Decider.DecideOutcome.Decided(events);
         } else {
             return new Decider.DecideOutcome.Refused(

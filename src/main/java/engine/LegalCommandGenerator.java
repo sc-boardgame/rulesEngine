@@ -1116,12 +1116,13 @@ final class LegalCommandGenerator {
      * {@code RuleId.BTL_BG_030} (Step 2): every {@code CardId} in {@code player}'s own {@code
      * Player.playAreaTechnologies} (deterministic index order) is tried — {@code decide} keeps only
      * the ones whose own ability is {@code Ability.GrantsBattleWideDetectorForCost}/{@code
-     * GrantsBattleWideDetectorForCardReturn} (Observers/Scanner Sweep) or, at {@code
+     * GrantsBattleWideDetectorForCardReturn} (Observers/Scanner Sweep), at {@code
      * AbilityTiming#START_OF_BATTLE}, {@code Ability.ForcesOpponentToDestroyMatchingUnit} (D4,
-     * BW9.9 — Charon Boosters/Leg Enhancements). A resource-costed ability's payment follows the
-     * same canonical-payment convention {@code generate}'s own Javadoc documents for the five
-     * construction commands; every free one (Scanner Sweep, the forced-destroy pair) tries an
-     * empty payment directly.
+     * BW9.9 — Charon Boosters/Leg Enhancements), or {@code Ability.DrawsCombatCardsIfUnitPresent}
+     * (BW9.12 — Restoration). A resource-costed ability's payment follows the same
+     * canonical-payment convention {@code generate}'s own Javadoc documents for the five
+     * construction commands; every free one (Scanner Sweep, the forced-destroy pair, Restoration)
+     * tries an empty payment directly.
      */
     private List<Command> legalUseStartOfBattleAbilities(GameState state, PlayerId player) {
         Optional<Frame.BattleFrame> frameOpt = openAwaitedBattleFrame(state, player, BattleStep.START_OF_BATTLE_ABILITIES);
@@ -1146,6 +1147,8 @@ final class LegalCommandGenerator {
                     payments = List.of(new Payment(Map.of()));
                 } else if (ability instanceof Ability.ForcesOpponentToDestroyMatchingUnit forcesDestroy
                         && forcesDestroy.timing() == AbilityTiming.START_OF_BATTLE) {
+                    payments = List.of(new Payment(Map.of()));
+                } else if (ability instanceof Ability.DrawsCombatCardsIfUnitPresent) {
                     payments = List.of(new Payment(Map.of()));
                 } else {
                     continue;

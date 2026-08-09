@@ -726,7 +726,25 @@
 > is unaffected, since it resolves via `BattleDecider.battleFrameTurn` instead. No `Command`/`Event`/
 > `PlayerView` shape changed beyond the one new `Rejection` variant.
 >
-> The rest of the expansion (BW9.12…BW14) is not yet implemented — commands/fields for it are noted
+> **BW9.12 — *Restoration*.** One new `Ability` variant: `DrawsCombatCardsIfUnitPresent
+> (requiredUnitPresent: UnitIconSet, cardsDrawn: int)` — a start-of-battle ability usable only with a
+> unit matching `requiredUnitPresent` (a Medic) present in the contested area, that then draws
+> `cardsDrawn` Combat cards with no cost and no destruction. The card's own printed "you may draw" is
+> read as ordinary `Command.UseStartOfBattleAbility`/`PassStartOfBattleAbilities` choice rather than a
+> second, narrower field — using the ability at all already consumes `BTL-BG-030`'s one-per-battle
+> slot, exactly like Consume's own mandatory-once-used draw. Wired onto `Command
+> .UseStartOfBattleAbility` alongside the existing `GrantsBattleWideDetectorForCost`/
+> `GrantsBattleWideDetectorForCardReturn`/`ForcesOpponentToDestroyMatchingUnit` branches in both
+> `BattleAbilityDecider.decideUseStartOfBattleAbility` and `LegalCommandGenerator
+> .legalUseStartOfBattleAbilities`; a new `Rejection.RestorationRequiresUnitPresent` fires when no
+> matching unit is present. The draw itself reuses `BattleDecider.drawCombatCards`, folded locally
+> before `closeStartOfBattleTurn` — the same "don't lose the bonus draw to a stale pre-draw pile"
+> shape `Command.UseConsume`'s own tail already established, needed here for the identical reason: a
+> defender closing Step 2 with this ability must have Step 3's own draw read his post-Restoration
+> hand/pile. One new Technology card: `TechCardFixtures.BROOD_WAR_TERRAN_TECH_CARDS` gains
+> Restoration (1 copy, 0 mineral/1 gas) — bumping `CatalogExporter.CATALOG_SCHEMA_VERSION` 51→52.
+>
+> The rest of the expansion (BW9.13…BW14) is not yet implemented — commands/fields for it are noted
 > where relevant. Rule IDs like `PLAN-BG-040` reference [`rules.md`](rules.md).
 >
 > **Keeping this current:** this document has no build-time check keeping it honest — nothing
@@ -1026,7 +1044,7 @@ voluntary destroy commands ([§3.9](#39-voluntary-destruction-unit-bg-070)) are 
 
 | Command | Components | Step | What it does | Key rejections |
 |---|---|---|---|---|
-| `UseStartOfBattleAbility` | `(PlayerId player, OrderId order, CardId ability, Payment payment)` | 2 Start-of-battle abilities | The awaited side uses an owned play-area technology's start-of-battle ability (e.g. Observers' whole-battle Detector grant), paying `payment` if it has a resource cost. Hands `awaiting` to the other side, or opens Step 3 if the defender just acted. An `Ability.ForcesOpponentToDestroyMatchingUnit` at `AbilityTiming.START_OF_BATTLE` (Brood War, D4, BW9.9; real cards Charon Boosters/Leg Enhancements, BW9.11) is first checked against its own `requiredSide`/`requiredOwnUnitPresent` — refused outright, consuming no slot, if unmet — then, if satisfied, pauses on `Event.StartOfBattleForcedDestroyChoiceAwaited` when the opponent has a live candidate, or fizzles straight into the ordinary tail with no destroy when he doesn't — either way the slot is consumed. Every Step-2 command (this one included) is refused with `StartOfBattleForcedDestroyChoicePending` while such a pause is still open — see that rejection's own row for why. | `WrongBattleStep`, `PlayAreaTechnologyNotOwned`, `NotAStartOfBattleAbility`, `ForcedDestroyAbilityWrongBattleSide`, `ForcedDestroyAbilityRequiredUnitAbsent`, `StartOfBattleForcedDestroyChoicePending`, payment rejections |
+| `UseStartOfBattleAbility` | `(PlayerId player, OrderId order, CardId ability, Payment payment)` | 2 Start-of-battle abilities | The awaited side uses an owned play-area technology's start-of-battle ability (e.g. Observers' whole-battle Detector grant), paying `payment` if it has a resource cost. Hands `awaiting` to the other side, or opens Step 3 if the defender just acted. An `Ability.ForcesOpponentToDestroyMatchingUnit` at `AbilityTiming.START_OF_BATTLE` (Brood War, D4, BW9.9; real cards Charon Boosters/Leg Enhancements, BW9.11) is first checked against its own `requiredSide`/`requiredOwnUnitPresent` — refused outright, consuming no slot, if unmet — then, if satisfied, pauses on `Event.StartOfBattleForcedDestroyChoiceAwaited` when the opponent has a live candidate, or fizzles straight into the ordinary tail with no destroy when he doesn't — either way the slot is consumed. Every Step-2 command (this one included) is refused with `StartOfBattleForcedDestroyChoicePending` while such a pause is still open — see that rejection's own row for why. An `Ability.DrawsCombatCardsIfUnitPresent` (Brood War, BW9.12, Restoration) is checked against its own `requiredUnitPresent` (a Medic) — refused with `RestorationRequiresUnitPresent` if absent — then draws `cardsDrawn` Combat cards (free, no `Payment`), folded locally before the ordinary tail so a defender's own bonus draw is never lost to Step 3's own draw. | `WrongBattleStep`, `PlayAreaTechnologyNotOwned`, `NotAStartOfBattleAbility`, `ForcedDestroyAbilityWrongBattleSide`, `ForcedDestroyAbilityRequiredUnitAbsent`, `RestorationRequiresUnitPresent`, `StartOfBattleForcedDestroyChoicePending`, payment rejections |
 | `ChooseStartOfBattleForcedDestroyTarget` | `(PlayerId player, OrderId order, UnitId target)` | 2 | (Brood War, D4, BW9.9) The side opposing a triggered Step-2 `Ability.ForcesOpponentToDestroyMatchingUnit` grant destroys his own `target` — mirrors `ChooseForcedDestroyTarget`'s opponent-chooses shape, but needs no `skirmishIndex`: Step 2 precedes Step 5's skirmish arrangement, so the candidate pool is always battle-wide by construction. Resolving hands `awaiting` onward exactly as `UseStartOfBattleAbility`'s own tail does. Unlike every other Step-2 command, this one resolves via the pause itself (`BattleDecider.battleFrameTurn`, not `currentAwaitedStep`), so it is never blocked by its own pending facet. | `NoStartOfBattleForcedDestroyChoicePending`, `UnitNotAnEligibleCasualty` |
 | `UseConsume` | `(PlayerId player, OrderId order, CardId ability, Optional<UnitId> unitToDestroy)` | 2 | Zerg-only Consume (requires a Defiler present): destroys `unitToDestroy` — one of `player`'s own units there — or, if empty, a worker from his pool, to draw three Combat cards. | `WrongBattleStep`, `PlayAreaTechnologyNotOwned`, `NotAStartOfBattleAbility`, `ConsumeRequiresUnitPresent`, `NoWorkersAvailable`, `StartOfBattleForcedDestroyChoicePending` |
 | `UseEventCardStartOfBattleAbility` | `(PlayerId player, OrderId order, EventCardId card)` | 2 | (M11.1) The awaited side discards an own play-area Event card (Advanced Reconnaissance/Flawless Defense Plan/Flawless Attack Plan) to use its printed start-of-battle ability — a whole-battle attack/health bonus, or forcing the opponent to place Combat cards first and face-up in Step 6. Same turn-handoff as `UseStartOfBattleAbility`; counts toward the same one-ability-per-player cap. | `WrongBattleStep`, `EventCardNotInPlayArea`, `NotAStartOfBattleEventCardAbility`, `StartOfBattleForcedDestroyChoicePending` |
@@ -1480,6 +1498,7 @@ for brevity). Group by theme:
 | `ConsumeRequiresUnitPresent` | `()` | Consume needs a Defiler present in the contested area. |
 | `ForcedDestroyAbilityWrongBattleSide` | `()` | (Brood War, BW9.11) `UseStartOfBattleAbility` named a `Ability.ForcesOpponentToDestroyMatchingUnit` whose own `requiredSide` names the acting player's opposite battle role (Charon Boosters requires the defender, Leg Enhancements the attacker). |
 | `ForcedDestroyAbilityRequiredUnitAbsent` | `()` | (Brood War, BW9.11, Charon Boosters) `UseStartOfBattleAbility` named a `Ability.ForcesOpponentToDestroyMatchingUnit` whose own `requiredOwnUnitPresent` (a Goliath) matches none of the acting player's own units in the contested area. |
+| `RestorationRequiresUnitPresent` | `()` | (Brood War, BW9.12, Restoration) `UseStartOfBattleAbility` named a `Ability.DrawsCombatCardsIfUnitPresent` whose own `requiredUnitPresent` (a Medic) matches none of the acting player's own units in the contested area. |
 | `NoWorkersAvailable` | `()` | `UseConsume` named no unit to destroy (a worker instead), but none is currently `WorkerPool.available`. |
 | `RecallAlreadyUsed` | `()` | `Frame.MobilizeFrame.recallUsed` is already `true` — Recall is usable at most once per Mobilize order. |
 | `RecallNotOwned` | `()` | The acting player owns no play-area technology carrying Recall. |
@@ -2361,7 +2380,16 @@ identity" treatment `GrantsDetectorIfOwnBaseInArea` already gets), `SuppressesOp
 (BW9.8, `GVF-BG-020`/`MOD-BG-050`, `Disruptive Web` — fieldless; suppresses every one of the
 *opposing* side's own currently-active `GrantsAntiAircraftDefensesIfOwnBaseInArea` grants for that
 skirmish, read at the same module-bonus site rather than as a `CombatValueRules.CapabilityOverrides`
-entry, since it strips a specific granted ability rather than a unit's own printed capability).
+entry, since it strips a specific granted ability rather than a unit's own printed capability),
+`DrawsCombatCardsIfUnitPresent` (BW9.12, `BTL-BG-030`, Restoration — play-area-only, never
+`Ability.Innate`: usable only with a unit matching `requiredUnitPresent: UnitIconSet` (a Medic)
+anywhere in the contested area (`Rejection.RestorationRequiresUnitPresent` otherwise), draws
+`cardsDrawn` Combat cards (`Event.CombatCardsDrawn`, reusing `BattleDecider.drawCombatCards`) with
+no cost and no destruction — the printed "you may draw" optionality is ordinary
+`Command.UseStartOfBattleAbility`/`PassStartOfBattleAbilities` choice, not a second field. Consulted
+only by `BattleAbilityDecider.decideUseStartOfBattleAbility`, folding the draw locally before
+`closeStartOfBattleTurn` so a defender's own bonus draw is never lost to Step 3's own draw reading a
+stale pre-draw pile — the same shape `Command.UseConsume`'s own tail already established).
 `sealed interface GainCondition` (AND-combined, used by
 both `Gain` and `Splash`): `OwnFrontLineIs`, `OpposingFrontLineType`, `OwnSupportingUnitPresent`,
 `OwnBaseInBattleArea`, `OwnSupportingUnitIs`, `IsAttacker`, `OpposingFrontLineIs`,
@@ -2628,7 +2656,7 @@ TASSADAR (P) 8 · ALDARIS (P) 7 — every faction 1 transport; hand limit 6 (8 f
 ### 9.4 JSON export — `CatalogExporter`
 
 `public static String toJson(Catalog)` renders the catalog as pretty JSON; `CATALOG_SCHEMA_VERSION`
-is currently **51** (every bump from 42 onward is narrated inline in the "Scope / status" blockquote
+is currently **52** (every bump from 42 onward is narrated inline in the "Scope / status" blockquote
 above, alongside the milestone that caused it, rather than continued here). 41 was
 BW6's own jump from 40: the new 21st `Catalog` component, `guardTokenComponentLimit:
 int`, and `FactionSheetDef`'s new `defendOrderTokenCount: int` field — enforced by the same

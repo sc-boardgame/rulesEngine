@@ -79,8 +79,9 @@ class BroodWarTechCardCatalogTest {
     void thirteenDesignsTwentyCopiesAcrossAllThreeRacesPlusBw94AndBw95AndBw96AndBw97AndBw98Additions() {
         assertEquals(8, TechCardFixtures.broodWarTechCards(Race.ZERG).size(),
                 "5 BW9.3 copies + 2 Improved Flyer attack (BW9.4) + 1 Metabolic Boost (BW9.6)");
-        assertEquals(9, TechCardFixtures.broodWarTechCards(Race.TERRAN).size(),
-                "5 BW9.3 copies + 2 Heal (BW9.5) + 1 Optic Flare (BW9.7) + 1 Charon Boosters (BW9.11)");
+        assertEquals(10, TechCardFixtures.broodWarTechCards(Race.TERRAN).size(),
+                "5 BW9.3 copies + 2 Heal (BW9.5) + 1 Optic Flare (BW9.7) + 1 Charon Boosters (BW9.11) "
+                        + "+ 1 Restoration (BW9.12)");
         assertEquals(11, TechCardFixtures.broodWarTechCards(Race.PROTOSS).size(),
                 "6 BW9.3 copies + 2 Disruptive Web (BW9.8) + 2 Feedback + 1 Leg Enhancements (BW9.11)");
     }
@@ -347,6 +348,26 @@ class BroodWarTechCardCatalogTest {
                 new UnitPredicate.OfType(UnitType.FLYING), AbilityTiming.START_OF_BATTLE, CandidateScope.BATTLE,
                 java.util.Optional.of(engine.state.BattleSide.DEFENDER), UnitIconSet.of(CatalogFixtures.TERRAN_GOLIATH));
         assertEquals(abilitiesOf(expected), outcome.abilities());
+    }
+
+    /**
+     * BW9.12 (D1): a new {@code Ability} — the printed "you may draw" optionality is ordinary
+     * {@code Command.UseStartOfBattleAbility}/{@code PassStartOfBattleAbilities} choice, not a
+     * second field; its runtime effect (the Medic-present gate, the actual draw) is proved by
+     * {@code engine.reduce.decider.BattleDeciderTest}'s own real-card mechanism tests.
+     */
+    @Test
+    void restorationDrawsAnExtraCombatCardIfAMedicIsPresent() {
+        CardDef.TechnologyCard card = cardFor(Race.TERRAN, "Restoration", 0);
+        TechnologyOutcome.PermanentPlayAreaEffect outcome =
+                assertInstanceOf(TechnologyOutcome.PermanentPlayAreaEffect.class, card.outcome());
+        assertEquals(new Cost(0, 1), card.cost());
+        assertEquals("After purchasing, place in your play area. At the start of a battle: If you have a "
+                        + "Medic in the battle, you may draw 1 additional Combat card.",
+                card.cardText());
+        assertEquals(
+                abilitiesOf(new Ability.DrawsCombatCardsIfUnitPresent(UnitIconSet.of(CatalogFixtures.TERRAN_MEDIC), 1)),
+                outcome.abilities());
     }
 
     // ---------------------------------------------------------------------------------------

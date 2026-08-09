@@ -369,6 +369,7 @@
     { "name": "RecallAlreadyUsed", "fields": ["rule"] },
     { "name": "RecallNotOwned", "fields": ["rule"] },
     { "name": "RecursiveEventCardResolutionMustBeResolvedFirst", "fields": ["rule"] },
+    { "name": "RestorationRequiresUnitPresent", "fields": ["rule"] },
     { "name": "RetreatDestinationSameArea", "fields": ["rule"] },
     { "name": "RetreatUnitCountMismatch", "fields": ["expected", "actual", "rule"] },
     { "name": "RouteNotConnected", "fields": ["route", "rule"] },

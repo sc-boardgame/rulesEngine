@@ -4,6 +4,7 @@ import static engine.catalog.AbilityFixtures.NO_ABILITIES;
 import static engine.catalog.AbilityFixtures.abilities;
 import static engine.catalog.AbilityFixtures.cancel;
 import static engine.catalog.AbilityFixtures.destroyForCombatCards;
+import static engine.catalog.AbilityFixtures.drawsCombatCardsIfUnitPresent;
 import static engine.catalog.AbilityFixtures.forcesOpponentCardsFaceUpIfUnitPresent;
 import static engine.catalog.AbilityFixtures.forcesOpponentToDestroyMatchingUnit;
 import static engine.catalog.AbilityFixtures.gain;
@@ -542,7 +543,14 @@ final class TechCardFixtures {
                             + "participating flying units.",
                     abilities(forcesOpponentToDestroyMatchingUnit(
                             matchingType(UnitType.FLYING), AbilityTiming.START_OF_BATTLE, CandidateScope.BATTLE,
-                            BattleSide.DEFENDER, TERRAN_GOLIATH)))
+                            BattleSide.DEFENDER, TERRAN_GOLIATH))),
+            // BW9.12 (D1): the printed "you may draw" optionality is ordinary Command
+            // .UseStartOfBattleAbility/PassStartOfBattleAbilities choice, not a second layer —
+            // using the ability at all still consumes BTL-BG-030's one-per-battle slot.
+            techPlayArea("Restoration", 0, 1,
+                    "After purchasing, place in your play area. At the start of a battle: If you have a Medic "
+                            + "in the battle, you may draw 1 additional Combat card.",
+                    abilities(drawsCombatCardsIfUnitPresent(1, TERRAN_MEDIC)))
     );
 
     /** {@code docs/data/bw_tech_cards.ods}, Protoss rows — see {@link #BROOD_WAR_ZERG_TECH_CARDS}. */
