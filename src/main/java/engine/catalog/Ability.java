@@ -491,10 +491,9 @@ public sealed interface Ability extends Serializable {
      * AbilityTiming#ON_CARDS_REVEALED}, {@code CandidateScope#SKIRMISH}) — {@code
      * engine.effect.HookRegistry#pointOf} reads {@code timing} rather than returning a constant for
      * this one variant. {@code AbilityTiming#END_OF_DESTROY_UNITS} is BW8.6's own original
-     * classification, kept for BW10's Zeratul. {@code predicate} is deliberately just {@link
-     * UnitPredicate.Any} until BW9.10/BW10 pin down what each of the four printed conditions (a
-     * cost comparison, "flying units participating", "assist units in the skirmish", a bare
-     * ground-unit restriction) must express — see {@code UnitPredicate}'s own Javadoc.
+     * classification, kept for BW10's Zeratul. {@code predicate: UnitPredicate} (D2, BW9.10) is
+     * resolved against a real unit by {@code engine.query.UnitPredicateQuery} — see that class's
+     * and {@code UnitPredicate}'s own Javadoc for the three variants BW9.11's cards need.
      */
     record ForcesOpponentToDestroyMatchingUnit(UnitPredicate predicate, AbilityTiming timing, CandidateScope scope)
             implements Ability {

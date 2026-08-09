@@ -18,6 +18,7 @@ import engine.query.BattleQuery;
 import engine.query.ConstructionQuery;
 import engine.query.SpecialOrderQuery;
 import engine.query.UnitLocationQuery;
+import engine.query.UnitPredicateQuery;
 import engine.query.UnitQuery;
 import engine.reduce.applier.Applier;
 import engine.rules.RuleId;
@@ -112,7 +113,8 @@ final class BattleAbilityDecider {
                         new Rejection.IncorrectResourcePayment(new Cost(0, 0), RuleId.BTL_BG_030));
             }
             PlayerId opposingController = side == BattleSide.ATTACKER ? frame.defender() : frame.attacker();
-            PSet<UnitId> candidates = startOfBattleForcedDestroyCandidates(state, frame, opposingController, forcesDestroy);
+            PSet<UnitId> candidates =
+                    startOfBattleForcedDestroyCandidates(state, catalog, frame, use.player(), opposingController, forcesDestroy);
             if (candidates.isEmpty()) {
                 events.addAll(closeStartOfBattleTurn(state, catalog, state.rng(), frame, side));
             } else {
@@ -150,6 +152,7 @@ final class BattleAbilityDecider {
         }
         BattleSide abilityOwner = frame.pendingStartOfBattleForcedDestroy().get().abilityOwner();
         BattleSide opponentSide = abilityOwner == BattleSide.ATTACKER ? BattleSide.DEFENDER : BattleSide.ATTACKER;
+        PlayerId ownerController = abilityOwner == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
         PlayerId expected = opponentSide == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
         if (!choose.player().equals(expected)) {
             return new Decider.DecideOutcome.Refused(
@@ -158,7 +161,8 @@ final class BattleAbilityDecider {
 
         Ability.ForcesOpponentToDestroyMatchingUnit ability =
                 startOfBattleForcedDestroyAbility(state, catalog, frame, abilityOwner);
-        PSet<UnitId> candidates = startOfBattleForcedDestroyCandidates(state, frame, expected, ability);
+        PSet<UnitId> candidates =
+                startOfBattleForcedDestroyCandidates(state, catalog, frame, ownerController, expected, ability);
         if (!candidates.contains(choose.target())) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.UnitNotAnEligibleCasualty(choose.target(), RuleId.BTL_BG_030));
@@ -173,17 +177,18 @@ final class BattleAbilityDecider {
 
     /**
      * {@code opposingController}'s own units currently in the contested area ({@code
-     * BattleQuery#unitsInContestedArea}) whose printed type matches {@code ability.predicate()} —
-     * always {@code CandidateScope.BATTLE}'s own pool: {@code CandidateScope.SKIRMISH} never pairs
-     * with {@code AbilityTiming#START_OF_BATTLE} on any printed card, since Step 2 precedes Step
-     * 5's skirmish arrangement entirely, so there is no skirmish yet to scope a candidate pool to.
+     * BattleQuery#unitsInContestedArea}) matching {@code ability.predicate()} ({@code
+     * engine.query.UnitPredicateQuery}, D2/BW9.10) — always {@code CandidateScope.BATTLE}'s own
+     * pool: {@code CandidateScope.SKIRMISH} never pairs with {@code AbilityTiming#START_OF_BATTLE}
+     * on any printed card, since Step 2 precedes Step 5's skirmish arrangement entirely, so there
+     * is no skirmish yet to scope a candidate pool to.
      */
     private static PSet<UnitId> startOfBattleForcedDestroyCandidates(
-            GameState state, Frame.BattleFrame frame, PlayerId opposingController,
-            Ability.ForcesOpponentToDestroyMatchingUnit ability) {
+            GameState state, Catalog catalog, Frame.BattleFrame frame, PlayerId abilityOwnerController,
+            PlayerId opposingController, Ability.ForcesOpponentToDestroyMatchingUnit ability) {
         PSet<UnitId> candidates = HashTreePSet.empty();
         for (UnitId unit : BattleQuery.unitsInContestedArea(state, frame, opposingController)) {
-            if (ability.predicate().matches(unit.type())) {
+            if (UnitPredicateQuery.matches(state, catalog, frame, abilityOwnerController, unit, ability.predicate())) {
                 candidates = candidates.plus(unit);
             }
         }

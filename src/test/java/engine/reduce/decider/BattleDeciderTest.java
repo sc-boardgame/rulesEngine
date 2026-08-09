@@ -20,6 +20,7 @@ import engine.catalog.SplashRestriction;
 import engine.catalog.TechnologyOutcome;
 import engine.catalog.UnitIconSet;
 import engine.catalog.UnitPredicate;
+import engine.catalog.UnitType;
 import engine.command.CollateralDamageChoice;
 import engine.command.Command;
 import engine.command.Payment;
@@ -276,16 +277,20 @@ class BattleDeciderTest {
             RECHARGE_DEFENDER_CARD_2, "Test Zero Attack", 0, 5, 0, 5, UnitIconSet.any(), "", TreePVector.empty());
 
     // F13/BW8.6 (docs/plans/bw8-new-combat-keywords-plan.md): no real card carries
-    // Ability.ForcesOpponentToDestroyMatchingUnit yet (BW9's job), so a synthetic reinforcement
+    // Ability.ForcesOpponentToDestroyMatchingUnit yet (BW9.11's job), so a synthetic reinforcement
     // grants it, mirroring GRANTS_COLLATERAL_DAMAGE_REINFORCEMENT/GRANTS_MIND_CONTROL_REINFORCEMENT's
-    // own precedent — the placeholder UnitPredicate.Any() matches every unit type.
+    // own precedent — UnitPredicate.OfType(GROUND) (BW9.10) matches every candidate unit these
+    // mechanism tests use (ATTACKER_UNIT/DEFENDER_UNIT/DEFENDER_UNIT_2/etc. are all ground units),
+    // so it stands in for BW8.6's own retired "matches everything" placeholder without changing
+    // what any of these tests actually prove.
     private static final CardId FORCES_DESTROY_CARD = new CardId(9048);
     private static final CardDef.CombatCard.Reinforcement FORCES_DESTROY_REINFORCEMENT =
             new CardDef.CombatCard.Reinforcement(
                     FORCES_DESTROY_CARD, "Test Forces Opponent Destroy", UnitIconSet.any(), true, "",
                     TreePVector.<Ability>empty()
                             .plus(new Ability.ForcesOpponentToDestroyMatchingUnit(
-                                    new UnitPredicate.Any(), AbilityTiming.END_OF_DESTROY_UNITS, CandidateScope.BATTLE)));
+                                    new UnitPredicate.OfType(UnitType.GROUND), AbilityTiming.END_OF_DESTROY_UNITS,
+                                    CandidateScope.BATTLE)));
 
     // D4/BW9.9 (docs/plans/bw9-combat-technology-cards-plan.md): a second synthetic reinforcement,
     // this one AbilityTiming.ON_CARDS_REVEALED/CandidateScope.SKIRMISH — Feedback's own shape,
@@ -296,7 +301,8 @@ class BattleDeciderTest {
                     FORCES_DESTROY_ON_REVEAL_CARD, "Test Forces Opponent Destroy On Reveal", UnitIconSet.any(), true, "",
                     TreePVector.<Ability>empty()
                             .plus(new Ability.ForcesOpponentToDestroyMatchingUnit(
-                                    new UnitPredicate.Any(), AbilityTiming.ON_CARDS_REVEALED, CandidateScope.SKIRMISH)));
+                                    new UnitPredicate.OfType(UnitType.GROUND), AbilityTiming.ON_CARDS_REVEALED,
+                                    CandidateScope.SKIRMISH)));
 
     // D4/BW9.9: a synthetic play-area Technology card, AbilityTiming.START_OF_BATTLE/
     // CandidateScope.BATTLE — Charon Boosters/Leg Enhancements' own shape, proving Step 2's own
@@ -308,7 +314,8 @@ class BattleDeciderTest {
             new TechnologyOutcome.PermanentPlayAreaEffect(
                     TreePVector.<Ability>empty()
                             .plus(new Ability.ForcesOpponentToDestroyMatchingUnit(
-                                    new UnitPredicate.Any(), AbilityTiming.START_OF_BATTLE, CandidateScope.BATTLE))),
+                                    new UnitPredicate.OfType(UnitType.GROUND), AbilityTiming.START_OF_BATTLE,
+                                    CandidateScope.BATTLE))),
             "");
 
     // BW9.8 (F5): a synthetic reinforcement carrying only Disruptive Web's Anti-aircraft Defenses

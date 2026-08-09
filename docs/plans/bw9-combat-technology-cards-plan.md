@@ -1025,6 +1025,54 @@ set.
 **Exit:** each variant has a query-level test against a synthetic fixture, independent of any real
 card; `CatalogExporter` round-trips them.
 
+#### As implemented — BW9.10
+
+Landed exactly to plan; no forks or corrections.
+
+- `UnitPredicate` lost `boolean matches(UnitDefId)` and its lone `Any` placeholder entirely — the
+  sealed hierarchy is now `OfType(UnitType)` (Charon Boosters/BW10's Zeratul: "his participating
+  flying units"/"his ground units"), `AssistUnit()` (Feedback: "his assist units in the skirmish"),
+  and `CostBelowUnitCount(UnitType type, UnitDefId countedUnit)` (Leg Enhancements: "his ground
+  units ... with cost ... less than the number of your Zealots in the battle").
+- New `engine.query.UnitPredicateQuery.matches(GameState, Catalog, Frame.BattleFrame, PlayerId
+  abilityOwner, UnitId candidate, UnitPredicate)` is the single evaluator: `candidate`'s own
+  `UnitDef` is resolved via `UnitDefQuery.of` (`SET-BW-008`); `CostBelowUnitCount` alone reads
+  `abilityOwner` and re-derives its live count of `countedUnit` from `BattleQuery
+  .unitsInContestedArea(state, frame, abilityOwner)` — a fresh recomputation each call, not a
+  snapshot, the same "pure given nothing else touches it between the trigger and a possible
+  choose-and-destroy command" shape `forcedDestroyCandidates` itself already uses.
+- Both existing candidate-computation call sites (`BattleAbilityDecider
+  .startOfBattleForcedDestroyCandidates`, `SkirmishResolutionDecider.forcedDestroyCandidates`) and
+  all four of the latter's own call sites now thread an `abilityOwnerController: PlayerId` through
+  to `UnitPredicateQuery.matches`, alongside the `Catalog` `startOfBattleForcedDestroyCandidates`
+  didn't previously need — an internal signature change only, `LegalCommandGenerator`'s own
+  enumerations untouched (they already over-enumerate and let `decide` filter, per their own
+  Javadoc, so they never called `.matches` directly).
+- `CatalogExporter` needed no code change at all: its serializer walks any sealed-interface record
+  by reflection (`sealedKindOf`/`serializeRecord`), so `OfType`/`AssistUnit`/`CostBelowUnitCount`
+  export automatically once BW9.11 wires a real card to one — the same "generic, not per-variant"
+  mechanism that already carried BW9.8's `UnitIconSet.OfType` with no exporter change, and the same
+  reason neither that milestone nor this one added a dedicated `CatalogExporterTest` case: nothing
+  in the exporter is variant-specific to test.
+- `BattleDeciderTest`'s three pre-existing synthetic fixtures (`FORCES_DESTROY_REINFORCEMENT`,
+  `FORCES_DESTROY_ON_REVEAL_REINFORCEMENT`, `FORCES_DESTROY_START_OF_BATTLE_TECH`, all BW8.6/BW9.9)
+  swapped their retired `UnitPredicate.Any()` placeholder for `UnitPredicate.OfType(UnitType
+  .GROUND)` — every candidate unit those mechanism tests use (Zerglings, Marines) is a ground unit,
+  so this changes no test's own outcome, only which variant stands in for "matches everything these
+  tests care about."
+- New `UnitPredicateTest` (serialization round-trip per variant, `engine.catalog`, mirroring
+  `UnitIconSetTest`'s own convention) and `UnitPredicateQueryTest` (`engine.query`, the plan's own
+  exit criterion — each variant proved at its boundary against a synthetic Protoss fixture: `OfType`
+  ground-vs-flying; `AssistUnit` High Templar-vs-Zealot; `CostBelowUnitCount`'s type gate, its
+  strict-inequality boundary at an equal cost/count, and that it counts only the ability owner's own
+  units, never the opponent's).
+- `docs/api-reference.md`: new BW9.10 status paragraph, the live `Ability
+  .ForcesOpponentToDestroyMatchingUnit` prose in the `Catalog` section rewritten to name the three
+  real variants instead of the retired placeholder, and the "rest of the expansion" pointer moved
+  from BW9.10 to BW9.11.
+- Verified with a clean `./gradlew verify`: full suite green, rule coverage unchanged at BW 45/82
+  (this sub-milestone cites no rule ID of its own, per its own scope note above).
+
 ### BW9.11 — The F13 trio: *Feedback* ×2, *Charon Boosters*, *Leg Enhancements*
 
 *Depends on: BW9.9, BW9.10.*

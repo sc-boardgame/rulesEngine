@@ -23,6 +23,7 @@ import engine.query.ConstructionQuery;
 import engine.query.ExecutionTurnQuery;
 import engine.query.SpecialOrderQuery;
 import engine.query.UnitDefQuery;
+import engine.query.UnitPredicateQuery;
 import engine.query.UnitQuery;
 import engine.reduce.applier.Applier;
 import engine.rules.CombatValueRules;
@@ -1185,7 +1186,8 @@ final class SkirmishResolutionDecider {
                 } else if (ability instanceof Ability.ForcesOpponentToDestroyMatchingUnit forcesDestroy) {
                     BattleSide opposingSide = side == BattleSide.ATTACKER ? BattleSide.DEFENDER : BattleSide.ATTACKER;
                     if (!forcedDestroyCandidates(
-                            state, catalog, frame, skirmish, opposingSide, opposingController, forcesDestroy, destroyed)
+                            state, catalog, frame, skirmish, opposingSide, ownController, opposingController,
+                            forcesDestroy, destroyed)
                             .isEmpty()) {
                         events.add(new Event.ForcedDestroyChoiceAwaited(order, skirmishIndex, side));
                         return events;
@@ -1428,19 +1430,22 @@ final class SkirmishResolutionDecider {
 
     /**
      * F13 (BW8.6)/D4 (BW9.9): {@code opposingController}'s own units matching {@code
-     * ability.predicate()}, excluding anything already destroyed, drawn from {@code
-     * ability.scope()}'s own pool — {@code CandidateScope.BATTLE} reads {@code
-     * engine.query.BattleQuery#unitsInContestedArea} (battle-wide, unlike {@link
-     * #spawnBroodlingCandidates}); {@code CandidateScope.SKIRMISH} reads {@code opposingSide}'s own
-     * front-line unit plus {@link #ownSupportingUnits} in {@code skirmish} only (Feedback's own
-     * "assist units in the skirmish"). Pure given nothing else touches the candidate pool between
-     * the trigger and a possible {@code Command.ChooseForcedDestroyTarget}/{@code
-     * ChooseStartOfBattleForcedDestroyTarget} — the same recomputation shape {@link
-     * #spawnBroodlingCandidates}/{@link #collateralDamageCandidates} already use.
+     * ability.predicate()} ({@code engine.query.UnitPredicateQuery}, D2/BW9.10; {@code
+     * abilityOwnerController}'s own units are what {@link UnitPredicate.CostBelowUnitCount}
+     * counts), excluding anything already destroyed, drawn from {@code ability.scope()}'s own pool
+     * — {@code CandidateScope.BATTLE} reads {@code engine.query.BattleQuery#unitsInContestedArea}
+     * (battle-wide, unlike {@link #spawnBroodlingCandidates}); {@code CandidateScope.SKIRMISH}
+     * reads {@code opposingSide}'s own front-line unit plus {@link #ownSupportingUnits} in {@code
+     * skirmish} only (Feedback's own "assist units in the skirmish"). Pure given nothing else
+     * touches the candidate pool between the trigger and a possible {@code
+     * Command.ChooseForcedDestroyTarget}/{@code ChooseStartOfBattleForcedDestroyTarget} — the same
+     * recomputation shape {@link #spawnBroodlingCandidates}/{@link #collateralDamageCandidates}
+     * already use.
      */
     private static PSet<UnitId> forcedDestroyCandidates(
             GameState state, Catalog catalog, Frame.BattleFrame frame, Skirmish skirmish, BattleSide opposingSide,
-            PlayerId opposingController, Ability.ForcesOpponentToDestroyMatchingUnit ability, Set<UnitId> destroyed) {
+            PlayerId abilityOwnerController, PlayerId opposingController,
+            Ability.ForcesOpponentToDestroyMatchingUnit ability, Set<UnitId> destroyed) {
         Set<UnitId> pool;
         if (ability.scope() == CandidateScope.SKIRMISH) {
             UnitId opposingFrontLine =
@@ -1455,7 +1460,7 @@ final class SkirmishResolutionDecider {
             if (isDestroyed(state, destroyed, unit)) {
                 continue;
             }
-            if (ability.predicate().matches(unit.type())) {
+            if (UnitPredicateQuery.matches(state, catalog, frame, abilityOwnerController, unit, ability.predicate())) {
                 candidates = candidates.plus(unit);
             }
         }
@@ -1491,13 +1496,14 @@ final class SkirmishResolutionDecider {
 
         for (BattleSide side : sidesToProcess) {
             BattleSide opposingSide = side == BattleSide.ATTACKER ? BattleSide.DEFENDER : BattleSide.ATTACKER;
+            PlayerId ownController = side == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
             PlayerId opposingController = side == BattleSide.ATTACKER ? frame.defender() : frame.attacker();
             for (Ability ability : activeAbilitiesFor(state, catalog, frame, skirmish, side)) {
                 if (ability instanceof Ability.ForcesOpponentToDestroyMatchingUnit forcesDestroy
                         && forcesDestroy.timing() == AbilityTiming.ON_CARDS_REVEALED) {
                     PSet<UnitId> candidates = forcedDestroyCandidates(
-                            state, catalog, frame, skirmish, opposingSide, opposingController, forcesDestroy,
-                            Set.of());
+                            state, catalog, frame, skirmish, opposingSide, ownController, opposingController,
+                            forcesDestroy, Set.of());
                     if (!candidates.isEmpty()) {
                         if (startSide == BattleSide.ATTACKER) {
                             events.add(combatCardsFlippedEvent(order, skirmishIndex, skirmish));
@@ -1555,6 +1561,7 @@ final class SkirmishResolutionDecider {
         }
         BattleSide abilityOwner = frame.resolvingSkirmish().get().awaitingForcedDestroyChoice().get();
         BattleSide opponentSide = abilityOwner == BattleSide.ATTACKER ? BattleSide.DEFENDER : BattleSide.ATTACKER;
+        PlayerId abilityOwnerController = abilityOwner == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
         PlayerId expected = opponentSide == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
         if (!choose.player().equals(expected)) {
             return new Decider.DecideOutcome.Refused(
@@ -1566,7 +1573,7 @@ final class SkirmishResolutionDecider {
                 forcesOpponentToDestroyMatchingUnitAbility(state, catalog, frame, skirmish, abilityOwner);
         Set<UnitId> destroyedSoFar = new HashSet<>();
         PSet<UnitId> candidates = forcedDestroyCandidates(
-                state, catalog, frame, skirmish, opponentSide, expected, ability, destroyedSoFar);
+                state, catalog, frame, skirmish, opponentSide, abilityOwnerController, expected, ability, destroyedSoFar);
         if (!candidates.contains(choose.target())) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.UnitNotAnEligibleCasualty(choose.target(), RuleId.BTL_BG_210));

@@ -671,7 +671,25 @@
 > `UnitNotAnEligibleCasualty`. No `Catalog`/`CatalogExporter` schema change: neither new field is
 > ever populated by a real exported card yet (BW9.11's job).
 >
-> The rest of the expansion (BW9.10…BW14) is not yet implemented — commands/fields for it are noted
+> **BW9.10 — `UnitPredicate` as inert data + its query evaluator (infrastructure).** No card content
+> — proved against synthetic fixtures, exactly as BW9.9 did. `UnitPredicate` loses its `Any`
+> placeholder and its `matches` method entirely (D2): the sealed hierarchy is now `OfType
+> (engine.catalog.UnitType)` (Charon Boosters/BW10's Zeratul), `AssistUnit()` (Feedback), and
+> `CostBelowUnitCount(type: UnitType, countedUnit: UnitDefId)` (Leg Enhancements) — pure,
+> exportable, `switch`-able data, no behavior. New `engine.query.UnitPredicateQuery.matches(state,
+> catalog, frame: Frame.BattleFrame, abilityOwner: PlayerId, candidate: UnitId, predicate:
+> UnitPredicate)` is the one evaluator every forced-destroy candidate set now reads: `candidate`'s
+> own `UnitDef` resolves via `UnitDefQuery.of`; `CostBelowUnitCount` alone reads `abilityOwner`,
+> recomputing its live count of `countedUnit` in the contested area
+> (`engine.query.BattleQuery.unitsInContestedArea`) fresh on every call. Internal signature changes
+> only in `BattleAbilityDecider`/`SkirmishResolutionDecider` (both now thread an
+> `abilityOwnerController: PlayerId` to the evaluator); no `Command`/`Event`/`Rejection`/
+> `PlayerView` field changed. No `Catalog`/`CatalogExporter` schema change: `CatalogExporter`'s
+> reflection-based serializer needs no per-variant code (the same reason BW9.8's `UnitIconSet
+> .OfType` needed none), and no real card wires any of the three new variants in yet (BW9.11's own
+> job).
+>
+> The rest of the expansion (BW9.11…BW14) is not yet implemented — commands/fields for it are noted
 > where relevant. Rule IDs like `PLAN-BG-040` reference [`rules.md`](rules.md).
 >
 > **Keeping this current:** this document has no build-time check keeping it honest — nothing
@@ -2270,9 +2288,15 @@ computation, via a new post-reveal/pre-value check in `decideResolveSkirmish`/
 `fulfillCancelReplacement` — `BTL-BG-210`'s own default (no printed timing resolves during
 sub-step (b), after the sub-step (a) reveal), which Feedback's own printed text falls under —
 then resumes into the value computation once resolved. `predicate:
-engine.catalog.UnitPredicate`, a sealed interface with exactly one shipped variant, `Any` (matches
-every unit type) — a deliberate placeholder until BW9.10/BW10 pin down the real conditions the
-hierarchy must express), `IncreasesCombatCardHandLimit`
+engine.catalog.UnitPredicate` (BW9.10, D2), a sealed interface of pure data, no behavior — `OfType
+(type: UnitType)` (every unit of a printed type — Charon Boosters, BW10's Zeratul), `AssistUnit()`
+(every unit with a printed `UnitDef.assist`, `RuleId.KEY_BG_080` — Feedback), `CostBelowUnitCount
+(type: UnitType, countedUnit: UnitDefId)` (a unit of `type` whose printed cost, mineral + gas, is
+strictly less than the ability owner's own live count of `countedUnit` in the battle — Leg
+Enhancements). Resolved against a real unit by `engine.query.UnitPredicateQuery.matches`, the one
+evaluator every forced-destroy candidate set reads — `CostBelowUnitCount` is the one variant that
+needs full battle context, not just the candidate's own `UnitDef`, which is why the hierarchy
+carries no `matches` method of its own the way `UnitIconSet` does), `IncreasesCombatCardHandLimit`
 (BW8.6, F12 — play-area-only, never `Ability.Innate`: while owned, raises
 `engine.query.EventCardTurnQuery.combatCardHandLimit` by `amount`, the same three future cards
 `GrantsRecharge` names, Gamete Meiosis/Improved Reactors/Khaydarin Core — a Technology-card
