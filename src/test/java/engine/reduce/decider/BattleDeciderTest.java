@@ -5655,6 +5655,167 @@ class BattleDeciderTest {
         assertEquals(Optional.empty(), frame.pending());
     }
 
+    // -- BW9.11: real-card gating for Ability.ForcesOpponentToDestroyMatchingUnit's own
+    // requiredSide/requiredOwnUnitPresent (Charon Boosters/Leg Enhancements), distinct from D2's
+    // predicate gate on which of the opponent's own units are legal targets --
+
+    private static final UnitId GOLIATH_UNIT = new UnitId(DEFENDER, CatalogFixtures.TERRAN_GOLIATH, 0);
+    private static final UnitId ATTACKER_MUTALISK_UNIT = new UnitId(ATTACKER, CatalogFixtures.ZERG_MUTALISK, 0);
+    private static final UnitId ATTACKER_ZEALOT_UNIT = new UnitId(ATTACKER, CatalogFixtures.PROTOSS_ZEALOT, 0);
+    private static final UnitId ATTACKER_ZEALOT_UNIT_2 = new UnitId(ATTACKER, CatalogFixtures.PROTOSS_ZEALOT, 1);
+
+    /**
+     * BW9.11 (D1): Charon Boosters' own printed "if you are the defender" clause refuses outright,
+     * consuming no slot, when its owner is instead the attacker — even though he also controls a
+     * Goliath, proving the two gates are checked independently.
+     */
+    @Test
+    void useStartOfBattleAbilityRefusesCharonBoostersWhenTheOwnerIsNotTheDefender() {
+        CardId charonBoosters = techCardNamed(Faction.RAYNOR, "Charon Boosters");
+        GameState state = startOfBattleState(
+                        BattleSide.ATTACKER, HashTreePSet.singleton(charonBoosters), HashTreePSet.empty())
+                .broodWar(true)
+                .unit(new UnitId(ATTACKER, CatalogFixtures.TERRAN_GOLIATH, 0), PLANET, 0)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.UseStartOfBattleAbility(ATTACKER, ORDER, charonBoosters, new Payment(Map.of())));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.ForcedDestroyAbilityWrongBattleSide(RuleId.BTL_BG_030), refused.rejection());
+    }
+
+    /**
+     * BW9.11 (D1): the defender may not use Charon Boosters without a Goliath present, even though
+     * the battle-side gate is satisfied.
+     */
+    @Test
+    void useStartOfBattleAbilityRefusesCharonBoostersWithoutAGoliathPresent() {
+        CardId charonBoosters = techCardNamed(Faction.RAYNOR, "Charon Boosters");
+        GameState state = startOfBattleState(
+                        BattleSide.DEFENDER, HashTreePSet.empty(), HashTreePSet.singleton(charonBoosters))
+                .broodWar(true)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.UseStartOfBattleAbility(DEFENDER, ORDER, charonBoosters, new Payment(Map.of())));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.ForcedDestroyAbilityRequiredUnitAbsent(RuleId.BTL_BG_030), refused.rejection());
+    }
+
+    /**
+     * BW9.11 (D1/D2): both gates satisfied — the defender controls a Goliath — and the attacker has
+     * a flying unit in the contested area, so the real card pauses exactly like BW9.9's synthetic
+     * fixture did.
+     */
+    @Test
+    void useStartOfBattleAbilityCharonBoostersPausesWhenBothGatesAreSatisfied() {
+        CardId charonBoosters = techCardNamed(Faction.RAYNOR, "Charon Boosters");
+        GameState state = startOfBattleState(
+                        BattleSide.DEFENDER, HashTreePSet.empty(), HashTreePSet.singleton(charonBoosters))
+                .broodWar(true)
+                .unit(GOLIATH_UNIT, PLANET, 0)
+                .unit(ATTACKER_MUTALISK_UNIT, PLANET, 0)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.UseStartOfBattleAbility(DEFENDER, ORDER, charonBoosters, new Payment(Map.of())));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(new Event.StartOfBattleForcedDestroyChoiceAwaited(ORDER, BattleSide.DEFENDER)),
+                decided.events());
+    }
+
+    /**
+     * BW9.11 (D1): Leg Enhancements' own printed "if you are the attacker" clause refuses outright
+     * when its owner is instead the defender.
+     */
+    @Test
+    void useStartOfBattleAbilityRefusesLegEnhancementsWhenTheOwnerIsNotTheAttacker() {
+        CardId legEnhancements = techCardNamed(Faction.TASSADAR, "Leg Enhancements");
+        GameState state = startOfBattleState(
+                        BattleSide.DEFENDER, HashTreePSet.empty(), HashTreePSet.singleton(legEnhancements))
+                .broodWar(true)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.UseStartOfBattleAbility(DEFENDER, ORDER, legEnhancements, new Payment(Map.of())));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.ForcedDestroyAbilityWrongBattleSide(RuleId.BTL_BG_030), refused.rejection());
+    }
+
+    /**
+     * BW9.11 (D1/D2): the printed "if you are the attacker" gate is satisfied, but zero live
+     * Zealots make every candidate's cost-vs-count comparison false — the ability fizzles straight
+     * into {@code closeStartOfBattleTurn} exactly as a Detector grant would, needing no dedicated
+     * own-unit-presence field (unlike Charon Boosters).
+     */
+    @Test
+    void useStartOfBattleAbilityLegEnhancementsFizzlesWithNoLiveZealots() {
+        CardId legEnhancements = techCardNamed(Faction.TASSADAR, "Leg Enhancements");
+        GameState state = startOfBattleState(
+                        BattleSide.ATTACKER, HashTreePSet.singleton(legEnhancements), HashTreePSet.empty())
+                .broodWar(true)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.UseStartOfBattleAbility(ATTACKER, ORDER, legEnhancements, new Payment(Map.of())));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(List.of(new Event.BattleSideAwaited(ORDER, BattleSide.DEFENDER)), decided.events());
+    }
+
+    /**
+     * BW9.11 (D1/D2): with two live Zealots, the defender's Marine (printed cost 1) is a legal
+     * candidate (1 < 2) — the real card pauses exactly like Charon Boosters' own instance.
+     */
+    @Test
+    void useStartOfBattleAbilityLegEnhancementsPausesWhenACandidateCostsLessThanTheZealotCount() {
+        CardId legEnhancements = techCardNamed(Faction.TASSADAR, "Leg Enhancements");
+        GameState state = startOfBattleState(
+                        BattleSide.ATTACKER, HashTreePSet.singleton(legEnhancements), HashTreePSet.empty())
+                .broodWar(true)
+                .unit(ATTACKER_ZEALOT_UNIT, PLANET, 0)
+                .unit(ATTACKER_ZEALOT_UNIT_2, PLANET, 0)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.UseStartOfBattleAbility(ATTACKER, ORDER, legEnhancements, new Payment(Map.of())));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(new Event.StartOfBattleForcedDestroyChoiceAwaited(ORDER, BattleSide.ATTACKER)),
+                decided.events());
+    }
+
+    /**
+     * BW9.11: {@code BTL-BG-030}'s one-ability-per-side cap, proved with a real card — once the
+     * attacker has already used (or declined) his own start-of-battle turn ({@code
+     * Frame.BattleFrame.awaiting} moved to the defender), a second attempt with a different card he
+     * also owns (here Leg Enhancements) is refused out of turn exactly like {@link
+     * #useStartOfBattleAbilityRefusesOutOfTurn}'s own base-game instance — the slot, not the card,
+     * is what's capped.
+     */
+    @Test
+    void useStartOfBattleAbilityRefusesASecondBroodWarAbilityAfterTheSlotIsAlreadyConsumed() {
+        CardId legEnhancements = techCardNamed(Faction.TASSADAR, "Leg Enhancements");
+        GameState state = startOfBattleState(
+                        BattleSide.DEFENDER, HashTreePSet.singleton(legEnhancements), HashTreePSet.empty())
+                .broodWar(true)
+                .unit(ATTACKER_ZEALOT_UNIT, PLANET, 0)
+                .unit(ATTACKER_ZEALOT_UNIT_2, PLANET, 0)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.UseStartOfBattleAbility(ATTACKER, ORDER, legEnhancements, new Payment(Map.of())));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.NotYourTurn(DEFENDER, ATTACKER, RuleId.BTL_BG_030), refused.rejection());
+    }
+
     private static final UnitId DEFILER_UNIT = new UnitId(ATTACKER, CatalogFixtures.ZERG_DEFILER, 0);
     private static final UnitId DEFENDER_DEFILER_UNIT = new UnitId(DEFENDER, CatalogFixtures.ZERG_DEFILER, 0);
 
@@ -7102,5 +7263,68 @@ class BattleDeciderTest {
         assertEquals(
                 new Event.SkirmishCardsRevealed.SideResult(ZERO_ATTACK_DEFENDER_CARD, Optional.empty(), false, true, 0, 5),
                 revealed.defender());
+    }
+
+    // -- BW9.11 (D5): Feedback's own real card, proving the abstract mechanism the two tests above
+    // establish actually cancels a real opponent's Reinforcement card --
+
+    /**
+     * D5: the attacker plays the real Feedback card, forcing the defender to destroy his own Queen
+     * — the skirmish's only assist unit ({@code UnitPredicate.AssistUnit}). The attacker's own
+     * front line is a Dark Archon so Feedback's own {@code reinforcementEligible} holds for its
+     * owner too (Feedback prints {@code matching_units: dark_archon}, per {@code
+     * docs/data/bw_tech_cards.ods} — without a Dark Archon of his own, the attacker's Feedback
+     * would itself be inert, and the forced-destroy trigger would never fire at all). The
+     * defender's own Reinforcement card, the real Ensnare (matching only a Queen, {@code
+     * matchesSupportUnits}), goes inert once that Queen dies: {@code reinforcementEligible} flips
+     * to {@code false} (proving the printed "then canceled" clause fires with no explicit {@code
+     * Cancel} ability of its own — D5's whole point), Ensnare's own {@code Gain(0, 1)} no longer
+     * raises the defender's final health above the printed 5, and its {@code
+     * NullifiesOpposingSupport} no longer zeroes the attacker's own Hydralisk support contribution
+     * (1) out of the published final attack — "zero bonus and zero abilities", not merely a
+     * missing bonus.
+     */
+    @Test
+    void feedbackForcesTheOpponentsOwnEnsnareInertOnceItsLastMatchingQueenDies() {
+        CardId feedback = techCardNamed(Faction.TASSADAR, "Feedback");
+        CardId ensnare = techCardNamed(Faction.OVERMIND, "Ensnare");
+        UnitId attackerDarkArchon = new UnitId(ATTACKER, CatalogFixtures.PROTOSS_DARK_ARCHON, 0);
+        Skirmish resolvingThis = new Skirmish(
+                attackerDarkArchon, DEFENDER_UNIT, HashTreePSet.from(List.of(HYDRALISK_UNIT, DEFENDER_QUEEN)),
+                new Skirmish.CardPlacement(Optional.of(ZERO_ATTACK_ATTACKER_CARD), Optional.of(feedback), false),
+                new Skirmish.CardPlacement(Optional.of(ZERO_ATTACK_DEFENDER_CARD), Optional.of(ensnare), false));
+        Catalog testCatalog = withExtraCards(ZERO_ATTACK_ATTACKER_STANDARD, ZERO_ATTACK_DEFENDER_STANDARD);
+        GameState state = resolveSkirmishesState(TreePVector.singleton(resolvingThis), Optional.empty())
+                .broodWar(true)
+                .unit(attackerDarkArchon, PLANET, 0)
+                .unit(HYDRALISK_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
+                .unit(DEFENDER_QUEEN, PLANET, 0)
+                .build();
+
+        DecideOutcome pauseOutcome = Decider.decide(state, testCatalog, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+        DecideOutcome.Decided paused = assertInstanceOf(DecideOutcome.Decided.class, pauseOutcome);
+        assertEquals(
+                List.of(
+                        new Event.CombatCardsFlipped(
+                                ORDER, 0, ZERO_ATTACK_ATTACKER_CARD, Optional.of(feedback),
+                                ZERO_ATTACK_DEFENDER_CARD, Optional.of(ensnare)),
+                        new Event.ForcedDestroyChoiceAwaited(ORDER, 0, BattleSide.ATTACKER)),
+                paused.events());
+
+        GameState afterFlip = Applier.applyAll(state, paused.events());
+        DecideOutcome destroyOutcome = Decider.decide(
+                afterFlip, testCatalog, new Command.ChooseForcedDestroyTarget(DEFENDER, ORDER, 0, DEFENDER_QUEEN));
+        DecideOutcome.Decided destroyed = assertInstanceOf(DecideOutcome.Decided.class, destroyOutcome);
+        assertEquals(new Event.UnitDestroyed(DEFENDER, DEFENDER_QUEEN), destroyed.events().get(0));
+        Event.SkirmishCardsRevealed revealed =
+                assertInstanceOf(Event.SkirmishCardsRevealed.class, destroyed.events().get(1));
+
+        assertFalse(revealed.defender().reinforcementEligible(),
+                "Ensnare's last matching unit (the Queen) is dead: the reinforcement is canceled");
+        assertEquals(5, revealed.defender().finalHealth(), "no +1 gain: Ensnare's own bonus is inert");
+        assertEquals(1, revealed.attacker().finalAttack(),
+                "the Hydralisk's own support value now survives into the final attack: Ensnare's "
+                        + "NullifiesOpposingSupport is inert too, not just its Gain");
     }
 }

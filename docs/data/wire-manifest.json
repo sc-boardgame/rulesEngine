@@ -283,6 +283,8 @@
     { "name": "EventCardNotInPlayArea", "fields": ["card", "rule"] },
     { "name": "EventDeckExhausted", "fields": ["rule"] },
     { "name": "FactionAlreadyClaimed", "fields": ["faction", "rule"] },
+    { "name": "ForcedDestroyAbilityRequiredUnitAbsent", "fields": ["rule"] },
+    { "name": "ForcedDestroyAbilityWrongBattleSide", "fields": ["rule"] },
     { "name": "ForwardPlanningBaseIsMandatory", "fields": ["rule"] },
     { "name": "GameOver", "fields": ["rule"] },
     { "name": "GuardTokenComponentLimitExceeded", "fields": ["limit", "rule"] },

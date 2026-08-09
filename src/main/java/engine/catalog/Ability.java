@@ -1,7 +1,9 @@
 package engine.catalog;
 
+import engine.state.BattleSide;
 import engine.state.CombatCardSlot;
 import java.io.Serializable;
+import java.util.Optional;
 import org.pcollections.PVector;
 import org.pcollections.TreePVector;
 
@@ -494,8 +496,33 @@ public sealed interface Ability extends Serializable {
      * classification, kept for BW10's Zeratul. {@code predicate: UnitPredicate} (D2, BW9.10) is
      * resolved against a real unit by {@code engine.query.UnitPredicateQuery} — see that class's
      * and {@code UnitPredicate}'s own Javadoc for the three variants BW9.11's cards need.
+     *
+     * <p>{@code requiredSide}/{@code requiredOwnUnitPresent} (BW9.11) gate whether the ability's
+     * own owner may use it at all — distinct from {@code predicate}'s own gate on which of the
+     * opponent's units are legal targets. Charon Boosters ("If you are the defender and have a
+     * Goliath in the battle...") needs both: {@code requiredSide} names {@code
+     * BattleSide#DEFENDER}, {@code requiredOwnUnitPresent} a Goliath icon set. Leg Enhancements
+     * ("If you are the attacker...") needs only {@code requiredSide} ({@code
+     * BattleSide#ATTACKER}) — its own "less than the number of your Zealots" clause already
+     * fizzles with zero live Zealots via {@code UnitPredicate.CostBelowUnitCount}, needing no
+     * separate presence gate. Feedback prints neither restriction, so both default to "always
+     * satisfied" via the two-argument-fewer compact constructor below ({@code
+     * Optional.empty()}/{@code UnitIconSet.any()} — the ability owner always has at least one unit
+     * in the contested area simply by being a battle participant, so an unconditional {@code
+     * UnitIconSet.any()} is a true no-op gate, not merely a stand-in). Consulted only by {@code
+     * engine.reduce.decider.BattleAbilityDecider#decideUseStartOfBattleAbility} ({@code
+     * AbilityTiming#START_OF_BATTLE}) — {@code engine.reduce.decider.SkirmishResolutionDecider}'s
+     * own {@code AbilityTiming#ON_CARDS_REVEALED}/{@code END_OF_DESTROY_UNITS} paths have no
+     * comparable "use" command to gate, so no printed card at those timings needs either field yet.
      */
-    record ForcesOpponentToDestroyMatchingUnit(UnitPredicate predicate, AbilityTiming timing, CandidateScope scope)
+    record ForcesOpponentToDestroyMatchingUnit(
+            UnitPredicate predicate, AbilityTiming timing, CandidateScope scope,
+            Optional<BattleSide> requiredSide, UnitIconSet requiredOwnUnitPresent)
             implements Ability {
+
+        /** No usability gate beyond {@code timing}/{@code scope} themselves — Feedback. */
+        public ForcesOpponentToDestroyMatchingUnit(UnitPredicate predicate, AbilityTiming timing, CandidateScope scope) {
+            this(predicate, timing, scope, Optional.empty(), UnitIconSet.any());
+        }
     }
 }

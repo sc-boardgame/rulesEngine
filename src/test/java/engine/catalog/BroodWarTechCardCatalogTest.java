@@ -79,10 +79,10 @@ class BroodWarTechCardCatalogTest {
     void thirteenDesignsTwentyCopiesAcrossAllThreeRacesPlusBw94AndBw95AndBw96AndBw97AndBw98Additions() {
         assertEquals(8, TechCardFixtures.broodWarTechCards(Race.ZERG).size(),
                 "5 BW9.3 copies + 2 Improved Flyer attack (BW9.4) + 1 Metabolic Boost (BW9.6)");
-        assertEquals(8, TechCardFixtures.broodWarTechCards(Race.TERRAN).size(),
-                "5 BW9.3 copies + 2 Heal (BW9.5) + 1 Optic Flare (BW9.7)");
-        assertEquals(8, TechCardFixtures.broodWarTechCards(Race.PROTOSS).size(),
-                "6 BW9.3 copies + 2 Disruptive Web (BW9.8)");
+        assertEquals(9, TechCardFixtures.broodWarTechCards(Race.TERRAN).size(),
+                "5 BW9.3 copies + 2 Heal (BW9.5) + 1 Optic Flare (BW9.7) + 1 Charon Boosters (BW9.11)");
+        assertEquals(11, TechCardFixtures.broodWarTechCards(Race.PROTOSS).size(),
+                "6 BW9.3 copies + 2 Disruptive Web (BW9.8) + 2 Feedback + 1 Leg Enhancements (BW9.11)");
     }
 
     // ---------------------------------------------------------------------------------------
@@ -325,6 +325,30 @@ class BroodWarTechCardCatalogTest {
                 outcome.abilities());
     }
 
+    /**
+     * BW9.11 (D1/D2/D4): the printed "if you are the defender and have a Goliath in the battle"
+     * clause is the ability's own usability gate ({@code requiredSide}/{@code
+     * requiredOwnUnitPresent}), distinct from {@code predicate}'s "his participating flying units"
+     * target gate — both proved present on the real catalog card here; their runtime effect is
+     * proved by {@code engine.reduce.decider.BattleDeciderTest}'s own real-card mechanism tests.
+     */
+    @Test
+    void charonBoostersGatesOnDefenderWithAGoliathAndTargetsFlyingUnits() {
+        CardDef.TechnologyCard card = cardFor(Race.TERRAN, "Charon Boosters", 0);
+        TechnologyOutcome.PermanentPlayAreaEffect outcome =
+                assertInstanceOf(TechnologyOutcome.PermanentPlayAreaEffect.class, card.outcome());
+        assertEquals(new Cost(1, 2), card.cost());
+        assertEquals("After purchasing, place in your play area. At the start of a battle: If you are the "
+                        + "defender and have a Goliath in the battle, your opponent must destroy 1 of his "
+                        + "participating flying units.",
+                card.cardText());
+
+        Ability.ForcesOpponentToDestroyMatchingUnit expected = new Ability.ForcesOpponentToDestroyMatchingUnit(
+                new UnitPredicate.OfType(UnitType.FLYING), AbilityTiming.START_OF_BATTLE, CandidateScope.BATTLE,
+                java.util.Optional.of(engine.state.BattleSide.DEFENDER), UnitIconSet.of(CatalogFixtures.TERRAN_GOLIATH));
+        assertEquals(abilitiesOf(expected), outcome.abilities());
+    }
+
     // ---------------------------------------------------------------------------------------
     // Protoss
     // ---------------------------------------------------------------------------------------
@@ -358,6 +382,31 @@ class BroodWarTechCardCatalogTest {
                     outcome.abilities());
             assertTrue(expectedStrip.targets().matches(unit(CatalogFixtures.ZERG_ZERGLING)), "Zergling is a ground unit");
             assertFalse(expectedStrip.targets().matches(unit(CatalogFixtures.TERRAN_WRAITH)), "Wraith is a flying unit");
+        }
+    }
+
+    /**
+     * BW9.11 (D2/D4/D5): the forced-destroy half is the only {@code Ability} authored — the "then
+     * canceled if he does not have any matching units" clause is implied by live
+     * reinforcement-eligibility recomputation (D5), not a second {@code Ability}; see this card's
+     * own entry in {@code AbilityAuthoringAuditTest.DELIBERATELY_DEFERRED}. Both printed copies are
+     * identical, unlike e.g. Increased Reaver Capacity's own distinct-per-copy values.
+     */
+    @Test
+    void feedbackTargetsAssistUnitsAtOnCardsRevealedSkirmishScope() {
+        for (int copy = 0; copy < 2; copy++) {
+            CardDef.TechnologyCard card = cardFor(Race.PROTOSS, "Feedback", copy);
+            TechnologyOutcome.JoinsCombatDeckAsReinforcement outcome =
+                    assertInstanceOf(TechnologyOutcome.JoinsCombatDeckAsReinforcement.class, card.outcome());
+            assertEquals(new Cost(0, 1), card.cost());
+            assertTrue(outcome.matchesSupportUnits());
+            assertTrue(outcome.matchingUnits().matches(unit(CatalogFixtures.PROTOSS_DARK_ARCHON)));
+            assertEquals("Your opponent must destroy 1 of his assist units in the skirmish. His Reinforcement "
+                            + "card is then canceled if he does not have any matching units.",
+                    card.cardText());
+            assertEquals(abilitiesOf(new Ability.ForcesOpponentToDestroyMatchingUnit(
+                    new UnitPredicate.AssistUnit(), AbilityTiming.ON_CARDS_REVEALED, CandidateScope.SKIRMISH)),
+                    outcome.abilities());
         }
     }
 
@@ -400,6 +449,31 @@ class BroodWarTechCardCatalogTest {
         assertEquals(abilitiesOf(
                 new Ability.IncreasesCombatCardHandLimit(1), new Ability.GrantsRecharge(CombatCardSlot.REINFORCEMENT)),
                 outcome.abilities());
+    }
+
+    /**
+     * BW9.11 (D1/D2/D4): the printed "if you are the attacker" clause is the usability gate
+     * ({@code requiredSide}); no separate own-unit-presence field is needed alongside it since a
+     * zero live-Zealot count already makes {@code UnitPredicate.CostBelowUnitCount}'s own
+     * comparison false for every candidate.
+     */
+    @Test
+    void legEnhancementsGatesOnAttackerAndTargetsGroundUnitsCheaperThanTheZealotCount() {
+        CardDef.TechnologyCard card = cardFor(Race.PROTOSS, "Leg Enhancements", 0);
+        TechnologyOutcome.PermanentPlayAreaEffect outcome =
+                assertInstanceOf(TechnologyOutcome.PermanentPlayAreaEffect.class, card.outcome());
+        assertEquals(new Cost(1, 2), card.cost());
+        assertEquals("After purchasing, place in your play area. At the start of a battle: If you are the "
+                        + "attacker, your opponent must destroy 1 of his ground units participating in the "
+                        + "battle with cost (gas + mineral) less than the number of your Zealots in the "
+                        + "battle.",
+                card.cardText());
+
+        Ability.ForcesOpponentToDestroyMatchingUnit expected = new Ability.ForcesOpponentToDestroyMatchingUnit(
+                new UnitPredicate.CostBelowUnitCount(UnitType.GROUND, CatalogFixtures.PROTOSS_ZEALOT),
+                AbilityTiming.START_OF_BATTLE, CandidateScope.BATTLE,
+                java.util.Optional.of(engine.state.BattleSide.ATTACKER), UnitIconSet.any());
+        assertEquals(abilitiesOf(expected), outcome.abilities());
     }
 
     @Test

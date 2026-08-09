@@ -5,6 +5,7 @@ import static engine.catalog.AbilityFixtures.abilities;
 import static engine.catalog.AbilityFixtures.cancel;
 import static engine.catalog.AbilityFixtures.destroyForCombatCards;
 import static engine.catalog.AbilityFixtures.forcesOpponentCardsFaceUpIfUnitPresent;
+import static engine.catalog.AbilityFixtures.forcesOpponentToDestroyMatchingUnit;
 import static engine.catalog.AbilityFixtures.gain;
 import static engine.catalog.AbilityFixtures.grantsBattleWideDetectorForCardReturn;
 import static engine.catalog.AbilityFixtures.grantsBattleWideDetectorForCost;
@@ -18,6 +19,9 @@ import static engine.catalog.AbilityFixtures.hasSufficientStrength;
 import static engine.catalog.AbilityFixtures.icons;
 import static engine.catalog.AbilityFixtures.increasesCombatCardHandLimit;
 import static engine.catalog.AbilityFixtures.isAttacker;
+import static engine.catalog.AbilityFixtures.matchingAssistUnit;
+import static engine.catalog.AbilityFixtures.matchingCostBelowUnitCount;
+import static engine.catalog.AbilityFixtures.matchingType;
 import static engine.catalog.AbilityFixtures.mindControlsOpponentFrontLine;
 import static engine.catalog.AbilityFixtures.nukeExtraCasualties;
 import static engine.catalog.AbilityFixtures.nullifiesOpposingSupport;
@@ -72,6 +76,7 @@ import static engine.catalog.CatalogFixtures.ZERG_SCOURGE;
 import static engine.catalog.CatalogFixtures.ZERG_ULTRALISK;
 import static engine.catalog.CatalogFixtures.ZERG_ZERGLING;
 
+import engine.state.BattleSide;
 import engine.state.CombatCardSlot;
 import java.util.List;
 import java.util.Set;
@@ -526,7 +531,18 @@ final class TechCardFixtures {
             techPlayArea("Improved Reactors", 0, 2,
                     "After purchasing, place in your play area. Your hand limit is increased by 1. Once per "
                             + "Action Phase you may Recharge a Reinforcement Technology card.",
-                    abilities(increasesCombatCardHandLimit(1), grantsRecharge(CombatCardSlot.REINFORCEMENT)))
+                    abilities(increasesCombatCardHandLimit(1), grantsRecharge(CombatCardSlot.REINFORCEMENT))),
+            // F13/D1/D2 (BW9.11): "must destroy 1 of his participating flying units" needs
+            // UnitPredicate.OfType(FLYING) (D2); the printed "if you are the defender and have a
+            // Goliath in the battle" gate is the usability half of the same Ability
+            // (requiredSide/requiredOwnUnitPresent), distinct from the predicate.
+            techPlayArea("Charon Boosters", 1, 2,
+                    "After purchasing, place in your play area. At the start of a battle: If you are the "
+                            + "defender and have a Goliath in the battle, your opponent must destroy 1 of his "
+                            + "participating flying units.",
+                    abilities(forcesOpponentToDestroyMatchingUnit(
+                            matchingType(UnitType.FLYING), AbilityTiming.START_OF_BATTLE, CandidateScope.BATTLE,
+                            BattleSide.DEFENDER, TERRAN_GOLIATH)))
     );
 
     /** {@code docs/data/bw_tech_cards.ods}, Protoss rows — see {@link #BROOD_WAR_ZERG_TECH_CARDS}. */
@@ -560,10 +576,36 @@ final class TechCardFixtures {
             techReinforcement("Mind Control", 2, 2, icons(PROTOSS_DARK_ARCHON), true,
                     "Mind Control your opponent's front-line unit.",
                     abilities(mindControlsOpponentFrontLine())),
+            // F13/D2/D5 (BW9.11): the forced-destroy half is the only Ability authored (D5) — the
+            // "then canceled if he does not have any matching units" clause is implied by live
+            // reinforcement-eligibility recomputation (F3), not a second Ability; see this card's
+            // own entry in AbilityAuthoringAuditTest.DELIBERATELY_DEFERRED.
+            techReinforcement("Feedback", 0, 1, icons(PROTOSS_DARK_ARCHON), true,
+                    "Your opponent must destroy 1 of his assist units in the skirmish. His Reinforcement "
+                            + "card is then canceled if he does not have any matching units.",
+                    abilities(forcesOpponentToDestroyMatchingUnit(
+                            matchingAssistUnit(), AbilityTiming.ON_CARDS_REVEALED, CandidateScope.SKIRMISH))),
+            techReinforcement("Feedback", 0, 1, icons(PROTOSS_DARK_ARCHON), true,
+                    "Your opponent must destroy 1 of his assist units in the skirmish. His Reinforcement "
+                            + "card is then canceled if he does not have any matching units.",
+                    abilities(forcesOpponentToDestroyMatchingUnit(
+                            matchingAssistUnit(), AbilityTiming.ON_CARDS_REVEALED, CandidateScope.SKIRMISH))),
             techPlayArea("Khaydarin Core", 0, 2,
                     "After purchasing, place in your play area. Your hand limit is increased by 1. Once per "
                             + "Action Phase you may Recharge a Reinforcement Technology card.",
                     abilities(increasesCombatCardHandLimit(1), grantsRecharge(CombatCardSlot.REINFORCEMENT))),
+            // F13/D1/D2 (BW9.11): "with cost (gas + mineral) less than the number of your Zealots
+            // in the battle" needs UnitPredicate.CostBelowUnitCount (D2); zero live Zealots makes
+            // every candidate's cost-vs-count comparison false, so the printed "if you are the
+            // attacker" gate (requiredSide) needs no separate own-unit-presence field alongside it.
+            techPlayArea("Leg Enhancements", 1, 2,
+                    "After purchasing, place in your play area. At the start of a battle: If you are the "
+                            + "attacker, your opponent must destroy 1 of his ground units participating in the "
+                            + "battle with cost (gas + mineral) less than the number of your Zealots in the "
+                            + "battle.",
+                    abilities(forcesOpponentToDestroyMatchingUnit(
+                            matchingCostBelowUnitCount(UnitType.GROUND, PROTOSS_ZEALOT), AbilityTiming.START_OF_BATTLE,
+                            CandidateScope.BATTLE, BattleSide.ATTACKER))),
             techPlayAreaUnlocks("Summon Archon and Dark Archon", 0, 1,
                     "After purchasing, place in your play area. You may now build Archons and Dark Archons by "
                             + "paying their cost and destroying 2 High Templars (for an Archon) or 1 Dark Templar "

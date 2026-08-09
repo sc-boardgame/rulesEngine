@@ -689,7 +689,31 @@
 > .OfType` needed none), and no real card wires any of the three new variants in yet (BW9.11's own
 > job).
 >
-> The rest of the expansion (BW9.11…BW14) is not yet implemented — commands/fields for it are noted
+> **BW9.11 — the F13 trio: Feedback ×2, Charon Boosters, Leg Enhancements.** Authoring onto BW9.9/
+> BW9.10's infrastructure, plus one new usability gate. `Ability.ForcesOpponentToDestroyMatchingUnit`
+> gains two trailing fields: `requiredSide: Optional<engine.state.BattleSide>` and
+> `requiredOwnUnitPresent: UnitIconSet` — distinct from `predicate`, which gates only which of the
+> *opponent's* units are legal targets, these gate whether the ability's own *owner* may use it at
+> all (Charon Boosters: "if you are the defender and have a Goliath in the battle" needs both; Leg
+> Enhancements: "if you are the attacker" needs only `requiredSide`, since its own `predicate:
+> CostBelowUnitCount` clause already fizzles with zero live Zealots, needing no separate presence
+> gate). A three-argument constructor overload defaults both to "always satisfied"
+> (`Optional.empty()`/`UnitIconSet.any()`) for Feedback, which prints neither restriction. Both
+> fields are consulted only by `Command.UseStartOfBattleAbility` (`AbilityTiming.START_OF_BATTLE`):
+> two new rejections, `Rejection.ForcedDestroyAbilityWrongBattleSide`/
+> `ForcedDestroyAbilityRequiredUnitAbsent`, fire before any candidate is computed, consuming no
+> `BTL-BG-030` slot. Feedback (`AbilityTiming.ON_CARDS_REVEALED`/`CandidateScope.SKIRMISH`,
+> `UnitPredicate.AssistUnit`) needs no new mechanism at all — its printed "then canceled if he does
+> not have any matching units" clause is *implied* by `CombatValueRules.reinforcementEligible`'s own
+> live recomputation (Decision D5), not a second `Ability`. Three real Technology cards land:
+> `TechCardFixtures.BROOD_WAR_TERRAN_TECH_CARDS` gains Charon Boosters (1 copy); `BROOD_WAR_PROTOSS_TECH_CARDS`
+> gains Feedback (2 identical copies) and Leg Enhancements (1 copy) — bumping
+> `CatalogExporter.CATALOG_SCHEMA_VERSION` 50→51, since this is the first milestone that populates
+> `ForcesOpponentToDestroyMatchingUnit`'s two new fields on a real exported card (BW9.9/BW9.10 both
+> left them/`UnitPredicate`'s three variants unpopulated). No other `Command`/`Event`/`PlayerView`
+> shape changed.
+>
+> The rest of the expansion (BW9.12…BW14) is not yet implemented — commands/fields for it are noted
 > where relevant. Rule IDs like `PLAN-BG-040` reference [`rules.md`](rules.md).
 >
 > **Keeping this current:** this document has no build-time check keeping it honest — nothing
@@ -989,7 +1013,7 @@ voluntary destroy commands ([§3.9](#39-voluntary-destruction-unit-bg-070)) are 
 
 | Command | Components | Step | What it does | Key rejections |
 |---|---|---|---|---|
-| `UseStartOfBattleAbility` | `(PlayerId player, OrderId order, CardId ability, Payment payment)` | 2 Start-of-battle abilities | The awaited side uses an owned play-area technology's start-of-battle ability (e.g. Observers' whole-battle Detector grant), paying `payment` if it has a resource cost. Hands `awaiting` to the other side, or opens Step 3 if the defender just acted. An `Ability.ForcesOpponentToDestroyMatchingUnit` at `AbilityTiming.START_OF_BATTLE` (Brood War, D4, BW9.9) instead pauses on `Event.StartOfBattleForcedDestroyChoiceAwaited` when the opponent has a live candidate, or fizzles straight into the ordinary tail with no destroy when he doesn't — either way the slot is consumed. | `WrongBattleStep`, `PlayAreaTechnologyNotOwned`, `NotAStartOfBattleAbility`, payment rejections |
+| `UseStartOfBattleAbility` | `(PlayerId player, OrderId order, CardId ability, Payment payment)` | 2 Start-of-battle abilities | The awaited side uses an owned play-area technology's start-of-battle ability (e.g. Observers' whole-battle Detector grant), paying `payment` if it has a resource cost. Hands `awaiting` to the other side, or opens Step 3 if the defender just acted. An `Ability.ForcesOpponentToDestroyMatchingUnit` at `AbilityTiming.START_OF_BATTLE` (Brood War, D4, BW9.9; real cards Charon Boosters/Leg Enhancements, BW9.11) is first checked against its own `requiredSide`/`requiredOwnUnitPresent` — refused outright, consuming no slot, if unmet — then, if satisfied, pauses on `Event.StartOfBattleForcedDestroyChoiceAwaited` when the opponent has a live candidate, or fizzles straight into the ordinary tail with no destroy when he doesn't — either way the slot is consumed. | `WrongBattleStep`, `PlayAreaTechnologyNotOwned`, `NotAStartOfBattleAbility`, `ForcedDestroyAbilityWrongBattleSide`, `ForcedDestroyAbilityRequiredUnitAbsent`, payment rejections |
 | `ChooseStartOfBattleForcedDestroyTarget` | `(PlayerId player, OrderId order, UnitId target)` | 2 | (Brood War, D4, BW9.9) The side opposing a triggered Step-2 `Ability.ForcesOpponentToDestroyMatchingUnit` grant destroys his own `target` — mirrors `ChooseForcedDestroyTarget`'s opponent-chooses shape, but needs no `skirmishIndex`: Step 2 precedes Step 5's skirmish arrangement, so the candidate pool is always battle-wide by construction. Resolving hands `awaiting` onward exactly as `UseStartOfBattleAbility`'s own tail does. | `NoStartOfBattleForcedDestroyChoicePending`, `UnitNotAnEligibleCasualty` |
 | `UseConsume` | `(PlayerId player, OrderId order, CardId ability, Optional<UnitId> unitToDestroy)` | 2 | Zerg-only Consume (requires a Defiler present): destroys `unitToDestroy` — one of `player`'s own units there — or, if empty, a worker from his pool, to draw three Combat cards. | `WrongBattleStep`, `PlayAreaTechnologyNotOwned`, `NotAStartOfBattleAbility`, `ConsumeRequiresUnitPresent`, `NoWorkersAvailable` |
 | `UseEventCardStartOfBattleAbility` | `(PlayerId player, OrderId order, EventCardId card)` | 2 | (M11.1) The awaited side discards an own play-area Event card (Advanced Reconnaissance/Flawless Defense Plan/Flawless Attack Plan) to use its printed start-of-battle ability — a whole-battle attack/health bonus, or forcing the opponent to place Combat cards first and face-up in Step 6. Same turn-handoff as `UseStartOfBattleAbility`; counts toward the same one-ability-per-player cap. | `WrongBattleStep`, `EventCardNotInPlayArea`, `NotAStartOfBattleEventCardAbility` |
@@ -1440,6 +1464,8 @@ for brevity). Group by theme:
 | `PlayAreaTechnologyNotOwned` | `(CardId card)` | `card` isn't currently in the acting player's own `Player.playAreaTechnologies`. |
 | `NotAStartOfBattleAbility` | `(CardId card)` | `card` carries no `HookPoint.START_OF_BATTLE` ability at all, or none matching the specific command submitted (e.g. `UseConsume` naming Observers). |
 | `ConsumeRequiresUnitPresent` | `()` | Consume needs a Defiler present in the contested area. |
+| `ForcedDestroyAbilityWrongBattleSide` | `()` | (Brood War, BW9.11) `UseStartOfBattleAbility` named a `Ability.ForcesOpponentToDestroyMatchingUnit` whose own `requiredSide` names the acting player's opposite battle role (Charon Boosters requires the defender, Leg Enhancements the attacker). |
+| `ForcedDestroyAbilityRequiredUnitAbsent` | `()` | (Brood War, BW9.11, Charon Boosters) `UseStartOfBattleAbility` named a `Ability.ForcesOpponentToDestroyMatchingUnit` whose own `requiredOwnUnitPresent` (a Goliath) matches none of the acting player's own units in the contested area. |
 | `NoWorkersAvailable` | `()` | `UseConsume` named no unit to destroy (a worker instead), but none is currently `WorkerPool.available`. |
 | `RecallAlreadyUsed` | `()` | `Frame.MobilizeFrame.recallUsed` is already `true` — Recall is usable at most once per Mobilize order. |
 | `RecallNotOwned` | `()` | The acting player owns no play-area technology carrying Recall. |
@@ -2296,7 +2322,18 @@ strictly less than the ability owner's own live count of `countedUnit` in the ba
 Enhancements). Resolved against a real unit by `engine.query.UnitPredicateQuery.matches`, the one
 evaluator every forced-destroy candidate set reads — `CostBelowUnitCount` is the one variant that
 needs full battle context, not just the candidate's own `UnitDef`, which is why the hierarchy
-carries no `matches` method of its own the way `UnitIconSet` does), `IncreasesCombatCardHandLimit`
+carries no `matches` method of its own the way `UnitIconSet` does. `requiredSide:
+Optional<engine.state.BattleSide>`/`requiredOwnUnitPresent: UnitIconSet` (BW9.11) gate whether the
+ability's own *owner* may use it at all — distinct from `predicate`, which gates only which of the
+*opponent's* units are legal targets. Charon Boosters needs both (`requiredSide` =
+`BattleSide.DEFENDER`, `requiredOwnUnitPresent` = a Goliath icon set); Leg Enhancements needs only
+`requiredSide` (`BattleSide.ATTACKER`) — its own `CostBelowUnitCount` predicate already fizzles
+with zero live Zealots, needing no separate presence gate. Both default to "always satisfied"
+(`Optional.empty()`/`UnitIconSet.any()`) via a three-argument constructor overload for Feedback,
+which prints neither restriction. Consulted only by `BattleAbilityDecider
+.decideUseStartOfBattleAbility` (`AbilityTiming.START_OF_BATTLE`) — refused outright via
+`Rejection.ForcedDestroyAbilityWrongBattleSide`/`ForcedDestroyAbilityRequiredUnitAbsent`,
+consuming no `BTL-BG-030` slot, before any candidate is even computed), `IncreasesCombatCardHandLimit`
 (BW8.6, F12 — play-area-only, never `Ability.Innate`: while owned, raises
 `engine.query.EventCardTurnQuery.combatCardHandLimit` by `amount`, the same three future cards
 `GrantsRecharge` names, Gamete Meiosis/Improved Reactors/Khaydarin Core — a Technology-card
@@ -2577,7 +2614,9 @@ TASSADAR (P) 8 · ALDARIS (P) 7 — every faction 1 transport; hand limit 6 (8 f
 ### 9.4 JSON export — `CatalogExporter`
 
 `public static String toJson(Catalog)` renders the catalog as pretty JSON; `CATALOG_SCHEMA_VERSION`
-is currently **41** (BW6's own jump from 40: the new 21st `Catalog` component, `guardTokenComponentLimit:
+is currently **51** (every bump from 42 onward is narrated inline in the "Scope / status" blockquote
+above, alongside the milestone that caused it, rather than continued here). 41 was
+BW6's own jump from 40: the new 21st `Catalog` component, `guardTokenComponentLimit:
 int`, and `FactionSheetDef`'s new `defendOrderTokenCount: int` field — enforced by the same
 golden-file test. 40 was BW5.3's own jump from 39: the new `LeadershipCardEffect.GrantsStarOrderToken`
 marker variant on The Sons Of Korhal's own catalog entry — enforced by the same golden-file test.

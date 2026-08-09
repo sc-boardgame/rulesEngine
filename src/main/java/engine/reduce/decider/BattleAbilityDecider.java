@@ -17,6 +17,7 @@ import engine.event.Event;
 import engine.query.BattleQuery;
 import engine.query.ConstructionQuery;
 import engine.query.SpecialOrderQuery;
+import engine.query.UnitDefQuery;
 import engine.query.UnitLocationQuery;
 import engine.query.UnitPredicateQuery;
 import engine.query.UnitQuery;
@@ -73,7 +74,11 @@ final class BattleAbilityDecider {
      * pauses on {@link Event.StartOfBattleForcedDestroyChoiceAwaited} when its opponent has a live
      * candidate ({@code Command.ChooseStartOfBattleForcedDestroyTarget} resumes the turn-close from
      * there), or fizzles straight into {@link #closeStartOfBattleTurn} with no destroy event when
-     * it doesn't — either way the slot is consumed once used, per D1.
+     * it doesn't — either way the slot is consumed once used, per D1. Before any of that, a forced-
+     * destroy ability is first checked against its own {@code Ability.ForcesOpponentToDestroyMatchingUnit
+     * .requiredSide}/{@code requiredOwnUnitPresent} (BW9.11, Charon Boosters/Leg Enhancements) —
+     * refused outright, consuming no slot, if {@code use.player()}'s own current {@code BattleSide}
+     * or unit roster doesn't satisfy them.
      */
     static Decider.DecideOutcome decideUseStartOfBattleAbility(
             GameState state, Catalog catalog, Command.UseStartOfBattleAbility use) {
@@ -111,6 +116,17 @@ final class BattleAbilityDecider {
             if (!use.payment().workers().isEmpty() || !use.payment().tokens().isEmpty()) {
                 return new Decider.DecideOutcome.Refused(
                         new Rejection.IncorrectResourcePayment(new Cost(0, 0), RuleId.BTL_BG_030));
+            }
+            if (forcesDestroy.requiredSide().isPresent() && forcesDestroy.requiredSide().get() != side) {
+                return new Decider.DecideOutcome.Refused(
+                        new Rejection.ForcedDestroyAbilityWrongBattleSide(RuleId.BTL_BG_030));
+            }
+            boolean ownRequiredUnitPresent = BattleQuery.unitsInContestedArea(state, frame, use.player()).stream()
+                    .anyMatch(unit -> forcesDestroy.requiredOwnUnitPresent()
+                            .matches(UnitDefQuery.of(catalog, state.ruleset().broodWar(), unit.type())));
+            if (!ownRequiredUnitPresent) {
+                return new Decider.DecideOutcome.Refused(
+                        new Rejection.ForcedDestroyAbilityRequiredUnitAbsent(RuleId.BTL_BG_030));
             }
             PlayerId opposingController = side == BattleSide.ATTACKER ? frame.defender() : frame.attacker();
             PSet<UnitId> candidates =

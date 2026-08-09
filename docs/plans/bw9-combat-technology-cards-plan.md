@@ -1093,6 +1093,65 @@ Authoring only, onto the two infrastructure sub-milestones above.
 the `BTL-BG-030` one-ability cap is proven to refuse a second start-of-battle ability in the same
 battle.
 
+#### As implemented — BW9.11
+
+Landed close to the plan above, with one real design fork the plan's own brevity left implicit —
+Charon Boosters/Leg Enhancements' printed usability conditions ("if you are the defender and have a
+Goliath...", "if you are the attacker...") turned out not to be expressible on any vocabulary that
+already existed.
+
+1. **`Ability.ForcesOpponentToDestroyMatchingUnit` gained two trailing fields,
+   `Optional<engine.state.BattleSide> requiredSide` and `UnitIconSet requiredOwnUnitPresent`,
+   rather than folding the usability gate into `predicate` or a `GainCondition`.** D2's own table
+   only ever named `predicate` as gating which of the *opponent's* units are legal targets;
+   Charon Boosters/Leg Enhancements additionally gate whether the ability's own *owner* may use it
+   at all — a genuinely different axis BW9.9/BW9.10 never anticipated. `GainCondition` was
+   rejected outright: its whole vocabulary evaluates a `Gain`'s bonus, never a command's own
+   legality, and threading it through `Command.UseStartOfBattleAbility` would mean a second
+   evaluator for the same concept `BattleAbilityDecider` already owns. A three-argument
+   constructor overload (`predicate`, `timing`, `scope` alone) keeps every one of BW9.9/BW9.10's
+   own synthetic fixtures and Feedback's own real authoring unchanged, defaulting both new fields
+   to "always satisfied" (`Optional.empty()`/`UnitIconSet.any()` — a battle participant always has
+   at least one unit in the contested area, so an unconditional `UnitIconSet.any()` is a true
+   no-op, not merely a stand-in).
+2. **Both fields are consulted only in `BattleAbilityDecider.decideUseStartOfBattleAbility`**,
+   checked in order (side first, then presence) before any candidate is computed, each with its
+   own new `Rejection` (`ForcedDestroyAbilityWrongBattleSide`/`ForcedDestroyAbilityRequiredUnitAbsent`)
+   — refusing outright consumes no `BTL-BG-030` slot, unlike a live fizzle (empty candidate set),
+   which still counts as the turn's one action per D1. Neither `SkirmishResolutionDecider`'s own
+   `ON_CARDS_REVEALED`/`END_OF_DESTROY_UNITS` paths gained any check: no printed card at either
+   timing needs one yet, and there is no comparable "use" command at Step 7 to gate (a Combat card
+   is simply placed, not activated).
+3. **Leg Enhancements needed no `requiredOwnUnitPresent` at all**, confirming D1's own prediction:
+   `UnitPredicate.CostBelowUnitCount`'s live Zealot-count comparison already evaluates false for
+   every candidate when the owner controls zero Zealots, so the "if you are the attacker" gate
+   stands alone as `requiredSide`.
+4. **`AbilityFixtures` gained one predicate-construction trio (`matchingType`/`matchingAssistUnit`/
+   `matchingCostBelowUnitCount`) and three `forcesOpponentToDestroyMatchingUnit` overloads** (no
+   gate / side-only / side-plus-presence), mirroring every other keyword's own DSL-helper
+   convention rather than hand-rolling `new Ability.ForcesOpponentToDestroyMatchingUnit(...)` at
+   each of the three call sites.
+5. **Feedback's own D5 implied-cancel test needed a real Dark Archon front line for the
+   attacker.** The first draft gave the ability owner an ordinary Zergling front line and failed:
+   Feedback is itself a Reinforcement card (`matching_units: dark_archon`), so
+   `CombatValueRules.reinforcementEligible` judged Feedback itself ineligible for an owner with no
+   Dark Archon anywhere in the skirmish, and the forced-destroy trigger never fired at all — a
+   reminder that a Reinforcement-card `Ability`'s own eligibility gate (already-existing base-game
+   mechanism) sits *in front of* any `Ability` it carries, forced-destroy included. Fixed by giving
+   the attacker a Dark Archon front line; the real Ensnare (Zerg, matching a Queen) then proved
+   D5's "zero bonus and zero abilities" claim directly via `Event.SkirmishCardsRevealed.SideResult
+   .reinforcementEligible` flipping to `false`, `Ability.Gain(0, 1)`'s own health bonus disappearing,
+   and `Ability.NullifiesOpposingSupport` no longer zeroing the opponent's own Hydralisk support
+   contribution — proving the whole ability, not just its `Gain`, goes inert.
+6. **`CatalogExporter.CATALOG_SCHEMA_VERSION` bumped 50→51**: the first milestone to populate
+   `ForcesOpponentToDestroyMatchingUnit`'s two new fields (and `UnitPredicate`'s three BW9.10
+   variants) on a real exported card. `docs/data/wire-manifest.json` regenerated for the two new
+   `Rejection` variants; `docs/api-reference.md` updated (new BW9.11 status paragraph, `Ability`
+   catalog prose, `Command`/`Rejection` table rows, the "rest of the expansion" pointer moved from
+   BW9.11 to BW9.12).
+- Verified with a clean `./gradlew verify`: full suite green, rule coverage unchanged (every
+  citation here reuses an already-implemented-and-tested rule ID, per the plan's own scope note).
+
 ### BW9.12 — *Restoration*
 
 *Depends on: nothing.*

@@ -1,7 +1,9 @@
 package engine.catalog;
 
+import engine.state.BattleSide;
 import engine.state.CombatCardSlot;
 import java.util.List;
+import java.util.Optional;
 import org.pcollections.PVector;
 import org.pcollections.TreePVector;
 
@@ -257,5 +259,41 @@ final class AbilityFixtures {
     /** {@code RuleId.MOD_BG_050}/{@code GVF_BG_020} (BW9.8, Disruptive Web): suppresses the opposing side's Air Support Anti-aircraft Defenses for this skirmish. */
     static Ability.SuppressesOpposingAntiAircraftDefenses suppressesOpposingAntiAircraftDefenses() {
         return new Ability.SuppressesOpposingAntiAircraftDefenses();
+    }
+
+    /** F13/D2 (BW9.10): "his participating flying/ground units" — Charon Boosters, BW10's Zeratul. */
+    static UnitPredicate matchingType(UnitType type) {
+        return new UnitPredicate.OfType(type);
+    }
+
+    /** F13/D2 (BW9.10): "his assist units in the skirmish" — Feedback. */
+    static UnitPredicate matchingAssistUnit() {
+        return new UnitPredicate.AssistUnit();
+    }
+
+    /** F13/D2 (BW9.10): "his [type] units ... with cost ... less than the number of your [countedUnit]" — Leg Enhancements. */
+    static UnitPredicate matchingCostBelowUnitCount(UnitType type, UnitDefId countedUnit) {
+        return new UnitPredicate.CostBelowUnitCount(type, countedUnit);
+    }
+
+    /** F13 (BW9.9/BW9.10): no usability gate beyond {@code timing}/{@code scope} — Feedback. */
+    static Ability.ForcesOpponentToDestroyMatchingUnit forcesOpponentToDestroyMatchingUnit(
+            UnitPredicate predicate, AbilityTiming timing, CandidateScope scope) {
+        return new Ability.ForcesOpponentToDestroyMatchingUnit(predicate, timing, scope);
+    }
+
+    /** F13 (BW9.11): gated on the ability owner's own battle side only — Leg Enhancements. */
+    static Ability.ForcesOpponentToDestroyMatchingUnit forcesOpponentToDestroyMatchingUnit(
+            UnitPredicate predicate, AbilityTiming timing, CandidateScope scope, BattleSide requiredSide) {
+        return new Ability.ForcesOpponentToDestroyMatchingUnit(
+                predicate, timing, scope, Optional.of(requiredSide), UnitIconSet.any());
+    }
+
+    /** F13 (BW9.11): gated on the ability owner's own battle side and a required own unit present — Charon Boosters. */
+    static Ability.ForcesOpponentToDestroyMatchingUnit forcesOpponentToDestroyMatchingUnit(
+            UnitPredicate predicate, AbilityTiming timing, CandidateScope scope,
+            BattleSide requiredSide, UnitDefId requiredOwnUnitPresent) {
+        return new Ability.ForcesOpponentToDestroyMatchingUnit(
+                predicate, timing, scope, Optional.of(requiredSide), icons(requiredOwnUnitPresent));
     }
 }
