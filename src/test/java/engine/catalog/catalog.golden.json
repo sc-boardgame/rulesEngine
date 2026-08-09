@@ -12059,8 +12059,8 @@
       "printedName": "Robotics Facility",
       "level": 1,
       "cost": {
-        "mineral": 1,
-        "gas": 1
+        "mineral": 2,
+        "gas": 0
       },
       "unlocksUnits": [
         "protoss_reaver"
@@ -12135,7 +12135,7 @@
       "level": 2,
       "cost": {
         "mineral": 1,
-        "gas": 1
+        "gas": 0
       },
       "unlocksUnits": [
         "terran_firebat"
@@ -12167,7 +12167,7 @@
       "level": 3,
       "cost": {
         "mineral": 1,
-        "gas": 0
+        "gas": 1
       },
       "unlocksUnits": [
         "terran_ghost"

@@ -357,9 +357,9 @@ public final class CatalogFixtures {
                 // Terran — level 1 of each track is unchanged under Brood War; levels 2-3 of
                 // Barracks/Starport are SET-BW-007's own revision list, replaced below.
                 Map.entry(TERRAN_BARRACKS_1, new BuildingDef(TERRAN_BARRACKS_1, Race.TERRAN, "Barracks", 1, new Cost(0, 0), TERRAN_MARINE, BuildingType.FIRST)),
-                Map.entry(TERRAN_BARRACKS_2, new BuildingDef(TERRAN_BARRACKS_2, Race.TERRAN, "Barracks", 2, new Cost(1, 1), TERRAN_FIREBAT, BuildingType.FIRST,
+                Map.entry(TERRAN_BARRACKS_2, new BuildingDef(TERRAN_BARRACKS_2, Race.TERRAN, "Barracks", 2, new Cost(1, 0), TERRAN_FIREBAT, BuildingType.FIRST,
                         ComponentAvailability.BASE_ONLY)),
-                Map.entry(TERRAN_BARRACKS_3, new BuildingDef(TERRAN_BARRACKS_3, Race.TERRAN, "Barracks", 3, new Cost(1, 0), TERRAN_GHOST, BuildingType.FIRST,
+                Map.entry(TERRAN_BARRACKS_3, new BuildingDef(TERRAN_BARRACKS_3, Race.TERRAN, "Barracks", 3, new Cost(1, 1), TERRAN_GHOST, BuildingType.FIRST,
                         ComponentAvailability.BASE_ONLY)),
                 Map.entry(TERRAN_FACTORY_1, new BuildingDef(TERRAN_FACTORY_1, Race.TERRAN, "Factory", 1, new Cost(2, 0), TERRAN_VULTURE, BuildingType.SECOND)),
                 Map.entry(TERRAN_FACTORY_2, new BuildingDef(TERRAN_FACTORY_2, Race.TERRAN, "Factory", 2, new Cost(1, 1), TERRAN_GOLIATH, BuildingType.SECOND)),
@@ -379,7 +379,7 @@ public final class CatalogFixtures {
                         ComponentAvailability.BASE_ONLY)),
                 Map.entry(PROTOSS_GATEWAY_3, new BuildingDef(PROTOSS_GATEWAY_3, Race.PROTOSS, "Gateway", 3, new Cost(2, 0), PROTOSS_HIGH_TEMPLAR, BuildingType.FIRST,
                         ComponentAvailability.BASE_ONLY)),
-                Map.entry(PROTOSS_ROBOTICS_FACILITY_1, new BuildingDef(PROTOSS_ROBOTICS_FACILITY_1, Race.PROTOSS, "Robotics Facility", 1, new Cost(1, 1), PROTOSS_REAVER, BuildingType.SECOND,
+                Map.entry(PROTOSS_ROBOTICS_FACILITY_1, new BuildingDef(PROTOSS_ROBOTICS_FACILITY_1, Race.PROTOSS, "Robotics Facility", 1, new Cost(2, 0), PROTOSS_REAVER, BuildingType.SECOND,
                         ComponentAvailability.BASE_ONLY)),
                 Map.entry(PROTOSS_STARGATE_1, new BuildingDef(PROTOSS_STARGATE_1, Race.PROTOSS, "Stargate", 1, new Cost(1, 1), PROTOSS_SCOUT, BuildingType.THIRD)),
                 Map.entry(PROTOSS_STARGATE_2, new BuildingDef(PROTOSS_STARGATE_2, Race.PROTOSS, "Stargate", 2, new Cost(1, 1), PROTOSS_ARBITER, BuildingType.THIRD)),
