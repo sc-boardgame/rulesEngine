@@ -1149,6 +1149,33 @@ already existed.
    `Rejection` variants; `docs/api-reference.md` updated (new BW9.11 status paragraph, `Ability`
    catalog prose, `Command`/`Rejection` table rows, the "rest of the expansion" pointer moved from
    BW9.11 to BW9.12).
+7. **Correction (found in post-landing review): Step 2's own pending forced-destroy choice didn't
+   block a second Step-2 action from the same player.** Charon Boosters/Leg Enhancements are the
+   first *real* cards to ever reach the `START_OF_BATTLE` pause BW9.9 built — only a synthetic
+   fixture had exercised it before, so the gap was invisible until real gameplay could reach it.
+   `Event.StartOfBattleForcedDestroyChoiceAwaited`'s own `Applier` fold (correctly, by BW9.9's own
+   design) leaves `Frame.BattleFrame.awaiting` pointed at the ability's own owner for the whole
+   pause window — the turn only really closes once the opponent resolves `Command
+   .ChooseStartOfBattleForcedDestroyTarget`. But `BattleDecider.currentAwaitedStep` — the shared
+   choke point every other Step-2 command runs through — checked only `step`/`awaiting`, never
+   `frame.pending()`, so the ability's own owner could submit a second Step-2 command (another
+   `UseStartOfBattleAbility`, or simply `PassStartOfBattleAbilities`) while his own trigger's
+   casualty choice was still unresolved, and have it accepted — silently granting a second
+   start-of-battle action in violation of `BTL-BG-030`'s one-per-battle cap. Confirmed live before
+   fixing: folding a real pause and then submitting `PassStartOfBattleAbilities` for the same
+   player was wrongly accepted, advancing `awaiting` to the opponent out from under the still-open
+   pause. Fix: `currentAwaitedStep` now refuses with a new `Rejection
+   .StartOfBattleForcedDestroyChoicePending` whenever `frame.pending()` is a `PendingBattleDecision
+   .StartOfBattleForcedDestroy` — checked once, centrally, so it covers all six Step-2 commands
+   (`UseStartOfBattleAbility`/`UseConsume`/`UseEventCardStartOfBattleAbility`/`UseRetreatEventCard`/
+   `PassStartOfBattleAbilities`/`UseGuardToken`) with no per-command duplication.
+   `Command.ChooseStartOfBattleForcedDestroyTarget` itself is unaffected — it resolves via `BattleDecider
+   .battleFrameTurn`, not `currentAwaitedStep`, so the new check never blocks its own resolution.
+   `docs/data/wire-manifest.json` regenerated again for the new `Rejection`; `docs/api-reference.md`
+   gained a dedicated bugfix paragraph plus the new rejection threaded through every affected
+   command's own row. A regression test (`useStartOfBattleAbilityRefusesASecondActionWhileAForced
+   DestroyChoiceIsStillPending`) proves both a second `UseStartOfBattleAbility` and a bare
+   `PassStartOfBattleAbilities` are refused while the pause is open.
 - Verified with a clean `./gradlew verify`: full suite green, rule coverage unchanged (every
   citation here reuses an already-implemented-and-tested rule ID, per the plan's own scope note).
 

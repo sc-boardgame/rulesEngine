@@ -280,11 +280,26 @@ final class BattleDecider {
     }
 
     /**
-     * The shared legality every Step-5 (support assignment) and Step-6 (card placement)
-     * command needs: an open {@code Frame.BattleFrame} at {@code step} for exactly {@code
-     * order}, {@code player} is one of its two combatants ({@code
-     * Rejection.NotABattleParticipant}), and {@code player}'s side is exactly the one {@code
-     * frame.awaiting()} currently names ({@code Rejection.NotYourTurn}, citing {@code rule}).
+     * The shared legality every Step-2 (start-of-battle abilities), Step-5 (support assignment)
+     * and Step-6 (card placement) command needs: an open {@code Frame.BattleFrame} at {@code step}
+     * for exactly {@code order}, {@code player} is one of its two combatants ({@code
+     * Rejection.NotABattleParticipant}), no {@code PendingBattleDecision.StartOfBattleForcedDestroy}
+     * is still open ({@code Rejection.StartOfBattleForcedDestroyChoicePending} — BW9.11 bugfix, see
+     * below), and {@code player}'s side is exactly the one {@code frame.awaiting()} currently names
+     * ({@code Rejection.NotYourTurn}, citing {@code rule}).
+     *
+     * <p>The pending check exists because a {@code START_OF_BATTLE}-timed {@code
+     * Ability.ForcesOpponentToDestroyMatchingUnit} trigger (D4, BW9.9; real cards Charon Boosters/
+     * Leg Enhancements, BW9.11) pauses on {@code Event.StartOfBattleForcedDestroyChoiceAwaited}
+     * <em>without</em> advancing {@code frame.awaiting()} — the turn only actually closes once
+     * {@code Command.ChooseStartOfBattleForcedDestroyTarget} resolves the pause and calls {@code
+     * BattleAbilityDecider.closeStartOfBattleTurn} itself. Left unchecked, the ability's own owner
+     * still reads as "awaiting" for the whole pause window and could submit a second Step-2 command
+     * (another {@code UseStartOfBattleAbility}, or {@code PassStartOfBattleAbilities}) before the
+     * opponent ever answers the first one — silently granting a second start-of-battle action in
+     * violation of {@code BTL-BG-030}'s one-per-battle cap. `Command
+     * .ChooseStartOfBattleForcedDestroyTarget` itself is unaffected: it resolves via {@link
+     * #battleFrameTurn}, not this method, so the pending check here never blocks its own resolution.
      */
     static AwaitedStepCheck currentAwaitedStep(
             GameState state, OrderId order, PlayerId player, BattleStep step, RuleId rule) {
@@ -295,6 +310,10 @@ final class BattleDecider {
         Frame.BattleFrame frame = ((BattleFrameCheck.Ok) check).frame();
         if (frame.step() != step) {
             return new AwaitedStepCheck.Refused(new Rejection.WrongBattleStep(frame.step(), rule));
+        }
+        if (frame.pending().isPresent()
+                && frame.pending().get() instanceof PendingBattleDecision.StartOfBattleForcedDestroy) {
+            return new AwaitedStepCheck.Refused(new Rejection.StartOfBattleForcedDestroyChoicePending(rule));
         }
         Optional<BattleSide> side = sideOf(frame, player);
         if (side.isEmpty()) {

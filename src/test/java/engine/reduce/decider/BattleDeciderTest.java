@@ -5506,6 +5506,44 @@ class BattleDeciderTest {
     }
 
     /**
+     * Bugfix regression (found during BW9.11's own review): once a {@code START_OF_BATTLE}-timed
+     * forced-destroy trigger pauses, {@code Frame.BattleFrame.awaiting} is deliberately left
+     * pointing at the ability's own owner — the turn only really closes once the opponent resolves
+     * {@code Command.ChooseStartOfBattleForcedDestroyTarget}. Before this fix, nothing checked
+     * {@code frame.pending()}, so the ability owner could submit a second Step-2 action (here,
+     * simply passing) while his own trigger's casualty choice was still unresolved, wrongly
+     * advancing {@code awaiting} to the defender out from under the still-open pause — silently
+     * granting a second start-of-battle action in violation of {@code BTL-BG-030}'s one-per-battle
+     * cap.
+     */
+    @Test
+    void useStartOfBattleAbilityRefusesASecondActionWhileAForcedDestroyChoiceIsStillPending() {
+        GameState state = startOfBattleState(
+                        BattleSide.ATTACKER, HashTreePSet.singleton(FORCES_DESTROY_START_OF_BATTLE_CARD), HashTreePSet.empty())
+                .build();
+        Catalog testCatalog = withExtraCards(FORCES_DESTROY_START_OF_BATTLE_TECH);
+
+        DecideOutcome pauseOutcome = Decider.decide(
+                state, testCatalog, new Command.UseStartOfBattleAbility(
+                        ATTACKER, ORDER, FORCES_DESTROY_START_OF_BATTLE_CARD, new Payment(Map.of())));
+        DecideOutcome.Decided paused = assertInstanceOf(DecideOutcome.Decided.class, pauseOutcome);
+        GameState afterPause = Applier.applyAll(state, paused.events());
+
+        DecideOutcome passOutcome = Decider.decide(
+                afterPause, testCatalog, new Command.PassStartOfBattleAbilities(ATTACKER, ORDER));
+        DecideOutcome.Refused passRefused = assertInstanceOf(DecideOutcome.Refused.class, passOutcome);
+        assertEquals(
+                new Rejection.StartOfBattleForcedDestroyChoicePending(RuleId.BTL_BG_030), passRefused.rejection());
+
+        DecideOutcome secondUseOutcome = Decider.decide(
+                afterPause, testCatalog, new Command.UseStartOfBattleAbility(
+                        ATTACKER, ORDER, FORCES_DESTROY_START_OF_BATTLE_CARD, new Payment(Map.of())));
+        DecideOutcome.Refused secondUseRefused = assertInstanceOf(DecideOutcome.Refused.class, secondUseOutcome);
+        assertEquals(
+                new Rejection.StartOfBattleForcedDestroyChoicePending(RuleId.BTL_BG_030), secondUseRefused.rejection());
+    }
+
+    /**
      * D4 (BW9.9): the same ability fizzles silently, with no pause and no destroy, straight into
      * {@code closeStartOfBattleTurn} — the opponent's own contested-area pool is empty (his only
      * unit sits on a different planet) — the slot is still consumed (D1) exactly as if a Detector

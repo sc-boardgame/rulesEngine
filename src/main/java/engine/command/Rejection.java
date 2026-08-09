@@ -941,6 +941,18 @@ public sealed interface Rejection {
     }
 
     /**
+     * (Brood War, BW9.11 bugfix) A Step-2 command was submitted while {@code
+     * Frame.BattleFrame.pending} is still a {@code PendingBattleDecision.StartOfBattleForcedDestroy}
+     * — a {@code START_OF_BATTLE}-timed {@code Ability.ForcesOpponentToDestroyMatchingUnit} trigger
+     * (Charon Boosters/Leg Enhancements) pauses without advancing {@code frame.awaiting()}, so
+     * without this check the ability's own owner would still read as "awaiting" and could submit a
+     * second Step-2 action before the opponent ever resolves {@code
+     * Command.ChooseStartOfBattleForcedDestroyTarget} for the first one.
+     */
+    record StartOfBattleForcedDestroyChoicePending(RuleId rule) implements Rejection {
+    }
+
+    /**
      * {@code Command.AssignSupport} ({@code CBT-BG-090}) named a {@code unit} already
      * assigned to some skirmish as a supporting unit — {@code Command.UnassignSupport} must free it
      * first before it can be reassigned elsewhere.

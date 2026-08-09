@@ -383,6 +383,7 @@
     { "name": "SpecialDiscountAlreadyUsed", "fields": ["rule"] },
     { "name": "SpecialOrderPoolExhausted", "fields": ["poolSize", "poolCapacity", "rule"] },
     { "name": "StarOrderTypeChoiceRequired", "fields": ["rule"] },
+    { "name": "StartOfBattleForcedDestroyChoicePending", "fields": ["rule"] },
     { "name": "StartingUnitCountMismatch", "fields": ["expected", "actual", "rule"] },
     { "name": "SupportAssignmentIncomplete", "fields": ["rule"] },
     { "name": "SupportNotAssigned", "fields": ["unit", "rule"] },
