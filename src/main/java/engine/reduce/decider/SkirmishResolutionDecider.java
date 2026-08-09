@@ -278,6 +278,7 @@ final class SkirmishResolutionDecider {
         CardDef.CombatCard.Standard standard =
                 CombatCardQuery.asStandard(catalog, placement.standard().orElseThrow()).orElseThrow();
         Set<UnitId> ownSupport = ownSupportingUnits(state, skirmish, controller);
+        // UnitType never differs under broodWarUnitOverlays() (SET-BW-008).
         UnitType opposingType = catalog.units().get(opposingFrontLine.type()).type();
 
         boolean reinforcementEligible = false;
@@ -293,7 +294,8 @@ final class SkirmishResolutionDecider {
         boolean ownBaseInBattleArea =
                 ConstructionQuery.hasFriendlyBaseInArea(state, controller, frame.planet(), frame.areaIndex());
         CombatValueRules.SideValues values = ValuePipeline.compute(
-                catalog, standard, frontLine, ownSupport, opposingType, opposingFrontLine.type(), standard.abilities(),
+                catalog, state.ruleset().broodWar(), standard, frontLine, ownSupport, opposingType,
+                opposingFrontLine.type(), standard.abilities(),
                 reinforcementAbilities, playAreaAbilitiesFor(state, catalog, frame, side), opposingActiveAbilities,
                 overrides, ownBaseInBattleArea, side == BattleSide.ATTACKER, opposingFinalHealth);
         // RuleId.SPO_BG_080: a special Mobilize order adds one to the attacker's own final attack
@@ -494,6 +496,8 @@ final class SkirmishResolutionDecider {
         Set<UnitId> ownSupport = ownSupportingUnits(state, skirmish, ownController);
         PVector<Ability> own = activeAbilitiesFor(state, catalog, frame, skirmish, victimSide);
         boolean cloaked = false;
+        // UnitIconSet.matches below only reads id/type, neither of which differs under
+        // broodWarUnitOverlays() (SET-BW-008) — the base entry is correct.
         UnitDef victimDef = catalog.units().get(victim.type());
         for (Ability ability : HookRegistry.at(HookPoint.GRANT_KEYWORD, own)) {
             if (ability instanceof Ability.GrantsCloaking grants && grants.targets().matches(victimDef)) {
@@ -535,6 +539,7 @@ final class SkirmishResolutionDecider {
             if (ability instanceof Ability.GrantsDetector) {
                 return true;
             }
+            // matches only reads id/type — base entry is correct (SET-BW-008), see anyUnitMatches.
             if (ability instanceof Ability.GrantsDetectorIfUnitPresent grants
                     && (grants.requiredUnit().matches(catalog.units().get(frontLine.type()))
                             || anyUnitMatches(catalog, support, grants.requiredUnit()))) {
@@ -553,7 +558,11 @@ final class SkirmishResolutionDecider {
         return units.stream().anyMatch(unit -> unit.type().equals(type));
     }
 
-    /** Whether any unit in {@code units} matches {@code icons} — Parasite's own presence gate. */
+    /**
+     * Whether any unit in {@code units} matches {@code icons} — Parasite's own presence gate.
+     * {@code catalog.units().get} rather than {@code UnitDefQuery.of}: {@code matches} only reads
+     * id/type, neither of which differs under {@code broodWarUnitOverlays()} ({@code SET-BW-008}).
+     */
     static boolean anyUnitMatches(Catalog catalog, Set<UnitId> units, UnitIconSet icons) {
         return units.stream().anyMatch(unit -> icons.matches(catalog.units().get(unit.type())));
     }
@@ -812,6 +821,7 @@ final class SkirmishResolutionDecider {
         UnitId frontLine = side == BattleSide.ATTACKER ? skirmish.attackerUnit() : skirmish.defenderUnit();
         UnitId opposingFrontLine = side == BattleSide.ATTACKER ? skirmish.defenderUnit() : skirmish.attackerUnit();
         Set<UnitId> ownSupport = ownSupportingUnits(state, skirmish, controller);
+        // UnitType never differs under broodWarUnitOverlays() (SET-BW-008).
         UnitType opposingFrontLineType = catalog.units().get(opposingFrontLine.type()).type();
         boolean ownBaseInBattleArea =
                 ConstructionQuery.hasFriendlyBaseInArea(state, controller, frame.planet(), frame.areaIndex());
@@ -861,6 +871,7 @@ final class SkirmishResolutionDecider {
         List<SplashCandidate> candidates = new ArrayList<>();
         CardDef.CombatCard.Standard standard =
                 CombatCardQuery.asStandard(catalog, placement.standard().orElseThrow()).orElseThrow();
+        // matches only reads id/type — base entry is correct (SET-BW-008), see anyUnitMatches.
         if (standard.matchingUnits().matches(catalog.units().get(frontLine.type()))) {
             addSplashCandidates(standard.abilities(), placement.standard().get(), candidates);
         }
@@ -985,6 +996,7 @@ final class SkirmishResolutionDecider {
         if (standardOpt.isPresent()) {
             CardDef.CombatCard.Standard standard = standardOpt.get();
             Optional<CombatCardSlot> target = cancelTargetOf(standard.abilities());
+            // matches only reads id/type — base entry is correct (SET-BW-008), see anyUnitMatches.
             if (target.isPresent() && standard.matchingUnits().matches(catalog.units().get(ownFrontLine.type()))) {
                 return Optional.of(new CancelSource(CombatCardSlot.STANDARD, target.get()));
             }
@@ -1140,6 +1152,7 @@ final class SkirmishResolutionDecider {
                     if (!isDestroyed(state, destroyed, ownFrontLine)) {
                         events.add(new Event.UnitDestroyed(ownController, ownFrontLine));
                         destroyed.add(ownFrontLine);
+                        // UnitType never differs under broodWarUnitOverlays() (SET-BW-008).
                         UnitType opposingType = catalog.units().get(opposingFrontLine.type()).type();
                         if (opposingType == UnitType.FLYING && !isDestroyed(state, destroyed, opposingFrontLine)) {
                             events.add(new Event.UnitDestroyed(opposingController, opposingFrontLine));
@@ -1163,6 +1176,8 @@ final class SkirmishResolutionDecider {
                         events.add(new Event.WorkerMovedToUnavailablePool(ownController, order, skirmishIndex));
                     }
                 } else if (ability instanceof Ability.Sacrifice) {
+                    // canTarget below only reads canTargetGround/canTargetFlying/type, none of which
+                    // differ under broodWarUnitOverlays() (SET-BW-008) — base entries are correct.
                     UnitDef ownDef = catalog.units().get(ownFrontLine.type());
                     UnitType opposingType = catalog.units().get(opposingFrontLine.type()).type();
                     if (!isDestroyed(state, destroyed, ownFrontLine) && CombatValueRules.canTarget(ownDef, opposingType)) {
@@ -1236,6 +1251,7 @@ final class SkirmishResolutionDecider {
             if (isDestroyed(state, destroyed, unit)) {
                 continue;
             }
+            // type/matches never differ under broodWarUnitOverlays() (SET-BW-008).
             UnitDef def = catalog.units().get(unit.type());
             if (def.type() != UnitType.GROUND || !ability.eligibleTargets().matches(def)) {
                 continue;
@@ -1323,6 +1339,7 @@ final class SkirmishResolutionDecider {
         UnitId frontLine = side == BattleSide.ATTACKER ? skirmish.attackerUnit() : skirmish.defenderUnit();
         UnitId opposingFrontLine = side == BattleSide.ATTACKER ? skirmish.defenderUnit() : skirmish.attackerUnit();
         Set<UnitId> ownSupport = ownSupportingUnits(state, skirmish, controller);
+        // UnitType never differs under broodWarUnitOverlays() (SET-BW-008).
         UnitType opposingFrontLineType = catalog.units().get(opposingFrontLine.type()).type();
         boolean ownBaseInBattleArea =
                 ConstructionQuery.hasFriendlyBaseInArea(state, controller, frame.planet(), frame.areaIndex());

@@ -17,7 +17,10 @@ import java.util.Set;
  * <p>{@code matches} takes the full {@link UnitDef} rather than a bare {@link UnitDefId} (BW9.8):
  * {@link OfType} can only answer against a unit's own printed {@link UnitType}, which a
  * {@link UnitDefId} — an opaque catalog key — does not carry. Every caller resolves the unit's own
- * {@link UnitDef} first (typically {@code catalog.units().get(id)}).
+ * {@link UnitDef} first (typically {@code catalog.units().get(id)} — plain, not routed through
+ * {@code engine.query.UnitDefQuery#of}, since {@code id}/{@code type} are the only fields {@code
+ * matches} reads and neither ever differs on {@code Catalog#broodWarUnitOverlays}'s two entries,
+ * {@code SET-BW-008}, BW9.17).
  */
 public sealed interface UnitIconSet extends Serializable {
 

@@ -87,7 +87,11 @@ public final class ComponentLimitQuery {
                 .count();
     }
 
-    /** The printed physical figure count for {@code type} (per-faction, not race-wide). */
+    /**
+     * The printed physical figure count for {@code type} (per-faction, not race-wide).
+     * {@code componentCount} never differs between a unit's base and {@code
+     * broodWarUnitOverlays()} entry ({@code SET-BW-008}) — the base read is correct here.
+     */
     public static int unitComponentLimit(Catalog catalog, UnitDefId type) {
         return catalog.units().get(type).componentCount();
     }

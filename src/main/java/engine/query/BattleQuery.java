@@ -223,6 +223,8 @@ public final class BattleQuery {
      * keyword on its Faction Sheet ({@code UnitDef.assist}) — an owner-neutral, permanent catalog
      * fact, never granted, modified, or removed by a card, and known before {@code
      * BattleStep.ESTABLISH_SKIRMISHES} even opens since it needs no in-battle state at all.
+     * {@code assist} never differs between a unit's base and {@code broodWarUnitOverlays()} entry
+     * ({@code SET-BW-008}) — the base read is correct here.
      */
     public static boolean hasAssist(Catalog catalog, UnitId unit) {
         return catalog.units().get(unit.type()).assist();
@@ -413,6 +415,7 @@ public final class BattleQuery {
             eligibleTargets = splash.eligibleTargets();
         }
         PSet<UnitId> result = HashTreePSet.empty();
+        // type/matches never differ under broodWarUnitOverlays() (SET-BW-008).
         for (UnitId unit : unitsInContestedArea(state, affectedPlayer(frame, entry), frame.planet(), frame.areaIndex())) {
             UnitDef def = catalog.units().get(unit.type());
             if (restriction.matches(def.type()) && eligibleTargets.matches(def)) {

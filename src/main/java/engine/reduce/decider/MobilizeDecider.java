@@ -240,6 +240,7 @@ final class MobilizeDecider {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.AreaIndexOutOfRange(planet, destAreaIndex, rule));
         }
+        // UnitType never differs under broodWarUnitOverlays() (SET-BW-008).
         UnitType unitType = catalog.units().get(unit.type()).type();
         if (!AreaRestrictionQuery.permitsUnit(planetDef.areas().get(destAreaIndex), unitType)) {
             return new Decider.DecideOutcome.Refused(
@@ -393,6 +394,7 @@ final class MobilizeDecider {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.AreaIndexOutOfRange(frame.planet(), use.destAreaIndex(), RuleId.KEY_BG_130));
         }
+        // UnitType never differs under broodWarUnitOverlays() (SET-BW-008).
         UnitType recalledUnitType = catalog.units().get(use.unit().type()).type();
         if (!AreaRestrictionQuery.permitsUnit(planetDef.areas().get(use.destAreaIndex()), recalledUnitType)) {
             return new Decider.DecideOutcome.Refused(new Rejection.AreaRestrictsUnitType(

@@ -1140,6 +1140,8 @@ final class EventCardDecider {
             GameState state, Catalog catalog, PlayerId player, EventCardId card, UnitGiftOption option,
             PlanetId planet, int areaIndex) {
         Race playerRace = state.players().get(player).faction().race();
+        // race/type never differ under broodWarUnitOverlays() (SET-BW-008) — base entries are correct
+        // throughout this method.
         for (UnitGift gift : option.units()) {
             Race giftRace = catalog.units().get(gift.unit()).race();
             if (giftRace != playerRace) {

@@ -750,6 +750,7 @@ final class SetupDecider {
         }
         for (int i = 0; i < roster.size(); i++) {
             int areaIndex = command.unitAreaIndexes().get(i);
+            // UnitType never differs under broodWarUnitOverlays() (SET-BW-008).
             UnitType unitType = catalog.units().get(roster.get(i)).type();
             if (!AreaRestrictionQuery.permitsUnit(planetDef.areas().get(areaIndex), unitType)) {
                 return new Decider.DecideOutcome.Refused(

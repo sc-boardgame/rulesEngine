@@ -389,11 +389,11 @@
 > and resolves inline in `SkirmishResolutionDecider.resolveEndOfDestroyUnitsThenFinalize` alongside `Scourge`.
 > Zerg Infested Terran carries it on its own `units()` entry; Zerg Scourge gets Brood War's second
 > `broodWarUnitOverlays()` entry (Protoss Archon was the first), resolved by the new
-> `engine.query.UnitDefQuery.of(catalog, broodWar, id)` — wired into exactly one call site so far
-> (`innateAbilitiesFor`'s ability pooling), not swept across every `catalog.units().get(...)` read
-> (Protoss Archon's own stat overlay stays unconsumed elsewhere until BW9 needs it). New `Ability`
-> variant + two catalog entries changing shape bumped `CatalogExporter.CATALOG_SCHEMA_VERSION`
-> 42→43.
+> `engine.query.UnitDefQuery.of(catalog, broodWar, id)` — wired into exactly one call site for now
+> (`innateAbilitiesFor`'s ability pooling), not yet swept across every `catalog.units().get(...)`
+> read (Protoss Archon's own stat overlay stays unconsumed elsewhere until BW9.17's own full sweep).
+> New `Ability` variant + two catalog entries changing shape bumped
+> `CatalogExporter.CATALOG_SCHEMA_VERSION` 42→43.
 >
 > **BW8.3 — Collateral Damage.** `KEY-BW-240` adds one new card-granted `Ability` variant,
 > `GrantsCollateralDamage()` (never `Innate` — Decision D4, no printed unit carries it), plus one
@@ -839,7 +839,26 @@
 > Kerrigan hero gains Cloaking" clause itself is BW10's own job. Bumping
 > `CatalogExporter.CATALOG_SCHEMA_VERSION` 56→57.
 >
-> The rest of the expansion (BW9.17…BW14) is not yet implemented — commands/fields for it are noted
+> **BW9.17 — the `broodWarUnitOverlays()` full sweep.** No new `Command`/`Event`/`Rejection`/
+> `Ability`/`Catalog` shape and no `CatalogExporter.CATALOG_SCHEMA_VERSION` bump — a pure
+> call-site audit (`SET-BW-008`) of every `catalog.units().get(...)` read across the engine. Each
+> site now either reads through `engine.query.UnitDefQuery.of(catalog, broodWar, id)` (a `cost` or
+> `supportValue` read — the two fields Protoss Archon's own overlay entry actually changes) or is
+> left as a plain `catalog.units().get(...)` read with a comment recording why (every other field
+> — `type`, `race`, `assist`, `canTargetGround`/`canTargetFlying`, `componentCount`, and every
+> `UnitIconSet`/`UnitPredicate` match — never differs between a unit's base and overlay entry, for
+> both of Brood War's two overlaid units). `engine.rules.CombatValueRules.finalValues` and
+> `engine.effect.ValuePipeline.compute` each gain a leading `boolean broodWar` parameter so a
+> supporting Protoss Archon's `BTL-BG-160` support contribution (2 base, 1 Brood War) is correct —
+> `rules` cannot depend on `query` (`architecture.md §9`), so `finalValues` resolves the overlay
+> inline rather than calling `UnitDefQuery.of`. `BuildDecider.decideBuildUnit`/
+> `LeadershipDecider.decideBuildUnitOntoLeadershipCard` and both of `LegalCommandGenerator`'s own
+> pricing scans now read a unit's cost the same Ruleset-aware way; Archon is normally tech-gated
+> (`BuildDecider`'s `TechRequiredUnitUnlock` branch prices from the owning Technology card, not
+> `catalog.units()`, so this fix is unreachable there for Archon specifically today) but is
+> directly reachable — and tested — via `Command.BuildUnitOntoLeadershipCard` (Conclave Fleet).
+>
+> The rest of the expansion (BW9.18…BW14) is not yet implemented — commands/fields for it are noted
 > where relevant. Rule IDs like `PLAN-BG-040` reference [`rules.md`](rules.md).
 >
 > **Keeping this current:** this document has no build-time check keeping it honest — nothing
@@ -2319,10 +2338,13 @@ fields `normalOrderTokenCounts`/`specialOrderTokenCounts`/`combatCardHandLimit`/
 `engine.catalog` may not depend on `engine.rules.RuleSource`); `engine.query.FactionSheetQuery`
 resolves which map a call site reads. `broodWarUnitOverlays` and `installations` are new.
 `engine.query.UnitDefQuery.of(catalog, broodWar, id)` (BW8.2) is the same one-place-branches-on-
-`Ruleset.broodWar()` shape for `units`/`broodWarUnitOverlays` — wired so far into exactly one call
-site (`SkirmishResolutionDecider.innateAbilitiesFor`'s ability pooling), not swept across every
-`catalog.units().get(...)` read; Protoss Archon's own overlay stays unconsumed at its other ~30
-call sites until a milestone actually needs an Archon to have correct Brood War stats (BW9).
+`Ruleset.broodWar()` shape for `units`/`broodWarUnitOverlays`. BW9.17 swept every
+`catalog.units().get(...)` read in the engine: each now either reads through `UnitDefQuery.of`
+(a `cost`/`supportValue` read — the only two fields Protoss Archon's overlay entry changes) or is
+a plain read with a comment recording why the base entry is correct there (every other field
+never differs between a unit's base and overlay entry). `engine.rules.CombatValueRules
+.finalValues` resolves the overlay inline instead of calling `UnitDefQuery.of`, since `rules`
+cannot depend on `query` (§9's own dependency direction) — see its own Javadoc.
 
 | # | Component | Type | Holds |
 |---|---|---|---|

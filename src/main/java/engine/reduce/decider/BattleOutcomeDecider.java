@@ -303,6 +303,7 @@ final class BattleOutcomeDecider {
         }
         AreaDef destArea = destPlanetDef.areas().get(retreat.destAreaIndex());
         for (UnitId unit : units) {
+            // UnitType never differs under broodWarUnitOverlays() (SET-BW-008).
             UnitType type = catalog.units().get(unit.type()).type();
             if (!AreaRestrictionQuery.permitsUnit(destArea, type)) {
                 return new Decider.DecideOutcome.Refused(new Rejection.AreaRestrictsUnitType(
@@ -393,6 +394,7 @@ final class BattleOutcomeDecider {
         if (withdraw.destAreaIndex() == frame.areaIndex()) {
             return new Decider.DecideOutcome.Refused(new Rejection.RetreatDestinationSameArea(RuleId.KEY_BG_020));
         }
+        // UnitType never differs under broodWarUnitOverlays() (SET-BW-008).
         UnitType withdrawnUnitType = catalog.units().get(ok.unit().type()).type();
         if (!AreaRestrictionQuery.permitsUnit(planetDef.areas().get(withdraw.destAreaIndex()), withdrawnUnitType)) {
             return new Decider.DecideOutcome.Refused(new Rejection.AreaRestrictsUnitType(

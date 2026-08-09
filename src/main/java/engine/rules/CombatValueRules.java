@@ -3,6 +3,7 @@ package engine.rules;
 import engine.catalog.Catalog;
 import engine.catalog.CardDef;
 import engine.catalog.UnitDef;
+import engine.catalog.UnitDefId;
 import engine.catalog.UnitType;
 import engine.state.UnitId;
 import java.util.Set;
@@ -66,16 +67,22 @@ public final class CombatValueRules {
      * .supportValue}, counting only those capable of targeting {@code opposingFrontLineType}. The
      * five printed-Assist units ({@code UnitDef.assist}) print a support value of {@code 0}, so they
      * already contribute nothing regardless of targeting.
+     *
+     * <p>{@code broodWar} ({@code SET-BW-008}, BW9.17): a supporter's {@code supportValue} is read
+     * through {@code Catalog#broodWarUnitOverlays} when set — Protoss Archon's own overlay entry
+     * lowers its printed support from 2 to 1. Inlined here rather than routed through {@code
+     * engine.query.UnitDefQuery#of}: {@code docs/architecture.md §9}'s dependency direction has
+     * {@code rules} depend only on {@code state}/{@code catalog}, never {@code query}.
      */
     public static SideValues finalValues(
-            Catalog catalog, CardDef.CombatCard.Standard standard, UnitId frontLine,
+            Catalog catalog, boolean broodWar, CardDef.CombatCard.Standard standard, UnitId frontLine,
             Set<UnitId> ownSupportingUnits, UnitType opposingFrontLineType) {
         boolean majorUsed = standard.matchingUnits().matches(catalog.units().get(frontLine.type()));
         int attack = majorUsed ? standard.majorAttack() : standard.minorAttack();
         int health = majorUsed ? standard.majorHealth() : standard.minorHealth();
         int supportTotal = 0;
         for (UnitId supporter : ownSupportingUnits) {
-            UnitDef def = catalog.units().get(supporter.type());
+            UnitDef def = unitDef(catalog, broodWar, supporter.type());
             if (canTarget(def, opposingFrontLineType)) {
                 supportTotal += def.supportValue();
             }
@@ -83,12 +90,20 @@ public final class CombatValueRules {
         return new SideValues(majorUsed, attack + supportTotal, health);
     }
 
+    /** {@code catalog}'s own entry for {@code id} — {@code broodWarUnitOverlays()}'s if one exists under {@code broodWar}, else the base one. See {@link #finalValues}'s own Javadoc for why this isn't {@code engine.query.UnitDefQuery#of}. */
+    private static UnitDef unitDef(Catalog catalog, boolean broodWar, UnitDefId id) {
+        return broodWar ? catalog.broodWarUnitOverlays().getOrDefault(id, catalog.units().get(id)) : catalog.units().get(id);
+    }
+
     /**
      * {@code RuleId.BTL_BG_090}/{@code RuleId.BTL_BG_100}/{@code RuleId.KEY_BG_230}: whether
      * {@code reinforcement} stays in effect once revealed — one of its own unit icons matches {@code
      * frontLine}, or ({@code matchesSupportUnits}) matches one of {@code ownSupportingUnits} —
      * discarded without further effect otherwise. {@code RuleId.BTL_BG_110}: once this returns
-     * {@code true}, the caller never re-evaluates it later in the same skirmish.
+     * {@code true}, the caller never re-evaluates it later in the same skirmish. {@code
+     * matchingUnits().matches} only reads id/type, neither of which differs under {@code
+     * broodWarUnitOverlays()} ({@code SET-BW-008}), so this method needs no {@code broodWar}
+     * parameter of its own.
      */
     public static boolean reinforcementEligible(
             Catalog catalog, CardDef.CombatCard.Reinforcement reinforcement, UnitId frontLine,
@@ -122,7 +137,10 @@ public final class CombatValueRules {
      * {@code RuleId.GVF_BG_020}/{@code RuleId.GVF_BG_030}/{@code RuleId.GVF_BG_040}/{@code
      * RuleId.GVF_BG_050}: as {@link #targetOutcome(Catalog, UnitId, UnitId, Set)}, but
      * {@code ownFrontLine}'s own capability is checked against {@code overrides} too
-     * (Lockdown/Dark Swarm may have stripped it mid-skirmish).
+     * (Lockdown/Dark Swarm may have stripped it mid-skirmish). {@code canTarget} only reads
+     * canTargetGround/canTargetFlying/type, none of which differ under {@code
+     * broodWarUnitOverlays()} ({@code SET-BW-008}), so this method needs no {@code broodWar}
+     * parameter of its own.
      */
     public static TargetOutcome targetOutcome(
             Catalog catalog, UnitId ownFrontLine, UnitId opposingFrontLine, Set<UnitId> opposingSupportingUnits,

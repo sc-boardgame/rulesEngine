@@ -285,6 +285,8 @@ final class BattleAbilityDecider {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.NotAStartOfBattleAbility(use.ability(), RuleId.BTL_BG_030));
         }
+        // UnitIconSet.matches only reads id/type, neither of which differs under
+        // broodWarUnitOverlays() (SET-BW-008) — the base entry is correct.
         boolean requiredUnitPresent = BattleQuery.unitsInContestedArea(state, frame, use.player()).stream()
                 .anyMatch(unit -> consume.requiredUnitPresent().matches(catalog.units().get(unit.type())));
         if (!requiredUnitPresent) {

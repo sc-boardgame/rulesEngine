@@ -36,6 +36,7 @@ import engine.query.ResourcePaymentQuery;
 import engine.query.ResourcePaymentQuery.PaymentOutcome;
 import engine.query.SetupQuery;
 import engine.query.SpecialOrderQuery;
+import engine.query.UnitDefQuery;
 import engine.query.UnitLocationQuery;
 import engine.query.UnitQuery;
 import engine.reduce.applier.Applier;
@@ -786,9 +787,10 @@ final class LegalCommandGenerator {
                 .sorted(Comparator.comparing(UnitDefId::key))
                 .toList();
 
+        boolean broodWar = state.ruleset().broodWar();
         List<Command> legal = new ArrayList<>();
         for (UnitDefId unitType : unitTypes) {
-            Cost cost = catalog.units().get(unitType).cost();
+            Cost cost = UnitDefQuery.of(catalog, broodWar, unitType).cost();
             List<Pricing> pricings = pricings(state, player, frame, cost);
             for (int area = 0; area < planetDef.areaCount(); area++) {
                 for (Pricing pricing : pricings) {
@@ -3116,6 +3118,7 @@ final class LegalCommandGenerator {
         }
         Frame.BuildFrame frame = frameOpt.get();
         Player p = state.players().get(player);
+        boolean broodWar = state.ruleset().broodWar();
         List<Command> legal = new ArrayList<>();
         for (LeadershipCardId cardId : p.chosenLeadershipCards()) {
             if (!p.leadershipCardsInPlayArea().contains(cardId)) {
@@ -3133,7 +3136,7 @@ final class LegalCommandGenerator {
                 default -> List.<UnitDefId>of();
             };
             for (UnitDefId unitType : unitTypes) {
-                Cost cost = catalog.units().get(unitType).cost();
+                Cost cost = UnitDefQuery.of(catalog, broodWar, unitType).cost();
                 for (Pricing pricing : pricings(state, player, frame, cost)) {
                     Command candidate = new Command.BuildUnitOntoLeadershipCard(
                             player, frame.order(), unitType, cardId, pricing.payment(), pricing.useSpecialDiscount());

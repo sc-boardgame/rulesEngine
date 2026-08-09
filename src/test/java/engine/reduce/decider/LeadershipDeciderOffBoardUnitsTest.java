@@ -4,8 +4,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import engine.catalog.CardDef;
 import engine.catalog.Catalog;
 import engine.catalog.CatalogFixtures;
+import engine.catalog.Cost;
 import engine.catalog.Faction;
 import engine.catalog.Stage;
 import engine.command.Command;
@@ -17,6 +19,7 @@ import engine.reduce.decider.Decider.DecideOutcome;
 import engine.rules.RuleId;
 import engine.state.BaseId;
 import engine.state.BuildStep;
+import engine.state.CardId;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.GameStateBuilder;
@@ -28,8 +31,10 @@ import engine.state.PlanetId;
 import engine.state.Player;
 import engine.state.PlayerId;
 import engine.state.PlaytestFixtures;
+import engine.state.ResourceCardId;
 import engine.state.UnitId;
 import engine.state.UnitLocation;
+import engine.state.WorkerPool;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -310,5 +315,66 @@ class LeadershipDeciderOffBoardUnitsTest {
         assertEquals(
                 new Rejection.IllegalLeadershipCardBuildDestination(COVERT_OPERATIONS, RuleId.BLD_BG_110),
                 refused.rejection());
+    }
+
+    /**
+     * {@code SET-BW-008} (BW9.17, the {@code broodWarUnitOverlays()} full sweep): Conclave Fleet's
+     * own build-onto-card path — unlike an ordinary {@code Command.BuildUnit}, which for a
+     * tech-required unit like Archon always pays the owning Technology card's own printed cost
+     * (D11's own Javadoc) — pays {@code catalog.units()}'s flat cost instead, so this is the one
+     * reachable path where Protoss Archon's own {@code broodWarUnitOverlays()} cost (2 gas,
+     * against the base game's printed 1 gas) actually governs a real payment.
+     */
+    @Test
+    void buildingArchonOntoConclaveFleetPaysItsCostForTheGoverningRuleset() {
+        OrderId order = new OrderId(ALDARIS, OrderType.BUILD, false, 0);
+        engine.catalog.UnitDefId archon = CatalogFixtures.PROTOSS_ARCHON;
+        ResourceCardId gas = new ResourceCardId.PermanentResourceId(ALDARIS, 1);
+        CardId summonArchon = techCardNamed("Summon Archon");
+        CardId summonArchonAndDarkArchon = techCardNamed("Summon Archon and Dark Archon");
+
+        GameState baseGameState = archonBuilderState(order, summonArchon, false);
+        DecideOutcome baseGameOutcome = Decider.decide(baseGameState, CATALOG, new Command.BuildUnitOntoLeadershipCard(
+                ALDARIS, order, archon, CONCLAVE_FLEET, new Payment(Map.of(gas, 1)), false));
+        assertInstanceOf(DecideOutcome.Decided.class, baseGameOutcome, "1 gas is the Archon's own printed base-game cost");
+
+        GameState broodWarState = archonBuilderState(order, summonArchonAndDarkArchon, true);
+        DecideOutcome underpaidOutcome = Decider.decide(broodWarState, CATALOG, new Command.BuildUnitOntoLeadershipCard(
+                ALDARIS, order, archon, CONCLAVE_FLEET, new Payment(Map.of(gas, 1)), false));
+        DecideOutcome.Refused refusedForOneGas = assertInstanceOf(DecideOutcome.Refused.class, underpaidOutcome);
+        assertEquals(new Rejection.IncorrectResourcePayment(new Cost(0, 2), RuleId.RES_BG_020), refusedForOneGas.rejection(),
+                "the overlay's own 2-gas cost, not the base game's 1-gas cost, is what payment is checked against");
+        DecideOutcome broodWarOutcome = Decider.decide(broodWarState, CATALOG, new Command.BuildUnitOntoLeadershipCard(
+                ALDARIS, order, archon, CONCLAVE_FLEET, new Payment(Map.of(gas, 2)), false));
+        assertInstanceOf(DecideOutcome.Decided.class, broodWarOutcome, "2 gas is the Archon's own broodWarUnitOverlays() cost");
+    }
+
+    private static GameState archonBuilderState(OrderId order, CardId archonUnlockTech, boolean broodWar) {
+        Player aldaris = new Player(
+                ALDARIS, Faction.ALDARIS, 0, new WorkerPool(3, 0, HashTreePMap.empty()),
+                HashTreePMap.empty(), HashTreePMap.empty(), org.pcollections.TreePVector.empty(),
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                HashTreePSet.singleton(archonUnlockTech), false, HashTreePMap.empty(),
+                HashTreePSet.singleton(CONCLAVE_FLEET), HashTreePSet.singleton(CONCLAVE_FLEET), HashTreePMap.empty());
+        return new GameStateBuilder()
+                .broodWar(broodWar)
+                .firstPlayer(ALDARIS)
+                .turnOrder(ALDARIS)
+                .player(aldaris)
+                .planet(TARSONIS, 3)
+                .base(new BaseId(ALDARIS, 0), TARSONIS, 0)
+                .stack(new Frame.BuildFrame(BuildStep.UNITS, order, TARSONIS, 0, false, false, false, false, HashTreePSet.empty()),
+                        new Frame.ExecutionFrame(ALDARIS, Optional.of(order)))
+                .order(order, TARSONIS)
+                .build();
+    }
+
+    private static CardId techCardNamed(String techName) {
+        for (CardDef card : CATALOG.cards().values()) {
+            if (card instanceof CardDef.TechnologyCard tech && tech.techName().equals(techName)) {
+                return tech.id();
+            }
+        }
+        throw new IllegalStateException("no such tech card: " + techName);
     }
 }

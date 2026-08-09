@@ -48,7 +48,7 @@ class CombatValueRulesTest {
     @Test
     void majorValuesApplyWhenTheStandardCardsIconMatchesTheFrontLineUnit() {
         CombatValueRules.SideValues values =
-                CombatValueRules.finalValues(CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(), UnitType.GROUND);
+                CombatValueRules.finalValues(CATALOG, false, ZERG_STANDARD_1, ZERGLING, Set.of(), UnitType.GROUND);
 
         assertTrue(values.majorUsed(), "RuleId.BTL_BG_170: the card's icon matches the Zergling front-line unit");
         assertEquals(4, values.finalAttack());
@@ -58,7 +58,7 @@ class CombatValueRulesTest {
     @Test
     void minorValuesApplyWhenTheStandardCardsIconDoesNotMatchTheFrontLineUnit() {
         CombatValueRules.SideValues values =
-                CombatValueRules.finalValues(CATALOG, ZERG_STANDARD_1, HYDRALISK, Set.of(), UnitType.GROUND);
+                CombatValueRules.finalValues(CATALOG, false, ZERG_STANDARD_1, HYDRALISK, Set.of(), UnitType.GROUND);
 
         assertFalse(
                 values.majorUsed(), "RuleId.BTL_BG_170: the card only bears the Zergling icon, not the Hydralisk's");
@@ -71,7 +71,7 @@ class CombatValueRulesTest {
     @Test
     void supportValueCountsOnlyWhenTheSupportingUnitCanTargetTheOpposingFrontLineType() {
         CombatValueRules.SideValues values = CombatValueRules.finalValues(
-                CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(ULTRALISK, HYDRALISK), UnitType.FLYING);
+                CATALOG, false, ZERG_STANDARD_1, ZERGLING, Set.of(ULTRALISK, HYDRALISK), UnitType.FLYING);
 
         // Ultralisk can't target flying units (excluded); Hydralisk can (support 1 counted).
         assertEquals(4 + 1, values.finalAttack());
@@ -86,9 +86,28 @@ class CombatValueRulesTest {
         // data — both already guarantee a zero contribution.
         UnitId scienceVessel = new UnitId(PLAYER, CatalogFixtures.TERRAN_SCIENCE_VESSEL, 0);
         CombatValueRules.SideValues values = CombatValueRules.finalValues(
-                CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(scienceVessel), UnitType.GROUND);
+                CATALOG, false, ZERG_STANDARD_1, ZERGLING, Set.of(scienceVessel), UnitType.GROUND);
 
         assertEquals(4, values.finalAttack());
+    }
+
+    /**
+     * {@code SET-BW-008} (BW9.17, the {@code broodWarUnitOverlays()} full sweep): a supporting
+     * Protoss Archon contributes its own printed support value of 2 under the base game, but its
+     * Brood War overlay entry lowers that to 1 — {@code broodWar} governs which one {@code
+     * finalValues} sums, not just which one {@code BuildDecider} charges for it.
+     */
+    @Test
+    void archonsSupportValueFollowsItsOwnBroodWarOverlayEntry() {
+        UnitId archon = new UnitId(PLAYER, CatalogFixtures.PROTOSS_ARCHON, 0);
+
+        CombatValueRules.SideValues baseGame = CombatValueRules.finalValues(
+                CATALOG, false, ZERG_STANDARD_1, ZERGLING, Set.of(archon), UnitType.GROUND);
+        CombatValueRules.SideValues broodWar = CombatValueRules.finalValues(
+                CATALOG, true, ZERG_STANDARD_1, ZERGLING, Set.of(archon), UnitType.GROUND);
+
+        assertEquals(4 + 2, baseGame.finalAttack(), "the Archon's own printed base-game support value is 2");
+        assertEquals(4 + 1, broodWar.finalAttack(), "the Archon's own broodWarUnitOverlays() support value is 1");
     }
 
     // -- BTL-BG-090/100: reinforcement eligibility --

@@ -29,6 +29,7 @@ import engine.query.ResourcePaymentQuery.CardPayment;
 import engine.query.ResourcePaymentQuery.LegalPaymentOutcome;
 import engine.query.ResourcePaymentQuery.PaymentOutcome;
 import engine.query.SpecialOrderQuery;
+import engine.query.UnitDefQuery;
 import engine.query.UnitLocationQuery;
 import engine.query.UnitQuery;
 import engine.rules.RuleId;
@@ -241,12 +242,14 @@ final class BuildDecider {
                 return new Decider.DecideOutcome.Refused(
                         new Rejection.NoFriendlyBase(frame.planet(), RuleId.BLD_BG_040));
             }
-            cost = catalog.units().get(build.unit()).cost();
+            cost = UnitDefQuery.of(catalog, state.ruleset().broodWar(), build.unit()).cost();
             destructionEvents = List.of();
             freedInArea = 0;
         }
 
         PlanetDef planetDef = catalog.planets().get(new PlanetDefId(frame.planet().name()));
+        // UnitType never differs between a unit's base and broodWarUnitOverlays() entry (SET-BW-008,
+        // docs/plans/bw9-combat-technology-cards-plan.md D2b) — the base read is correct here.
         UnitType builtUnitType = catalog.units().get(build.unit()).type();
         if (!AreaRestrictionQuery.permitsUnit(planetDef.areas().get(build.areaIndex()), builtUnitType)) {
             return new Decider.DecideOutcome.Refused(new Rejection.AreaRestrictsUnitType(

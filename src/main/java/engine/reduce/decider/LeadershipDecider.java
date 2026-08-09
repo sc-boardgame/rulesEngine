@@ -21,6 +21,7 @@ import engine.query.LeadershipCardOfferingQuery;
 import engine.query.OrderPlacementQuery;
 import engine.query.RoundQuery;
 import engine.query.SpecialOrderQuery;
+import engine.query.UnitDefQuery;
 import engine.query.UnitLocationQuery;
 import engine.query.UnitQuery;
 import engine.reduce.applier.Applier;
@@ -496,6 +497,8 @@ final class LeadershipDecider {
                     new Rejection.AreaIndexOutOfRange(command.planet(), command.areaIndex(), RuleId.REGR_BG_190));
         }
         for (UnitId unit : command.units()) {
+            // UnitType never differs between a unit's base and broodWarUnitOverlays() entry
+            // (SET-BW-008, docs/plans/bw9-combat-technology-cards-plan.md D2b).
             UnitType type = catalog.units().get(unit.type()).type();
             if (!AreaRestrictionQuery.permitsUnit(destDef.areas().get(command.areaIndex()), type)) {
                 return new Decider.DecideOutcome.Refused(new Rejection.AreaRestrictsUnitType(
@@ -570,7 +573,7 @@ final class LeadershipDecider {
             return new Decider.DecideOutcome.Refused(new Rejection.UnitComponentLimitExceeded(
                     command.unit(), unitComponentLimit, RuleId.UNIT_BG_050));
         }
-        Cost cost = catalog.units().get(command.unit()).cost();
+        Cost cost = UnitDefQuery.of(catalog, state.ruleset().broodWar(), command.unit()).cost();
         return switch (BuildDecider.classifyPayment(
                 state, catalog, command.player(), command.payment(), cost, command.useSpecialDiscount())) {
             case BuildDecider.PaymentResult.Failed failed -> new Decider.DecideOutcome.Refused(failed.rejection());

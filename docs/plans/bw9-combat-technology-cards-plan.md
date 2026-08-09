@@ -1543,6 +1543,61 @@ obscure card content. All 52 `units().get(...)` reads across 19 files are either
 `catalog.units().get(...)` read remains unexamined; base-game behavior is unchanged and its golden
 replays byte-identical.
 
+#### As implemented — BW9.17
+
+Landed close to plan, with one correction the audit itself surfaced.
+
+1. **The real count was higher than planned** — 68 `catalog.units().get(...)` reads across the 19
+   files this plan named (not 52; the plan's own count predated several intervening milestones).
+   Every one was individually classified by which `UnitDef` field it reads: `cost`/`supportValue`
+   are the only two fields either of the two overlay entries (Protoss Archon, Zerg Scourge) ever
+   changes — `type`/`race`/`assist`/`canTargetGround`/`canTargetFlying`/`componentCount` and every
+   `UnitIconSet`/`UnitPredicate` match (which only read `id`/`type`) never differ. Reads of the
+   first two are now routed through `UnitDefQuery.of(catalog, broodWar, id)`; every other read
+   keeps its plain `catalog.units().get(...)` form with a one-line comment recording why it's
+   correct as-is — the "annotated with why the base entry is correct" half of the plan's own exit
+   bar, applied at almost every site (`type`/`race`/`assist`/matching are structurally unaffected
+   for this closed two-entry overlay map, not merely unaffected today).
+2. **`CombatValueRules.finalValues` cannot call `UnitDefQuery.of` directly** — `docs/architecture.md
+   §9`'s dependency direction has `rules` depend only on `state`/`catalog`, never `query`, and
+   `UnitDefQuery` lives in `engine.query`. Not anticipated by this plan's own text. Resolved by
+   giving `finalValues` (and `ValuePipeline.compute`, its one caller) a leading `boolean broodWar`
+   parameter and an inline, package-private `unitDef` helper duplicating `UnitDefQuery.of`'s own
+   one-line branch — the layering rule stays intact at the cost of one duplicated line, called out
+   in both methods' own Javadoc rather than silently reused across a disallowed edge. This is the
+   fix for Archon's own `supportValue` (2 base → 1 Brood War), the second of the two fields the
+   overlay actually changes and the one the plan's own prose under-weighted next to `cost`.
+3. **Archon's ordinary `Command.BuildUnit` cost read is real but structurally unreachable for
+   Archon itself** — `ConstructionQuery.unitTypeUnlocked` never returns `true` for Archon except
+   via an owned `TechRequiredUnitUnlock` (its `catalog.units()` cost never has building-unlock or
+   catalog-lookup access outside a tech-required build entirely under both rulesets), which forces
+   `BuildDecider.decideBuildUnit`'s tech-required branch — pricing from the owning Technology
+   card's own printed `TechRequiredUnitUnlock.cost()` field instead (already ruleset-correct: base
+   game's "Summon Archon" prints `Cost(0,1)`, Brood War's superseding "Summon Archon and Dark
+   Archon" prints `Cost(0,2)`, as plain per-card data, not derived from `broodWarUnitOverlays()` at
+   all). The `BuildDecider`/`LegalCommandGenerator` fixes on that flat-cost line are still correct,
+   generic infrastructure — every other (non-tech-required) unit type reaches it — but the one
+   command that *does* reach it for Archon specifically, uncontested by any tech-required path, is
+   `Command.BuildUnitOntoLeadershipCard` (Conclave Fleet, D11): `LeadershipDecider
+   .decideBuildUnitOntoLeadershipCard` gates on `unitTypeUnlocked` (so "Summon Archon" must still be
+   owned) but then pays the flat `catalog.units()` cost, not the tech card's own discounted one —
+   exactly the site this milestone's fix reaches and the new test exercises.
+4. **Tests.** `CombatValueRulesTest` gained `archonsSupportValueFollowsItsOwnBroodWarOverlayEntry`
+   (support 2 vs. 1, same standard card and front line, `broodWar` the only input that changes).
+   `LeadershipDeciderOffBoardUnitsTest` gained
+   `buildingArchonOntoConclaveFleetPaysItsCostForTheGoverningRuleset`: 1 gas succeeds under the base
+   game, is refused with `Rejection.IncorrectResourcePayment(new Cost(0, 2), RuleId.RES_BG_020)`
+   under Brood War (the overlay's own cost object, not the base one, surfaces in the rejection
+   itself), and 2 gas succeeds there. No new `Catalog`/`Command`/`Event`/`Rejection` shape and no
+   `CatalogExporter.CATALOG_SCHEMA_VERSION` bump — a pure internal-signature and call-site change.
+5. `docs/api-reference.md` updated: a new BW9.17 status paragraph, the stale BW8.2/§9.1 notes
+   claiming `UnitDefQuery.of` was "wired into exactly one call site" corrected to describe the full
+   sweep, and the "rest of the expansion" pointer moved from BW9.17 to BW9.18.
+- Verified with a clean `./gradlew verify`: full suite green (1644 tests), including every existing
+  base-game and Brood War golden replay, byte-identical; rule coverage unchanged (`SET-BW-008` was
+  already implemented and tested via BW8.2's Scourge overlay; this milestone widens its own
+  citations without adding a new rule ID).
+
 ### BW9.18 — Close-out
 
 *Depends on: everything above.*

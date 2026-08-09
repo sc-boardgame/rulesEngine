@@ -305,6 +305,8 @@ final class SkirmishArrangementDecider {
                     new Rejection.DefensiveModuleUnitsMustDifferSkirmishes(RuleId.MOD_BW_120));
         }
 
+        // canTarget below only reads canTargetGround/canTargetFlying/type, none of which differ
+        // under broodWarUnitOverlays() (SET-BW-008) — the base entries are correct throughout.
         if (posB.frontLine()) {
             UnitDef attackerDef = catalog.units().get(frame.skirmishes().get(posB.skirmishIndex()).attackerUnit().type());
             UnitDef movedDef = catalog.units().get(use.unitA().type());
@@ -725,6 +727,8 @@ final class SkirmishArrangementDecider {
         Set<UnitId> defenderSupport = SkirmishResolutionDecider.ownSupportingUnits(state, skirmish, frame.defender());
         PVector<Ability> opposingPlayArea = SkirmishResolutionDecider.playAreaAbilitiesFor(state, catalog, frame, opposingSide);
         for (Ability ability : HookRegistry.at(HookPoint.CARD_PLAY_CONSTRAINTS, opposingPlayArea)) {
+            // UnitIconSet.matches only reads id/type, neither of which differs under
+            // broodWarUnitOverlays() (SET-BW-008) — the base entry is correct.
             if (ability instanceof Ability.ForcesOpponentCardsFaceUpIfUnitPresent forces
                     && (forces.requiredUnit().matches(catalog.units().get(skirmish.defenderUnit().type()))
                             || SkirmishResolutionDecider.anyUnitMatches(catalog, defenderSupport, forces.requiredUnit()))) {
