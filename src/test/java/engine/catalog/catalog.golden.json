@@ -11964,7 +11964,7 @@
       "printedName": "Gateway",
       "level": 2,
       "cost": {
-        "mineral": 2,
+        "mineral": 1,
         "gas": 0
       },
       "unlocksUnits": [

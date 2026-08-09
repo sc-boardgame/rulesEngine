@@ -375,7 +375,7 @@ public final class CatalogFixtures {
                 // from the base game's own mistranscribed "Robotics Bay") are SET-BW-007's revision
                 // list, replaced below; Stargate is untouched by Brood War.
                 Map.entry(PROTOSS_GATEWAY_1, new BuildingDef(PROTOSS_GATEWAY_1, Race.PROTOSS, "Gateway", 1, new Cost(0, 0), PROTOSS_ZEALOT, BuildingType.FIRST)),
-                Map.entry(PROTOSS_GATEWAY_2, new BuildingDef(PROTOSS_GATEWAY_2, Race.PROTOSS, "Gateway", 2, new Cost(2, 0), PROTOSS_DRAGOON, BuildingType.FIRST,
+                Map.entry(PROTOSS_GATEWAY_2, new BuildingDef(PROTOSS_GATEWAY_2, Race.PROTOSS, "Gateway", 2, new Cost(1, 0), PROTOSS_DRAGOON, BuildingType.FIRST,
                         ComponentAvailability.BASE_ONLY)),
                 Map.entry(PROTOSS_GATEWAY_3, new BuildingDef(PROTOSS_GATEWAY_3, Race.PROTOSS, "Gateway", 3, new Cost(2, 0), PROTOSS_HIGH_TEMPLAR, BuildingType.FIRST,
                         ComponentAvailability.BASE_ONLY)),
