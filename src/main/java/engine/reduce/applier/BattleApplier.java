@@ -234,6 +234,15 @@ final class BattleApplier {
     }
 
     /**
+     * {@code RuleId.BTL_BG_150} (D4/F4, BW9.9): a no-op fold, the same reasoning {@link
+     * #applySkirmishCardsRevealed} already carries — card identities are already known from Step 6;
+     * only visibility changes.
+     */
+    static GameState applyCombatCardsFlipped(GameState state, Event.CombatCardsFlipped event) {
+        return state;
+    }
+
+    /**
      * {@code RuleId.GVF_BG_040}: installs the awaiting target-choice set on the frame.
      */
     static GameState applySkirmishTargetChoiceAwaited(GameState state, Event.SkirmishTargetChoiceAwaited event) {

@@ -6982,13 +6982,16 @@ class BattleDeciderTest {
     // -- D4/F4 (BW9.9): AbilityTiming.ON_CARDS_REVEALED/CandidateScope.SKIRMISH (Feedback's own shape) --
 
     /**
-     * D4/F4 (BW9.9): an {@code ON_CARDS_REVEALED}-timed forced-destroy trigger pauses before
-     * {@code Event.SkirmishCardsRevealed} is ever published — contrast {@code
-     * forcedDestroyAwaitsAChoiceScopedToTheWholeBattleNotJustTheSkirmish}'s own {@code
-     * END_OF_DESTROY_UNITS} instance, where the reveal is always event 0.
+     * D4/F4 (BW9.9): an {@code ON_CARDS_REVEALED}-timed forced-destroy trigger pauses right after
+     * {@code Event.CombatCardsFlipped} (sub-step (a) alone — {@code RuleId.BTL_BG_150}) but before
+     * {@code Event.SkirmishCardsRevealed} (sub-step (b), the frozen final values) is ever
+     * published: per {@code RuleId.BTL_BG_210}, Feedback's own printed text carries no italicized
+     * timing, so it resolves during sub-step (b) — i.e. after cards are shown, not before — contrast
+     * {@code forcedDestroyAwaitsAChoiceScopedToTheWholeBattleNotJustTheSkirmish}'s own {@code
+     * END_OF_DESTROY_UNITS} instance, where the bundled reveal is always event 0.
      */
     @Test
-    void forcedDestroyAtOnCardsRevealedPausesBeforeTheSkirmishIsEverRevealed() {
+    void forcedDestroyAtOnCardsRevealedPausesAfterCardsFlipButBeforeValuesAreComputed() {
         Skirmish resolvingThis = new Skirmish(
                 ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
                 new Skirmish.CardPlacement(
@@ -7006,8 +7009,14 @@ class BattleDeciderTest {
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
-                List.of(new Event.ForcedDestroyChoiceAwaited(ORDER, 0, BattleSide.ATTACKER)),
+                List.of(
+                        new Event.CombatCardsFlipped(
+                                ORDER, 0, ZERO_ATTACK_ATTACKER_CARD, Optional.of(FORCES_DESTROY_ON_REVEAL_CARD),
+                                ZERO_ATTACK_DEFENDER_CARD, Optional.empty()),
+                        new Event.ForcedDestroyChoiceAwaited(ORDER, 0, BattleSide.ATTACKER)),
                 decided.events());
+        assertTrue(decided.events().stream().noneMatch(Event.SkirmishCardsRevealed.class::isInstance),
+                "final values aren't computed/published until the forced destroy resolves");
     }
 
     /**

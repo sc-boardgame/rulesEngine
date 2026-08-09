@@ -2135,6 +2135,29 @@ public sealed interface Event {
     }
 
     /**
+     * {@code RuleId.BTL_BG_150} (Step 7 sub-step a, D4/F4/BW9.9 correction): {@code order}'s open
+     * {@code Frame.BattleFrame} flips the skirmish at {@code skirmishIndex}'s own placed cards
+     * face-up — sub-step (a) alone, split out from {@link SkirmishCardsRevealed}'s own
+     * sub-step-(a)+(b) bundle. Emitted only when an {@code AbilityTiming#ON_CARDS_REVEALED}-timed
+     * {@code Ability.ForcesOpponentToDestroyMatchingUnit} trigger (Feedback) is about to pause the
+     * skirmish before sub-step (b) can compute final values ({@code
+     * SkirmishResolutionDecider#resolvePreValueForcedDestroyThenContinue}): per {@code
+     * RuleId.BTL_BG_210}, a card with no printed (italicized) timing resolves during sub-step (b),
+     * i.e. *after* cards are shown, not before — the plan's own original "before {@code
+     * SkirmishCardsRevealed}" design retracted a not-yet-computed value rather than a published one,
+     * but skipped showing the client what was actually played first. Every other skirmish still
+     * gets sub-steps (a)/(b) bundled into one {@link SkirmishCardsRevealed}, since nothing
+     * downstream needs the bare identity fact on its own. Not redacted, the same {@code
+     * RuleId.BTL_BG_150} "both players simultaneously flip... face-up" reasoning {@link
+     * SkirmishCardsRevealed} itself already carries — {@code standard} is never absent by Step 7
+     * ({@code BTL-BG-070} mandates one); {@code reinforcement} is genuinely optional.
+     */
+    record CombatCardsFlipped(
+            OrderId order, int skirmishIndex, CardId attackerStandard, Optional<CardId> attackerReinforcement,
+            CardId defenderStandard, Optional<CardId> defenderReinforcement) implements Event {
+    }
+
+    /**
      * {@code RuleId.BTL_BG_150}/{@code RuleId.BTL_BG_160}/{@code RuleId.BTL_BG_170}/{@code
      * RuleId.BTL_BG_180} (Step 7 sub-steps a/b): {@code order}'s open {@code
      * Frame.BattleFrame} flips the skirmish at {@code skirmishIndex} face-up and freezes both
@@ -2142,7 +2165,10 @@ public sealed interface Event {
      * point icon-matching is checked). Unlike every card-placement event, this is not
      * redacted — {@code RuleId.BTL_BG_150}'s "both players simultaneously flip... face-up" makes
      * the skirmish's cards public to every viewer from this event forward, the mirror image of
-     * {@code StandardCardPlaced}'s own hidden treatment. See {@link SideResult}.
+     * {@code StandardCardPlaced}'s own hidden treatment. See {@link SideResult}. When {@link
+     * CombatCardsFlipped} already fired for this skirmish (D4/F4, BW9.9), this event still carries
+     * both sides' card identities again — a harmless, already-public repeat — since {@code
+     * SideResult} itself is the one shape every consumer of "this skirmish's revealed cards" reads.
      */
     record SkirmishCardsRevealed(OrderId order, int skirmishIndex, SideResult attacker, SideResult defender)
             implements Event {

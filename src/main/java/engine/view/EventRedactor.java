@@ -302,6 +302,9 @@ public final class EventRedactor {
             case Event.SkirmishCardsRevealed revealed -> new RedactedEvent.SkirmishCardsRevealed(
                     revealed.skirmishIndex(), toRedactedSideResult(revealed.attacker()),
                     toRedactedSideResult(revealed.defender()));
+            case Event.CombatCardsFlipped flipped -> new RedactedEvent.CombatCardsFlipped(
+                    flipped.skirmishIndex(), flipped.attackerStandard(), flipped.attackerReinforcement(),
+                    flipped.defenderStandard(), flipped.defenderReinforcement());
             case Event.SkirmishTargetChoiceAwaited awaited -> new RedactedEvent.SkirmishTargetChoiceAwaited(
                     awaited.skirmishIndex(), awaited.awaiting());
             case Event.SkirmishResolved resolved -> new RedactedEvent.SkirmishResolved(

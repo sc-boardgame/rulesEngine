@@ -120,6 +120,7 @@ public final class Applier {
             case Event.AdaptiveStrategyCardsDrawn drawn -> BattleApplier.applyAdaptiveStrategyCardsDrawn(state, drawn);
             case Event.AdaptiveStrategyCardChosen chosen -> BattleApplier.applyAdaptiveStrategyCardChosen(state, chosen);
             case Event.SkirmishCardsRevealed revealed -> BattleApplier.applySkirmishCardsRevealed(state, revealed);
+            case Event.CombatCardsFlipped flipped -> BattleApplier.applyCombatCardsFlipped(state, flipped);
             case Event.SkirmishTargetChoiceAwaited awaited ->
                     BattleApplier.applySkirmishTargetChoiceAwaited(state, awaited);
             case Event.SkirmishResolved resolved -> BattleApplier.applySkirmishResolved(state, resolved);

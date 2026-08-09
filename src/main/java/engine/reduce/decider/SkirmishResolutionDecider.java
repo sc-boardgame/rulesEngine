@@ -92,7 +92,7 @@ final class SkirmishResolutionDecider {
      * Event.CancelReplacementAwaited}), before any values are ever computed. Otherwise, any {@code
      * AbilityTiming#ON_CARDS_REVEALED}-timed {@code Ability.ForcesOpponentToDestroyMatchingUnit}
      * trigger (Feedback) resolves next, still before any values are computed ({@link
-     * #resolvePreRevealForcedDestroyThenContinue}, D4/F4, BW9.9); only once neither side has one
+     * #resolvePreValueForcedDestroyThenContinue}, D4/F4, BW9.9); only once neither side has one
      * outstanding does this reveal both sides' cards and final values ({@link #revealEvent}) against
      * the post-cancel card set, then resolve destruction for whichever side(s) need no {@code
      * GVF-BG-040} target choice — see {@link #continueSkirmishResolution}.
@@ -132,7 +132,7 @@ final class SkirmishResolutionDecider {
         }
 
         Skirmish effective = withCanceledSlotsCleared(skirmish, cancels);
-        resolvePreRevealForcedDestroyThenContinue(
+        resolvePreValueForcedDestroyThenContinue(
                 state, catalog, frame, resolve.order(), resolve.skirmishIndex(), effective, BattleSide.ATTACKER,
                 events);
         return new Decider.DecideOutcome.Decided(events);
@@ -1061,8 +1061,8 @@ final class SkirmishResolutionDecider {
      * {@code frame}'s own {@code pending} names nobody else still owing one via {@code
      * awaitingCancelReplacement}, continues this skirmish's Step 7 resolution in this same call
      * against {@code effectiveSkirmish} (the local view reflecting {@code side}'s brand-new card) —
-     * via {@link #resolvePreRevealForcedDestroyThenContinue} (D4/F4, BW9.9), the same pre-reveal
-     * forced-destroy check {@code decideResolveSkirmish}'s own straight-through path runs.
+     * via {@link #resolvePreValueForcedDestroyThenContinue} (D4/F4, BW9.9), the same post-reveal,
+     * pre-value forced-destroy check {@code decideResolveSkirmish}'s own straight-through path runs.
      */
     static List<Event> fulfillCancelReplacement(
             GameState state, Catalog catalog, Frame.BattleFrame frame, OrderId order, int skirmishIndex,
@@ -1073,7 +1073,7 @@ final class SkirmishResolutionDecider {
         PendingBattleDecision.SkirmishResolution pending = frame.resolvingSkirmish().orElseThrow();
         PSet<BattleSide> remaining = pending.awaitingCancelReplacement().minus(side);
         if (remaining.isEmpty()) {
-            resolvePreRevealForcedDestroyThenContinue(
+            resolvePreValueForcedDestroyThenContinue(
                     state, catalog, frame, order, skirmishIndex, effectiveSkirmish, BattleSide.ATTACKER, events);
         }
         return events;
@@ -1463,19 +1463,27 @@ final class SkirmishResolutionDecider {
     }
 
     /**
-     * {@code RuleId.BTL_BG_150} pre-reveal (D4/F4, BW9.9): resolves {@code skirmish}'s own {@code
-     * AbilityTiming#ON_CARDS_REVEALED}-timed {@code Ability.ForcesOpponentToDestroyMatchingUnit}
+     * {@code RuleId.BTL_BG_140}/{@code BTL_BG_210} (D4/F4, BW9.9): resolves {@code skirmish}'s own
+     * {@code AbilityTiming#ON_CARDS_REVEALED}-timed {@code Ability.ForcesOpponentToDestroyMatchingUnit}
      * triggers (Feedback) in {@code startSide}-then-other order, mirroring {@link
      * #resolveEndOfDestroyUnitsThenFinalize}'s own attacker-before-defender/early-return-on-pause
-     * shape — before any values are computed, between {@code resolveCancels} and {@code revealEvent}
-     * (F4: at {@code END_OF_DESTROY_UNITS} the opponent's reinforcement would already be published
-     * and capability-stripped, so canceling it there would require retracting an emitted event).
-     * Once neither remaining side has a live trigger, continues into {@link
-     * #continueSkirmishResolution} (the reveal itself). {@code events} is the caller's own
-     * accumulated list, appended to and returned in place — mirrors {@link
-     * #resolveEndOfDestroyUnitsThenFinalize}'s own convention.
+     * shape — between {@code resolveCancels} and sub-step (b)'s value computation ({@code
+     * revealEvent}). Per {@code RuleId.BTL_BG_210}, a card with no printed timing resolves during
+     * sub-step (b), which is *after* sub-step (a)'s reveal ({@code RuleId.BTL_BG_150}) — Feedback's
+     * own printed text carries no italicized timing, so this must run post-reveal, pre-value, not
+     * pre-reveal: the first pause this call opens is preceded by {@link Event.CombatCardsFlipped}
+     * (sub-step (a) alone), so the client sees what was actually played before being asked to
+     * destroy a unit, and only the still-uncomputed final values are ever deferred — nothing
+     * published gets retracted. {@code startSide == ATTACKER} marks the first entry for this
+     * skirmish (never a resumption — see {@link #decideChooseForcedDestroyTarget}), so the flip
+     * fires at most once per skirmish, right before whichever side's trigger pauses first. Once
+     * neither remaining side has a live trigger, continues into {@link #continueSkirmishResolution}
+     * (sub-steps a+b bundled into one {@link Event.SkirmishCardsRevealed}, unchanged for every
+     * skirmish that never needed the split). {@code events} is the caller's own accumulated list,
+     * appended to and returned in place — mirrors {@link #resolveEndOfDestroyUnitsThenFinalize}'s
+     * own convention.
      */
-    private static List<Event> resolvePreRevealForcedDestroyThenContinue(
+    private static List<Event> resolvePreValueForcedDestroyThenContinue(
             GameState state, Catalog catalog, Frame.BattleFrame frame, OrderId order, int skirmishIndex,
             Skirmish skirmish, BattleSide startSide, List<Event> events) {
         List<BattleSide> sidesToProcess = startSide == BattleSide.ATTACKER
@@ -1491,6 +1499,9 @@ final class SkirmishResolutionDecider {
                             state, catalog, frame, skirmish, opposingSide, opposingController, forcesDestroy,
                             Set.of());
                     if (!candidates.isEmpty()) {
+                        if (startSide == BattleSide.ATTACKER) {
+                            events.add(combatCardsFlippedEvent(order, skirmishIndex, skirmish));
+                        }
                         events.add(new Event.ForcedDestroyChoiceAwaited(order, skirmishIndex, side));
                         return events;
                     }
@@ -1499,6 +1510,18 @@ final class SkirmishResolutionDecider {
         }
         events.addAll(continueSkirmishResolution(state, catalog, frame, order, skirmishIndex, skirmish));
         return events;
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_150}: {@code skirmish}'s own placed cards, sub-step (a)'s "flip face-up"
+     * fact alone — {@code standard} is guaranteed present by Step 7 ({@code BTL-BG-070}), so {@code
+     * .orElseThrow()} is safe.
+     */
+    private static Event.CombatCardsFlipped combatCardsFlippedEvent(OrderId order, int skirmishIndex, Skirmish skirmish) {
+        return new Event.CombatCardsFlipped(
+                order, skirmishIndex, skirmish.attackerCards().standard().orElseThrow(),
+                skirmish.attackerCards().reinforcement(), skirmish.defenderCards().standard().orElseThrow(),
+                skirmish.defenderCards().reinforcement());
     }
 
     /**
@@ -1511,7 +1534,7 @@ final class SkirmishResolutionDecider {
      * abilityOwner}'s own triggering ability's {@code timing()} (the pending facet's own {@code
      * BattleSide} doesn't distinguish the two Step-7 timings — the ability that owns the pause
      * does): {@code AbilityTiming#ON_CARDS_REVEALED} resumes into {@link
-     * #resolvePreRevealForcedDestroyThenContinue} (the still-unrevealed skirmish); {@code
+     * #resolvePreValueForcedDestroyThenContinue} (the still-unrevealed skirmish); {@code
      * END_OF_DESTROY_UNITS} resumes into {@link #resolveEndOfDestroyUnitsThenFinalize} exactly as
      * {@link #decideChooseEndOfDestroyUnitsCasualty} does. Either way, {@code choose.target()}'s own
      * destruction is folded into a local {@code state} first ({@code Applier.applyAll}) so the
@@ -1554,7 +1577,7 @@ final class SkirmishResolutionDecider {
         if (ability.timing() == AbilityTiming.ON_CARDS_REVEALED) {
             GameState afterForcedDestroy = Applier.applyAll(state, events);
             if (abilityOwner == BattleSide.ATTACKER) {
-                resolvePreRevealForcedDestroyThenContinue(
+                resolvePreValueForcedDestroyThenContinue(
                         afterForcedDestroy, catalog, frame, choose.order(), choose.skirmishIndex(), skirmish,
                         BattleSide.DEFENDER, events);
             } else {

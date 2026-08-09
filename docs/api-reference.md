@@ -628,23 +628,34 @@
 > `Catalog` parameter for the same reason. Two new Technology copies land in `TechCardFixtures
 > .BROOD_WAR_PROTOSS_TECH_CARDS`, bumping `CatalogExporter.CATALOG_SCHEMA_VERSION` 49→50.
 >
-> **BW9.9 — forced-destroy timing/scope fields and the pre-reveal pause point (infrastructure).**
-> No card content — proved against synthetic fixtures, exactly as BW8.6 did. `Ability
-> .ForcesOpponentToDestroyMatchingUnit` gains two fields: `timing: engine.catalog.AbilityTiming`
-> (`START_OF_BATTLE`/`ON_CARDS_REVEALED`/`END_OF_DESTROY_UNITS`) and `scope:
-> engine.catalog.CandidateScope` (`BATTLE`/`SKIRMISH`) — both new top-level catalog enums.
+> **BW9.9 — forced-destroy timing/scope fields and the post-reveal, pre-value pause point
+> (infrastructure).** No card content — proved against synthetic fixtures, exactly as BW8.6 did.
+> `Ability.ForcesOpponentToDestroyMatchingUnit` gains two fields: `timing:
+> engine.catalog.AbilityTiming` (`START_OF_BATTLE`/`ON_CARDS_REVEALED`/`END_OF_DESTROY_UNITS`) and
+> `scope: engine.catalog.CandidateScope` (`BATTLE`/`SKIRMISH`) — both new top-level catalog enums.
 > `AbilityTiming`, not a direct `engine.effect.HookPoint` field, because `catalog` depends on
 > nothing (`docs/architecture.md §9`); `HookRegistry.pointOf` translates it to the real `HookPoint`
 > via a nested `switch`. `CandidateScope.SKIRMISH` reads the opposing side's own front-line unit
 > plus its supporting units *in that skirmish only*; `BATTLE` is BW8.6's own original
-> `engine.query.BattleQuery.unitsInContestedArea` read. A new pre-reveal pause point in
-> `SkirmishResolutionDecider.decideResolveSkirmish`/`fulfillCancelReplacement`, between Cancel
-> resolution and the reveal itself, resolves any `ON_CARDS_REVEALED`-timed trigger (Feedback's own
-> timing) before `Event.SkirmishCardsRevealed` is ever published — reusing `PendingBattleDecision
+> `engine.query.BattleQuery.unitsInContestedArea` read. A new pause point in `SkirmishResolutionDecider
+> .decideResolveSkirmish`/`fulfillCancelReplacement`, between Cancel resolution and value
+> computation, resolves any `ON_CARDS_REVEALED`-timed trigger (Feedback's own timing). Per
+> `BTL-BG-210`, a card with no printed (italicized) timing resolves during sub-step (b) — i.e.
+> *after* sub-step (a)'s reveal, not before it — and Feedback's own printed text carries no such
+> timing, so this pause fires *after* cards are shown but *before* `Event.SkirmishCardsRevealed`'s
+> own final-value computation, never before the reveal itself (an earlier design that placed it
+> fully pre-reveal was corrected during BW9.9 for exactly this reason). New `Event
+> .CombatCardsFlipped(order, skirmishIndex, attackerStandard: CardId, attackerReinforcement:
+> Optional<CardId>, defenderStandard: CardId, defenderReinforcement: Optional<CardId>)` — sub-step
+> (a) alone (`BTL-BG-150`), fully public like `SkirmishCardsRevealed` itself, emitted immediately
+> before the first forced-destroy pause opens for a skirmish; every other skirmish still gets
+> sub-steps (a)/(b) bundled into one `SkirmishCardsRevealed`, unchanged, since nothing downstream
+> needs the bare identity fact on its own. This reuses `PendingBattleDecision
 > .SkirmishResolution.awaitingForcedDestroyChoice`/`Command.ChooseForcedDestroyTarget`/`Event
 > .ForcedDestroyChoiceAwaited`/`Rejection.UnitNotAnEligibleCasualty` unchanged; only the *decider*
-> now branches on the triggering ability's own `timing()` to know whether to resume into the reveal
-> or into `END_OF_DESTROY_UNITS`'s existing post-reveal path (which stays, for BW10's Zeratul).
+> now branches on the triggering ability's own `timing()` to know whether to resume into
+> `SkirmishCardsRevealed`'s own value computation or into `END_OF_DESTROY_UNITS`'s existing
+> post-reveal-and-post-destruction path (which stays, for BW10's Zeratul).
 > `START_OF_BATTLE` timing is new Step-2 (`BTL-BG-030`) surface, routed through `Command
 > .UseStartOfBattleAbility` (D1) rather than the Step-7 facet — Step 2 precedes Step 5's skirmish
 > arrangement, so there's no skirmish to scope a pause to. New top-level `PendingBattleDecision
@@ -1660,6 +1671,7 @@ Units) — is documented in [§5.5](#55-mobilize--voluntary-destruction) instead
 | `AdaptiveStrategyCardsDrawn` **[rng]** | `(OrderId order, PlayerId player, BattleSide side, int skirmishIndex, EventCardId card, CardId candidateA, CardId candidateB, PVector<CardId> combatCardDrawPile, PSet<CardId> discardPile, Rng rng)` | (M11.2) `Command.UseAdaptiveStrategy`'s own draw; both candidates visible to `player` (Adaptive Strategy's own printed "look at them" text is a deliberate exception to `CombatCardPlacedFromDeck`'s blind-draw default), hidden from everyone else until `AdaptiveStrategyCardChosen`/reveal. |
 | `AdaptiveStrategyCardChosen` | `(OrderId order, PlayerId player, BattleSide side, int skirmishIndex, CardId chosen, CardId discarded, boolean faceUp)` | (M11.2) `chosen` placed (hidden unless `faceUp`); `discarded` always public (face-up discard pile). |
 | `SkirmishCardsRevealed` | `(OrderId order, int skirmishIndex, SideResult attacker, SideResult defender)` | Step 7: cards flipped, final values frozen (public). |
+| `CombatCardsFlipped` | `(OrderId order, int skirmishIndex, CardId attackerStandard, Optional<CardId> attackerReinforcement, CardId defenderStandard, Optional<CardId> defenderReinforcement)` | Step 7 sub-step (a) alone (Brood War, D4, BW9.9): both sides' placed cards become known, public, ahead of `SkirmishCardsRevealed`'s own sub-step (a)+(b) bundle. Emitted only when an `AbilityTiming.ON_CARDS_REVEALED` forced-destroy trigger (Feedback) is about to pause the skirmish before final values are computed — every other skirmish keeps the single bundled `SkirmishCardsRevealed`. |
 | ↳ `SideResult` | `(CardId standard, Optional<CardId> reinforcement, boolean reinforcementEligible, boolean majorUsed, int finalAttack, int finalHealth)` | One side's revealed cards + final values (now reflecting M9's `ValuePipeline`, not just terms (1)/(4)). |
 | `CombatCardCanceled` | `(OrderId order, int skirmishIndex, BattleSide side, CombatCardSlot slot, CardId card)` | Step 7 (M9.3, `KEY-BG-050`/`060`): `side`'s own `card` in `slot` is canceled by the opposing side's Cancel ability; discarded, effect ignored. Not redacted (fires after the reveal). |
 | `CancelReplacementAwaited` | `(OrderId order, int skirmishIndex, PSet<BattleSide> awaiting)` | Step 7 (M9.3): a canceled mandatory standard card needs replacing; `awaiting` names the side(s) still owing one. |
@@ -1669,7 +1681,7 @@ Units) — is documented in [§5.5](#55-mobilize--voluntary-destruction) instead
 | `CloakWithdrawalResolved` | `(OrderId order, int skirmishIndex, BattleSide side)` | Step 7 (M9.4): `side`'s withdraw-or-stay decision is resolved — a withdrawal also emits `UnitMoved`; a bare event means declined. |
 | `EndOfDestroyUnitsCasualtyAwaited` | `(OrderId order, int skirmishIndex, BattleSide abilityOwner)` | Step 7 (M9.3, `BTL-BG-210`): `abilityOwner`'s placed card triggered a forced casualty (Spawn Broodling); the opposing side owes `ChooseEndOfDestroyUnitsCasualty`. |
 | `CollateralDamageChoiceAwaited` | `(OrderId order, int skirmishIndex, BattleSide side)` | Step 7 (Brood War, BW8.3, `KEY-BW-240`): `side`'s own surviving front-line unit's card grants Collateral Damage; `side`'s own controller owes `ChooseCollateralDamageTarget`. |
-| `ForcedDestroyChoiceAwaited` | `(OrderId order, int skirmishIndex, BattleSide abilityOwner)` | Step 7 (Brood War, BW8.6, F13; timing widened BW9.9/D4): `abilityOwner`'s placed card triggered `Ability.ForcesOpponentToDestroyMatchingUnit`; the opposing side owes `ChooseForcedDestroyTarget`. Fired either pre-reveal (`AbilityTiming.ON_CARDS_REVEALED`, before `SkirmishCardsRevealed`) or post-destruction (`END_OF_DESTROY_UNITS`, mirroring `EndOfDestroyUnitsCasualtyAwaited`'s own shape) depending on the triggering ability's own `timing()`; its own candidate set is battle- or skirmish-scoped per the ability's own `scope()`. |
+| `ForcedDestroyChoiceAwaited` | `(OrderId order, int skirmishIndex, BattleSide abilityOwner)` | Step 7 (Brood War, BW8.6, F13; timing widened BW9.9/D4): `abilityOwner`'s placed card triggered `Ability.ForcesOpponentToDestroyMatchingUnit`; the opposing side owes `ChooseForcedDestroyTarget`. Fired either right after `CombatCardsFlipped` but before `SkirmishCardsRevealed` (`AbilityTiming.ON_CARDS_REVEALED` — after cards are shown, before final values are computed, per `BTL-BG-210`'s "no printed timing resolves during sub-step (b)" default) or post-destruction (`END_OF_DESTROY_UNITS`, mirroring `EndOfDestroyUnitsCasualtyAwaited`'s own shape) depending on the triggering ability's own `timing()`; its own candidate set is battle- or skirmish-scoped per the ability's own `scope()`. |
 | `StartOfBattleForcedDestroyChoiceAwaited` | `(OrderId order, BattleSide abilityOwner)` | Step 2 (Brood War, D4, BW9.9): `abilityOwner`'s used play-area technology triggered `Ability.ForcesOpponentToDestroyMatchingUnit` at `AbilityTiming.START_OF_BATTLE`; the opposing side owes `ChooseStartOfBattleForcedDestroyTarget`. Mirrors `ForcedDestroyChoiceAwaited`'s own shape, minus `skirmishIndex`. |
 | `StartOfBattleForcedDestroyResolved` | `(OrderId order)` | Step 2 (Brood War, D4, BW9.9): closes `StartOfBattleForcedDestroyChoiceAwaited`'s own pause — fired alongside the actual `UnitDestroyed` casualty. Unlike `RechargeChoiceResolved`'s own no-op fold, this one's `Applier` fold clears `Frame.BattleFrame.pending` itself, since Step 2 has no later terminal event that would otherwise do it. |
 | `WorkersDestroyedOnResourceCard` | `(PlayerId player, ResourceCardId.AreaResourceCardId card)` | (Brood War, BW8.3, `KEY-BW-240`) Collateral Damage's "destroy all enemy workers" branch: every one of `player`'s own workers assigned to `card` is destroyed — removed from `WorkerPool.working()` without moving anywhere (mirrors `ResourceCardLost`'s own worker-removal shape); `card`'s own ownership is untouched. |
@@ -1899,7 +1911,7 @@ redacted views twice (see `docs/plans/m9-combat-cards-keywords-plan.md`'s "Stand
 
 | Variant | Components | Role |
 |---|---|---|
-| `PendingBattleDecision.SkirmishResolution` | `(int skirmishIndex, PSet<BattleSide> awaitingCancelReplacement, PSet<BattleSide> awaitingTargetChoice, PMap<BattleSide,UnitId> awaitingCloakWithdrawal, Optional<BattleSide> awaitingEndOfDestroyChoice, Optional<BattleSide> awaitingCollateralDamageChoice, Optional<BattleSide> awaitingRechargeChoice, Optional<BattleSide> awaitingForcedDestroyChoice)` | Step 7: the one skirmish at `skirmishIndex` mid-resolution and its concurrent pending sub-facets — several can be genuinely outstanding at once (e.g. a Cancel replacement on one side and a target choice on the other, within the same skirmish). `awaitingCollateralDamageChoice` (Brood War, BW8.3, `KEY-BW-240`) is kept separate from `awaitingEndOfDestroyChoice` rather than unified: Spawn Broodling's opponent-chooses shape and Collateral Damage's own-side-chooses shape name different deciding players. `awaitingRechargeChoice` (Brood War, BW8.5, `KEY-BW-270`) is checked strictly after those two settle, one side at a time — at most one Recharge grant exists per player, so at most one card per side is ever a candidate. `awaitingForcedDestroyChoice` (Brood War, BW8.6, F13; timing widened BW9.9/D4) is likewise its own facet, not folded into `awaitingEndOfDestroyChoice`: its own candidate set is battle- or skirmish-scoped per the triggering ability's own `scope()`, and — since BW9.9 — can now open either pre-reveal (`AbilityTiming.ON_CARDS_REVEALED`) or post-destruction (`END_OF_DESTROY_UNITS`, the original BW8.6 timing). `hasOutstanding()` is `false` once every facet clears. |
+| `PendingBattleDecision.SkirmishResolution` | `(int skirmishIndex, PSet<BattleSide> awaitingCancelReplacement, PSet<BattleSide> awaitingTargetChoice, PMap<BattleSide,UnitId> awaitingCloakWithdrawal, Optional<BattleSide> awaitingEndOfDestroyChoice, Optional<BattleSide> awaitingCollateralDamageChoice, Optional<BattleSide> awaitingRechargeChoice, Optional<BattleSide> awaitingForcedDestroyChoice)` | Step 7: the one skirmish at `skirmishIndex` mid-resolution and its concurrent pending sub-facets — several can be genuinely outstanding at once (e.g. a Cancel replacement on one side and a target choice on the other, within the same skirmish). `awaitingCollateralDamageChoice` (Brood War, BW8.3, `KEY-BW-240`) is kept separate from `awaitingEndOfDestroyChoice` rather than unified: Spawn Broodling's opponent-chooses shape and Collateral Damage's own-side-chooses shape name different deciding players. `awaitingRechargeChoice` (Brood War, BW8.5, `KEY-BW-270`) is checked strictly after those two settle, one side at a time — at most one Recharge grant exists per player, so at most one card per side is ever a candidate. `awaitingForcedDestroyChoice` (Brood War, BW8.6, F13; timing widened BW9.9/D4) is likewise its own facet, not folded into `awaitingEndOfDestroyChoice`: its own candidate set is battle- or skirmish-scoped per the triggering ability's own `scope()`, and — since BW9.9 — can now open either after cards flip but before values compute (`AbilityTiming.ON_CARDS_REVEALED`) or post-destruction (`END_OF_DESTROY_UNITS`, the original BW8.6 timing). `hasOutstanding()` is `false` once every facet clears. |
 | `PendingBattleDecision.Retreat` | `(BattleSide side, int requiredCount)` | Step 9: `side` owes a retreat of `requiredCount`. Never coexists with a `SkirmishResolution` — by the time any retreat is owed, Step 7 has already closed every skirmish out. |
 | `PendingBattleDecision.StartOfBattleForcedDestroy` | `(BattleSide abilityOwner)` | Step 2 (Brood War, D4, BW9.9): `abilityOwner`'s just-used `Ability.ForcesOpponentToDestroyMatchingUnit` start-of-battle activation still owes its opponent `Command.ChooseStartOfBattleForcedDestroyTarget`. Its own disjoint top-level variant — Step 2 precedes Step 5's skirmish arrangement entirely, so there's no skirmish to fold this pause into as one more `SkirmishResolution` facet, the same reasoning that already keeps `Retreat` separate. Read back via `Frame.BattleFrame.pendingStartOfBattleForcedDestroy()`. |
 
@@ -2252,9 +2264,12 @@ than returning a constant, the one `Ability` variant that needs to (`AbilityTimi
 own pause-and-`Command`-resolve shape either way — `END_OF_DESTROY_UNITS`/`START_OF_BATTLE` resolve
 via `SkirmishResolutionDecider.decideChooseForcedDestroyTarget`/`BattleAbilityDecider
 .decideChooseStartOfBattleForcedDestroyTarget` respectively (`Command.ChooseForcedDestroyTarget`/
-`ChooseStartOfBattleForcedDestroyTarget`); `ON_CARDS_REVEALED` pauses *before* `Event
-.SkirmishCardsRevealed` via a new pre-reveal check in `decideResolveSkirmish`/
-`fulfillCancelReplacement`, then resumes into the reveal once resolved. `predicate:
+`ChooseStartOfBattleForcedDestroyTarget`); `ON_CARDS_REVEALED` pauses after `Event
+.CombatCardsFlipped` (cards shown) but *before* `Event.SkirmishCardsRevealed`'s own value
+computation, via a new post-reveal/pre-value check in `decideResolveSkirmish`/
+`fulfillCancelReplacement` — `BTL-BG-210`'s own default (no printed timing resolves during
+sub-step (b), after the sub-step (a) reveal), which Feedback's own printed text falls under —
+then resumes into the value computation once resolved. `predicate:
 engine.catalog.UnitPredicate`, a sealed interface with exactly one shipped variant, `Any` (matches
 every unit type) — a deliberate placeholder until BW9.10/BW10 pin down the real conditions the
 hierarchy must express), `IncreasesCombatCardHandLimit`

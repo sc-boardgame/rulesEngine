@@ -897,6 +897,17 @@ public sealed interface RedactedEvent {
     }
 
     /**
+     * {@code BTL-BG-150} (D4/F4, BW9.9): both sides' placed card identities are public — sub-step
+     * (a) alone, ahead of {@link SkirmishCardsRevealed}'s own sub-step (a)+(b) bundle, emitted only
+     * when an {@code ON_CARDS_REVEALED}-timed forced-destroy trigger is about to pause the skirmish
+     * before final values are computed.
+     */
+    record CombatCardsFlipped(
+            int skirmishIndex, CardId attackerStandard, Optional<CardId> attackerReinforcement,
+            CardId defenderStandard, Optional<CardId> defenderReinforcement) implements RedactedEvent {
+    }
+
+    /**
      * {@code BTL-BG-150}: both sides' cards and final values are public from this point forward.
      */
     record SkirmishCardsRevealed(int skirmishIndex, SideResult attacker, SideResult defender)

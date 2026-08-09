@@ -122,6 +122,7 @@
     { "name": "CombatCardUnplaced", "fields": ["player", "side", "skirmishIndex", "slot", "card"] },
     { "name": "CombatCardsDiscarded", "fields": ["player", "cards"] },
     { "name": "CombatCardsDrawn", "fields": ["player", "hand", "combatCardDrawPileSize", "discardPile"] },
+    { "name": "CombatCardsFlipped", "fields": ["skirmishIndex", "attackerStandard", "attackerReinforcement", "defenderStandard", "defenderReinforcement"] },
     { "name": "CombatCardsRecoveredByStrategy", "fields": ["player", "card", "cards"] },
     { "name": "ConquestPointsGained", "fields": ["player", "amount"] },
     { "name": "DefendOrderBegan", "fields": ["player", "planet", "areaIndex"] },
