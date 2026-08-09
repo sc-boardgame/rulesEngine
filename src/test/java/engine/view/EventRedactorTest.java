@@ -970,14 +970,14 @@ class EventRedactorTest {
     }
 
     /**
-     * {@code RuleId.SET_BG_090} (M6.8, post-M8.7 fix): a player's still-unseparated deck contents
-     * are never exposed by identity to any viewer, including the player himself — only
-     * {@code technologyDeckSize}/{@code combatCardDrawPileSize} survive redaction, uniformly public
-     * for every viewer, the same "count, not identity" shape {@code PlayerView.handSizes} gives a
-     * redacted hand.
+     * {@code RuleId.SET_BG_090} (M6.8, post-BW un-redaction fix): a player's technology deck is
+     * never secret — {@code technologyDeck} survives redaction verbatim for every viewer, including
+     * non-owners, the same treatment {@code PlayerView} gives {@code Player.technologyDeck}. Only
+     * {@code combatCardDrawPileSize} stays an opaque count, the "count, not identity" shape
+     * {@code PlayerView.handSizes} gives a redacted hand.
      */
     @Test
-    void factionDecksSplitExposesOnlySizesToEveryViewer() {
+    void factionDecksSplitExposesTechnologyDeckAndOnlyCombatSizeToEveryViewer() {
         CardId tech = new CardId(1);
         CardId combat = new CardId(2);
         Event.FactionDecksSplit split = new Event.FactionDecksSplit(
@@ -986,7 +986,8 @@ class EventRedactorTest {
         RedactedEvent forNonOwner = EventRedactor.redact(split, GameStateFixtures.RAYNOR);
         RedactedEvent forOwner = EventRedactor.redact(split, GameStateFixtures.KERRIGAN);
 
-        RedactedEvent.FactionDecksSplit expected = new RedactedEvent.FactionDecksSplit(GameStateFixtures.KERRIGAN, 1, 1);
+        RedactedEvent.FactionDecksSplit expected = new RedactedEvent.FactionDecksSplit(
+                GameStateFixtures.KERRIGAN, HashTreePSet.singleton(tech), 1);
         assertEquals(expected, forNonOwner);
         assertEquals(expected, forOwner);
     }

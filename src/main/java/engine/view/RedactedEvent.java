@@ -207,7 +207,10 @@ public sealed interface RedactedEvent {
     /**
      * {@code RCH-BG-050}/{@code RCH_BG-060}/{@code RCH_BG-070}: {@code techName}/
      * {@code cardsGained}/{@code destination}/{@code payments} are fully public (announcement rule).
-     * {@code technologyDeckSize}/{@code combatCardDrawPileSize} are opaque counts.
+     * {@code technologyDeck} is shown verbatim to every viewer, per maintainer decision — no
+     * player's technology deck is ever secret, the same treatment {@code PlayerView} already gives
+     * {@code Player.technologyDeck}. {@code combatCardDrawPileSize} stays an opaque count
+     * (draw-order secrecy, a different concern this decision doesn't touch).
      * {@code discardPile}/{@code playAreaTechnologies} shown verbatim (public/face-up).
      */
     record TechnologyPurchased(
@@ -215,7 +218,7 @@ public sealed interface RedactedEvent {
             String techName,
             PSet<CardId> cardsGained,
             TechnologyDestination destination,
-            int technologyDeckSize,
+            PSet<CardId> technologyDeck,
             int combatCardDrawPileSize,
             PSet<CardId> discardPile,
             PSet<CardId> playAreaTechnologies,
@@ -421,8 +424,9 @@ public sealed interface RedactedEvent {
     }
 
     /**
-     * A card-funded technology purchase is fully public (announcement rule).
-     * {@code technologyDeckSize}/{@code combatCardDrawPileSize} are opaque counts.
+     * A card-funded technology purchase is fully public (announcement rule). {@code technologyDeck}
+     * is shown verbatim to every viewer, the same {@link TechnologyPurchased} treatment.
+     * {@code combatCardDrawPileSize} stays an opaque count (draw-order secrecy).
      */
     record TechnologyGrantedByEventCard(
             PlayerId player,
@@ -430,7 +434,7 @@ public sealed interface RedactedEvent {
             String techName,
             PSet<CardId> cardsGained,
             TechnologyDestination destination,
-            int technologyDeckSize,
+            PSet<CardId> technologyDeck,
             int combatCardDrawPileSize,
             PSet<CardId> discardPile,
             PSet<CardId> playAreaTechnologies,
@@ -634,10 +638,12 @@ public sealed interface RedactedEvent {
     }
 
     /**
-     * {@code RuleId.SET_BG_090}: deck identity never exposed to anyone.
-     * {@code technologyDeckSize}/{@code combatCardDrawPileSize} are opaque counts.
+     * {@code RuleId.SET_BG_090}: {@code technologyDeck} is shown verbatim to every viewer, per
+     * maintainer decision — no player's technology deck is ever secret, the same treatment
+     * {@code PlayerView} already gives {@code Player.technologyDeck}. {@code combatCardDrawPileSize}
+     * stays an opaque count (draw-order secrecy, a different concern this decision doesn't touch).
      */
-    record FactionDecksSplit(PlayerId player, int technologyDeckSize, int combatCardDrawPileSize)
+    record FactionDecksSplit(PlayerId player, PSet<CardId> technologyDeck, int combatCardDrawPileSize)
             implements RedactedEvent {
     }
 

@@ -63,7 +63,7 @@ public final class EventRedactor {
                     advanced.order().owner(), advanced.step());
             case Event.TechnologyPurchased purchased -> new RedactedEvent.TechnologyPurchased(
                     purchased.player(), purchased.techName(), purchased.cardsGained(), purchased.destination(),
-                    purchased.technologyDeck().size(), purchased.combatCardDrawPile().size(),
+                    purchased.technologyDeck(), purchased.combatCardDrawPile().size(),
                     purchased.discardPile(), purchased.playAreaTechnologies(), purchased.payments(),
                     purchased.tokensSpent());
             case Event.TechnologyCardMovedToHand moved -> new RedactedEvent.TechnologyCardMovedToHand(
@@ -140,7 +140,7 @@ public final class EventRedactor {
                     granted.player(), granted.card(), granted.module(), granted.payments(), granted.tokensSpent());
             case Event.TechnologyGrantedByEventCard granted -> new RedactedEvent.TechnologyGrantedByEventCard(
                     granted.player(), granted.card(), granted.techName(), granted.cardsGained(), granted.destination(),
-                    granted.technologyDeck().size(), granted.combatCardDrawPile().size(),
+                    granted.technologyDeck(), granted.combatCardDrawPile().size(),
                     granted.discardPile(), granted.playAreaTechnologies(), granted.payments(), granted.tokensSpent());
             case Event.TechnologyCardMovedToHandByEventCard moved -> new RedactedEvent.TechnologyCardMovedToHandByEventCard(
                     moved.player(), moved.card(),
@@ -213,7 +213,7 @@ public final class EventRedactor {
                     placed.player(), placed.planet(), placed.unitAreas(), placed.transports(),
                     placed.workersGranted());
             case Event.FactionDecksSplit split -> new RedactedEvent.FactionDecksSplit(
-                    split.player(), split.technologyDeck().size(), split.combatCardDrawPile().size());
+                    split.player(), split.technologyDeck(), split.combatCardDrawPile().size());
             case Event.StartingHandDrawn drawn -> new RedactedEvent.StartingHandDrawn(
                     drawn.player(),
                     drawn.player().equals(viewer) ? drawn.hand() : HashTreePSet.empty(),
