@@ -85,6 +85,7 @@ class MobilizeDeciderTest {
     private static final UnitId ZERGLING_2 = new UnitId(KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 2);
     private static final UnitId ZERGLING_3 = new UnitId(KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 3);
     private static final UnitId ZERGLING_4 = new UnitId(KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 4);
+    private static final UnitId ZERGLING_5 = new UnitId(KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 5);
     private static final UnitId MARINE_0 = new UnitId(RAYNOR, CatalogFixtures.TERRAN_MARINE, 0);
     private static final UnitId MARINE_1 = new UnitId(RAYNOR, CatalogFixtures.TERRAN_MARINE, 1);
     private static final UnitId ZEALOT_0 = new UnitId(TASSADAR, CatalogFixtures.PROTOSS_ZEALOT, 0);
@@ -110,6 +111,7 @@ class MobilizeDeciderTest {
     }
 
     private static final CardId RECALL_CARD = techCardNamed(Faction.TASSADAR, "Recall");
+    private static final CardId PNEUMATIC_CARAPACE_CARD = techCardNamed(Faction.OVERMIND, "Pneumatic Carapace");
     private static final UnitId ARBITER_0 = new UnitId(TASSADAR, CatalogFixtures.PROTOSS_ARBITER, 0);
 
     private static Player player(PlayerId id, Faction faction) {
@@ -307,6 +309,27 @@ class MobilizeDeciderTest {
                 .stack(
                         new Frame.MobilizeFrame(
                                 order, planet, false, HashTreePSet.empty(), assistModuleUsedThisOrder, HashTreePSet.empty()),
+                        new Frame.ExecutionFrame(KERRIGAN, Optional.of(order)))
+                .order(order, planet);
+    }
+
+    /**
+     * Same shape as {@link #mobilizeFrameStateOn}, but Kerrigan owns BW9.13's Pneumatic Carapace
+     * ({@code Ability.IncreasesAttackerUnitLimitBonus}) — {@code
+     * ConstructionQuery#attackerUnitLimitBonus}'s own real-card fixture.
+     */
+    private static GameStateBuilder mobilizeFrameStateOnWithKerriganPneumaticCarapace(
+            PlanetId planet, int areaCount, OrderId order) {
+        return new GameStateBuilder()
+                .broodWar(true)
+                .firstPlayer(KERRIGAN)
+                .turnOrder(KERRIGAN, RAYNOR)
+                .player(playerWithPlayAreaTech(
+                        KERRIGAN, Faction.OVERMIND, HashTreePSet.singleton(PNEUMATIC_CARAPACE_CARD)))
+                .player(player(RAYNOR, Faction.RAYNOR))
+                .planet(planet, areaCount)
+                .stack(
+                        new Frame.MobilizeFrame(order, planet),
                         new Frame.ExecutionFrame(KERRIGAN, Optional.of(order)))
                 .order(order, planet);
     }
@@ -641,6 +664,53 @@ class MobilizeDeciderTest {
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.AreaUnitLimitExceeded(TORUS, 0, 4, RuleId.MOB_BG_090), refused.rejection());
+    }
+
+    /**
+     * {@code RuleId.MOB_BG_090} + BW9.13 Pneumatic Carapace: same fixture as {@link
+     * #moveUnitPastTheAttackerUnitLimitIsRefused}, but Kerrigan owns Pneumatic Carapace, so the
+     * attacker's own bonus limit is 5 instead of 4 — the fifth zergling that fixture refused is
+     * legal here.
+     */
+    @Test
+    void pneumaticCarapaceRaisesTheAttackerUnitLimitFromFourToFive() {
+        OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
+        GameState state = mobilizeFrameStateOnWithKerriganPneumaticCarapace(TORUS, 4, order)
+                .unit(ZERGLING_0, TORUS, 0)
+                .unit(ZERGLING_1, TORUS, 0)
+                .unit(ZERGLING_2, TORUS, 0)
+                .unit(ZERGLING_3, TORUS, 0)
+                .unit(MARINE_0, TORUS, 0)
+                .unit(ZERGLING_4, TORUS, 1)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.MoveUnit(KERRIGAN, order, ZERGLING_4, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(List.of(new Event.UnitMoved(ZERGLING_4, TORUS, 0)), decided.events());
+    }
+
+    /**
+     * Same fixture as {@link #pneumaticCarapaceRaisesTheAttackerUnitLimitFromFourToFive}, one more
+     * zergling: even Pneumatic Carapace's own raised limit of 5 is not unlimited.
+     */
+    @Test
+    void pneumaticCarapaceStillRefusesPastItsOwnRaisedLimit() {
+        OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
+        GameState state = mobilizeFrameStateOnWithKerriganPneumaticCarapace(TORUS, 4, order)
+                .unit(ZERGLING_0, TORUS, 0)
+                .unit(ZERGLING_1, TORUS, 0)
+                .unit(ZERGLING_2, TORUS, 0)
+                .unit(ZERGLING_3, TORUS, 0)
+                .unit(ZERGLING_4, TORUS, 0)
+                .unit(MARINE_0, TORUS, 0)
+                .unit(ZERGLING_5, TORUS, 1)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.MoveUnit(KERRIGAN, order, ZERGLING_5, 0));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.AreaUnitLimitExceeded(TORUS, 0, 5, RuleId.MOB_BG_090), refused.rejection());
     }
 
     /** {@code RuleId.UNIT_BG_010}: area 0's printed limit is 3; three other zerglings already sit there. */

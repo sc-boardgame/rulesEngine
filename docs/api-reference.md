@@ -744,7 +744,23 @@
 > hand/pile. One new Technology card: `TechCardFixtures.BROOD_WAR_TERRAN_TECH_CARDS` gains
 > Restoration (1 copy, 0 mineral/1 gas) — bumping `CatalogExporter.CATALOG_SCHEMA_VERSION` 51→52.
 >
-> The rest of the expansion (BW9.13…BW14) is not yet implemented — commands/fields for it are noted
+> **BW9.13 — *Pneumatic Carapace*.** One new `Ability` variant: `IncreasesAttackerUnitLimitBonus
+> (amount: int)` — while active among a player's own `Player.playAreaTechnologies`, `MOB-BG-090`'s
+> printed attacker unit-limit allowance (+2) reads as `amount` (3) instead. Unlike every other
+> play-area `Ability` in the catalog, this one is never consumed through a battle-time `HookPoint`:
+> it's read directly by `engine.query.ConstructionQuery.attackerUnitLimitBonus(state, catalog,
+> player)`, called from `MobilizeDecider.decideDestination`'s own `MOB-BG-090` branch — the same
+> "classified for exhaustiveness at `HookPoint.MODIFIES_ATTACKER_UNIT_LIMIT`, queried directly"
+> treatment `IncreasesCombatCardHandLimit`'s `MODIFIES_COMBAT_CARD_HAND_LIMIT` already gets. Not
+> additive with the printed +2 the way `IncreasesCombatCardHandLimit` sums with its own baseline —
+> the card's own text reads "instead of 2", so the query takes `Math.max` of the printed allowance
+> and every held grant's `amount`. No new `Command`/`Event`/`Rejection`/`PlayerView` field: the
+> existing `Rejection.AreaUnitLimitExceeded(planet, areaIndex, limit, RuleId.MOB_BG_090)` now simply
+> carries a `limit` of 5 instead of 4 for a holder. One new Technology card: `TechCardFixtures
+> .BROOD_WAR_ZERG_TECH_CARDS` gains Pneumatic Carapace (1 copy, 0 mineral/1 gas) — bumping
+> `CatalogExporter.CATALOG_SCHEMA_VERSION` 52→53.
+>
+> The rest of the expansion (BW9.14…BW14) is not yet implemented — commands/fields for it are noted
 > where relevant. Rule IDs like `PLAN-BG-040` reference [`rules.md`](rules.md).
 >
 > **Keeping this current:** this document has no build-time check keeping it honest — nothing
@@ -2389,7 +2405,17 @@ no cost and no destruction — the printed "you may draw" optionality is ordinar
 `Command.UseStartOfBattleAbility`/`PassStartOfBattleAbilities` choice, not a second field. Consulted
 only by `BattleAbilityDecider.decideUseStartOfBattleAbility`, folding the draw locally before
 `closeStartOfBattleTurn` so a defender's own bonus draw is never lost to Step 3's own draw reading a
-stale pre-draw pile — the same shape `Command.UseConsume`'s own tail already established).
+stale pre-draw pile — the same shape `Command.UseConsume`'s own tail already established),
+`IncreasesAttackerUnitLimitBonus` (BW9.13, `MOB-BG-090`, Pneumatic Carapace — play-area-only, never
+`Ability.Innate`; `amount: int`): while owned, `MOB-BG-090`'s printed +2 attacker unit-limit
+allowance reads as `amount` (3) instead — not summed, since the card's own text is "instead of 2".
+The one play-area `Ability` variant in the catalog that is never consumed through a battle-time
+`HookPoint`: classified at `HookPoint.MODIFIES_ATTACKER_UNIT_LIMIT` for `HookRegistry.pointOf`'s
+exhaustiveness only, and read directly by `engine.query.ConstructionQuery
+.attackerUnitLimitBonus(state, catalog, player)`, called from `MobilizeDecider
+.decideDestination`'s own `MOB-BG-090` branch — the same "classified for exhaustiveness, queried
+directly" treatment `IncreasesCombatCardHandLimit`'s `MODIFIES_COMBAT_CARD_HAND_LIMIT` already
+gets).
 `sealed interface GainCondition` (AND-combined, used by
 both `Gain` and `Splash`): `OwnFrontLineIs`, `OpposingFrontLineType`, `OwnSupportingUnitPresent`,
 `OwnBaseInBattleArea`, `OwnSupportingUnitIs`, `IsAttacker`, `OpposingFrontLineIs`,
@@ -2656,7 +2682,7 @@ TASSADAR (P) 8 · ALDARIS (P) 7 — every faction 1 transport; hand limit 6 (8 f
 ### 9.4 JSON export — `CatalogExporter`
 
 `public static String toJson(Catalog)` renders the catalog as pretty JSON; `CATALOG_SCHEMA_VERSION`
-is currently **52** (every bump from 42 onward is narrated inline in the "Scope / status" blockquote
+is currently **53** (every bump from 42 onward is narrated inline in the "Scope / status" blockquote
 above, alongside the milestone that caused it, rather than continued here). 41 was
 BW6's own jump from 40: the new 21st `Catalog` component, `guardTokenComponentLimit:
 int`, and `FactionSheetDef`'s new `defendOrderTokenCount: int` field — enforced by the same

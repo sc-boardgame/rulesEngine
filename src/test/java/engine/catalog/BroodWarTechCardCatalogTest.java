@@ -77,8 +77,9 @@ class BroodWarTechCardCatalogTest {
 
     @Test
     void thirteenDesignsTwentyCopiesAcrossAllThreeRacesPlusBw94AndBw95AndBw96AndBw97AndBw98Additions() {
-        assertEquals(8, TechCardFixtures.broodWarTechCards(Race.ZERG).size(),
-                "5 BW9.3 copies + 2 Improved Flyer attack (BW9.4) + 1 Metabolic Boost (BW9.6)");
+        assertEquals(9, TechCardFixtures.broodWarTechCards(Race.ZERG).size(),
+                "5 BW9.3 copies + 2 Improved Flyer attack (BW9.4) + 1 Metabolic Boost (BW9.6) "
+                        + "+ 1 Pneumatic Carapace (BW9.13)");
         assertEquals(10, TechCardFixtures.broodWarTechCards(Race.TERRAN).size(),
                 "5 BW9.3 copies + 2 Heal (BW9.5) + 1 Optic Flare (BW9.7) + 1 Charon Boosters (BW9.11) "
                         + "+ 1 Restoration (BW9.12)");
@@ -212,6 +213,23 @@ class BroodWarTechCardCatalogTest {
                 .plus(new GainCondition.OpposingFrontLineType(UnitType.GROUND))
                 .plus(new GainCondition.HasSufficientStrength()));
         assertEquals(abilitiesOf(expected), outcome.abilities());
+    }
+
+    /**
+     * BW9.13: Pneumatic Carapace ("exceed the area's unit limit by 3 instead of 2") — a Mobilize-time
+     * grant read directly by {@code engine.query.ConstructionQuery#attackerUnitLimitBonus}, not a
+     * battle-time ability, unlike every other card in this class.
+     */
+    @Test
+    void pneumaticCarapaceRaisesTheAttackerUnitLimitAllowanceToThree() {
+        CardDef.TechnologyCard card = cardFor(Race.ZERG, "Pneumatic Carapace", 0);
+        TechnologyOutcome.PermanentPlayAreaEffect outcome =
+                assertInstanceOf(TechnologyOutcome.PermanentPlayAreaEffect.class, card.outcome());
+        assertEquals(new Cost(0, 1), card.cost());
+        assertEquals("After purchasing, place in your play area. When attacking, you may exceed the area's unit "
+                        + "limit by 3 (instead of 2).",
+                card.cardText());
+        assertEquals(abilitiesOf(new Ability.IncreasesAttackerUnitLimitBonus(3)), outcome.abilities());
     }
 
     // ---------------------------------------------------------------------------------------

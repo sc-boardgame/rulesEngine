@@ -261,6 +261,11 @@ final class AbilityFixtures {
         return new Ability.IncreasesCombatCardHandLimit(amount);
     }
 
+    /** {@code MOB-BG-090} (BW9.13, Zerg Pneumatic Carapace): raises the attacker unit-limit allowance to {@code amount} instead of the printed +2. */
+    static Ability.IncreasesAttackerUnitLimitBonus increasesAttackerUnitLimitBonus(int amount) {
+        return new Ability.IncreasesAttackerUnitLimitBonus(amount);
+    }
+
     /** {@code RuleId.MOD_BG_050}/{@code GVF_BG_020} (BW9.8, Disruptive Web): suppresses the opposing side's Air Support Anti-aircraft Defenses for this skirmish. */
     static Ability.SuppressesOpposingAntiAircraftDefenses suppressesOpposingAntiAircraftDefenses() {
         return new Ability.SuppressesOpposingAntiAircraftDefenses();

@@ -539,4 +539,21 @@ public sealed interface Ability extends Serializable {
      */
     record DrawsCombatCardsIfUnitPresent(UnitIconSet requiredUnitPresent, int cardsDrawn) implements Ability {
     }
+
+    /**
+     * {@code MOB-BG-090} (BW9.13, Zerg Pneumatic Carapace): while this play-area Technology is
+     * active, its owner's attacker allowance for exceeding an area's printed unit limit reads as
+     * {@code amount} instead of the printed +2 — {@code engine.query.ConstructionQuery
+     * #attackerUnitLimitBonus}, consulted by {@code engine.reduce.decider.MobilizeDecider
+     * #decideDestination}'s own limit check. Not additive with the printed +2 the way {@link
+     * IncreasesCombatCardHandLimit} sums with its own baseline: the card's own text reads "instead
+     * of 2", so the query takes {@code Math.max} of the printed allowance and every held grant's
+     * {@code amount} rather than summing them (moot in practice — only one printed copy exists). A
+     * play-area grant only, like {@link GrantsCollateralDamage}/{@link
+     * MindControlsOpponentFrontLine}/{@link GrantsRecharge}/{@link IncreasesCombatCardHandLimit} —
+     * no printed unit carries this trait, and unlike every other play-area grant in this file, it is
+     * consumed at Mobilize time rather than battle time.
+     */
+    record IncreasesAttackerUnitLimitBonus(int amount) implements Ability {
+    }
 }

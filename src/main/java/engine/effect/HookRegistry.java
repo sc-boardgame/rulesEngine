@@ -64,6 +64,7 @@ public final class HookRegistry {
             case Ability.GrantsAntiAircraftDefensesIfOwnBaseInArea g -> HookPoint.COMPUTE_VALUES;
             case Ability.SuppressesOpposingAntiAircraftDefenses s -> HookPoint.COMPUTE_VALUES;
             case Ability.DrawsCombatCardsIfUnitPresent d -> HookPoint.START_OF_BATTLE;
+            case Ability.IncreasesAttackerUnitLimitBonus i -> HookPoint.MODIFIES_ATTACKER_UNIT_LIMIT;
         };
     }
 

@@ -1245,6 +1245,42 @@ field" shape F12's hand-limit overlay uses. Consumed at `MobilizeDecider`'s limi
 **Exit:** an attacking owner may move a third unit past the limit and a non-owner may not; the
 allowance does not apply when the owner is not attacking.
 
+#### As implemented — BW9.13
+
+Landed exactly to plan, with no design fork.
+
+1. **New `Ability.IncreasesAttackerUnitLimitBonus(int amount)`**, classified at the new
+   `HookPoint.MODIFIES_ATTACKER_UNIT_LIMIT` — the same "classified for exhaustiveness, queried
+   directly" shape `IncreasesCombatCardHandLimit`'s `MODIFIES_COMBAT_CARD_HAND_LIMIT` already uses,
+   since this grant is never consumed through a battle-time hook at all: the only play-area
+   `Ability` in the catalog read at Mobilize time rather than skirmish-resolution time.
+2. **New `ConstructionQuery.attackerUnitLimitBonus(state, catalog, player)`**, reading `player`'s
+   own `BattleQuery.playAreaAbilitiesFor` (the same F12 hand-limit-overlay read
+   `EventCardTurnQuery.combatCardHandLimit` already does) and taking `Math.max` of the printed
+   allowance (2) and every held grant's `amount` — "instead of 2", not additive, though moot in
+   practice since only one printed copy exists. `MobilizeDecider.decideDestination`'s own
+   `MOB-BG-090` branch (`limit += 2`) now reads `limit += ConstructionQuery
+   .attackerUnitLimitBonus(...)` — its only call site; `DefendDecider`'s sibling branch stays
+   structurally unreachable there exactly as its own Javadoc already documents, so it needed no
+   change.
+3. **One real Technology card**: `TechCardFixtures.BROOD_WAR_ZERG_TECH_CARDS` gains Pneumatic
+   Carapace (1 copy, 0 mineral/1 gas, matching `docs/data/bw_tech_cards.ods`'s single
+   zerg/play_area row). `CatalogExporter.CATALOG_SCHEMA_VERSION` bumped 52→53 (the new `Ability`
+   variant plus the new catalog content); `catalog.golden.json` regenerated. No wire-manifest
+   change: no new/changed `Command`/`Event`/`Rejection` field, since the existing
+   `Rejection.AreaUnitLimitExceeded` already carries `limit` as data. `docs/api-reference.md`
+   updated (new BW9.13 status paragraph, the `Ability` catalog prose, the `CATALOG_SCHEMA_VERSION`
+   figure, and the "rest of the expansion" pointer moved from BW9.13 to BW9.14).
+4. **Fixture fallout**: `BroodWarTechCardCatalogTest`'s Zerg completeness count moved 8→9, plus a
+   dedicated `pneumaticCarapaceRaisesTheAttackerUnitLimitAllowanceToThree` catalog test built
+   independent of `AbilityFixtures`'s own DSL, per that file's own "cannot pass merely by mirroring
+   the production call" discipline. `SetupDeciderBroodWarDeckAssemblyTest`'s Zerg (Overmind/
+   Kerrigan) Brood-War technology-deck size moved 24→25. `MobilizeDeciderTest` gained a real-card
+   `mobilizeFrameStateOnWithKerriganPneumaticCarapace` fixture and two Decider-level tests proving
+   the raised limit end to end: a fifth attacker unit legal with the card, a sixth still refused.
+- Verified with a clean `./gradlew verify`: full suite green, rule coverage unchanged (both cited
+  rule IDs were already implemented and tested, per the plan's own scope note).
+
 ### BW9.14 — *Maelstrom*
 
 *Depends on: nothing (D12's roster already exists, F9).*

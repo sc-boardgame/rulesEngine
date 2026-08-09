@@ -173,7 +173,8 @@ final class MobilizeDecider {
      * of this planet this order ({@code ConstructionQuery.enemyEngagementArea} — derived, not
      * stored; {@code Rejection.SecondEnemyAreaThisOrder}) — and {@code RuleId.MOB_BG_090} — {@code
      * player}'s own unit count already there, plus this move, must stay within the area's printed
-     * limit <em>plus two</em> (controller-filtered {@code
+     * limit <em>plus {@code ConstructionQuery.attackerUnitLimitBonus}</em> (printed +2, or +3 with
+     * BW9.13's Pneumatic Carapace; controller-filtered {@code
      * ConstructionQuery.effectiveOwnUnitCountInAreaExcluding}, so a unit already occupying its own
      * destination isn't double-counted and the defender's own units present don't count against
      * the attacker).
@@ -234,7 +235,7 @@ final class MobilizeDecider {
                 return new Decider.DecideOutcome.Refused(
                         new Rejection.SecondEnemyAreaThisOrder(planet, destAreaIndex, RuleId.MOB_BG_060));
             }
-            limit += 2;
+            limit += ConstructionQuery.attackerUnitLimitBonus(state, catalog, player);
             limitRule = RuleId.MOB_BG_090;
             attacking = true;
         }

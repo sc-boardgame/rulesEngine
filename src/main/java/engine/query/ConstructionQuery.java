@@ -1,5 +1,6 @@
 package engine.query;
 
+import engine.catalog.Ability;
 import engine.catalog.BuildingDef;
 import engine.catalog.Catalog;
 import engine.catalog.CardDef;
@@ -172,6 +173,25 @@ public final class ConstructionQuery {
             GameState state, Catalog catalog, PlayerId player, PlanetId planet, int areaIndex, UnitId excluding) {
         return Math.max(0, ownUnitCountInAreaExcluding(state, player, planet, areaIndex, excluding)
                 - assistModuleDiscount(state, catalog, player, planet, areaIndex));
+    }
+
+    /**
+     * {@code RuleId.MOB_BG_090}'s printed attacker allowance (+2), raised to {@code amount} instead
+     * if {@code player} currently holds BW9.13's Zerg Pneumatic Carapace ({@code
+     * Ability.IncreasesAttackerUnitLimitBonus}, read off {@link BattleQuery#playAreaAbilitiesFor}
+     * the same way {@code EventCardTurnQuery.combatCardHandLimit} reads its own F12 grant). The
+     * card's own text is "instead of 2", not additive, so this takes {@code Math.max} of the
+     * printed allowance and every held grant's {@code amount} rather than summing — moot in
+     * practice, since only one printed copy exists.
+     */
+    public static int attackerUnitLimitBonus(GameState state, Catalog catalog, PlayerId player) {
+        int bonus = 2;
+        for (Ability ability : BattleQuery.playAreaAbilitiesFor(state, catalog, player)) {
+            if (ability instanceof Ability.IncreasesAttackerUnitLimitBonus grant) {
+                bonus = Math.max(bonus, grant.amount());
+            }
+        }
+        return bonus;
     }
 
     /**

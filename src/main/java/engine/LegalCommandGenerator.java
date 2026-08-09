@@ -1960,8 +1960,9 @@ final class LegalCommandGenerator {
      * transport on (the same cross-product {@link #legalTransportUnits} already uses for its own
      * destination search). The unit-subset space is small by construction: {@code
      * requiredCount} is bounded by the area's own printed unit limit (plus at most {@code
-     * MOB-BG-090}'s +2), never large enough to need Finding 8's "don't enumerate a factorial
-     * space" treatment.
+     * MOB-BG-090}'s attacker allowance — printed +2, or +3 with BW9.13's Pneumatic Carapace, {@code
+     * ConstructionQuery.attackerUnitLimitBonus}), never large enough to need Finding 8's "don't
+     * enumerate a factorial space" treatment.
      */
     private List<Command> legalRetreats(GameState state, PlayerId player) {
         Optional<Frame.BattleFrame> frameOpt = openBattleFrame(state);

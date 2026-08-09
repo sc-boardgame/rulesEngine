@@ -40,5 +40,13 @@ public enum HookPoint {
      * HookRegistry#at}, the same "classified for exhaustiveness, queried directly" treatment {@code
      * ON_CARD_DISCARDED}'s own Recharge grant already gets.
      */
-    MODIFIES_COMBAT_CARD_HAND_LIMIT
+    MODIFIES_COMBAT_CARD_HAND_LIMIT,
+    /**
+     * Outside any battle: {@code RuleId.MOB_BG_090}'s attacker unit-limit allowance (BW9.13's
+     * Pneumatic Carapace) — read directly by {@code
+     * engine.query.ConstructionQuery#attackerUnitLimitBonus}, not dispatched through {@link
+     * HookRegistry#at}, the same "classified for exhaustiveness, queried directly" treatment {@link
+     * #MODIFIES_COMBAT_CARD_HAND_LIMIT} already gets.
+     */
+    MODIFIES_ATTACKER_UNIT_LIMIT
 }

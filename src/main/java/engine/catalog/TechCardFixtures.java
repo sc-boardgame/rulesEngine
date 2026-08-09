@@ -18,6 +18,7 @@ import static engine.catalog.AbilityFixtures.grantsDetectorIfUnitPresent;
 import static engine.catalog.AbilityFixtures.grantsRecharge;
 import static engine.catalog.AbilityFixtures.hasSufficientStrength;
 import static engine.catalog.AbilityFixtures.icons;
+import static engine.catalog.AbilityFixtures.increasesAttackerUnitLimitBonus;
 import static engine.catalog.AbilityFixtures.increasesCombatCardHandLimit;
 import static engine.catalog.AbilityFixtures.isAttacker;
 import static engine.catalog.AbilityFixtures.matchingAssistUnit;
@@ -487,7 +488,14 @@ final class TechCardFixtures {
                     "After purchasing, place in your play area. When you are the attacker, gain +2 health if your "
                             + "front-line Zergling unit has sufficient strength to destroy an opposing ground unit.",
                     abilities(gain(0, 2, isAttacker(), ownFrontLineIs(ZERG_ZERGLING), vsOpposingType(UnitType.GROUND),
-                            hasSufficientStrength())))
+                            hasSufficientStrength()))),
+            // BW9.13: MobilizeDecider's own limit check (ConstructionQuery.attackerUnitLimitBonus),
+            // not a battle-time ability — a Mobilize-time consumer no other play-area grant in this
+            // file needs.
+            techPlayArea("Pneumatic Carapace", 0, 1,
+                    "After purchasing, place in your play area. When attacking, you may exceed the area's unit "
+                            + "limit by 3 (instead of 2).",
+                    abilities(increasesAttackerUnitLimitBonus(3)))
     );
 
     /** {@code docs/data/bw_tech_cards.ods}, Terran rows — see {@link #BROOD_WAR_ZERG_TECH_CARDS}. */
