@@ -1297,6 +1297,72 @@ Landed exactly to plan, with no design fork.
 holding his Dark Archons for that order and no others; declining leaves movement unchanged; the new
 frame field round-trips.
 
+#### As implemented — BW9.14
+
+Landed exactly to plan, with no design fork.
+
+1. **New `Ability.BlocksOpposingMobilizeIntoOwnUnitAreas(UnitDefId requiredUnit)`**, classified at
+   a new `HookPoint.ORDER_REVEAL_REACTION` — the same "classified for exhaustiveness, queried
+   directly" shape `IncreasesAttackerUnitLimitBonus`'s `MODIFIES_ATTACKER_UNIT_LIMIT` already uses,
+   since this grant fires outside any battle entirely, at Mobilize-order-reveal time.
+   `requiredUnit` is data (Dark Archon) rather than a hardcoded reference, matching
+   `RecallsOneUnit.destinationRequiresUnit`'s own precedent.
+2. **`ExecutionDecider.orderRevealReactionRoster` extended**, exactly as F9 anticipated: alongside
+   Conclave Fleet's `Player.leadershipCardsInPlayArea` scan, every seated non-revealer is now also
+   checked via `BattleQuery.playAreaAbilitiesFor` for this ability, still gated to
+   `OrderType.MOBILIZE` reveals only.
+3. **New `Command.UseMaelstromReaction(PlayerId player, CardId card)`**, the "use" counterpart to
+   `Command.DeclineOrderRevealReaction` (`ExecutionDecider.decideUseMaelstromReaction`): `card` must
+   be one of `player`'s own owned `Player.playAreaTechnologies` (`Rejection
+   .PlayAreaTechnologyNotOwned` otherwise) carrying this ability (new `Rejection.NotAMaelstromCard`
+   otherwise). Emits the existing `Event.PlayAreaTechnologyReturnedToDeck` (`KEY-BG-120`, reused
+   verbatim from Scanner Sweep) followed by a new `Event.MaelstromUsed(player)`.
+4. **D8's storage decision, implemented literally**: `Frame.ExecutionFrame` gains a sixth field,
+   `PSet<PlayerId> maelstromBlockers` (new convenience constructors preserve every pre-BW9.14 call
+   site, defaulting it empty; `withMaelstromBlockers` is the one mutator). `Event.MaelstromUsed`'s
+   own `ExecutionApplier.applyMaelstromUsed` fold does double duty: drains
+   `pendingOrderRevealReactions` exactly like `applyOrderRevealReactionDeclined`, and adds `player`
+   to `maelstromBlockers`. Scoped to one order's resolution by construction, the same way
+   `pendingOrderRevealReactions` already is — a fresh `ExecutionFrame` starts empty on every reveal.
+5. **`MobilizeDecider.decideDestination` gained a trailing `PSet<PlayerId> maelstromBlockers`
+   parameter**, read by its two real Mobilize callers off the enclosing `Frame.ExecutionFrame`
+   (`stack.get(1)`, always present once `currentMobilizeFrame` succeeds); `DefendDecider`'s own two
+   callers pass an empty set, since Decision D12's reaction window is Execution-Phase-only and
+   `Frame.DefendFrame` never sits above an `Frame.ExecutionFrame`. A non-empty set checks each
+   blocker's own Dark Archon presence in the destination area live (`hasFriendlyUnitOfTypeInArea`,
+   reused verbatim from Recall) against a new `MobilizeDecider.maelstromBlockedUnitType(catalog)` —
+   a catalog-wide scan for the ability's own `requiredUnit`, deliberately **not** read off the
+   blocker's current `Player.playAreaTechnologies`, since by move-check time the card itself has
+   already left play area (`KEY-BG-120`'s own cost, step 3 above). A match refuses with a new
+   `Rejection.BlockedByMaelstrom(planet, areaIndex, rule)`. No `legalCommands` change was needed
+   beyond the new `legalUseMaelstromReaction` enumerator (below): `Command.MoveUnit`/`TransportUnit`
+   already run every candidate through `Decider.decide`, so a blocked destination simply stops
+   passing.
+6. **One real Technology card**: `TechCardFixtures.BROOD_WAR_PROTOSS_TECH_CARDS` gains Maelstrom (1
+   copy, 1 mineral/0 gas, matching `docs/data/bw_tech_cards.ods`'s single protoss/play_area row).
+   `CatalogExporter.CATALOG_SCHEMA_VERSION` bumped 53→54; `catalog.golden.json` regenerated.
+   `docs/data/wire-manifest.json` regenerated for the new `Command`/`Event`/`Rejection` shapes.
+   `docs/api-reference.md` updated (new BW9.14 status paragraph, the `Ability` catalog prose, the D12
+   mechanism note, the `ExecutionFrame`/`Command`/`Event`/`Rejection` table rows, the
+   `CATALOG_SCHEMA_VERSION` figure, and the "rest of the expansion" pointer moved from BW9.14 to
+   BW9.15).
+7. **`LegalCommandGenerator.legalUseMaelstromReaction`**, mirroring `legalUseConclaveFleetReaction`'s
+   own shape: for a player still on the pending roster, tries every owned `CardId` whose ability is
+   Maelstrom-shaped.
+8. **Fixture fallout**: `BroodWarTechCardCatalogTest`'s Protoss completeness count moved 11→12, plus
+   a dedicated `maelstromBlocksMobilizeIntoAreasHoldingTheOwnersDarkArchon` catalog test built
+   independent of `AbilityFixtures`'s own DSL. `SetupDeciderBroodWarDeckAssemblyTest`'s Protoss
+   (Tassadar/Aldaris) Brood-War technology-deck size moved 27→28. `DeciderTest` gained the
+   roster-open case (an opponent's Maelstrom in play area), the use/decline/refusal cases (not
+   owned, wrong ability, none pending), and an `ApplierTest` fold test proving `Event.MaelstromUsed`
+   both drains the roster and records the blocker. `MobilizeDeciderTest` gained a real-card
+   `mobilizeFrameStateOnWithMaelstromBlocker` fixture and three Decider-level tests: a blocked
+   `MoveUnit`, an unaffected destination without the blocker's Dark Archon, and a blocked
+   `TransportUnit` (proving the shared `decideDestination` gate). `GameStateSerializationTest`
+   gained a round-trip test for the new `maelstromBlockers` field.
+- Verified with a clean `./gradlew verify`: full suite green, rule coverage unchanged (all three
+  cited rule IDs were already implemented and tested, per the plan's own scope note).
+
 ### BW9.15 — *Infest Command Center*
 
 *Depends on: nothing (BW4's `Installation` entity already exists).*

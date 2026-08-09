@@ -278,6 +278,7 @@ public final class Decider {
             case Command.RevealOrder reveal -> ExecutionDecider.decideRevealOrder(state, catalog, reveal);
             case Command.DeclineOrderRevealReaction decline ->
                     ExecutionDecider.decideDeclineOrderRevealReaction(state, decline);
+            case Command.UseMaelstromReaction use -> ExecutionDecider.decideUseMaelstromReaction(state, catalog, use);
             case Command.ExecuteOrder execute -> ExecutionDecider.decideExecuteOrder(state, catalog, execute);
             case Command.TakeEventCardOption take -> ExecutionDecider.decideTakeEventCardOption(state, take);
             case Command.PassBuildStep pass -> BuildDecider.decidePassBuildStep(state, catalog, pass);

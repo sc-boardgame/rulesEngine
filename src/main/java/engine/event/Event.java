@@ -134,6 +134,18 @@ public sealed interface Event {
     }
 
     /**
+     * (docs/brood-war-plan.md §3 Decisions D8/D12, BW9.14 Maelstrom) {@code player} — enrolled on
+     * the open roster — uses his own live reaction instead of declining: removed from {@code
+     * Frame.ExecutionFrame.pendingOrderRevealReactions} exactly like {@link
+     * OrderRevealReactionDeclined}, and also added to {@code Frame.ExecutionFrame.maelstromBlockers}
+     * for the rest of the revealed order's own Move Units step. The {@code KEY-BG-120} cost itself
+     * (the card returning to {@code player}'s Technology deck) is {@link
+     * PlayAreaTechnologyReturnedToDeck}, reused verbatim rather than duplicated here.
+     */
+    record MaelstromUsed(PlayerId player) implements Event {
+    }
+
+    /**
      * {@code order}'s owner committed to executing it via {@code Command.ExecuteOrder}, and it has
      * at least one reachable {@link BuildStep} ({@code BLD-BG-020}/{@code BLD-BG-040}/{@code
      * BLD-BG-050}/{@code BLD-BG-060}) — {@code decide} computes {@code step} (the first reachable

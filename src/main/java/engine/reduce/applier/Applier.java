@@ -80,6 +80,7 @@ public final class Applier {
                     ExecutionApplier.applyOrderRevealReactionsOpened(state, opened);
             case Event.OrderRevealReactionDeclined declined ->
                     ExecutionApplier.applyOrderRevealReactionDeclined(state, declined);
+            case Event.MaelstromUsed used -> ExecutionApplier.applyMaelstromUsed(state, used);
             case Event.OrderReturned returned -> ExecutionApplier.applyOrderReturned(state, returned);
             case Event.ExecutionTurnAdvanced advanced -> ExecutionApplier.applyExecutionTurnAdvanced(state, advanced);
             case Event.StarOrderTreatedAsSpecial treated ->

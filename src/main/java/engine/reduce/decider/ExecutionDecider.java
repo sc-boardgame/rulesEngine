@@ -1,11 +1,15 @@
 package engine.reduce.decider;
 
+import engine.catalog.Ability;
+import engine.catalog.CardDef;
 import engine.catalog.Catalog;
 import engine.catalog.LeadershipCardDef;
 import engine.catalog.LeadershipCardEffect;
+import engine.catalog.TechnologyOutcome;
 import engine.command.Command;
 import engine.command.Rejection;
 import engine.event.Event;
+import engine.query.BattleQuery;
 import engine.query.BuildOrderQuery;
 import engine.query.OrderPlacementQuery;
 import engine.query.RoundQuery;
@@ -114,11 +118,12 @@ final class ExecutionDecider {
 
     /**
      * (docs/brood-war-plan.md §3 Decision D12) Every other player (seating order, never the
-     * revealer himself) with a live reaction to this reveal — as of BW3.6, only Conclave Fleet's
-     * own "when any player's Mobilize order is revealed" grant ({@code
-     * LeadershipCardEffect.HoldsAnyBuiltUnitOffBoardMovableOnAnyMobilizeReveal}, read off {@code
-     * Player.leadershipCardsInPlayArea}), gated to {@code OrderType.MOBILIZE} reveals only.
-     * Maelstrom (BW9) extends this with a second, Technology-card-granted check later.
+     * revealer himself) with a live reaction to this reveal, gated to {@code OrderType.MOBILIZE}
+     * reveals only: Conclave Fleet's own "when any player's Mobilize order is revealed" grant
+     * ({@code LeadershipCardEffect.HoldsAnyBuiltUnitOffBoardMovableOnAnyMobilizeReveal}, read off
+     * {@code Player.leadershipCardsInPlayArea}, BW3.6), or Protoss Maelstrom's own play-area
+     * technology grant ({@code Ability.BlocksOpposingMobilizeIntoOwnUnitAreas}, read off {@code
+     * BattleQuery.playAreaAbilitiesFor}, BW9.14).
      */
     private static List<PlayerId> orderRevealReactionRoster(
             GameState state, Catalog catalog, PlayerId revealer, OrderType type) {
@@ -143,11 +148,56 @@ final class ExecutionDecider {
                     break;
                 }
             }
+            if (!hasReaction) {
+                for (Ability ability : BattleQuery.playAreaAbilitiesFor(state, catalog, playerId)) {
+                    if (ability instanceof Ability.BlocksOpposingMobilizeIntoOwnUnitAreas) {
+                        hasReaction = true;
+                        break;
+                    }
+                }
+            }
             if (hasReaction) {
                 roster.add(playerId);
             }
         }
         return roster;
+    }
+
+    /**
+     * (Decisions D8/D12, BW9.14 Maelstrom) {@code use.player()} — still on the open {@code
+     * Frame.ExecutionFrame.pendingOrderRevealReactions} roster — uses his own live reaction:
+     * {@code use.card()} must be one of his own owned {@code Player.playAreaTechnologies}
+     * ({@code Rejection.PlayAreaTechnologyNotOwned} otherwise) whose own ability is {@code
+     * Ability.BlocksOpposingMobilizeIntoOwnUnitAreas} ({@code Rejection.NotAMaelstromCard}
+     * otherwise). Emits {@code Event.PlayAreaTechnologyReturnedToDeck} ({@code KEY-BG-120} — the
+     * card's own printed cost) then {@code Event.MaelstromUsed}, whose own fold drains the roster
+     * and records {@code use.player()} on {@code Frame.ExecutionFrame.maelstromBlockers} —
+     * {@code MobilizeDecider} reads that set live at each destination check for the rest of the
+     * revealed order's own Move Units step.
+     */
+    static Decider.DecideOutcome decideUseMaelstromReaction(
+            GameState state, Catalog catalog, Command.UseMaelstromReaction use) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.ExecutionFrame frame)) {
+            return new Decider.DecideOutcome.Refused(new Rejection.WrongPhase(RuleId.EXEC_BG_030));
+        }
+        if (!frame.pendingOrderRevealReactions().contains(use.player())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.NoOrderRevealReactionPending(use.player(), RuleId.EXEC_BG_030));
+        }
+        Player player = state.players().get(use.player());
+        if (!player.playAreaTechnologies().contains(use.card())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.PlayAreaTechnologyNotOwned(use.card(), RuleId.KEY_BG_120));
+        }
+        if (!(catalog.cards().get(use.card()) instanceof CardDef.TechnologyCard tech)
+                || !(tech.outcome() instanceof TechnologyOutcome.PermanentPlayAreaEffect effect)
+                || effect.abilities().stream().noneMatch(a -> a instanceof Ability.BlocksOpposingMobilizeIntoOwnUnitAreas)) {
+            return new Decider.DecideOutcome.Refused(new Rejection.NotAMaelstromCard(use.card(), RuleId.KEY_BG_120));
+        }
+        return new Decider.DecideOutcome.Decided(List.of(
+                new Event.PlayAreaTechnologyReturnedToDeck(use.player(), use.card()),
+                new Event.MaelstromUsed(use.player())));
     }
 
     /**

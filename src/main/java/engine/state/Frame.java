@@ -267,57 +267,84 @@ public sealed interface Frame extends Serializable {
      * empty when {@code Event.ExecutionPhaseBegan} mints a brand-new {@code ExecutionFrame} for the
      * next round's Execution Phase — which is what makes "remove the depletion token at the end of
      * the Action Phase" hold by construction.
+     *
+     * <p>{@code maelstromBlockers} (docs/brood-war-plan.md §3 Decision D8, BW9.14): the
+     * {@code PlayerId}s who have played Protoss Maelstrom against the order currently named by
+     * {@code revealed} — {@code engine.reduce.decider.MobilizeDecider} refuses that order's own
+     * movement into any area currently holding one of a listed player's Dark Archons, recomputed
+     * live at each move rather than snapshotting concrete areas (D8: a snapshot would go stale the
+     * instant a Dark Archon moves or is destroyed mid-order). Scoped to one order's resolution
+     * exactly like {@code pendingOrderRevealReactions} — always empty on a freshly constructed
+     * frame (every pre-BW9.14 call site uses one of the shorter convenience constructors below);
+     * the only producer that ever adds to it is {@code Event.MaelstromUsed}'s own fold.
      */
     record ExecutionFrame(
             PlayerId current, Optional<OrderId> revealed, PSet<PlayerId> pendingOrderRevealReactions,
-            boolean starTreatedAsSpecial, PSet<CardId> rechargeDepletedThisPhase)
+            boolean starTreatedAsSpecial, PSet<CardId> rechargeDepletedThisPhase, PSet<PlayerId> maelstromBlockers)
             implements Frame {
 
-        /** {@code pendingOrderRevealReactions} starts empty, {@code starTreatedAsSpecial} starts {@code false}, {@code rechargeDepletedThisPhase} starts empty. */
+        /** {@code pendingOrderRevealReactions} starts empty, {@code starTreatedAsSpecial} starts {@code false}, {@code rechargeDepletedThisPhase}/{@code maelstromBlockers} start empty. */
         public ExecutionFrame(PlayerId current, Optional<OrderId> revealed) {
-            this(current, revealed, HashTreePSet.empty(), false, HashTreePSet.empty());
+            this(current, revealed, HashTreePSet.empty(), false, HashTreePSet.empty(), HashTreePSet.empty());
         }
 
-        /** {@code starTreatedAsSpecial} starts {@code false}, {@code rechargeDepletedThisPhase} starts empty. */
+        /** {@code starTreatedAsSpecial} starts {@code false}, {@code rechargeDepletedThisPhase}/{@code maelstromBlockers} start empty. */
         public ExecutionFrame(PlayerId current, Optional<OrderId> revealed, PSet<PlayerId> pendingOrderRevealReactions) {
-            this(current, revealed, pendingOrderRevealReactions, false, HashTreePSet.empty());
+            this(current, revealed, pendingOrderRevealReactions, false, HashTreePSet.empty(), HashTreePSet.empty());
         }
 
-        /** {@code rechargeDepletedThisPhase} starts empty — the pre-BW8.5 4-arg shape. */
+        /** {@code rechargeDepletedThisPhase}/{@code maelstromBlockers} start empty — the pre-BW8.5 4-arg shape. */
         public ExecutionFrame(
                 PlayerId current, Optional<OrderId> revealed, PSet<PlayerId> pendingOrderRevealReactions,
                 boolean starTreatedAsSpecial) {
-            this(current, revealed, pendingOrderRevealReactions, starTreatedAsSpecial, HashTreePSet.empty());
+            this(current, revealed, pendingOrderRevealReactions, starTreatedAsSpecial, HashTreePSet.empty(), HashTreePSet.empty());
+        }
+
+        /** {@code maelstromBlockers} starts empty — the pre-BW9.14 5-arg shape. */
+        public ExecutionFrame(
+                PlayerId current, Optional<OrderId> revealed, PSet<PlayerId> pendingOrderRevealReactions,
+                boolean starTreatedAsSpecial, PSet<CardId> rechargeDepletedThisPhase) {
+            this(current, revealed, pendingOrderRevealReactions, starTreatedAsSpecial, rechargeDepletedThisPhase,
+                    HashTreePSet.empty());
         }
 
         /** {@code this} with {@code pendingOrderRevealReactions} replaced — every other field carried over verbatim. */
         public ExecutionFrame withPendingOrderRevealReactions(PSet<PlayerId> pendingOrderRevealReactions) {
-            return new ExecutionFrame(current, revealed, pendingOrderRevealReactions, starTreatedAsSpecial, rechargeDepletedThisPhase);
+            return new ExecutionFrame(current, revealed, pendingOrderRevealReactions, starTreatedAsSpecial,
+                    rechargeDepletedThisPhase, maelstromBlockers);
         }
 
         /** {@code this} with {@code starTreatedAsSpecial} replaced — every other field carried over verbatim. */
         public ExecutionFrame withStarTreatedAsSpecial(boolean starTreatedAsSpecial) {
-            return new ExecutionFrame(current, revealed, pendingOrderRevealReactions, starTreatedAsSpecial, rechargeDepletedThisPhase);
+            return new ExecutionFrame(current, revealed, pendingOrderRevealReactions, starTreatedAsSpecial,
+                    rechargeDepletedThisPhase, maelstromBlockers);
         }
 
         /** {@code this} with {@code rechargeDepletedThisPhase} replaced — every other field carried over verbatim. */
         public ExecutionFrame withRechargeDepletedThisPhase(PSet<CardId> rechargeDepletedThisPhase) {
-            return new ExecutionFrame(current, revealed, pendingOrderRevealReactions, starTreatedAsSpecial, rechargeDepletedThisPhase);
+            return new ExecutionFrame(current, revealed, pendingOrderRevealReactions, starTreatedAsSpecial,
+                    rechargeDepletedThisPhase, maelstromBlockers);
+        }
+
+        /** {@code this} with {@code maelstromBlockers} replaced — every other field carried over verbatim. */
+        public ExecutionFrame withMaelstromBlockers(PSet<PlayerId> maelstromBlockers) {
+            return new ExecutionFrame(current, revealed, pendingOrderRevealReactions, starTreatedAsSpecial,
+                    rechargeDepletedThisPhase, maelstromBlockers);
         }
 
         private Object writeReplace() {
             return new SerialProxy(
                     current, revealed.orElse(null), pendingOrderRevealReactions, starTreatedAsSpecial,
-                    rechargeDepletedThisPhase);
+                    rechargeDepletedThisPhase, maelstromBlockers);
         }
 
         private record SerialProxy(
                 PlayerId current, OrderId revealed, PSet<PlayerId> pendingOrderRevealReactions,
-                boolean starTreatedAsSpecial, PSet<CardId> rechargeDepletedThisPhase)
+                boolean starTreatedAsSpecial, PSet<CardId> rechargeDepletedThisPhase, PSet<PlayerId> maelstromBlockers)
                 implements Serializable {
             private Object readResolve() {
                 return new ExecutionFrame(current, Optional.ofNullable(revealed), pendingOrderRevealReactions,
-                        starTreatedAsSpecial, rechargeDepletedThisPhase);
+                        starTreatedAsSpecial, rechargeDepletedThisPhase, maelstromBlockers);
             }
         }
     }

@@ -2,6 +2,7 @@ package engine.catalog;
 
 import static engine.catalog.AbilityFixtures.NO_ABILITIES;
 import static engine.catalog.AbilityFixtures.abilities;
+import static engine.catalog.AbilityFixtures.blocksOpposingMobilizeIntoOwnUnitAreas;
 import static engine.catalog.AbilityFixtures.cancel;
 import static engine.catalog.AbilityFixtures.destroyForCombatCards;
 import static engine.catalog.AbilityFixtures.drawsCombatCardsIfUnitPresent;
@@ -622,6 +623,15 @@ final class TechCardFixtures {
                     abilities(forcesOpponentToDestroyMatchingUnit(
                             matchingCostBelowUnitCount(UnitType.GROUND, PROTOSS_ZEALOT), AbilityTiming.START_OF_BATTLE,
                             CandidateScope.BATTLE, BattleSide.ATTACKER))),
+            // BW9.14 (D8, D12): the "prevent him from moving units" half is Ability.
+            // BlocksOpposingMobilizeIntoOwnUnitAreas, consumed by ExecutionDecider's order-reveal
+            // reaction roster and MobilizeDecider's own live destination check — never a battle-time
+            // ability, despite this card's own printed cost being paid at Mobilize-reveal time.
+            techPlayArea("Maelstrom", 1, 0,
+                    "After purchasing, place in your play area. You may return this card to your "
+                            + "Technology deck when an opponent reveals a Mobilize order to prevent him "
+                            + "from moving units into area(s) containing your Dark Archon unit(s).",
+                    abilities(blocksOpposingMobilizeIntoOwnUnitAreas(PROTOSS_DARK_ARCHON))),
             techPlayAreaUnlocks("Summon Archon and Dark Archon", 0, 1,
                     "After purchasing, place in your play area. You may now build Archons and Dark Archons by "
                             + "paying their cost and destroying 2 High Templars (for an Archon) or 1 Dark Templar "

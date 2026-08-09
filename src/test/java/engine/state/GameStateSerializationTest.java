@@ -350,6 +350,35 @@ class GameStateSerializationTest {
                 ((Frame.ExecutionFrame) restored.flow().stack().get(0)).rechargeDepletedThisPhase());
     }
 
+    /**
+     * {@code Frame.ExecutionFrame.maelstromBlockers} (docs/brood-war-plan.md §3 Decisions D8/D12,
+     * BW9.14): the players who've played Maelstrom against the currently-revealed order round-trip
+     * too — the field every other fixture above leaves at its empty default.
+     */
+    @Test
+    void executionFrameWithMaelstromBlockersRoundTripsThroughSerialization() {
+        PlayerId player1 = new PlayerId("player1");
+        PlayerId player2 = new PlayerId("player2");
+        OrderId order = new OrderId(player1, OrderType.MOBILIZE, false, 0);
+        GameState original = new GameStateBuilder()
+                .firstPlayer(player1)
+                .turnOrder(player1, player2)
+                .planet(new PlanetId("abaddon"), 2)
+                .stack(new Frame.ExecutionFrame(
+                        player1, java.util.Optional.of(order), HashTreePSet.empty(), false, HashTreePSet.empty(),
+                        HashTreePSet.singleton(player2)))
+                .order(order, new PlanetId("abaddon"))
+                .build();
+
+        GameState restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+        assertEquals(
+                HashTreePSet.singleton(player2),
+                ((Frame.ExecutionFrame) restored.flow().stack().get(0)).maelstromBlockers());
+    }
+
     /** {@code Frame.BuildFrame} (M4.4): every new state shape gets this treatment. */
     @Test
     void twoPlayerExecutionPhaseWithABuildFrameOpenRoundTripsThroughSerialization() {

@@ -176,6 +176,20 @@ public sealed interface Command {
     }
 
     /**
+     * (docs/brood-war-plan.md §3 Decision D12, BW9.14 Maelstrom) {@code player} — still on the open
+     * {@code Frame.ExecutionFrame.pendingOrderRevealReactions} roster for the just-revealed Mobilize
+     * order — uses his own live reaction: {@code card}, one of his own owned {@code
+     * Player.playAreaTechnologies} whose ability is {@code Ability.
+     * BlocksOpposingMobilizeIntoOwnUnitAreas}, returns to his Technology deck ({@code KEY-BG-120})
+     * and {@code player} is recorded on {@code Frame.ExecutionFrame.maelstromBlockers} (Decision D8)
+     * for the rest of that order's own Move Units step. Draining the roster this way is the "use"
+     * counterpart to {@code Command.DeclineOrderRevealReaction}, the same shape {@code
+     * Command.UseConclaveFleetReaction} already established for Conclave Fleet.
+     */
+    record UseMaelstromReaction(PlayerId player, CardId card) implements Command {
+    }
+
+    /**
      * {@code player} advances the open {@code Frame.BuildFrame} for his revealed Build {@code
      * order} past its current sub-step ({@code BLD-BG-030}: fixed order, no revisiting) — the
      * explicit act of moving on, whether or not anything was actually built at the current step.

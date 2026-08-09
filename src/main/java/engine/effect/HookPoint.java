@@ -48,5 +48,14 @@ public enum HookPoint {
      * HookRegistry#at}, the same "classified for exhaustiveness, queried directly" treatment {@link
      * #MODIFIES_COMBAT_CARD_HAND_LIMIT} already gets.
      */
-    MODIFIES_ATTACKER_UNIT_LIMIT
+    MODIFIES_ATTACKER_UNIT_LIMIT,
+    /**
+     * Outside any battle: {@code RuleId.EXEC_BG_030}'s Decision-D12 order-reveal reaction window
+     * (BW9.14's Maelstrom) — read directly by {@code
+     * engine.reduce.decider.ExecutionDecider#orderRevealReactionRoster} and {@code
+     * engine.reduce.decider.MobilizeDecider}'s own destination gate, not dispatched through {@link
+     * HookRegistry#at}, the same "classified for exhaustiveness, queried directly" treatment {@link
+     * #MODIFIES_ATTACKER_UNIT_LIMIT} already gets.
+     */
+    ORDER_REVEAL_REACTION
 }

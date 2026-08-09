@@ -29,6 +29,7 @@ public final class EventRedactor {
                     opened.pending());
             case Event.OrderRevealReactionDeclined declined -> new RedactedEvent.OrderRevealReactionDeclined(
                     declined.player());
+            case Event.MaelstromUsed used -> new RedactedEvent.MaelstromUsed(used.player());
             case Event.OrderReturned returned -> new RedactedEvent.OrderReturned(
                     returned.order().owner(), returned.planet(), returned.toSpecialOrderPool());
             case Event.ExecutionTurnAdvanced advanced -> new RedactedEvent.ExecutionTurnAdvanced(

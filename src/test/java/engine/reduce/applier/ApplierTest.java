@@ -292,6 +292,24 @@ class ApplierTest {
     }
 
     /**
+     * (Decisions D8/D12, BW9.14 Maelstrom) using the reaction removes that player from the pending
+     * roster exactly like {@link #orderRevealReactionDeclinedRemovesJustThatPlayerFromThePendingRoster},
+     * and additionally records him on {@code Frame.ExecutionFrame.maelstromBlockers}.
+     */
+    @Test
+    void maelstromUsedDrainsTheRosterAndRecordsTheBlocker() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansOrderRevealed();
+        GameState opened = Applier.apply(state, new Event.OrderRevealReactionsOpened(
+                HashTreePSet.singleton(GameStateFixtures.RAYNOR)));
+
+        GameState next = Applier.apply(opened, new Event.MaelstromUsed(GameStateFixtures.RAYNOR));
+
+        Frame.ExecutionFrame executionFrame = assertInstanceOf(Frame.ExecutionFrame.class, next.flow().stack().get(0));
+        assertTrue(executionFrame.pendingOrderRevealReactions().isEmpty());
+        assertEquals(HashTreePSet.singleton(GameStateFixtures.RAYNOR), executionFrame.maelstromBlockers());
+    }
+
+    /**
      * {@code RuleId.EXEC_BG_030}: returning an order removes it from {@code GameState.orders} and
      * pops it off its planet's stack, revealing the next order below.
      */

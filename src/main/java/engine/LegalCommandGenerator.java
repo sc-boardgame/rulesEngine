@@ -133,6 +133,7 @@ final class LegalCommandGenerator {
         legal.addAll(legalUseGuardToken(state, player));
         legal.addAll(legalRevealOrders(state, player));
         legal.addAll(legalDeclineOrderRevealReactions(state, player));
+        legal.addAll(legalUseMaelstromReaction(state, player));
         legal.addAll(legalExecuteOrders(state, player));
         legal.addAll(legalTakeEventCardOptions(state, player));
         legal.addAll(legalPassBuildSteps(state, player));
@@ -598,6 +599,37 @@ final class LegalCommandGenerator {
             return List.of(candidate);
         }
         return List.of();
+    }
+
+    /**
+     * (Decisions D8/D12, BW9.14 Maelstrom) for {@code player}, still on the open {@code
+     * Frame.ExecutionFrame.pendingOrderRevealReactions} roster, tries every {@code CardId} in his
+     * own {@code Player.playAreaTechnologies} (deterministic index order) whose own ability is
+     * {@code Ability.BlocksOpposingMobilizeIntoOwnUnitAreas} — a small, fully enumerable space, the
+     * same shape {@link #legalUseConclaveFleetReaction} already uses for D12's other reaction.
+     */
+    private List<Command> legalUseMaelstromReaction(GameState state, PlayerId player) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.ExecutionFrame frame)
+                || !frame.pendingOrderRevealReactions().contains(player)) {
+            return List.of();
+        }
+        Player owner = state.players().get(player);
+        List<CardId> owned = owner.playAreaTechnologies().stream().sorted(Comparator.comparingInt(CardId::index)).toList();
+
+        List<Command> legal = new ArrayList<>();
+        for (CardId card : owned) {
+            if (!(catalog.cards().get(card) instanceof CardDef.TechnologyCard tech)
+                    || !(tech.outcome() instanceof TechnologyOutcome.PermanentPlayAreaEffect effect)
+                    || effect.abilities().stream().noneMatch(a -> a instanceof Ability.BlocksOpposingMobilizeIntoOwnUnitAreas)) {
+                continue;
+            }
+            Command candidate = new Command.UseMaelstromReaction(player, card);
+            if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                legal.add(candidate);
+            }
+        }
+        return legal;
     }
 
     /**

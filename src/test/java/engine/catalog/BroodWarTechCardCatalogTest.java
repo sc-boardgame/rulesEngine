@@ -37,6 +37,13 @@ import org.pcollections.TreePVector;
  * Ability.SetsOpposingAttackToZeroIfUnsupported} (F10) rather than a {@code GainCondition}, since
  * its printed condition reads the opponent's own facts.
  *
+ * <p>BW9.14 adds the single copy of <em>Maelstrom</em>, authored onto the new dedicated {@code
+ * Ability.BlocksOpposingMobilizeIntoOwnUnitAreas} (docs/brood-war-plan.md §3 Decisions D8/D12) —
+ * unlike every other design in this class, its runtime effect fires outside battle entirely, at
+ * Mobilize-order-reveal time; that mechanism is proved by {@code
+ * engine.reduce.decider.DeciderTest}/{@code MobilizeDeciderTest}'s own real-card tests, this test
+ * proves only the catalog card itself.
+ *
  * <p>Cards are built directly off {@link TechCardFixtures#broodWarTechCards} with a synthetic id,
  * the same way {@link BroodWarCombatCardCatalogTest} builds off {@code broodWarCombatCardSpecs}
  * before {@code CatalogFixtures#factionDecks} assigns the real one.
@@ -83,8 +90,9 @@ class BroodWarTechCardCatalogTest {
         assertEquals(10, TechCardFixtures.broodWarTechCards(Race.TERRAN).size(),
                 "5 BW9.3 copies + 2 Heal (BW9.5) + 1 Optic Flare (BW9.7) + 1 Charon Boosters (BW9.11) "
                         + "+ 1 Restoration (BW9.12)");
-        assertEquals(11, TechCardFixtures.broodWarTechCards(Race.PROTOSS).size(),
-                "6 BW9.3 copies + 2 Disruptive Web (BW9.8) + 2 Feedback + 1 Leg Enhancements (BW9.11)");
+        assertEquals(12, TechCardFixtures.broodWarTechCards(Race.PROTOSS).size(),
+                "6 BW9.3 copies + 2 Disruptive Web (BW9.8) + 2 Feedback + 1 Leg Enhancements (BW9.11) "
+                        + "+ 1 Maelstrom (BW9.14)");
     }
 
     // ---------------------------------------------------------------------------------------
@@ -513,6 +521,29 @@ class BroodWarTechCardCatalogTest {
                 AbilityTiming.START_OF_BATTLE, CandidateScope.BATTLE,
                 java.util.Optional.of(engine.state.BattleSide.ATTACKER), UnitIconSet.any());
         assertEquals(abilitiesOf(expected), outcome.abilities());
+    }
+
+    /**
+     * BW9.14 (Decisions D8/D12): the printed "return this card to your Technology deck ... to
+     * prevent him from moving units into area(s) containing your Dark Archon unit(s)" is authored
+     * onto the new dedicated {@code Ability.BlocksOpposingMobilizeIntoOwnUnitAreas} carrying the
+     * required unit as data (Dark Archon), rather than hardcoding a unit reference in any decider —
+     * its runtime effect (roster enrollment, the live per-move destination block) is proved by
+     * {@code engine.reduce.decider.DeciderTest}/{@code MobilizeDeciderTest}'s own real-card tests.
+     */
+    @Test
+    void maelstromBlocksMobilizeIntoAreasHoldingTheOwnersDarkArchon() {
+        CardDef.TechnologyCard card = cardFor(Race.PROTOSS, "Maelstrom", 0);
+        TechnologyOutcome.PermanentPlayAreaEffect outcome =
+                assertInstanceOf(TechnologyOutcome.PermanentPlayAreaEffect.class, card.outcome());
+        assertEquals(new Cost(1, 0), card.cost());
+        assertEquals("After purchasing, place in your play area. You may return this card to your "
+                        + "Technology deck when an opponent reveals a Mobilize order to prevent him from "
+                        + "moving units into area(s) containing your Dark Archon unit(s).",
+                card.cardText());
+        assertEquals(
+                abilitiesOf(new Ability.BlocksOpposingMobilizeIntoOwnUnitAreas(CatalogFixtures.PROTOSS_DARK_ARCHON)),
+                outcome.abilities());
     }
 
     @Test

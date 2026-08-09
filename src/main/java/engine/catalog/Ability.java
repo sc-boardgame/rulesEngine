@@ -556,4 +556,26 @@ public sealed interface Ability extends Serializable {
      */
     record IncreasesAttackerUnitLimitBonus(int amount) implements Ability {
     }
+
+    /**
+     * {@code RuleId.KEY_BG_120} (BW9.14, Protoss Maelstrom, docs/brood-war-plan.md §3 Decision D12):
+     * "You may return this card to your Technology deck when an opponent reveals a Mobilize order
+     * to prevent him from moving units into area(s) containing your Dark Archon unit(s)." Classified
+     * at {@code HookPoint#ORDER_REVEAL_REACTION} — {@code
+     * engine.reduce.decider.ExecutionDecider#orderRevealReactionRoster} reads it (via {@code
+     * engine.query.BattleQuery#playAreaAbilitiesFor}) to enroll this card's owner on D12's roster
+     * whenever an opponent reveals a Mobilize order, and {@code
+     * engine.reduce.decider.MobilizeDecider#decideDestination} refuses that order's own movement
+     * into any area currently holding a unit of the enrolled owner's own {@code requiredUnit} — read
+     * from the catalog directly rather than the (by then emptied, {@code KEY-BG-120}) owner's own
+     * {@code Player.playAreaTechnologies}, since D8's own "recomputed live" choice only ever
+     * snapshots the blocking <em>player</em> on {@code Frame.ExecutionFrame.maelstromBlockers}, not
+     * the concrete areas — a snapshot of those would be wrong the moment a Dark Archon moves or is
+     * destroyed mid-order, the same reasoning {@link RecallsOneUnit#destinationRequiresUnit} already
+     * established for not hardcoding a specific unit reference in the decider itself. A play-area
+     * grant only, like {@link GrantsCollateralDamage}/{@link MindControlsOpponentFrontLine} — no
+     * printed unit carries this trait.
+     */
+    record BlocksOpposingMobilizeIntoOwnUnitAreas(UnitDefId requiredUnit) implements Ability {
+    }
 }

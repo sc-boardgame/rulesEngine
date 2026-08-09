@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 53,
+  "schemaVersion": 54,
   "cards": [
     {
       "kind": "Standard",
@@ -8249,6 +8249,28 @@
     {
       "kind": "TechnologyCard",
       "id": 318,
+      "printedName": "Maelstrom",
+      "techName": "Maelstrom",
+      "cost": {
+        "mineral": 1,
+        "gas": 0
+      },
+      "outcome": {
+        "kind": "PermanentPlayAreaEffect",
+        "abilities": [
+          {
+            "kind": "BlocksOpposingMobilizeIntoOwnUnitAreas",
+            "requiredUnit": "protoss_dark_archon"
+          }
+        ],
+        "unlock": []
+      },
+      "cardText": "After purchasing, place in your play area. You may return this card to your Technology deck when an opponent reveals a Mobilize order to prevent him from moving units into area(s) containing your Dark Archon unit(s).",
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 319,
       "printedName": "Summon Archon and Dark Archon",
       "techName": "Summon Archon and Dark Archon",
       "cost": {
@@ -8283,8 +8305,35 @@
       "availability": "BROOD_WAR_ONLY"
     },
     {
+      "kind": "TechnologyCard",
+      "id": 32,
+      "printedName": "Improved Carapace",
+      "techName": "Improved Carapace",
+      "cost": {
+        "mineral": 1,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Any"
+        },
+        "matchesSupportUnits": false,
+        "abilities": [
+          {
+            "kind": "Gain",
+            "attackBonus": 0,
+            "healthBonus": 1,
+            "conditions": []
+          }
+        ]
+      },
+      "cardText": "Gain +1 health.",
+      "availability": "BOTH"
+    },
+    {
       "kind": "Standard",
-      "id": 319,
+      "id": 320,
       "printedName": "Protoss Combat 1",
       "majorAttack": 6,
       "majorHealth": 7,
@@ -8319,35 +8368,8 @@
       "availability": "BROOD_WAR_ONLY"
     },
     {
-      "kind": "TechnologyCard",
-      "id": 32,
-      "printedName": "Improved Carapace",
-      "techName": "Improved Carapace",
-      "cost": {
-        "mineral": 1,
-        "gas": 1
-      },
-      "outcome": {
-        "kind": "JoinsCombatDeckAsReinforcement",
-        "matchingUnits": {
-          "kind": "Any"
-        },
-        "matchesSupportUnits": false,
-        "abilities": [
-          {
-            "kind": "Gain",
-            "attackBonus": 0,
-            "healthBonus": 1,
-            "conditions": []
-          }
-        ]
-      },
-      "cardText": "Gain +1 health.",
-      "availability": "BOTH"
-    },
-    {
       "kind": "Standard",
-      "id": 320,
+      "id": 321,
       "printedName": "Protoss Combat 2",
       "majorAttack": 7,
       "majorHealth": 5,
@@ -8400,7 +8422,7 @@
     },
     {
       "kind": "Standard",
-      "id": 321,
+      "id": 322,
       "printedName": "Protoss Combat 9",
       "majorAttack": 7,
       "majorHealth": 8,
@@ -8431,7 +8453,7 @@
     },
     {
       "kind": "Reinforcement",
-      "id": 322,
+      "id": 323,
       "printedName": "Protoss Combat 19",
       "matchingUnits": {
         "kind": "Any"
@@ -8450,7 +8472,7 @@
     },
     {
       "kind": "Standard",
-      "id": 323,
+      "id": 324,
       "printedName": "Protoss Combat 20",
       "majorAttack": 7,
       "majorHealth": 6,
@@ -8486,42 +8508,6 @@
           ]
         }
       ],
-      "availability": "BROOD_WAR_ONLY"
-    },
-    {
-      "kind": "TechnologyCard",
-      "id": 324,
-      "printedName": "Disruptive Web",
-      "techName": "Disruptive Web",
-      "cost": {
-        "mineral": 0,
-        "gas": 2
-      },
-      "outcome": {
-        "kind": "JoinsCombatDeckAsReinforcement",
-        "matchingUnits": {
-          "kind": "Specific",
-          "units": [
-            "protoss_corsair"
-          ]
-        },
-        "matchesSupportUnits": true,
-        "abilities": [
-          {
-            "kind": "StripsOpposingCapability",
-            "targets": {
-              "kind": "OfType",
-              "type": "GROUND"
-            },
-            "ground": false,
-            "air": true
-          },
-          {
-            "kind": "SuppressesOpposingAntiAircraftDefenses"
-          }
-        ]
-      },
-      "cardText": "All opposing ground units in this skirmish lose air attack capability. In addition, your opponent's Air Support modules lose the \"Anti-Aircraft Defense\" ability in this skirmish.",
       "availability": "BROOD_WAR_ONLY"
     },
     {
@@ -8563,6 +8549,42 @@
     {
       "kind": "TechnologyCard",
       "id": 326,
+      "printedName": "Disruptive Web",
+      "techName": "Disruptive Web",
+      "cost": {
+        "mineral": 0,
+        "gas": 2
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "protoss_corsair"
+          ]
+        },
+        "matchesSupportUnits": true,
+        "abilities": [
+          {
+            "kind": "StripsOpposingCapability",
+            "targets": {
+              "kind": "OfType",
+              "type": "GROUND"
+            },
+            "ground": false,
+            "air": true
+          },
+          {
+            "kind": "SuppressesOpposingAntiAircraftDefenses"
+          }
+        ]
+      },
+      "cardText": "All opposing ground units in this skirmish lose air attack capability. In addition, your opponent's Air Support modules lose the \"Anti-Aircraft Defense\" ability in this skirmish.",
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 327,
       "printedName": "Increased Reaver Capacity",
       "techName": "Increased Reaver Capacity",
       "cost": {
@@ -8606,7 +8628,7 @@
     },
     {
       "kind": "TechnologyCard",
-      "id": 327,
+      "id": 328,
       "printedName": "Increased Reaver Capacity",
       "techName": "Increased Reaver Capacity",
       "cost": {
@@ -8650,7 +8672,7 @@
     },
     {
       "kind": "TechnologyCard",
-      "id": 328,
+      "id": 329,
       "printedName": "Increased Reaver Capacity",
       "techName": "Increased Reaver Capacity",
       "cost": {
@@ -8694,33 +8716,6 @@
     },
     {
       "kind": "TechnologyCard",
-      "id": 329,
-      "printedName": "Mind Control",
-      "techName": "Mind Control",
-      "cost": {
-        "mineral": 2,
-        "gas": 2
-      },
-      "outcome": {
-        "kind": "JoinsCombatDeckAsReinforcement",
-        "matchingUnits": {
-          "kind": "Specific",
-          "units": [
-            "protoss_dark_archon"
-          ]
-        },
-        "matchesSupportUnits": true,
-        "abilities": [
-          {
-            "kind": "MindControlsOpponentFrontLine"
-          }
-        ]
-      },
-      "cardText": "Mind Control your opponent's front-line unit.",
-      "availability": "BROOD_WAR_ONLY"
-    },
-    {
-      "kind": "TechnologyCard",
       "id": 33,
       "printedName": "Improved Flyer Attack",
       "techName": "Improved Flyer Attack",
@@ -8748,11 +8743,11 @@
     {
       "kind": "TechnologyCard",
       "id": 330,
-      "printedName": "Feedback",
-      "techName": "Feedback",
+      "printedName": "Mind Control",
+      "techName": "Mind Control",
       "cost": {
-        "mineral": 0,
-        "gas": 1
+        "mineral": 2,
+        "gas": 2
       },
       "outcome": {
         "kind": "JoinsCombatDeckAsReinforcement",
@@ -8765,20 +8760,11 @@
         "matchesSupportUnits": true,
         "abilities": [
           {
-            "kind": "ForcesOpponentToDestroyMatchingUnit",
-            "predicate": {
-              "kind": "AssistUnit"
-            },
-            "timing": "ON_CARDS_REVEALED",
-            "scope": "SKIRMISH",
-            "requiredSide": null,
-            "requiredOwnUnitPresent": {
-              "kind": "Any"
-            }
+            "kind": "MindControlsOpponentFrontLine"
           }
         ]
       },
-      "cardText": "Your opponent must destroy 1 of his assist units in the skirmish. His Reinforcement card is then canceled if he does not have any matching units.",
+      "cardText": "Mind Control your opponent's front-line unit.",
       "availability": "BROOD_WAR_ONLY"
     },
     {
@@ -8820,6 +8806,42 @@
     {
       "kind": "TechnologyCard",
       "id": 332,
+      "printedName": "Feedback",
+      "techName": "Feedback",
+      "cost": {
+        "mineral": 0,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "protoss_dark_archon"
+          ]
+        },
+        "matchesSupportUnits": true,
+        "abilities": [
+          {
+            "kind": "ForcesOpponentToDestroyMatchingUnit",
+            "predicate": {
+              "kind": "AssistUnit"
+            },
+            "timing": "ON_CARDS_REVEALED",
+            "scope": "SKIRMISH",
+            "requiredSide": null,
+            "requiredOwnUnitPresent": {
+              "kind": "Any"
+            }
+          }
+        ]
+      },
+      "cardText": "Your opponent must destroy 1 of his assist units in the skirmish. His Reinforcement card is then canceled if he does not have any matching units.",
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 333,
       "printedName": "Khaydarin Core",
       "techName": "Khaydarin Core",
       "cost": {
@@ -8845,7 +8867,7 @@
     },
     {
       "kind": "TechnologyCard",
-      "id": 333,
+      "id": 334,
       "printedName": "Leg Enhancements",
       "techName": "Leg Enhancements",
       "cost": {
@@ -8877,7 +8899,29 @@
     },
     {
       "kind": "TechnologyCard",
-      "id": 334,
+      "id": 335,
+      "printedName": "Maelstrom",
+      "techName": "Maelstrom",
+      "cost": {
+        "mineral": 1,
+        "gas": 0
+      },
+      "outcome": {
+        "kind": "PermanentPlayAreaEffect",
+        "abilities": [
+          {
+            "kind": "BlocksOpposingMobilizeIntoOwnUnitAreas",
+            "requiredUnit": "protoss_dark_archon"
+          }
+        ],
+        "unlock": []
+      },
+      "cardText": "After purchasing, place in your play area. You may return this card to your Technology deck when an opponent reveals a Mobilize order to prevent him from moving units into area(s) containing your Dark Archon unit(s).",
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 336,
       "printedName": "Summon Archon and Dark Archon",
       "techName": "Summon Archon and Dark Archon",
       "cost": {
@@ -14933,7 +14977,6 @@
         234,
         235,
         236,
-        319,
         320,
         321,
         322,
@@ -14948,7 +14991,9 @@
         331,
         332,
         333,
-        334
+        334,
+        335,
+        336
       ]
     },
     {
@@ -15251,7 +15296,8 @@
         315,
         316,
         317,
-        318
+        318,
+        319
       ]
     }
   ],

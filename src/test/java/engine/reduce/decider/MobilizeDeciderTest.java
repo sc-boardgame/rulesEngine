@@ -95,6 +95,8 @@ class MobilizeDeciderTest {
     private static final UnitId DRAGOON_2 = new UnitId(TASSADAR, CatalogFixtures.PROTOSS_DRAGOON, 2);
     // A printed Assist unit (UnitDef.assist == true) of Kerrigan's own Zerg race — MOD-BW-130's own fixtures.
     private static final UnitId QUEEN_0 = new UnitId(KERRIGAN, CatalogFixtures.ZERG_QUEEN, 0);
+    // BW9.14 (Decisions D8/D12): Maelstrom's own printed target unit — the blocking player's Dark Archon.
+    private static final UnitId DARK_ARCHON_0 = new UnitId(TASSADAR, CatalogFixtures.PROTOSS_DARK_ARCHON, 0);
 
     // M9.5 (KEY-BG-130, Recall): a real, already-authored TechnologyOutcome.PermanentPlayAreaEffect
     // card, referenced by its own printed techName — Recall is never placed into a Skirmish.
@@ -331,6 +333,32 @@ class MobilizeDeciderTest {
                 .stack(
                         new Frame.MobilizeFrame(order, planet),
                         new Frame.ExecutionFrame(KERRIGAN, Optional.of(order)))
+                .order(order, planet);
+    }
+
+    /**
+     * Same shape as {@link #mobilizeFrameStateOn}, but the open {@code Frame.ExecutionFrame} already
+     * carries {@code blocker} on its own {@code maelstromBlockers} (Decisions D8/D12, BW9.14) —
+     * {@code MobilizeDecider}'s own live per-move check against it. Unlike {@link
+     * #mobilizeFrameStateOnWithKerriganPneumaticCarapace}, {@code blocker}'s own {@code
+     * Player.playAreaTechnologies} is deliberately left empty: by the time this check runs, the
+     * Maelstrom card that granted the block has already returned to its owner's Technology deck
+     * ({@code KEY-BG-120}) — the block is read from the frame's own recorded player, not the card.
+     */
+    private static GameStateBuilder mobilizeFrameStateOnWithMaelstromBlocker(
+            PlanetId planet, int areaCount, OrderId order, PlayerId blocker) {
+        return new GameStateBuilder()
+                .broodWar(true)
+                .firstPlayer(KERRIGAN)
+                .turnOrder(KERRIGAN, blocker)
+                .player(player(KERRIGAN, Faction.OVERMIND))
+                .player(player(blocker, GameStateFixtures.factionOf(blocker)))
+                .planet(planet, areaCount)
+                .stack(
+                        new Frame.MobilizeFrame(order, planet),
+                        new Frame.ExecutionFrame(
+                                KERRIGAN, Optional.of(order), HashTreePSet.empty(), false, HashTreePSet.empty(),
+                                HashTreePSet.singleton(blocker)))
                 .order(order, planet);
     }
 
@@ -711,6 +739,69 @@ class MobilizeDeciderTest {
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.AreaUnitLimitExceeded(TORUS, 0, 5, RuleId.MOB_BG_090), refused.rejection());
+    }
+
+    // -- KEY-BG-120 (Decisions D8/D12, BW9.14 Maelstrom): the live per-move Dark Archon block --
+
+    /**
+     * {@code RuleId.MOB_BG_030}: Tassadar played Maelstrom against Kerrigan's own Mobilize reveal
+     * and is recorded on the open {@code Frame.ExecutionFrame.maelstromBlockers} — a move into the
+     * area holding his own Dark Archon is refused, even though he owns no Maelstrom card in play
+     * area anymore (D8's own "recorded player, not the card" shape).
+     */
+    @Test
+    void maelstromBlocksAMoveIntoAnAreaHoldingTheBlockersDarkArchon() {
+        OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
+        GameState state = mobilizeFrameStateOnWithMaelstromBlocker(TORUS, 4, order, TASSADAR)
+                .unit(ZERGLING_0, TORUS, 1)
+                .unit(DARK_ARCHON_0, TORUS, 0)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.MoveUnit(KERRIGAN, order, ZERGLING_0, 0));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.BlockedByMaelstrom(TORUS, 0, RuleId.MOB_BG_030), refused.rejection());
+    }
+
+    /**
+     * Same fixture as {@link #maelstromBlocksAMoveIntoAnAreaHoldingTheBlockersDarkArchon}, but the
+     * destination area holds no Dark Archon at all — Maelstrom blocks only the specific area(s) its
+     * owner's Dark Archon actually occupies, not the whole planet.
+     */
+    @Test
+    void maelstromDoesNotBlockAMoveIntoAnAreaWithoutTheBlockersDarkArchon() {
+        OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
+        GameState state = mobilizeFrameStateOnWithMaelstromBlocker(TORUS, 4, order, TASSADAR)
+                .unit(ZERGLING_0, TORUS, 1)
+                .unit(DARK_ARCHON_0, TORUS, 2)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.MoveUnit(KERRIGAN, order, ZERGLING_0, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(List.of(new Event.UnitMoved(ZERGLING_0, TORUS, 0)), decided.events());
+    }
+
+    /**
+     * {@code RuleId.MOB_BG_040}: the same live block applies to {@code Command.TransportUnit}'s own
+     * destination — both commands share {@code MobilizeDecider#decideDestination} verbatim.
+     */
+    @Test
+    void maelstromBlocksATransportIntoAnAreaHoldingTheBlockersDarkArchon() {
+        OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
+        GameState state = mobilizeFrameStateOnWithMaelstromBlocker(ABADDON, 2, order, TASSADAR)
+                .planet(TARSONIS, 3)
+                .route(ROUTE, new RouteEndpoint(ABADDON, Side.EAST), new RouteEndpoint(TARSONIS, Side.WEST))
+                .unit(ZERGLING_0, TARSONIS, 0)
+                .transport(KERRIGAN_TRANSPORT, ROUTE)
+                .unit(DARK_ARCHON_0, ABADDON, 0)
+                .build();
+
+        DecideOutcome outcome =
+                Decider.decide(state, CATALOG, new Command.TransportUnit(KERRIGAN, order, ZERGLING_0, ROUTE, 0, false));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.BlockedByMaelstrom(ABADDON, 0, RuleId.MOB_BG_040), refused.rejection());
     }
 
     /** {@code RuleId.UNIT_BG_010}: area 0's printed limit is 3; three other zerglings already sit there. */

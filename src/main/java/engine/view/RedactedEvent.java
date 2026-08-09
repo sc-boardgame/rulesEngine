@@ -89,6 +89,15 @@ public sealed interface RedactedEvent {
     }
 
     /**
+     * (Decisions D8/D12, BW9.14 Maelstrom) {@code player} used his own live reveal reaction instead
+     * of declining — fully public, mirroring {@link OrderRevealReactionDeclined}. The card's own
+     * {@code KEY-BG-120} return-to-deck cost is carried separately by {@code
+     * RedactedEvent.PlayAreaTechnologyReturnedToDeck}, already public.
+     */
+    record MaelstromUsed(PlayerId player) implements RedactedEvent {
+    }
+
+    /**
      * {@code EXEC-BG-030}/{@code EXEC-BG-050}: an order's token returns to its owner's play area —
      * {@code owner} and {@code planet} are public; the type was already made public by the
      * preceding {@code RedactedEvent.OrderRevealed}, so this doesn't restate it.

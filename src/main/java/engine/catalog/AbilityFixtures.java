@@ -271,6 +271,11 @@ final class AbilityFixtures {
         return new Ability.SuppressesOpposingAntiAircraftDefenses();
     }
 
+    /** {@code KEY-BG-120} (BW9.14, Protoss Maelstrom): blocks an opponent's Mobilize movement into an area containing the owner's own {@code requiredUnit} (Dark Archon). */
+    static Ability.BlocksOpposingMobilizeIntoOwnUnitAreas blocksOpposingMobilizeIntoOwnUnitAreas(UnitDefId requiredUnit) {
+        return new Ability.BlocksOpposingMobilizeIntoOwnUnitAreas(requiredUnit);
+    }
+
     /** F13/D2 (BW9.10): "his participating flying/ground units" — Charon Boosters, BW10's Zeratul. */
     static UnitPredicate matchingType(UnitType type) {
         return new UnitPredicate.OfType(type);

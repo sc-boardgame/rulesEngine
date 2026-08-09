@@ -500,6 +500,39 @@ class DeciderTest {
     }
 
     /**
+     * (Decisions D8/D12, BW9.14) revealing a Mobilize order also opens the roster for an opponent
+     * holding Protoss Maelstrom's own play-area Technology grant ({@code
+     * Ability.BlocksOpposingMobilizeIntoOwnUnitAreas}) — the roster's second consumer alongside
+     * Conclave Fleet, read via {@code BattleQuery.playAreaAbilitiesFor} rather than {@code
+     * Player.leadershipCardsInPlayArea}.
+     */
+    @Test
+    void revealingAMobilizeOrderOpensAnOrderRevealReactionRosterForAnOpponentHoldingMaelstrom() {
+        OrderId id = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0);
+        CardId maelstrom = techCardNamed(Faction.TASSADAR, "Maelstrom");
+        GameState state = new GameStateBuilder()
+                .broodWar(true)
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .player(emptyPlayer(GameStateFixtures.KERRIGAN))
+                .player(playerWithPlayAreaTechnology(GameStateFixtures.RAYNOR, maelstrom))
+                .stack(new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.empty()))
+                .order(id, GameStateFixtures.PRIDEWATER)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
+                new Command.RevealOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(
+                        new Event.OrderRevealed(id, GameStateFixtures.PRIDEWATER),
+                        new Event.OrderRevealReactionsOpened(HashTreePSet.singleton(GameStateFixtures.RAYNOR))),
+                decided.events());
+    }
+
+    /**
      * {@code RuleId.EXEC_BG_030}/{@code RuleId.BLD_BG_020}: committing to execute a revealed Build
      * order pushes {@code Frame.BuildFrame} rather than immediately returning the token — Kerrigan
      * has both a base and a unit on PRIDEWATER, so {@code BuildStep.UNITS} (the first step) is reachable.
@@ -950,6 +983,106 @@ class DeciderTest {
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.WrongPhase(RuleId.EXEC_BG_030), refused.rejection());
+    }
+
+    /**
+     * (Decisions D8/D12, BW9.14) a pending reactor may use his own live Maelstrom reaction instead
+     * of declining: the card returns to his Technology deck ({@code KEY-BG-120}) and he's recorded
+     * as blocking — {@code MobilizeDeciderTest}'s own real-card fixtures prove the resulting block.
+     */
+    @Test
+    void aPendingReactorMayUseHisOwnMaelstromReaction() {
+        OrderId id = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0);
+        CardId maelstrom = techCardNamed(Faction.TASSADAR, "Maelstrom");
+        GameState state = new GameStateBuilder()
+                .broodWar(true)
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .player(emptyPlayer(GameStateFixtures.KERRIGAN))
+                .player(playerWithPlayAreaTechnology(GameStateFixtures.RAYNOR, maelstrom))
+                .stack(new Frame.ExecutionFrame(
+                        GameStateFixtures.KERRIGAN, Optional.of(id), HashTreePSet.singleton(GameStateFixtures.RAYNOR)))
+                .order(id, GameStateFixtures.PRIDEWATER)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
+                new Command.UseMaelstromReaction(GameStateFixtures.RAYNOR, maelstrom));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(
+                        new Event.PlayAreaTechnologyReturnedToDeck(GameStateFixtures.RAYNOR, maelstrom),
+                        new Event.MaelstromUsed(GameStateFixtures.RAYNOR)),
+                decided.events());
+    }
+
+    /** (Decisions D8/D12) using Maelstrom is refused for a player with no live reaction currently pending. */
+    @Test
+    void usingMaelstromReactionWithNonePendingForThatPlayerIsRefused() {
+        CardId maelstrom = techCardNamed(Faction.TASSADAR, "Maelstrom");
+        GameState state = GameStateFixtures.twoPlayerExecutionPhase();
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
+                new Command.UseMaelstromReaction(GameStateFixtures.RAYNOR, maelstrom));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(
+                new Rejection.NoOrderRevealReactionPending(GameStateFixtures.RAYNOR, RuleId.EXEC_BG_030),
+                refused.rejection());
+    }
+
+    /** (Decisions D8/D12) using Maelstrom is refused when the named card isn't in the player's own play area. */
+    @Test
+    void usingMaelstromReactionForACardNotOwnedIsRefused() {
+        OrderId id = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0);
+        CardId maelstrom = techCardNamed(Faction.TASSADAR, "Maelstrom");
+        GameState state = new GameStateBuilder()
+                .broodWar(true)
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .player(emptyPlayer(GameStateFixtures.KERRIGAN))
+                .player(emptyPlayer(GameStateFixtures.RAYNOR))
+                .stack(new Frame.ExecutionFrame(
+                        GameStateFixtures.KERRIGAN, Optional.of(id), HashTreePSet.singleton(GameStateFixtures.RAYNOR)))
+                .order(id, GameStateFixtures.PRIDEWATER)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
+                new Command.UseMaelstromReaction(GameStateFixtures.RAYNOR, maelstrom));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(
+                new Rejection.PlayAreaTechnologyNotOwned(maelstrom, RuleId.KEY_BG_120), refused.rejection());
+    }
+
+    /**
+     * (Decisions D8/D12) using Maelstrom is refused when the named card is owned but isn't
+     * Maelstrom-shaped ({@code Ability.BlocksOpposingMobilizeIntoOwnUnitAreas}) — here, Terran's own
+     * Scanner Sweep.
+     */
+    @Test
+    void usingMaelstromReactionForACardWithTheWrongAbilityIsRefused() {
+        OrderId id = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0);
+        CardId scannerSweep = techCardNamed(Faction.RAYNOR, "Scanner Sweep");
+        GameState state = new GameStateBuilder()
+                .broodWar(true)
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .player(emptyPlayer(GameStateFixtures.KERRIGAN))
+                .player(playerWithPlayAreaTechnology(GameStateFixtures.RAYNOR, scannerSweep))
+                .stack(new Frame.ExecutionFrame(
+                        GameStateFixtures.KERRIGAN, Optional.of(id), HashTreePSet.singleton(GameStateFixtures.RAYNOR)))
+                .order(id, GameStateFixtures.PRIDEWATER)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
+                new Command.UseMaelstromReaction(GameStateFixtures.RAYNOR, scannerSweep));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.NotAMaelstromCard(scannerSweep, RuleId.KEY_BG_120), refused.rejection());
     }
 
     /** {@code RuleId.EXEC_BG_050}: the Event-card option resolves the already-revealed order by drawing instead. */
@@ -3262,6 +3395,19 @@ class DeciderTest {
                 HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
                 HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
                 false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.singleton(card), HashTreePMap.empty());
+    }
+
+    /**
+     * (BW9.14 Maelstrom) {@link #emptyPlayer} with a single Technology card already in his play
+     * area — the precondition {@code ExecutionDecider.orderRevealReactionRoster}/{@code
+     * decideUseMaelstromReaction} need for a live, owned reaction.
+     */
+    private static Player playerWithPlayAreaTechnology(PlayerId id, CardId card) {
+        return new Player(
+                id, GameStateFixtures.factionOf(id), 0, new WorkerPool(0, 0, HashTreePMap.empty()),
+                HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.singleton(card),
+                false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePMap.empty());
     }
 
     /**

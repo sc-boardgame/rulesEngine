@@ -1234,6 +1234,14 @@ public sealed interface Rejection {
     }
 
     /**
+     * {@code Command.UseMaelstromReaction} ({@code KEY-BG-120}, BW9.14) named {@code card}, but none
+     * of its own printed abilities is {@code Ability.BlocksOpposingMobilizeIntoOwnUnitAreas} —
+     * mirrors {@link NotAStartOfBattleAbility}'s own shape for this reaction-window ability instead.
+     */
+    record NotAMaelstromCard(CardId card, RuleId rule) implements Rejection {
+    }
+
+    /**
      * {@code Command.UseConsume} (Consume) was submitted, but the acting player has no unit
      * matching the ability's own required unit (a Defiler) anywhere in the contested area.
      */
@@ -1390,6 +1398,16 @@ public sealed interface Rejection {
      * ({@code RuleId.MOD_BG_070}'s own carve-outs).
      */
     record BlockedByLimitedOrbitalDefense(PlanetId planet, int areaIndex, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.MoveUnit}/{@code TransportUnit} ({@code MOB-BG-030}, docs/brood-war-plan.md §3
+     * Decision D8, BW9.14): {@code destAreaIndex} of {@code planet} currently holds a Dark Archon
+     * belonging to a player who played Maelstrom against this order's own reveal ({@code
+     * Frame.ExecutionFrame.maelstromBlockers}) — recomputed live at each move, so this can start
+     * refusing (a Dark Archon just arrived) or stop (it was destroyed or moved away) mid-order.
+     */
+    record BlockedByMaelstrom(PlanetId planet, int areaIndex, RuleId rule) implements Rejection {
     }
 
     /**

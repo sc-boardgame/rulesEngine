@@ -136,6 +136,23 @@ final class ExecutionApplier {
         return withPendingOrderRevealReactions(state, remaining);
     }
 
+    /**
+     * (Decisions D8/D12, BW9.14 Maelstrom) removes {@code event.player()} from the open reaction
+     * roster, exactly like {@link #applyOrderRevealReactionDeclined}, and additionally records him
+     * on {@code Frame.ExecutionFrame.maelstromBlockers} for the rest of the revealed order's own
+     * Move Units step.
+     */
+    static GameState applyMaelstromUsed(GameState state, Event.MaelstromUsed event) {
+        PVector<Frame> stack = state.flow().stack();
+        Frame.ExecutionFrame frame = (Frame.ExecutionFrame) stack.get(0);
+        Frame.ExecutionFrame updated = frame
+                .withPendingOrderRevealReactions(frame.pendingOrderRevealReactions().minus(event.player()))
+                .withMaelstromBlockers(frame.maelstromBlockers().plus(event.player()));
+        PVector<Frame> newStack = stack.with(0, updated);
+        Flow flow = state.flow();
+        return Applier.withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
+    }
+
     private static GameState withPendingOrderRevealReactions(GameState state, PSet<PlayerId> pending) {
         PVector<Frame> stack = state.flow().stack();
         Frame.ExecutionFrame frame = (Frame.ExecutionFrame) stack.get(0);

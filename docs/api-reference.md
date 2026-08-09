@@ -126,10 +126,11 @@
 > `HeldOnLeadershipCard(card)`. Decision D12 (order-reveal reactions): `Frame.ExecutionFrame` gains
 > a trailing `PSet<PlayerId> pendingOrderRevealReactions`, opened by a new
 > `Event.OrderRevealReactionsOpened(pending)` immediately after `Event.OrderRevealed` whenever a
-> revealed Mobilize order gives some other seated player a live reaction (currently only Conclave
-> Fleet's own); `Command.DeclineOrderRevealReaction(player)` drains it (`Event
+> revealed Mobilize order gives some other seated player a live reaction (Conclave Fleet, or, BW9.14,
+> Maelstrom); `Command.DeclineOrderRevealReaction(player)` drains it (`Event
 > .OrderRevealReactionDeclined`), and `Command.ExecuteOrder`/`TakeEventCardOption` both refuse
-> `Rejection.OrderRevealReactionPending` while it's non-empty.
+> `Rejection.OrderRevealReactionPending` while it's non-empty. BW9.14 also gives `Frame.ExecutionFrame`
+> a second trailing `PSet<PlayerId> maelstromBlockers` — see that milestone's own status paragraph.
 >
 > 15 of the 18 Stage I cards are implemented as of BW3 (the other three — The Overmind, Warp Gate,
 > The Sons Of Korhal — waited on BW4's installations and BW5's Special Order Pool; BW4.4 below
@@ -760,7 +761,34 @@
 > .BROOD_WAR_ZERG_TECH_CARDS` gains Pneumatic Carapace (1 copy, 0 mineral/1 gas) — bumping
 > `CatalogExporter.CATALOG_SCHEMA_VERSION` 52→53.
 >
-> The rest of the expansion (BW9.14…BW14) is not yet implemented — commands/fields for it are noted
+> **BW9.14 — *Maelstrom*.** One new `Ability` variant: `BlocksOpposingMobilizeIntoOwnUnitAreas
+> (requiredUnit: UnitDefId)` — classified at the new `HookPoint.ORDER_REVEAL_REACTION` (queried
+> directly, never dispatched through `HookRegistry.at`, the same treatment
+> `MODIFIES_ATTACKER_UNIT_LIMIT` already gets). Rides Decision D12's order-reveal reaction window
+> (`Frame.ExecutionFrame.pendingOrderRevealReactions`, built in BW3.6 for Conclave Fleet) as its
+> second consumer: `ExecutionDecider.orderRevealReactionRoster` now also enrolls every opponent
+> whose `BattleQuery.playAreaAbilitiesFor` carries this ability whenever a Mobilize order is
+> revealed. A new `Command.UseMaelstromReaction(player, card)` is the "use" counterpart to
+> `Command.DeclineOrderRevealReaction`: `card` must be one of the player's own owned
+> `Player.playAreaTechnologies` (else `Rejection.PlayAreaTechnologyNotOwned`) carrying this ability
+> (else the new `Rejection.NotAMaelstromCard`). It emits the existing `Event
+> .PlayAreaTechnologyReturnedToDeck` (`KEY-BG-120` — the card's own printed cost, reused verbatim
+> from Scanner Sweep) followed by a new `Event.MaelstromUsed(player)`, whose fold drains the pending
+> roster exactly like `Event.OrderRevealReactionDeclined` and additionally adds `player` to a new
+> `Frame.ExecutionFrame` field, `maelstromBlockers: PSet<PlayerId>` (Decision D8) — scoped to the
+> one order's resolution exactly like `pendingOrderRevealReactions`, always empty otherwise.
+> `MobilizeDecider.decideDestination` gained a trailing `maelstromBlockers` parameter (`DefendDecider`
+> 's own two callers always pass empty, since Decision D12's window is Execution-Phase-only): a
+> destination currently holding a `maelstromBlockers` member's own Dark Archon is refused with a new
+> `Rejection.BlockedByMaelstrom(planet, areaIndex, rule)` — recomputed live against the real board on
+> every call rather than snapshotted (D8), so a Dark Archon arriving or leaving mid-order changes the
+> answer on the very next move. The blocked unit type is read from the catalog directly (a
+> `MobilizeDecider.maelstromBlockedUnitType` scan), not from the blocker's own `playAreaTechnologies`,
+> since by check time the card that granted the block has already left play area. One new Technology
+> card: `TechCardFixtures.BROOD_WAR_PROTOSS_TECH_CARDS` gains Maelstrom (1 copy, 1 mineral/0 gas) —
+> bumping `CatalogExporter.CATALOG_SCHEMA_VERSION` 53→54.
+>
+> The rest of the expansion (BW9.15…BW14) is not yet implemented — commands/fields for it are noted
 > where relevant. Rule IDs like `PLAN-BG-040` reference [`rules.md`](rules.md).
 >
 > **Keeping this current:** this document has no build-time check keeping it honest — nothing
@@ -1288,6 +1316,7 @@ exempt from the pool entirely: it always returns straight to unused.
 | `UndepleteResourceCards` | `(PlayerId player, PSet<ResourceCardId.AreaResourceCardId> cards)` | Riches Of Aiur's own end-of-Regrouping-Phase choice: steps up to two of your own `PARTIALLY_DEPLETED` Resource cards back to `NONE`. `cards` may be empty (the printed "you may" declined). Legal only while `player` is on `Frame.RegroupingFrame.pendingUndepleteChoices`. | `NoUndepleteChoicePending`, `IllegalUndepleteChoice` |
 | `MoveUnitsFromLeadershipCard` | `(PlayerId player, OrderId order, PSet<UnitId> units, int areaIndex)` | Covert Operations: moves `units`, currently held on your own Covert-Operations-style card, onto `areaIndex` of the active planet — legal only while a `Frame.MobilizeFrame` for your own `order` is open. Obeys the ordinary area unit limit; folds into `Frame.MobilizeFrame.movedThisOrder` exactly like `MoveUnit`. | `NoMobilizeInProgress`, `NotYourTurn`, `UnitNotHeldOnLeadershipCard`, `AreaIndexOutOfRange`, `AreaUnitLimitExceeded` |
 | `UseConclaveFleetReaction` | `(PlayerId player, PSet<UnitId> units, PlanetId planet, int areaIndex)` | Conclave Fleet, Decision D12's "use" counterpart to `DeclineOrderRevealReaction`: moves `units`, held on your Conclave Fleet card, into `areaIndex` of `planet`, which must hold one of your own bases. Legal only while `player` is on `Frame.ExecutionFrame.pendingOrderRevealReactions` (opened for *any* player's revealed Mobilize order, not just your own). | `NoOrderRevealReactionPending`, `UnitNotHeldOnLeadershipCard`, `NoFriendlyBase`, `AreaIndexOutOfRange`, `AreaUnitLimitExceeded` |
+| `UseMaelstromReaction` | `(PlayerId player, CardId card)` | (BW9.14, Decisions D8/D12) Maelstrom's own "use" counterpart to `DeclineOrderRevealReaction`: `card`, one of your own owned `Player.playAreaTechnologies` carrying `Ability.BlocksOpposingMobilizeIntoOwnUnitAreas`, returns to your Technology deck (`KEY-BG-120`) and you're recorded on `Frame.ExecutionFrame.maelstromBlockers` for the rest of the revealed order's own Move Units step — `MobilizeDecider` then refuses that order's own moves into any area holding your Dark Archon. Legal only while `player` is on `Frame.ExecutionFrame.pendingOrderRevealReactions`. | `NoOrderRevealReactionPending`, `PlayAreaTechnologyNotOwned`, `NotAMaelstromCard` |
 | `BuildUnitOntoLeadershipCard` | `(PlayerId player, OrderId order, UnitDefId unit, LeadershipCardId card, Payment payment, boolean useSpecialDiscount)` | Covert Operations' or Conclave Fleet's own "whenever you build a unit, you may place it on this card instead" — `BuildUnit` with `areaIndex` replaced by `card`; same `Frame.BuildFrame`/`BuildStep.UNITS`/unlock/build-limit/friendly-base/payment preconditions as `BuildUnit`'s own ordinary (non-tech-required) path, deliberately with **no** tech-required-unit destroy-cost option. `card` must be one of `player`'s own chosen, in-play-area cards whose grant covers `unit`'s type (Conclave Fleet: any type; Covert Operations: Ghost only). | `WrongBuildStep`, `UnitTypeNotUnlocked`, `UnitBuildLimitExceeded`, `NoFriendlyBase`, `IllegalLeadershipCardBuildDestination`, `UnitComponentLimitExceeded` |
 | `PlaceInstallation` | `(PlayerId player, PlanetId planet, int areaIndex)` | (BW4.4) The Overmind's or Warp Gate's own post-starting-forces token placement: `areaIndex` of `planet` must be any friendly area (`ConstructionQuery.isFriendlyArea`), not `UNIT-BW-017`-flying-restricted, and not already holding any base/installation. Legal only while `player` is named by `Frame.SetupFrame.pendingInstallationDecision` — the installation type comes from that pending decision, not the command. Mandatory; no decline command exists. | `NoInstallationDecisionPending`, `AreaIndexOutOfRange`, `AreaRestrictsBaseOrInstallation`, `AreaAlreadyHasBaseOrInstallation`, `AreaNotFriendly`, `InstallationComponentLimitExceeded` |
 | `UseWarpGateRelocation` | `(PlayerId player, PSet<UnitId> units, PlanetId planet, int areaIndex)` | (BW4.4) Warp Gate's own end-of-Regrouping-Phase relocation: moves `units`, all currently sharing your Warp Gate installation's own area, into `areaIndex` of `planet`, any friendly or empty area (`UNIT-BW-015`/area-unit-limit obeyed). Legal only while `player` is on `Frame.RegroupingFrame.pendingWarpGateRelocationChoices`. | `NoWarpGateRelocationChoicePending`, `UnitsNotInWarpGateArea`, `AreaIndexOutOfRange`, `AreaRestrictsUnitType`, `AreaOccupiedByEnemy`, `AreaUnitLimitExceeded` |
@@ -1464,6 +1493,7 @@ for brevity). Group by theme:
 | `BaseNotOnActivePlanet` | `(BaseId base, PlanetId activePlanet)` | `LiftBase` base isn't on the active planet. |
 | `AreaNotFriendly` | `(PlanetId planet, int areaIndex)` | Liftoff destination must be genuinely friendly. |
 | `BlockedByLimitedOrbitalDefense` | `(PlanetId planet, int areaIndex, rule)` | `TransportUnit` destination holds an enemy base whose owner has built Air Support (`MOD-BG-060`, M10.3) — cross-planet transport into that exact area only; same-planet `MoveUnit` and other areas are unaffected (`MOD-BG-070`). |
+| `BlockedByMaelstrom` | `(PlanetId planet, int areaIndex, rule)` | (BW9.14, Decisions D8/D12) `MoveUnit`/`TransportUnit` destination currently holds a Dark Archon belonging to a player on `Frame.ExecutionFrame.maelstromBlockers` — recomputed live on every move, so this can start or stop applying mid-order. |
 
 **Combat**
 
@@ -1511,6 +1541,7 @@ for brevity). Group by theme:
 | `NoCloakWithdrawalPending` | `()` | No cloak withdraw-or-decline decision owed to `player` right now. |
 | `PlayAreaTechnologyNotOwned` | `(CardId card)` | `card` isn't currently in the acting player's own `Player.playAreaTechnologies`. |
 | `NotAStartOfBattleAbility` | `(CardId card)` | `card` carries no `HookPoint.START_OF_BATTLE` ability at all, or none matching the specific command submitted (e.g. `UseConsume` naming Observers). |
+| `NotAMaelstromCard` | `(CardId card)` | (BW9.14) `UseMaelstromReaction` named `card`, but it carries no `Ability.BlocksOpposingMobilizeIntoOwnUnitAreas` — mirrors `NotAStartOfBattleAbility` for this reaction-window ability instead. |
 | `ConsumeRequiresUnitPresent` | `()` | Consume needs a Defiler present in the contested area. |
 | `ForcedDestroyAbilityWrongBattleSide` | `()` | (Brood War, BW9.11) `UseStartOfBattleAbility` named a `Ability.ForcesOpponentToDestroyMatchingUnit` whose own `requiredSide` names the acting player's opposite battle role (Charon Boosters requires the defender, Leg Enhancements the attacker). |
 | `ForcedDestroyAbilityRequiredUnitAbsent` | `()` | (Brood War, BW9.11, Charon Boosters) `UseStartOfBattleAbility` named a `Ability.ForcesOpponentToDestroyMatchingUnit` whose own `requiredOwnUnitPresent` (a Goliath) matches none of the acting player's own units in the contested area. |
@@ -1533,7 +1564,7 @@ for brevity). Group by theme:
 | `LeadershipCardEffectNotYetAvailable` | `(LeadershipCardId card)` | `card`'s own mechanic isn't authored yet (`LeadershipCardOfferingQuery.isOffered`) — every Stage I card returns `true` as of BW5.3; Stage II/III cards (BW10/BW11) don't yet. |
 | `IllegalLeadershipCardResolution` | `(LeadershipCardId card)` | `resolution` was present for a card whose effect needs none, or didn't fit the one that does (wrong planet count/duplicate/unreachable planet, an unseated `newFirstPlayer`, a token total not summing to Storage Facilities' own `atGameStart`). |
 | `OrderRevealReactionPending` | `()` | `ExecuteOrder`/`TakeEventCardOption` while `Frame.ExecutionFrame.pendingOrderRevealReactions` is still nonempty. |
-| `NoOrderRevealReactionPending` | `(PlayerId player)` | `DeclineOrderRevealReaction`/`UseConclaveFleetReaction` submitted by a player not currently on that roster. |
+| `NoOrderRevealReactionPending` | `(PlayerId player)` | `DeclineOrderRevealReaction`/`UseConclaveFleetReaction`/`UseMaelstromReaction` submitted by a player not currently on that roster. |
 | `NoResourceTokenChoicePending` | `(PlayerId player)` | `ChooseRegroupingResourceTokens` submitted by a player not currently on `Frame.RegroupingFrame.pendingResourceTokenChoices`. |
 | `InvalidResourceTokenChoice` | `()` | A negative amount, or a total exceeding `min(Player.workerPool.available, maxPerRegroupingPhase)`. |
 | `NoUndepleteChoicePending` | `(PlayerId player)` | `UndepleteResourceCards` submitted by a player not currently on `Frame.RegroupingFrame.pendingUndepleteChoices`. |
@@ -1799,8 +1830,9 @@ Units) — is documented in [§5.5](#55-mobilize--voluntary-destruction) instead
 | `LeadershipCardCommitted` | `(PlayerId player, LeadershipCardId card, Optional<LeadershipCardResolution> resolution)` | `player` committed — hidden (`card`/`resolution` both) from every other viewer until the whole roster reveals. |
 | `LeadershipCardsRevealed` | `(Stage stage, PMap<PlayerId,LeadershipCardId> chosen, PSet<PlayerId> keptInPlayArea)` | The full roster, revealed to everyone at once in `LEAD-BW-040`'s clockwise order. |
 | `FirstPlayerReassigned` | `(PlayerId player)` | Emperor Arcturus I (F15): retroactively overwrites `Flow.firstPlayer`. |
-| `OrderRevealReactionsOpened` | `(PSet<PlayerId> pending)` | Decision D12: who has a live reaction to the Mobilize order just revealed (currently only Conclave Fleet's own). |
+| `OrderRevealReactionsOpened` | `(PSet<PlayerId> pending)` | Decision D12: who has a live reaction to the Mobilize order just revealed (Conclave Fleet or, BW9.14, Maelstrom). |
 | `OrderRevealReactionDeclined` | `(PlayerId player)` | `player` declined his own reaction. |
+| `MaelstromUsed` | `(PlayerId player)` | (BW9.14, Decisions D8/D12) `player` used his own live Maelstrom reaction instead of declining — drains the roster like `OrderRevealReactionDeclined` and additionally records `player` on `Frame.ExecutionFrame.maelstromBlockers`. The card's own `KEY-BG-120` return-to-deck cost is carried separately by `PlayAreaTechnologyReturnedToDeck`. |
 | `ResourceTokensGranted` | `(PlayerId player, Map<ResourceType,Integer> tokens)` | Storage Facilities: `player` gains `tokens` — shared by the one-time game-start grant and the recurring per-Regrouping-Phase grant. |
 | `UndepleteChoiceOpened` | `(PSet<PlayerId> pending)` | Riches Of Aiur: opens the end-of-Regrouping-Phase undeplete roster the instant Step 9 opens. |
 | `ResourceCardsUndepletedByLeadershipCard` | `(PlayerId player, PSet<ResourceCardId.AreaResourceCardId> areas)` | Riches Of Aiur: steps each of `areas` back to `Depletion.NONE`; `areas` may be empty (declined). |
@@ -1983,7 +2015,7 @@ eliminated seats, so it is stored, not recomputed.
 | ↳ `PendingBaseDecision` | `(PlayerId player, PlanetId planet)` | `player` placed `planet`, owes a base decision. |
 | ↳ `PendingInstallationDecision` | `(PlayerId player, InstallationDefId installation)` | (BW4.4) `player` just placed his starting forces and owes placement of his `installation` token (`INST-BW-010`…`050`) — mandatory, no decline branch. |
 | `PlanningFrame` | `(PVector<PlayerId> pending, PSet<PlayerId> pendingPreemptiveActionChoices, PSet<PlayerId> pendingUnexpectedActionChoices, PSet<PlayerId> usedDefendOrderThisPhase)` | Flat repeating cycle of whose turn to place an order. `pendingPreemptiveActionChoices` (M11.6, populated at phase-open): players still owing a Preemptive Action choice — ordinary `PlaceOrder` is paused until empty. `pendingUnexpectedActionChoices` (M11.6, populated the instant `pending` empties): players still owing an Unexpected Action choice — `ExecutionPhaseBegan` is paused until empty. `usedDefendOrderThisPhase` (Brood War, `DEF-BW-050`, BW6): players who have already resolved their one Defend order this Planning Phase — a Defend order never becomes a `state.orders()` entry, so this is its own per-phase tally, cleared implicitly every round (a fresh `PlanningFrame` is always constructed via the shorter constructors). All three empty in the common case. |
-| `ExecutionFrame` | `(PlayerId current, Optional<OrderId> revealed, PSet<PlayerId> pendingOrderRevealReactions, boolean starTreatedAsSpecial, PSet<CardId> rechargeDepletedThisPhase)` | `current`'s turn; `revealed` = the order awaiting resolution (empty ⇒ must `RevealOrder`). `pendingOrderRevealReactions` (BW3, Decision D12): players with a live reaction to the just-revealed order (currently only Conclave Fleet's own, Mobilize reveals only) — `ExecuteOrder`/`TakeEventCardOption` are paused until it drains. Empty in the common case. `starTreatedAsSpecial` (Decision D13, BW5.3): whether the Star order named by `revealed` was executed with `starTreatAsSpecial` — read by `SpecialOrderQuery.executesAsSpecial`'s third disjunct; always `false` except for the whole duration of such an execution. `rechargeDepletedThisPhase` (Brood War, BW8.5, `KEY-BW-270`): the play-area Technology cards whose `Ability.GrantsRecharge` has already returned a matching discarded card to hand once this Action (Execution) Phase. Unlike the two fields before it, this one spans the *whole* phase, not just the order currently mid-execution — every producer that reconstructs this frame for an unrelated reason (a fresh reveal, a turn advance) threads it through unchanged; it only starts empty when `ExecutionPhaseBegan` mints a fresh frame for the next round. |
+| `ExecutionFrame` | `(PlayerId current, Optional<OrderId> revealed, PSet<PlayerId> pendingOrderRevealReactions, boolean starTreatedAsSpecial, PSet<CardId> rechargeDepletedThisPhase, PSet<PlayerId> maelstromBlockers)` | `current`'s turn; `revealed` = the order awaiting resolution (empty ⇒ must `RevealOrder`). `pendingOrderRevealReactions` (BW3, Decision D12): players with a live reaction to the just-revealed order (Conclave Fleet or, BW9.14, Maelstrom; Mobilize reveals only) — `ExecuteOrder`/`TakeEventCardOption` are paused until it drains. Empty in the common case. `starTreatedAsSpecial` (Decision D13, BW5.3): whether the Star order named by `revealed` was executed with `starTreatAsSpecial` — read by `SpecialOrderQuery.executesAsSpecial`'s third disjunct; always `false` except for the whole duration of such an execution. `rechargeDepletedThisPhase` (Brood War, BW8.5, `KEY-BW-270`): the play-area Technology cards whose `Ability.GrantsRecharge` has already returned a matching discarded card to hand once this Action (Execution) Phase. Unlike the two fields before it, this one spans the *whole* phase, not just the order currently mid-execution — every producer that reconstructs this frame for an unrelated reason (a fresh reveal, a turn advance) threads it through unchanged; it only starts empty when `ExecutionPhaseBegan` mints a fresh frame for the next round. `maelstromBlockers` (BW9.14, Decision D8): players who've played Maelstrom against the order named by `revealed` — `MobilizeDecider` refuses that order's own moves into any area holding a listed player's Dark Archon, recomputed live. Scoped to one order's resolution exactly like `pendingOrderRevealReactions`; empty in the common case. |
 | `BuildFrame` | `(BuildStep step, OrderId order, PlanetId planet, int unitsBuilt, boolean baseBuilt, boolean buildingPurchased, boolean modulePurchased, boolean specialDiscountUsed, PSet<UnitId> builtThisOrder)` | Build order sub-step cursor + per-order tallies. `specialDiscountUsed` (M10.4, `SPO-BG-060`): whether this special order's one-resource discount has already been claimed — always `false` for an ordinary order. `builtThisOrder` (`BLG-BG-090`, gap-fix): the `UnitId`s of every unit built so far this order — a tech-required unit's destroy-cost may only name a unit that predates the order, and `state.units()` alone can't tell a unit built earlier in this same order from one that was already there. Always empty for an ordinary build. |
 | `RegroupingFrame` | `(RegroupingStep step, PSet<PlayerId> owesDiscard, PSet<PlayerId> pendingStrategyChoices, Optional<PendingLeadershipChoice> pendingLeadershipChoice, PSet<PlayerId> pendingResourceTokenChoices, PSet<PlayerId> pendingUndepleteChoices, PSet<PlayerId> pendingWarpGateRelocationChoices)` | Regrouping's 11-step cursor (Brood War). `owesDiscard` (Step 9, `REGR-BG-180`): players still over their hand limit. `pendingStrategyChoices` (M11.2, pre-Step-1): players still owing an Industrial/Progressive/Specialized Strategy choice. `pendingLeadershipChoice` (BW3, `REGR-BW-107`, a new Step 5): the open "Choose Leadership Cards" roster for the current stage, if any — see below. `pendingResourceTokenChoices` (BW3, Storage Facilities, opened at phase-begin): the card's own holder, if he'd be granted at least one token this Regrouping Phase. `pendingUndepleteChoices` (BW3, Riches Of Aiur, opened the instant Step 9 opens): the card's own holder, if he owns an eligible `PARTIALLY_DEPLETED` card. `pendingWarpGateRelocationChoices` (BW4.4, Warp Gate, opened alongside `pendingUndepleteChoices`): the card's own holder, if his installation is still on the board with at least one unit sharing its area. All six empty outside their own step/reason. |
 | ↳ `PendingLeadershipChoice` | `(Stage stage, PMap<PlayerId,LeadershipCardId> committed, PSet<PlayerId> awaiting, PSet<PlayerId> deferred, PMap<PlayerId,LeadershipCardResolution> resolutions)` | (BW3, Decision D3) The "Choose Leadership Cards" mechanism, shared verbatim between `SetupFrame`/`RegroupingFrame`. `committed`/`resolutions` are stored-and-redacted — see §7's own bullet. `deferred` is Subtle Planning's (BW11) own seam, built now, always empty until that Event card lands. |
@@ -2415,7 +2447,14 @@ exhaustiveness only, and read directly by `engine.query.ConstructionQuery
 .attackerUnitLimitBonus(state, catalog, player)`, called from `MobilizeDecider
 .decideDestination`'s own `MOB-BG-090` branch — the same "classified for exhaustiveness, queried
 directly" treatment `IncreasesCombatCardHandLimit`'s `MODIFIES_COMBAT_CARD_HAND_LIMIT` already
-gets).
+gets), `BlocksOpposingMobilizeIntoOwnUnitAreas` (BW9.14, `KEY-BG-120`, Maelstrom — play-area-only,
+never `Ability.Innate`; `requiredUnit: UnitDefId`): consumed outside any battle entirely, at
+Mobilize-order-reveal time via Decision D12's reaction window rather than a `HookPoint` dispatch —
+classified at the new `HookPoint.ORDER_REVEAL_REACTION` for `HookRegistry.pointOf`'s exhaustiveness
+only, read directly by `ExecutionDecider.orderRevealReactionRoster` (roster enrollment) and
+`MobilizeDecider.decideDestination` (the live per-move block against `Frame.ExecutionFrame
+.maelstromBlockers`, since by the time a move is checked the card itself has already left play area
+— see BW9.14's own status paragraph above for the full mechanism).
 `sealed interface GainCondition` (AND-combined, used by
 both `Gain` and `Splash`): `OwnFrontLineIs`, `OpposingFrontLineType`, `OwnSupportingUnitPresent`,
 `OwnBaseInBattleArea`, `OwnSupportingUnitIs`, `IsAttacker`, `OpposingFrontLineIs`,

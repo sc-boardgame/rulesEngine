@@ -77,7 +77,8 @@ final class MobilizeDecider {
 
         return decideDestination(
                 state, catalog, move.player(), frame.planet(), frame.movedThisOrder(), move.unit(),
-                move.destAreaIndex(), RuleId.MOB_BG_030, frame.assistModuleUsedThisOrder(), Optional.empty());
+                move.destAreaIndex(), RuleId.MOB_BG_030, frame.assistModuleUsedThisOrder(), Optional.empty(),
+                maelstromBlockers(state));
     }
 
     /**
@@ -155,7 +156,17 @@ final class MobilizeDecider {
         return decideDestination(
                 state, catalog, transport.player(), frame.planet(), frame.movedThisOrder(), transport.unit(),
                 transport.destAreaIndex(), RuleId.MOB_BG_040, frame.assistModuleUsedThisOrder(),
-                offensiveModuleTransportUsed);
+                offensiveModuleTransportUsed, maelstromBlockers(state));
+    }
+
+    /**
+     * (Decisions D8/D12, BW9.14) the currently-open {@code Frame.ExecutionFrame}'s own {@code
+     * maelstromBlockers} — always present here since {@link #currentMobilizeFrame} already
+     * established a {@code Frame.MobilizeFrame} directly above one. Empty on every base-game replay
+     * and every Brood War game with no Maelstrom in play, by construction.
+     */
+    private static PSet<PlayerId> maelstromBlockers(GameState state) {
+        return ((Frame.ExecutionFrame) state.flow().stack().get(1)).maelstromBlockers();
     }
 
     /**
@@ -207,11 +218,19 @@ final class MobilizeDecider {
      * MobilizeDecider.decideTransportUnit} is the only caller that ever resolves a non-empty value;
      * every other caller (this class's own {@code Command.MoveUnit}, {@code
      * Command.UseRecall}, {@code DefendDecider}'s both callers) passes {@code Optional.empty()}.
+     *
+     * <p>{@code maelstromBlockers} (Decisions D8/D12, BW9.14, {@code KEY-BG-120}): before any of the
+     * checks above, {@code destAreaIndex} is refused ({@code Rejection.BlockedByMaelstrom}) if it
+     * currently holds a Dark Archon belonging to any player in this set — recomputed live against
+     * the real board on every call, never snapshotted, so a Dark Archon that arrives or leaves
+     * mid-order changes the answer on the very next move. Always empty for {@code DefendDecider}'s
+     * own two callers (D12's reaction window is Execution-Phase-only; {@code Frame.DefendFrame}
+     * never sits above an {@code Frame.ExecutionFrame}).
      */
     static Decider.DecideOutcome decideDestination(
             GameState state, Catalog catalog, PlayerId player, PlanetId planet, PSet<UnitId> movedThisOrder,
             UnitId unit, int destAreaIndex, RuleId rule, boolean assistModuleUsedThisOrder,
-            Optional<TransportId> offensiveModuleTransportUsed) {
+            Optional<TransportId> offensiveModuleTransportUsed, PSet<PlayerId> maelstromBlockers) {
         Optional<Rejection> alreadyMoved = alreadyMovedRejection(movedThisOrder, unit, rule);
         if (alreadyMoved.isPresent()) {
             return new Decider.DecideOutcome.Refused(alreadyMoved.get());
@@ -225,6 +244,15 @@ final class MobilizeDecider {
         if (!AreaRestrictionQuery.permitsUnit(planetDef.areas().get(destAreaIndex), unitType)) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.AreaRestrictsUnitType(planet, destAreaIndex, RuleId.UNIT_BW_015));
+        }
+        if (!maelstromBlockers.isEmpty()) {
+            UnitDefId blockedUnitType = maelstromBlockedUnitType(catalog);
+            for (PlayerId blocker : maelstromBlockers) {
+                if (hasFriendlyUnitOfTypeInArea(state, blocker, planet, destAreaIndex, blockedUnitType)) {
+                    return new Decider.DecideOutcome.Refused(
+                            new Rejection.BlockedByMaelstrom(planet, destAreaIndex, rule));
+                }
+            }
         }
         int limit = planetDef.unitLimitPerArea().get(destAreaIndex);
         RuleId limitRule = RuleId.UNIT_BG_010;
@@ -413,6 +441,29 @@ final class MobilizeDecider {
             }
         }
         return false;
+    }
+
+    /**
+     * (Decisions D8/D12, BW9.14) the unit type Protoss Maelstrom's own printed ability blocks
+     * movement into — Dark Archon — read as a catalog-wide fact rather than from any specific
+     * owner's current {@code Player.playAreaTechnologies}, since by the time this runs the card that
+     * granted a live block has already left the play area ({@code KEY-BG-120}'s own cost); the
+     * ability's printed target unit is invariant catalog data regardless of who currently owns (or
+     * no longer owns) the one card that carries it.
+     */
+    private static UnitDefId maelstromBlockedUnitType(Catalog catalog) {
+        for (CardDef card : catalog.cards().values()) {
+            if (card instanceof CardDef.TechnologyCard tech
+                    && tech.outcome() instanceof TechnologyOutcome.PermanentPlayAreaEffect effect) {
+                for (Ability ability : effect.abilities()) {
+                    if (ability instanceof Ability.BlocksOpposingMobilizeIntoOwnUnitAreas blocks) {
+                        return blocks.requiredUnit();
+                    }
+                }
+            }
+        }
+        throw new IllegalStateException(
+                "Maelstrom blockers pending but no Ability.BlocksOpposingMobilizeIntoOwnUnitAreas in catalog");
     }
 
     /**

@@ -17,6 +17,7 @@ import engine.state.UnitLocation;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import org.pcollections.HashTreePSet;
 
 /**
  * The Defend order's own Move Units sub-step ({@code DEF-BW-010}…{@code 040}, Decision D7, BW6):
@@ -29,7 +30,9 @@ import java.util.Optional;
  * ordinary Mobilize order's own Move Units step. Both calls below pass {@code
  * assistModuleUsedThisOrder = false}: {@code MOD-BW-130}'s attacking clause lives entirely in
  * {@code decideDestination}'s {@code MOB-BG-090} branch, structurally unreachable here since
- * {@code DEF-BW-020} confines the destination to a friendly area.
+ * {@code DEF-BW-020} confines the destination to a friendly area. Both also pass an empty {@code
+ * maelstromBlockers} (BW9.14, Decisions D8/D12): that reaction window is Execution-Phase-only, and
+ * {@code Frame.DefendFrame} never sits above an {@code Frame.ExecutionFrame}.
  */
 final class DefendDecider {
 
@@ -91,7 +94,7 @@ final class DefendDecider {
         }
         return MobilizeDecider.decideDestination(
                 state, catalog, move.player(), frame.planet(), frame.movedThisOrder(), move.unit(), frame.areaIndex(),
-                RuleId.DEF_BW_030, false, Optional.empty());
+                RuleId.DEF_BW_030, false, Optional.empty(), HashTreePSet.empty());
     }
 
     /**
@@ -143,7 +146,7 @@ final class DefendDecider {
 
         return MobilizeDecider.decideDestination(
                 state, catalog, transport.player(), frame.planet(), frame.movedThisOrder(), transport.unit(),
-                frame.areaIndex(), RuleId.DEF_BW_030, false, Optional.empty());
+                frame.areaIndex(), RuleId.DEF_BW_030, false, Optional.empty(), HashTreePSet.empty());
     }
 
     /**
