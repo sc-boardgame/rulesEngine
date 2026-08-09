@@ -619,11 +619,11 @@ public sealed interface Frame extends Serializable {
      * Combat cards".
      *
      * <p>{@code pending} ({@code Optional<PendingBattleDecision>}): the one player decision this
-     * battle is genuinely paused on, if any — see {@link PendingBattleDecision} for the two
-     * variants (a skirmish's own Step-7 resolution, or a Step-9 retreat). Empty outside Steps 7/9;
-     * {@code Command.ResolveSkirmish} refuses to open a second skirmish while a {@link
-     * PendingBattleDecision.SkirmishResolution} is present ({@code RuleId.BTL_BG_130}), so at most
-     * one is ever open at a time.
+     * battle is genuinely paused on, if any — see {@link PendingBattleDecision} for the three
+     * variants (a skirmish's own Step-7 resolution, a Step-9 retreat, or Step 2's own D4/BW9.9
+     * forced-destroy pause). Empty outside Steps 2/7/9; {@code Command.ResolveSkirmish} refuses to
+     * open a second skirmish while a {@link PendingBattleDecision.SkirmishResolution} is present
+     * ({@code RuleId.BTL_BG_130}), so at most one is ever open at a time.
      *
      * <p>{@code battleWideDetector} ({@code BTL-BG-030}): the {@link BattleSide}s that have
      * triggered a whole-battle Detector grant (Observers/Scanner Sweep) — unlike a Combat card's
@@ -787,6 +787,16 @@ public sealed interface Frame extends Serializable {
         public Optional<PendingBattleDecision.Retreat> pendingRetreat() {
             return pending.filter(p -> p instanceof PendingBattleDecision.Retreat)
                     .map(p -> (PendingBattleDecision.Retreat) p);
+        }
+
+        /**
+         * {@code pending} narrowed to {@link PendingBattleDecision.StartOfBattleForcedDestroy} —
+         * empty unless a Step-2 forced-destroy choice (D4/BW9.9) is genuinely owed. Mirrors {@link
+         * #resolvingSkirmish}/{@link #pendingRetreat}.
+         */
+        public Optional<PendingBattleDecision.StartOfBattleForcedDestroy> pendingStartOfBattleForcedDestroy() {
+            return pending.filter(p -> p instanceof PendingBattleDecision.StartOfBattleForcedDestroy)
+                    .map(p -> (PendingBattleDecision.StartOfBattleForcedDestroy) p);
         }
 
         private Object writeReplace() {

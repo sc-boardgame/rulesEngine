@@ -1197,6 +1197,14 @@ public sealed interface Rejection {
     }
 
     /**
+     * {@code Command.ChooseStartOfBattleForcedDestroyTarget} (D4, BW9.9): the open {@code
+     * Frame.BattleFrame.pending} isn't currently a {@code
+     * PendingBattleDecision.StartOfBattleForcedDestroy} — no Step 2 forced-destroy choice is owed.
+     */
+    record NoStartOfBattleForcedDestroyChoicePending(RuleId rule) implements Rejection {
+    }
+
+    /**
      * {@code Command.UseStartOfBattleAbility}/{@code UseConsume} ({@code BTL-BG-030}) named
      * {@code card}, but it isn't currently in the acting player's own {@code
      * Player.playAreaTechnologies}.

@@ -908,6 +908,34 @@ class GameStateSerializationTest {
     }
 
     /**
+     * {@code Frame.BattleFrame.pending} (D4, BW9.9): a present {@code
+     * PendingBattleDecision.StartOfBattleForcedDestroy} — Step 2's own new pending variant — round-trips.
+     */
+    @Test
+    void battleFrameWithAPendingStartOfBattleForcedDestroyRoundTripsThroughSerialization() {
+        PlayerId attacker = new PlayerId("attacker");
+        PlayerId defender = new PlayerId("defender");
+        OrderId order = new OrderId(attacker, OrderType.MOBILIZE, false, 0);
+        PendingBattleDecision.StartOfBattleForcedDestroy pending =
+                new PendingBattleDecision.StartOfBattleForcedDestroy(BattleSide.DEFENDER);
+        GameState original = new GameStateBuilder()
+                .firstPlayer(attacker)
+                .turnOrder(attacker, defender)
+                .planet(new PlanetId("abaddon"), 2)
+                .stack(new Frame.BattleFrame(
+                                BattleStep.START_OF_BATTLE_ABILITIES, order, new PlanetId("abaddon"), 0, attacker, defender)
+                        .withPending(java.util.Optional.of(pending)))
+                .build();
+
+        GameState restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+        Frame.BattleFrame frame = (Frame.BattleFrame) restored.flow().stack().get(0);
+        assertEquals(java.util.Optional.of(pending), frame.pendingStartOfBattleForcedDestroy());
+    }
+
+    /**
      * {@code Skirmish.splashTriggeredBy}/{@code Frame.BattleFrame.triggeredSplash} (M9.7, {@code
      * KEY-BG-140}/{@code KEY-BG-150}/{@code BTL-BG-230}): a skirmish with a nonempty {@code
      * splashTriggeredBy}, plus a battle-level accumulator holding both a {@code CardTriggered} and

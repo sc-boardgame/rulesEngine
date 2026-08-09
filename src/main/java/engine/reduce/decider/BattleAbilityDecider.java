@@ -1,6 +1,7 @@
 package engine.reduce.decider;
 
 import engine.catalog.Ability;
+import engine.catalog.AbilityTiming;
 import engine.catalog.Catalog;
 import engine.catalog.CardDef;
 import engine.catalog.Cost;
@@ -38,6 +39,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import org.pcollections.HashTreePSet;
+import org.pcollections.PSet;
 
 /**
  * {@code BTL-BG-010}'s Step 2, start-of-battle abilities: {@link BattleDecider#battleInitEvents}
@@ -56,13 +59,20 @@ final class BattleAbilityDecider {
     /**
      * {@code RuleId.BTL_BG_030} (Step 2): {@code use.player()} — named by the open {@code
      * Frame.BattleFrame.awaiting} — uses the start-of-battle ability on {@code use.ability()}, one
-     * of his own owned {@code Player.playAreaTechnologies} (Observers/Scanner Sweep). {@code
-     * use.payment()} is validated via {@code BuildDecider.classifyPayment} against {@code
-     * Ability.GrantsBattleWideDetectorForCost}'s own printed cost (Observers); a card whose own
-     * ability is instead {@code Ability.GrantsBattleWideDetectorForCardReturn} (Scanner Sweep) must
-     * submit an empty payment, its own cost being {@code Event.PlayAreaTechnologyReturnedToDeck}
-     * instead. Either way, the whole-battle Detector grant ({@code Event.
-     * BattleWideDetectorGranted}) is followed by {@link #closeStartOfBattleTurn}.
+     * of his own owned {@code Player.playAreaTechnologies} (Observers/Scanner Sweep/D4's Charon
+     * Boosters/Leg Enhancements). {@code use.payment()} is validated via {@code
+     * BuildDecider.classifyPayment} against {@code Ability.GrantsBattleWideDetectorForCost}'s own
+     * printed cost (Observers); a card whose own ability is instead {@code
+     * Ability.GrantsBattleWideDetectorForCardReturn} (Scanner Sweep) or {@code
+     * Ability.ForcesOpponentToDestroyMatchingUnit} at {@code AbilityTiming#START_OF_BATTLE} (D4,
+     * BW9.9) must submit an empty payment, being free (its own cost being {@code
+     * Event.PlayAreaTechnologyReturnedToDeck} for Scanner Sweep, nothing at all for the
+     * forced-destroy pair). The Detector grant ({@code Event.BattleWideDetectorGranted}) is
+     * followed immediately by {@link #closeStartOfBattleTurn}; the forced-destroy trigger instead
+     * pauses on {@link Event.StartOfBattleForcedDestroyChoiceAwaited} when its opponent has a live
+     * candidate ({@code Command.ChooseStartOfBattleForcedDestroyTarget} resumes the turn-close from
+     * there), or fizzles straight into {@link #closeStartOfBattleTurn} with no destroy event when
+     * it doesn't — either way the slot is consumed once used, per D1.
      */
     static Decider.DecideOutcome decideUseStartOfBattleAbility(
             GameState state, Catalog catalog, Command.UseStartOfBattleAbility use) {
@@ -95,6 +105,20 @@ final class BattleAbilityDecider {
             }
             events.add(new Event.PlayAreaTechnologyReturnedToDeck(use.player(), use.ability()));
             events.add(new Event.BattleWideDetectorGranted(use.order(), side, Map.of(), Map.of()));
+        } else if (ability.isPresent() && ability.get() instanceof Ability.ForcesOpponentToDestroyMatchingUnit forcesDestroy
+                && forcesDestroy.timing() == AbilityTiming.START_OF_BATTLE) {
+            if (!use.payment().workers().isEmpty() || !use.payment().tokens().isEmpty()) {
+                return new Decider.DecideOutcome.Refused(
+                        new Rejection.IncorrectResourcePayment(new Cost(0, 0), RuleId.BTL_BG_030));
+            }
+            PlayerId opposingController = side == BattleSide.ATTACKER ? frame.defender() : frame.attacker();
+            PSet<UnitId> candidates = startOfBattleForcedDestroyCandidates(state, frame, opposingController, forcesDestroy);
+            if (candidates.isEmpty()) {
+                events.addAll(closeStartOfBattleTurn(state, catalog, state.rng(), frame, side));
+            } else {
+                events.add(new Event.StartOfBattleForcedDestroyChoiceAwaited(use.order(), side));
+            }
+            return new Decider.DecideOutcome.Decided(events);
         } else {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.NotAStartOfBattleAbility(use.ability(), RuleId.BTL_BG_030));
@@ -102,6 +126,88 @@ final class BattleAbilityDecider {
 
         events.addAll(closeStartOfBattleTurn(state, catalog, state.rng(), frame, side));
         return new Decider.DecideOutcome.Decided(events);
+    }
+
+    /**
+     * D4 (BW9.9, {@code RuleId.BTL_BG_030} Step 2): {@code choose.player()} must be the side
+     * opposing whichever side the open {@code Frame.BattleFrame.pending}'s own {@code
+     * PendingBattleDecision.StartOfBattleForcedDestroy.abilityOwner} names — the same
+     * opponent-chooses shape {@code SkirmishResolutionDecider#decideChooseForcedDestroyTarget} uses
+     * for its own Step-7 instance. {@code choose.target()} must be one of the triggering ability's
+     * own recomputed candidates. Destroys it ({@link Event.UnitDestroyed}), clears the pause
+     * ({@link Event.StartOfBattleForcedDestroyResolved}), then continues Step 2's own turn cycle
+     * exactly as {@link #decideUseStartOfBattleAbility}'s own tail does.
+     */
+    static Decider.DecideOutcome decideChooseStartOfBattleForcedDestroyTarget(
+            GameState state, Catalog catalog, Command.ChooseStartOfBattleForcedDestroyTarget choose) {
+        BattleDecider.FrameTurn turn = BattleDecider.battleFrameTurn(state, choose.order());
+        if (!(turn instanceof BattleDecider.FrameTurn.Ready(Frame.BattleFrame frame))) {
+            return ((BattleDecider.FrameTurn.Refused) turn).outcome();
+        }
+        if (frame.pendingStartOfBattleForcedDestroy().isEmpty()) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.NoStartOfBattleForcedDestroyChoicePending(RuleId.BTL_BG_030));
+        }
+        BattleSide abilityOwner = frame.pendingStartOfBattleForcedDestroy().get().abilityOwner();
+        BattleSide opponentSide = abilityOwner == BattleSide.ATTACKER ? BattleSide.DEFENDER : BattleSide.ATTACKER;
+        PlayerId expected = opponentSide == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
+        if (!choose.player().equals(expected)) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.NotYourTurn(expected, choose.player(), RuleId.BTL_BG_030));
+        }
+
+        Ability.ForcesOpponentToDestroyMatchingUnit ability =
+                startOfBattleForcedDestroyAbility(state, catalog, frame, abilityOwner);
+        PSet<UnitId> candidates = startOfBattleForcedDestroyCandidates(state, frame, expected, ability);
+        if (!candidates.contains(choose.target())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.UnitNotAnEligibleCasualty(choose.target(), RuleId.BTL_BG_030));
+        }
+
+        List<Event> events = new ArrayList<>();
+        events.add(new Event.UnitDestroyed(expected, choose.target()));
+        events.add(new Event.StartOfBattleForcedDestroyResolved(choose.order()));
+        events.addAll(closeStartOfBattleTurn(state, catalog, state.rng(), frame, abilityOwner));
+        return new Decider.DecideOutcome.Decided(events);
+    }
+
+    /**
+     * {@code opposingController}'s own units currently in the contested area ({@code
+     * BattleQuery#unitsInContestedArea}) whose printed type matches {@code ability.predicate()} —
+     * always {@code CandidateScope.BATTLE}'s own pool: {@code CandidateScope.SKIRMISH} never pairs
+     * with {@code AbilityTiming#START_OF_BATTLE} on any printed card, since Step 2 precedes Step
+     * 5's skirmish arrangement entirely, so there is no skirmish yet to scope a candidate pool to.
+     */
+    private static PSet<UnitId> startOfBattleForcedDestroyCandidates(
+            GameState state, Frame.BattleFrame frame, PlayerId opposingController,
+            Ability.ForcesOpponentToDestroyMatchingUnit ability) {
+        PSet<UnitId> candidates = HashTreePSet.empty();
+        for (UnitId unit : BattleQuery.unitsInContestedArea(state, frame, opposingController)) {
+            if (ability.predicate().matches(unit.type())) {
+                candidates = candidates.plus(unit);
+            }
+        }
+        return candidates;
+    }
+
+    /**
+     * The single {@code Ability.ForcesOpponentToDestroyMatchingUnit} among {@code abilityOwnerSide}'s
+     * own {@code Player.playAreaTechnologies} whose printed ability classifies at {@code
+     * HookPoint#START_OF_BATTLE} — recomputed rather than threaded through the pending facet, the
+     * same "pure given nothing else changes it" recomputation {@code
+     * SkirmishResolutionDecider#forcesOpponentToDestroyMatchingUnitAbility} already uses.
+     */
+    private static Ability.ForcesOpponentToDestroyMatchingUnit startOfBattleForcedDestroyAbility(
+            GameState state, Catalog catalog, Frame.BattleFrame frame, BattleSide abilityOwnerSide) {
+        PlayerId owner = abilityOwnerSide == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
+        for (CardId card : state.players().get(owner).playAreaTechnologies()) {
+            Optional<Ability> ability = startOfBattleAbilityOf(catalog, card);
+            if (ability.isPresent() && ability.get() instanceof Ability.ForcesOpponentToDestroyMatchingUnit forcesDestroy) {
+                return forcesDestroy;
+            }
+        }
+        throw new IllegalStateException(
+                "StartOfBattleForcedDestroy pending with no matching Ability.ForcesOpponentToDestroyMatchingUnit");
     }
 
     /**

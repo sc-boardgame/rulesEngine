@@ -1,6 +1,7 @@
 package engine;
 
 import engine.catalog.Ability;
+import engine.catalog.AbilityTiming;
 import engine.catalog.BuildingDefId;
 import engine.catalog.CardDef;
 import engine.catalog.Catalog;
@@ -150,6 +151,7 @@ final class LegalCommandGenerator {
         legal.addAll(legalUseRecall(state, player));
         legal.addAll(legalPassMobilizeSteps(state, player));
         legal.addAll(legalUseStartOfBattleAbilities(state, player));
+        legal.addAll(legalChooseStartOfBattleForcedDestroyTargets(state, player));
         legal.addAll(legalUseConsume(state, player));
         legal.addAll(legalUseEventCardStartOfBattleAbility(state, player));
         legal.addAll(legalUseRetreatEventCard(state, player));
@@ -1114,10 +1116,12 @@ final class LegalCommandGenerator {
      * {@code RuleId.BTL_BG_030} (Step 2): every {@code CardId} in {@code player}'s own {@code
      * Player.playAreaTechnologies} (deterministic index order) is tried — {@code decide} keeps only
      * the ones whose own ability is {@code Ability.GrantsBattleWideDetectorForCost}/{@code
-     * GrantsBattleWideDetectorForCardReturn} (Observers/Scanner Sweep). A resource-costed ability's
-     * payment follows the same canonical-payment convention {@code generate}'s own Javadoc
-     * documents for the five construction commands; a free one (Scanner Sweep) tries an empty
-     * payment directly.
+     * GrantsBattleWideDetectorForCardReturn} (Observers/Scanner Sweep) or, at {@code
+     * AbilityTiming#START_OF_BATTLE}, {@code Ability.ForcesOpponentToDestroyMatchingUnit} (D4,
+     * BW9.9 — Charon Boosters/Leg Enhancements). A resource-costed ability's payment follows the
+     * same canonical-payment convention {@code generate}'s own Javadoc documents for the five
+     * construction commands; every free one (Scanner Sweep, the forced-destroy pair) tries an
+     * empty payment directly.
      */
     private List<Command> legalUseStartOfBattleAbilities(GameState state, PlayerId player) {
         Optional<Frame.BattleFrame> frameOpt = openAwaitedBattleFrame(state, player, BattleStep.START_OF_BATTLE_ABILITIES);
@@ -1140,6 +1144,9 @@ final class LegalCommandGenerator {
                     payments = paymentOptions(state, player, cost.cost());
                 } else if (ability instanceof Ability.GrantsBattleWideDetectorForCardReturn) {
                     payments = List.of(new Payment(Map.of()));
+                } else if (ability instanceof Ability.ForcesOpponentToDestroyMatchingUnit forcesDestroy
+                        && forcesDestroy.timing() == AbilityTiming.START_OF_BATTLE) {
+                    payments = List.of(new Payment(Map.of()));
                 } else {
                     continue;
                 }
@@ -1149,6 +1156,39 @@ final class LegalCommandGenerator {
                         legal.add(candidate);
                     }
                 }
+            }
+        }
+        return legal;
+    }
+
+    /**
+     * D4 (BW9.9): {@code player}'s opponent's own units currently in the contested area are tried
+     * as candidates — over-inclusive (predicate filtering is {@code decide}'s job), the same
+     * "small enumerable pool, let decide filter" shape {@link #legalChooseForcedDestroyTargets}
+     * already uses for its own Step-7 instance, for {@code player} named by the open {@code
+     * Frame.BattleFrame.pending}'s own {@code PendingBattleDecision.StartOfBattleForcedDestroy}.
+     */
+    private List<Command> legalChooseStartOfBattleForcedDestroyTargets(GameState state, PlayerId player) {
+        Optional<Frame.BattleFrame> frameOpt = openBattleFrame(state);
+        if (frameOpt.isEmpty()) {
+            return List.of();
+        }
+        Frame.BattleFrame frame = frameOpt.get();
+        if (frame.pendingStartOfBattleForcedDestroy().isEmpty()) {
+            return List.of();
+        }
+        BattleSide abilityOwner = frame.pendingStartOfBattleForcedDestroy().get().abilityOwner();
+        BattleSide opponentSide = abilityOwner == BattleSide.ATTACKER ? BattleSide.DEFENDER : BattleSide.ATTACKER;
+        PlayerId expected = opponentSide == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
+        if (!player.equals(expected)) {
+            return List.of();
+        }
+
+        List<Command> legal = new ArrayList<>();
+        for (UnitId candidate : BattleQuery.unitsInContestedArea(state, frame, expected)) {
+            Command command = new Command.ChooseStartOfBattleForcedDestroyTarget(player, frame.order(), candidate);
+            if (Decider.decide(state, catalog, command) instanceof DecideOutcome.Decided) {
+                legal.add(command);
             }
         }
         return legal;

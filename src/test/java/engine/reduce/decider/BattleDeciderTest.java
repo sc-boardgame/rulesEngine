@@ -7,6 +7,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
 import engine.catalog.Ability;
+import engine.catalog.AbilityTiming;
+import engine.catalog.CandidateScope;
 import engine.catalog.CardDef;
 import engine.catalog.Catalog;
 import engine.catalog.CatalogFixtures;
@@ -282,7 +284,32 @@ class BattleDeciderTest {
             new CardDef.CombatCard.Reinforcement(
                     FORCES_DESTROY_CARD, "Test Forces Opponent Destroy", UnitIconSet.any(), true, "",
                     TreePVector.<Ability>empty()
-                            .plus(new Ability.ForcesOpponentToDestroyMatchingUnit(new UnitPredicate.Any())));
+                            .plus(new Ability.ForcesOpponentToDestroyMatchingUnit(
+                                    new UnitPredicate.Any(), AbilityTiming.END_OF_DESTROY_UNITS, CandidateScope.BATTLE)));
+
+    // D4/BW9.9 (docs/plans/bw9-combat-technology-cards-plan.md): a second synthetic reinforcement,
+    // this one AbilityTiming.ON_CARDS_REVEALED/CandidateScope.SKIRMISH — Feedback's own shape,
+    // proving the pre-reveal pause point and the skirmish-scoped (not battle-wide) candidate pool.
+    private static final CardId FORCES_DESTROY_ON_REVEAL_CARD = new CardId(9050);
+    private static final CardDef.CombatCard.Reinforcement FORCES_DESTROY_ON_REVEAL_REINFORCEMENT =
+            new CardDef.CombatCard.Reinforcement(
+                    FORCES_DESTROY_ON_REVEAL_CARD, "Test Forces Opponent Destroy On Reveal", UnitIconSet.any(), true, "",
+                    TreePVector.<Ability>empty()
+                            .plus(new Ability.ForcesOpponentToDestroyMatchingUnit(
+                                    new UnitPredicate.Any(), AbilityTiming.ON_CARDS_REVEALED, CandidateScope.SKIRMISH)));
+
+    // D4/BW9.9: a synthetic play-area Technology card, AbilityTiming.START_OF_BATTLE/
+    // CandidateScope.BATTLE — Charon Boosters/Leg Enhancements' own shape, proving Step 2's own
+    // routing through Command.UseStartOfBattleAbility/ChooseStartOfBattleForcedDestroyTarget.
+    private static final CardId FORCES_DESTROY_START_OF_BATTLE_CARD = new CardId(9051);
+    private static final CardDef.TechnologyCard FORCES_DESTROY_START_OF_BATTLE_TECH = new CardDef.TechnologyCard(
+            FORCES_DESTROY_START_OF_BATTLE_CARD, "Test Forces Opponent Destroy At Start Of Battle",
+            "Test Forces Opponent Destroy At Start Of Battle", new Cost(0, 0),
+            new TechnologyOutcome.PermanentPlayAreaEffect(
+                    TreePVector.<Ability>empty()
+                            .plus(new Ability.ForcesOpponentToDestroyMatchingUnit(
+                                    new UnitPredicate.Any(), AbilityTiming.START_OF_BATTLE, CandidateScope.BATTLE))),
+            "");
 
     // BW9.8 (F5): a synthetic reinforcement carrying only Disruptive Web's Anti-aircraft Defenses
     // suppression half, so resolveSkirmishSuppressesAirSupportsAntiAircraftDefensesWhenDisruptiveWebIsPlayed
@@ -5445,6 +5472,182 @@ class BattleDeciderTest {
         assertEquals(new Rejection.NotYourTurn(ATTACKER, DEFENDER, RuleId.BTL_BG_030), refused.rejection());
     }
 
+    // -- D4 (BW9.9), Step 2: Command.UseStartOfBattleAbility/ChooseStartOfBattleForcedDestroyTarget
+    // for AbilityTiming.START_OF_BATTLE (Charon Boosters/Leg Enhancements' own shape) --
+
+    /**
+     * D4 (BW9.9): using a {@code START_OF_BATTLE}-timed {@code
+     * Ability.ForcesOpponentToDestroyMatchingUnit} pauses on {@link
+     * Event.StartOfBattleForcedDestroyChoiceAwaited} rather than closing Step 2's turn cycle, when
+     * the opponent has a live candidate in the contested area.
+     */
+    @Test
+    void useStartOfBattleAbilityForcesDestroyPausesWhenTheOpponentHasACandidate() {
+        GameState state = startOfBattleState(
+                        BattleSide.ATTACKER, HashTreePSet.singleton(FORCES_DESTROY_START_OF_BATTLE_CARD), HashTreePSet.empty())
+                .build();
+        Catalog testCatalog = withExtraCards(FORCES_DESTROY_START_OF_BATTLE_TECH);
+
+        DecideOutcome outcome = Decider.decide(
+                state, testCatalog, new Command.UseStartOfBattleAbility(
+                        ATTACKER, ORDER, FORCES_DESTROY_START_OF_BATTLE_CARD, new Payment(Map.of())));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(new Event.StartOfBattleForcedDestroyChoiceAwaited(ORDER, BattleSide.ATTACKER)),
+                decided.events());
+    }
+
+    /**
+     * D4 (BW9.9): the same ability fizzles silently, with no pause and no destroy, straight into
+     * {@code closeStartOfBattleTurn} — the opponent's own contested-area pool is empty (his only
+     * unit sits on a different planet) — the slot is still consumed (D1) exactly as if a Detector
+     * grant had been used.
+     */
+    @Test
+    void useStartOfBattleAbilityForcesDestroyFizzlesWhenTheOpponentHasNoUnitsInTheContestedArea() {
+        List<CardId> attackerDraw = List.of(new CardId(9101), new CardId(9102), new CardId(9103), new CardId(9104));
+        List<CardId> defenderDraw = List.of(new CardId(9111), new CardId(9112), new CardId(9113), new CardId(9114));
+        GameState state = new GameStateBuilder()
+                .firstPlayer(ATTACKER)
+                .turnOrder(ATTACKER, DEFENDER)
+                .player(playerWithPlayAreaTech(
+                        ATTACKER, Faction.OVERMIND, attackerDraw, HashTreePSet.singleton(FORCES_DESTROY_START_OF_BATTLE_CARD)))
+                .player(playerWithPlayAreaTech(DEFENDER, Faction.RAYNOR, defenderDraw, HashTreePSet.empty()))
+                .planet(PLANET, 2)
+                .planet(OTHER_PLANET, 1)
+                .stack(
+                        new Frame.BattleFrame(BattleStep.START_OF_BATTLE_ABILITIES, ORDER, PLANET, 0, ATTACKER, DEFENDER)
+                                .withAwaiting(Optional.of(BattleSide.ATTACKER)),
+                        new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)))
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT_2, OTHER_PLANET, 0)
+                .build();
+        Catalog testCatalog = withExtraCards(FORCES_DESTROY_START_OF_BATTLE_TECH);
+
+        DecideOutcome outcome = Decider.decide(
+                state, testCatalog, new Command.UseStartOfBattleAbility(
+                        ATTACKER, ORDER, FORCES_DESTROY_START_OF_BATTLE_CARD, new Payment(Map.of())));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(List.of(new Event.BattleSideAwaited(ORDER, BattleSide.DEFENDER)), decided.events());
+    }
+
+    /**
+     * {@code Frame.BattleFrame} at {@code START_OF_BATTLE_ABILITIES} with a {@code
+     * PendingBattleDecision.StartOfBattleForcedDestroy(ATTACKER)} already open — the fixture every
+     * {@code Command.ChooseStartOfBattleForcedDestroyTarget} resolution/rejection test below needs.
+     */
+    private static GameState pendingStartOfBattleForcedDestroyState() {
+        return new GameStateBuilder()
+                .firstPlayer(ATTACKER)
+                .turnOrder(ATTACKER, DEFENDER)
+                .player(playerWithPlayAreaTech(
+                        ATTACKER, Faction.OVERMIND, List.of(), HashTreePSet.singleton(FORCES_DESTROY_START_OF_BATTLE_CARD)))
+                .player(playerWithPlayAreaTech(DEFENDER, Faction.RAYNOR, List.of(), HashTreePSet.empty()))
+                .planet(PLANET, 2)
+                .planet(OTHER_PLANET, 1)
+                .stack(
+                        new Frame.BattleFrame(BattleStep.START_OF_BATTLE_ABILITIES, ORDER, PLANET, 0, ATTACKER, DEFENDER)
+                                .withPending(Optional.of(new PendingBattleDecision.StartOfBattleForcedDestroy(BattleSide.ATTACKER))),
+                        new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)))
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT_2, OTHER_PLANET, 0)
+                .build();
+    }
+
+    /**
+     * D4 (BW9.9): the opponent destroys his own chosen candidate, {@link
+     * Event.StartOfBattleForcedDestroyResolved} closes the pause, then Step 2's own turn cycle
+     * continues exactly as {@code Command.UseStartOfBattleAbility}'s own tail does (the ability
+     * owner, {@code ATTACKER}, just acted, so {@code awaiting} hands to {@code DEFENDER}).
+     */
+    @Test
+    void chooseStartOfBattleForcedDestroyTargetDestroysTheChosenUnitAndContinuesStepTwo() {
+        GameState state = pendingStartOfBattleForcedDestroyState();
+        Catalog testCatalog = withExtraCards(FORCES_DESTROY_START_OF_BATTLE_TECH);
+
+        DecideOutcome outcome = Decider.decide(
+                state, testCatalog, new Command.ChooseStartOfBattleForcedDestroyTarget(DEFENDER, ORDER, DEFENDER_UNIT));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(
+                        new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT),
+                        new Event.StartOfBattleForcedDestroyResolved(ORDER),
+                        new Event.BattleSideAwaited(ORDER, BattleSide.DEFENDER)),
+                decided.events());
+    }
+
+    @Test
+    void chooseStartOfBattleForcedDestroyTargetRejectsWhenNoChoiceIsPending() {
+        GameState state = startOfBattleState(BattleSide.ATTACKER, HashTreePSet.empty(), HashTreePSet.empty()).build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.ChooseStartOfBattleForcedDestroyTarget(DEFENDER, ORDER, DEFENDER_UNIT));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.NoStartOfBattleForcedDestroyChoicePending(RuleId.BTL_BG_030), refused.rejection());
+    }
+
+    @Test
+    void chooseStartOfBattleForcedDestroyTargetRejectsTheAbilityOwnersOwnAttempt() {
+        GameState state = pendingStartOfBattleForcedDestroyState();
+        Catalog testCatalog = withExtraCards(FORCES_DESTROY_START_OF_BATTLE_TECH);
+
+        DecideOutcome outcome = Decider.decide(
+                state, testCatalog, new Command.ChooseStartOfBattleForcedDestroyTarget(ATTACKER, ORDER, DEFENDER_UNIT));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.NotYourTurn(DEFENDER, ATTACKER, RuleId.BTL_BG_030), refused.rejection());
+    }
+
+    @Test
+    void chooseStartOfBattleForcedDestroyTargetRejectsATargetOutsideTheCandidateSet() {
+        GameState state = pendingStartOfBattleForcedDestroyState();
+        Catalog testCatalog = withExtraCards(FORCES_DESTROY_START_OF_BATTLE_TECH);
+
+        DecideOutcome outcome = Decider.decide(
+                state, testCatalog, new Command.ChooseStartOfBattleForcedDestroyTarget(DEFENDER, ORDER, ATTACKER_UNIT));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.UnitNotAnEligibleCasualty(ATTACKER_UNIT, RuleId.BTL_BG_030), refused.rejection());
+    }
+
+    /**
+     * D4 (BW9.9): {@code Event.StartOfBattleForcedDestroyChoiceAwaited}'s own fold installs the new
+     * top-level pending variant — mirrors {@code applyForcedDestroyChoiceAwaitedInstallsThePendingFacet}'s
+     * own Step-7 shape.
+     */
+    @Test
+    void applyStartOfBattleForcedDestroyChoiceAwaitedInstallsThePendingFacet() {
+        GameState state = startOfBattleState(BattleSide.ATTACKER, HashTreePSet.empty(), HashTreePSet.empty()).build();
+
+        GameState folded =
+                Applier.apply(state, new Event.StartOfBattleForcedDestroyChoiceAwaited(ORDER, BattleSide.ATTACKER));
+
+        Frame.BattleFrame frame = (Frame.BattleFrame) folded.flow().stack().get(0);
+        assertEquals(
+                Optional.of(new PendingBattleDecision.StartOfBattleForcedDestroy(BattleSide.ATTACKER)),
+                frame.pendingStartOfBattleForcedDestroy());
+    }
+
+    /**
+     * D4 (BW9.9): unlike {@code Event.RechargeChoiceResolved}'s own no-op sibling, {@code
+     * Event.StartOfBattleForcedDestroyResolved} must clear {@code pending} itself — Step 2 has no
+     * later terminal event that would otherwise do it.
+     */
+    @Test
+    void applyStartOfBattleForcedDestroyResolvedClearsThePendingFacet() {
+        GameState state = pendingStartOfBattleForcedDestroyState();
+
+        GameState folded = Applier.apply(state, new Event.StartOfBattleForcedDestroyResolved(ORDER));
+
+        Frame.BattleFrame frame = (Frame.BattleFrame) folded.flow().stack().get(0);
+        assertEquals(Optional.empty(), frame.pending());
+    }
+
     private static final UnitId DEFILER_UNIT = new UnitId(ATTACKER, CatalogFixtures.ZERG_DEFILER, 0);
     private static final UnitId DEFENDER_DEFILER_UNIT = new UnitId(DEFENDER, CatalogFixtures.ZERG_DEFILER, 0);
 
@@ -6774,5 +6977,114 @@ class BattleDeciderTest {
         assertEquals(
                 Optional.of(BattleSide.ATTACKER),
                 frame.resolvingSkirmish().orElseThrow().awaitingForcedDestroyChoice());
+    }
+
+    // -- D4/F4 (BW9.9): AbilityTiming.ON_CARDS_REVEALED/CandidateScope.SKIRMISH (Feedback's own shape) --
+
+    /**
+     * D4/F4 (BW9.9): an {@code ON_CARDS_REVEALED}-timed forced-destroy trigger pauses before
+     * {@code Event.SkirmishCardsRevealed} is ever published — contrast {@code
+     * forcedDestroyAwaitsAChoiceScopedToTheWholeBattleNotJustTheSkirmish}'s own {@code
+     * END_OF_DESTROY_UNITS} instance, where the reveal is always event 0.
+     */
+    @Test
+    void forcedDestroyAtOnCardsRevealedPausesBeforeTheSkirmishIsEverRevealed() {
+        Skirmish resolvingThis = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(
+                        Optional.of(ZERO_ATTACK_ATTACKER_CARD), Optional.of(FORCES_DESTROY_ON_REVEAL_CARD), false),
+                new Skirmish.CardPlacement(Optional.of(ZERO_ATTACK_DEFENDER_CARD), Optional.empty(), false));
+        Catalog testCatalog = withExtraCards(
+                FORCES_DESTROY_ON_REVEAL_REINFORCEMENT, ZERO_ATTACK_ATTACKER_STANDARD, ZERO_ATTACK_DEFENDER_STANDARD);
+        GameState state = resolveSkirmishesState(TreePVector.singleton(resolvingThis), Optional.empty())
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
+                .order(ORDER, PLANET)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, testCatalog, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(new Event.ForcedDestroyChoiceAwaited(ORDER, 0, BattleSide.ATTACKER)),
+                decided.events());
+    }
+
+    /**
+     * D4 (BW9.9): {@code CandidateScope.SKIRMISH} excludes a unit that exists battle-wide but isn't
+     * this skirmish's own front line or one of its supporting units — contrast {@code
+     * chooseForcedDestroyTargetDestroysABattleWideReserveUnitNotInTheSkirmishItself}'s own {@code
+     * CandidateScope.BATTLE} instance, where the identical reserve unit is a legal target. The
+     * skirmish's own opposing front line ({@code DEFENDER_UNIT}) is still a legal target either way.
+     */
+    @Test
+    void forcedDestroyAtOnCardsRevealedIsScopedToTheSkirmishNotTheWholeBattle() {
+        Skirmish resolvingThis = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(
+                        Optional.of(ZERO_ATTACK_ATTACKER_CARD), Optional.of(FORCES_DESTROY_ON_REVEAL_CARD), false),
+                new Skirmish.CardPlacement(Optional.of(ZERO_ATTACK_DEFENDER_CARD), Optional.empty(), false));
+        Catalog testCatalog = withExtraCards(
+                FORCES_DESTROY_ON_REVEAL_REINFORCEMENT, ZERO_ATTACK_ATTACKER_STANDARD, ZERO_ATTACK_DEFENDER_STANDARD);
+        GameState state = resolveSkirmishesState(
+                        TreePVector.singleton(resolvingThis),
+                        Optional.of(PendingBattleDecision.SkirmishResolution.beginning(0)
+                                .withAwaitingForcedDestroyChoice(Optional.of(BattleSide.ATTACKER))))
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT_2, PLANET, 0)
+                .build();
+
+        DecideOutcome offSkirmish = Decider.decide(
+                state, testCatalog, new Command.ChooseForcedDestroyTarget(DEFENDER, ORDER, 0, DEFENDER_UNIT_2));
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, offSkirmish);
+        assertEquals(new Rejection.UnitNotAnEligibleCasualty(DEFENDER_UNIT_2, RuleId.BTL_BG_210), refused.rejection());
+
+        DecideOutcome frontLine = Decider.decide(
+                state, testCatalog, new Command.ChooseForcedDestroyTarget(DEFENDER, ORDER, 0, DEFENDER_UNIT));
+        assertInstanceOf(DecideOutcome.Decided.class, frontLine);
+    }
+
+    /**
+     * D4/F4/D5 (BW9.9): destroying {@code DEFENDER_UNIT_2} — a supporting unit contributing its own
+     * {@code UnitDef.supportValue} (1) to the defender's own final attack — before the reveal
+     * changes {@code Event.SkirmishCardsRevealed}'s subsequently-published values: the defender's
+     * own final attack is {@code 0} (support gone), not the {@code 1} it would be had the unit
+     * survived to be counted by {@code ValuePipeline.compute}'s own live read of {@code
+     * ownSupportingUnits}. This is the general mechanism D5's own Feedback-specific "reinforcement
+     * goes inert" finding rests on (BW9.11's job to prove for the real card).
+     */
+    @Test
+    void forcedDestroyAtOnCardsRevealedDestroyingASupportingUnitChangesTheSubsequentlyPublishedFinalValues() {
+        Skirmish resolvingThis = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.singleton(DEFENDER_UNIT_2),
+                new Skirmish.CardPlacement(
+                        Optional.of(ZERO_ATTACK_ATTACKER_CARD), Optional.of(FORCES_DESTROY_ON_REVEAL_CARD), false),
+                new Skirmish.CardPlacement(Optional.of(ZERO_ATTACK_DEFENDER_CARD), Optional.empty(), false));
+        Catalog testCatalog = withExtraCards(
+                FORCES_DESTROY_ON_REVEAL_REINFORCEMENT, ZERO_ATTACK_ATTACKER_STANDARD, ZERO_ATTACK_DEFENDER_STANDARD);
+        GameState state = resolveSkirmishesState(
+                        TreePVector.singleton(resolvingThis),
+                        Optional.of(PendingBattleDecision.SkirmishResolution.beginning(0)
+                                .withAwaitingForcedDestroyChoice(Optional.of(BattleSide.ATTACKER))))
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT_2, PLANET, 0)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, testCatalog, new Command.ChooseForcedDestroyTarget(DEFENDER, ORDER, 0, DEFENDER_UNIT_2));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT_2), decided.events().get(0));
+        Event.SkirmishCardsRevealed revealed =
+                assertInstanceOf(Event.SkirmishCardsRevealed.class, decided.events().get(1));
+        assertEquals(
+                new Event.SkirmishCardsRevealed.SideResult(
+                        ZERO_ATTACK_ATTACKER_CARD, Optional.of(FORCES_DESTROY_ON_REVEAL_CARD), true, true, 0, 5),
+                revealed.attacker());
+        assertEquals(
+                new Event.SkirmishCardsRevealed.SideResult(ZERO_ATTACK_DEFENDER_CARD, Optional.empty(), false, true, 0, 5),
+                revealed.defender());
     }
 }

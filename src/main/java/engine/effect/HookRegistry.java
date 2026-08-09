@@ -56,7 +56,11 @@ public final class HookRegistry {
             case Ability.MindControlsOpponentFrontLine m -> HookPoint.END_OF_DESTROY_UNITS;
             case Ability.GrantsRecharge g -> HookPoint.ON_CARD_DISCARDED;
             case Ability.IncreasesCombatCardHandLimit i -> HookPoint.MODIFIES_COMBAT_CARD_HAND_LIMIT;
-            case Ability.ForcesOpponentToDestroyMatchingUnit f -> HookPoint.END_OF_DESTROY_UNITS;
+            case Ability.ForcesOpponentToDestroyMatchingUnit f -> switch (f.timing()) {
+                case START_OF_BATTLE -> HookPoint.START_OF_BATTLE;
+                case ON_CARDS_REVEALED -> HookPoint.ON_CARDS_REVEALED;
+                case END_OF_DESTROY_UNITS -> HookPoint.END_OF_DESTROY_UNITS;
+            };
             case Ability.GrantsAntiAircraftDefensesIfOwnBaseInArea g -> HookPoint.COMPUTE_VALUES;
             case Ability.SuppressesOpposingAntiAircraftDefenses s -> HookPoint.COMPUTE_VALUES;
         };

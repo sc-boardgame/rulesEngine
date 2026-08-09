@@ -477,18 +477,26 @@ public sealed interface Ability extends Serializable {
 
     /**
      * F13 (Protoss Leg Enhancements/Feedback, Terran Charon Boosters, Tassadar's Zeratul hero): at
-     * a card-specified timing, this ability owner's opponent must choose and destroy one of his own
-     * units in the battle matching {@code predicate} — {@code engine.command.
-     * Command.ChooseForcedDestroyTarget}, resolved by {@code
-     * engine.reduce.decider.SkirmishResolutionDecider}'s own choose-and-destroy pause, the same
-     * shape {@link SpawnBroodling}/{@link GrantsCollateralDamage} already use. Classified at {@code
-     * engine.effect.HookPoint#END_OF_DESTROY_UNITS} for this sub-milestone's own mechanism proof;
-     * BW9/BW10's four real cards may need reclassifying once their own printed timings are known.
-     * {@code predicate} is deliberately just {@link UnitPredicate.Any} until BW9/BW10 pin down what
-     * each of the four printed conditions (a cost comparison, "flying units participating", "assist
-     * units in the skirmish", a bare ground-unit restriction) must express — see {@code
-     * UnitPredicate}'s own Javadoc.
+     * {@code timing}, this ability owner's opponent must choose and destroy one of his own units
+     * matching {@code predicate}, drawn from {@code scope} — {@code engine.command.
+     * Command.ChooseForcedDestroyTarget} (Step 7) or {@code
+     * engine.command.Command.ChooseStartOfBattleForcedDestroyTarget} (Step 2), resolved by {@code
+     * engine.reduce.decider.SkirmishResolutionDecider}/{@code
+     * engine.reduce.decider.BattleAbilityDecider}'s own choose-and-destroy pauses, the same shape
+     * {@link SpawnBroodling}/{@link GrantsCollateralDamage} already use (D4,
+     * docs/plans/bw9-combat-technology-cards-plan.md BW9.9). {@code timing}/{@code scope} are data
+     * rather than a fixed classification because the same ability shape backs three printed cards
+     * at three different printed timings/pools: Charon Boosters/Leg Enhancements ({@code
+     * AbilityTiming#START_OF_BATTLE}, {@code CandidateScope#BATTLE}), Feedback ({@code
+     * AbilityTiming#ON_CARDS_REVEALED}, {@code CandidateScope#SKIRMISH}) — {@code
+     * engine.effect.HookRegistry#pointOf} reads {@code timing} rather than returning a constant for
+     * this one variant. {@code AbilityTiming#END_OF_DESTROY_UNITS} is BW8.6's own original
+     * classification, kept for BW10's Zeratul. {@code predicate} is deliberately just {@link
+     * UnitPredicate.Any} until BW9.10/BW10 pin down what each of the four printed conditions (a
+     * cost comparison, "flying units participating", "assist units in the skirmish", a bare
+     * ground-unit restriction) must express — see {@code UnitPredicate}'s own Javadoc.
      */
-    record ForcesOpponentToDestroyMatchingUnit(UnitPredicate predicate) implements Ability {
+    record ForcesOpponentToDestroyMatchingUnit(UnitPredicate predicate, AbilityTiming timing, CandidateScope scope)
+            implements Ability {
     }
 }

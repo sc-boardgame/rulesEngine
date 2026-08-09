@@ -967,6 +967,14 @@ public sealed interface RedactedEvent {
     record ForcedDestroyChoiceAwaited(int skirmishIndex, BattleSide abilityOwner) implements RedactedEvent {
     }
 
+    /** D4 (BW9.9): whose Step-2 forced-destroy grant triggered a choice is public. */
+    record StartOfBattleForcedDestroyChoiceAwaited(BattleSide abilityOwner) implements RedactedEvent {
+    }
+
+    /** D4 (BW9.9): a Step-2 forced-destroy choice resolving is public. */
+    record StartOfBattleForcedDestroyResolved() implements RedactedEvent {
+    }
+
     /** {@code KEY-BG-020}: which unit is up for a Cloaking withdrawal is public. */
     record CloakWithdrawalAwaited(int skirmishIndex, BattleSide side, UnitId unit) implements RedactedEvent {
     }

@@ -2349,6 +2349,27 @@ public sealed interface Event {
     }
 
     /**
+     * D4 (BW9.9, {@code RuleId.BTL_BG_030} Step 2 — Charon Boosters/Leg Enhancements): the open
+     * {@code Frame.BattleFrame}'s Step 2 has triggered {@code abilityOwner}'s own {@code
+     * Ability.ForcesOpponentToDestroyMatchingUnit} grant — the opposing side owes {@code
+     * Command.ChooseStartOfBattleForcedDestroyTarget}. Mirrors {@link ForcedDestroyChoiceAwaited}'s
+     * own shape, minus {@code skirmishIndex}: Step 2 precedes any skirmish.
+     */
+    record StartOfBattleForcedDestroyChoiceAwaited(OrderId order, BattleSide abilityOwner) implements Event {
+    }
+
+    /**
+     * D4 (BW9.9, {@code RuleId.BTL_BG_030} Step 2): {@link StartOfBattleForcedDestroyChoiceAwaited}'s
+     * own pause closes once {@code Command.ChooseStartOfBattleForcedDestroyTarget} resolves — a
+     * dedicated event for the pending-clear alone, distinct from the destruction itself ({@link
+     * UnitDestroyed}, still the generic event every other consumer of "a unit died" reads), mirroring
+     * {@link CancelReplacementFulfilled}'s own split between "the pause is over" and "here is the
+     * actual state change."
+     */
+    record StartOfBattleForcedDestroyResolved(OrderId order) implements Event {
+    }
+
+    /**
      * {@code RuleId.KEY_BW_260} (Mind Control, {@code BTL-BW-205}): {@code unit} — the opposing
      * front-line unit relative to the ability's own owner — is stolen by {@code newController}.
      * {@code Applier} sets {@code Unit.mindControlledBy} to {@code Optional.of(newController)};

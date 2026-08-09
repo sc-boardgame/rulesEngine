@@ -1165,6 +1165,21 @@ public sealed interface Command {
     }
 
     /**
+     * {@code RuleId.BTL_BG_030} (Step 2, D4/BW9.9 — Charon Boosters/Leg Enhancements): {@code
+     * player} — the side named by {@code Frame.BattleFrame.pending}'s own {@code
+     * PendingBattleDecision.StartOfBattleForcedDestroy.abilityOwner}'s opponent — destroys {@code
+     * target}, one of his own units the triggering {@code Ability.ForcesOpponentToDestroyMatchingUnit}
+     * matches. Mirrors {@code Command.ChooseForcedDestroyTarget}'s own opponent-chooses shape, but
+     * needs no {@code skirmishIndex}: Step 2 precedes Step 5's skirmish arrangement, so the pause is
+     * scoped to the whole battle by construction rather than by an explicit {@code
+     * CandidateScope.BATTLE} read. Resolving this hands {@code awaiting} onward exactly as {@code
+     * Command.UseStartOfBattleAbility}'s own tail does.
+     */
+    record ChooseStartOfBattleForcedDestroyTarget(PlayerId player, OrderId order, UnitId target)
+            implements Command {
+    }
+
+    /**
      * {@code RuleId.BTL_BG_030} (Step 2, Consume): {@code player} — whichever side {@code
      * Frame.BattleFrame.awaiting} currently names — uses the start-of-battle ability on {@code
      * ability} (Zerg's Consume, only usable with a Defiler present in the contested area),

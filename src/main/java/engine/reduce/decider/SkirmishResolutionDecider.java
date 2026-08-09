@@ -1,6 +1,8 @@
 package engine.reduce.decider;
 
 import engine.catalog.Ability;
+import engine.catalog.AbilityTiming;
+import engine.catalog.CandidateScope;
 import engine.catalog.Catalog;
 import engine.catalog.CardDef;
 import engine.catalog.UnitDef;
@@ -22,6 +24,7 @@ import engine.query.ExecutionTurnQuery;
 import engine.query.SpecialOrderQuery;
 import engine.query.UnitDefQuery;
 import engine.query.UnitQuery;
+import engine.reduce.applier.Applier;
 import engine.rules.CombatValueRules;
 import engine.rules.RuleId;
 import engine.state.Base;
@@ -86,10 +89,13 @@ final class SkirmishResolutionDecider {
      * {@code RuleId.KEY_BG_060} Cancel resolves first (sub-step (a), before any other ability
      * — {@link #resolveCancels}): if it empties a side's own standard slot, that side owes a
      * replacement card and this skirmish pauses right there ({@link
-     * Event.CancelReplacementAwaited}), before any values are ever computed. Otherwise reveals both
-     * sides' cards and final values ({@link #revealEvent}) against the post-cancel card set, then
-     * resolves destruction for whichever side(s) need no {@code GVF-BG-040} target choice — see
-     * {@link #continueSkirmishResolution}.
+     * Event.CancelReplacementAwaited}), before any values are ever computed. Otherwise, any {@code
+     * AbilityTiming#ON_CARDS_REVEALED}-timed {@code Ability.ForcesOpponentToDestroyMatchingUnit}
+     * trigger (Feedback) resolves next, still before any values are computed ({@link
+     * #resolvePreRevealForcedDestroyThenContinue}, D4/F4, BW9.9); only once neither side has one
+     * outstanding does this reveal both sides' cards and final values ({@link #revealEvent}) against
+     * the post-cancel card set, then resolve destruction for whichever side(s) need no {@code
+     * GVF-BG-040} target choice — see {@link #continueSkirmishResolution}.
      */
     static Decider.DecideOutcome decideResolveSkirmish(GameState state, Catalog catalog, Command.ResolveSkirmish resolve) {
         BattleDecider.FrameTurn turn = BattleDecider.battleFrameTurn(state, resolve.order());
@@ -126,8 +132,9 @@ final class SkirmishResolutionDecider {
         }
 
         Skirmish effective = withCanceledSlotsCleared(skirmish, cancels);
-        events.addAll(continueSkirmishResolution(
-                state, catalog, frame, resolve.order(), resolve.skirmishIndex(), effective));
+        resolvePreRevealForcedDestroyThenContinue(
+                state, catalog, frame, resolve.order(), resolve.skirmishIndex(), effective, BattleSide.ATTACKER,
+                events);
         return new Decider.DecideOutcome.Decided(events);
     }
 
@@ -1053,7 +1060,9 @@ final class SkirmishResolutionDecider {
      * placementEvent}) is in — appends it plus {@link Event.CancelReplacementFulfilled}, and, once
      * {@code frame}'s own {@code pending} names nobody else still owing one via {@code
      * awaitingCancelReplacement}, continues this skirmish's Step 7 resolution in this same call
-     * against {@code effectiveSkirmish} (the local view reflecting {@code side}'s brand-new card).
+     * against {@code effectiveSkirmish} (the local view reflecting {@code side}'s brand-new card) —
+     * via {@link #resolvePreRevealForcedDestroyThenContinue} (D4/F4, BW9.9), the same pre-reveal
+     * forced-destroy check {@code decideResolveSkirmish}'s own straight-through path runs.
      */
     static List<Event> fulfillCancelReplacement(
             GameState state, Catalog catalog, Frame.BattleFrame frame, OrderId order, int skirmishIndex,
@@ -1064,7 +1073,8 @@ final class SkirmishResolutionDecider {
         PendingBattleDecision.SkirmishResolution pending = frame.resolvingSkirmish().orElseThrow();
         PSet<BattleSide> remaining = pending.awaitingCancelReplacement().minus(side);
         if (remaining.isEmpty()) {
-            events.addAll(continueSkirmishResolution(state, catalog, frame, order, skirmishIndex, effectiveSkirmish));
+            resolvePreRevealForcedDestroyThenContinue(
+                    state, catalog, frame, order, skirmishIndex, effectiveSkirmish, BattleSide.ATTACKER, events);
         }
         return events;
     }
@@ -1173,7 +1183,9 @@ final class SkirmishResolutionDecider {
                         events.add(new Event.UnitMindControlled(opposingFrontLine, ownController));
                     }
                 } else if (ability instanceof Ability.ForcesOpponentToDestroyMatchingUnit forcesDestroy) {
-                    if (!forcedDestroyCandidates(state, catalog, frame, opposingController, forcesDestroy, destroyed)
+                    BattleSide opposingSide = side == BattleSide.ATTACKER ? BattleSide.DEFENDER : BattleSide.ATTACKER;
+                    if (!forcedDestroyCandidates(
+                            state, catalog, frame, skirmish, opposingSide, opposingController, forcesDestroy, destroyed)
                             .isEmpty()) {
                         events.add(new Event.ForcedDestroyChoiceAwaited(order, skirmishIndex, side));
                         return events;
@@ -1415,19 +1427,31 @@ final class SkirmishResolutionDecider {
     }
 
     /**
-     * F13 (BW8.6): {@code opposingController}'s own units currently in the contested area ({@code
-     * engine.query.BattleQuery#unitsInContestedArea}, battle-wide rather than skirmish-scoped —
-     * unlike {@link #spawnBroodlingCandidates}) whose printed type matches {@code ability
-     * .predicate()}, excluding anything already destroyed. Pure given nothing else touches the
-     * area's own units between the trigger and a possible {@code Command.ChooseForcedDestroyTarget}
-     * — the same recomputation shape {@link #spawnBroodlingCandidates}/{@link
-     * #collateralDamageCandidates} already use.
+     * F13 (BW8.6)/D4 (BW9.9): {@code opposingController}'s own units matching {@code
+     * ability.predicate()}, excluding anything already destroyed, drawn from {@code
+     * ability.scope()}'s own pool — {@code CandidateScope.BATTLE} reads {@code
+     * engine.query.BattleQuery#unitsInContestedArea} (battle-wide, unlike {@link
+     * #spawnBroodlingCandidates}); {@code CandidateScope.SKIRMISH} reads {@code opposingSide}'s own
+     * front-line unit plus {@link #ownSupportingUnits} in {@code skirmish} only (Feedback's own
+     * "assist units in the skirmish"). Pure given nothing else touches the candidate pool between
+     * the trigger and a possible {@code Command.ChooseForcedDestroyTarget}/{@code
+     * ChooseStartOfBattleForcedDestroyTarget} — the same recomputation shape {@link
+     * #spawnBroodlingCandidates}/{@link #collateralDamageCandidates} already use.
      */
     private static PSet<UnitId> forcedDestroyCandidates(
-            GameState state, Catalog catalog, Frame.BattleFrame frame, PlayerId opposingController,
-            Ability.ForcesOpponentToDestroyMatchingUnit ability, Set<UnitId> destroyed) {
+            GameState state, Catalog catalog, Frame.BattleFrame frame, Skirmish skirmish, BattleSide opposingSide,
+            PlayerId opposingController, Ability.ForcesOpponentToDestroyMatchingUnit ability, Set<UnitId> destroyed) {
+        Set<UnitId> pool;
+        if (ability.scope() == CandidateScope.SKIRMISH) {
+            UnitId opposingFrontLine =
+                    opposingSide == BattleSide.ATTACKER ? skirmish.attackerUnit() : skirmish.defenderUnit();
+            pool = new HashSet<>(ownSupportingUnits(state, skirmish, opposingController));
+            pool.add(opposingFrontLine);
+        } else {
+            pool = new HashSet<>(BattleQuery.unitsInContestedArea(state, frame, opposingController));
+        }
         PSet<UnitId> candidates = HashTreePSet.empty();
-        for (UnitId unit : BattleQuery.unitsInContestedArea(state, frame, opposingController)) {
+        for (UnitId unit : pool) {
             if (isDestroyed(state, destroyed, unit)) {
                 continue;
             }
@@ -1439,13 +1463,61 @@ final class SkirmishResolutionDecider {
     }
 
     /**
-     * F13 (BW8.6): {@code choose.player()} must be the side opposing whichever side the open
-     * {@code Frame.BattleFrame.pending}'s own {@code awaitingForcedDestroyChoice} names — the
+     * {@code RuleId.BTL_BG_150} pre-reveal (D4/F4, BW9.9): resolves {@code skirmish}'s own {@code
+     * AbilityTiming#ON_CARDS_REVEALED}-timed {@code Ability.ForcesOpponentToDestroyMatchingUnit}
+     * triggers (Feedback) in {@code startSide}-then-other order, mirroring {@link
+     * #resolveEndOfDestroyUnitsThenFinalize}'s own attacker-before-defender/early-return-on-pause
+     * shape — before any values are computed, between {@code resolveCancels} and {@code revealEvent}
+     * (F4: at {@code END_OF_DESTROY_UNITS} the opponent's reinforcement would already be published
+     * and capability-stripped, so canceling it there would require retracting an emitted event).
+     * Once neither remaining side has a live trigger, continues into {@link
+     * #continueSkirmishResolution} (the reveal itself). {@code events} is the caller's own
+     * accumulated list, appended to and returned in place — mirrors {@link
+     * #resolveEndOfDestroyUnitsThenFinalize}'s own convention.
+     */
+    private static List<Event> resolvePreRevealForcedDestroyThenContinue(
+            GameState state, Catalog catalog, Frame.BattleFrame frame, OrderId order, int skirmishIndex,
+            Skirmish skirmish, BattleSide startSide, List<Event> events) {
+        List<BattleSide> sidesToProcess = startSide == BattleSide.ATTACKER
+                ? List.of(BattleSide.ATTACKER, BattleSide.DEFENDER) : List.of(BattleSide.DEFENDER);
+
+        for (BattleSide side : sidesToProcess) {
+            BattleSide opposingSide = side == BattleSide.ATTACKER ? BattleSide.DEFENDER : BattleSide.ATTACKER;
+            PlayerId opposingController = side == BattleSide.ATTACKER ? frame.defender() : frame.attacker();
+            for (Ability ability : activeAbilitiesFor(state, catalog, frame, skirmish, side)) {
+                if (ability instanceof Ability.ForcesOpponentToDestroyMatchingUnit forcesDestroy
+                        && forcesDestroy.timing() == AbilityTiming.ON_CARDS_REVEALED) {
+                    PSet<UnitId> candidates = forcedDestroyCandidates(
+                            state, catalog, frame, skirmish, opposingSide, opposingController, forcesDestroy,
+                            Set.of());
+                    if (!candidates.isEmpty()) {
+                        events.add(new Event.ForcedDestroyChoiceAwaited(order, skirmishIndex, side));
+                        return events;
+                    }
+                }
+            }
+        }
+        events.addAll(continueSkirmishResolution(state, catalog, frame, order, skirmishIndex, skirmish));
+        return events;
+    }
+
+    /**
+     * F13 (BW8.6)/D4 (BW9.9): {@code choose.player()} must be the side opposing whichever side the
+     * open {@code Frame.BattleFrame.pending}'s own {@code awaitingForcedDestroyChoice} names — the
      * ability owner's opponent, the same opponent-chooses shape {@link
      * #decideChooseEndOfDestroyUnitsCasualty} uses. {@code choose.target()} must be one of {@link
      * #forcedDestroyCandidates}'s own recomputed candidates. Destroys {@code choose.target()}, then
-     * continues resolving any remaining end-of-Destroy-Units abilities exactly as {@link
-     * #decideChooseEndOfDestroyUnitsCasualty} does.
+     * continues from wherever this pause interrupted, branching on {@code
+     * abilityOwner}'s own triggering ability's {@code timing()} (the pending facet's own {@code
+     * BattleSide} doesn't distinguish the two Step-7 timings — the ability that owns the pause
+     * does): {@code AbilityTiming#ON_CARDS_REVEALED} resumes into {@link
+     * #resolvePreRevealForcedDestroyThenContinue} (the still-unrevealed skirmish); {@code
+     * END_OF_DESTROY_UNITS} resumes into {@link #resolveEndOfDestroyUnitsThenFinalize} exactly as
+     * {@link #decideChooseEndOfDestroyUnitsCasualty} does. Either way, {@code choose.target()}'s own
+     * destruction is folded into a local {@code state} first ({@code Applier.applyAll}) so the
+     * resumption recomputes candidate pools/reinforcement eligibility against a state that already
+     * reflects it (D5: an opponent's reinforcement whose last matching unit just died goes inert on
+     * its own, the same live-recomputation {@link #decideChooseSkirmishTarget} already relies on).
      */
     static Decider.DecideOutcome decideChooseForcedDestroyTarget(
             GameState state, Catalog catalog, Command.ChooseForcedDestroyTarget choose) {
@@ -1470,7 +1542,8 @@ final class SkirmishResolutionDecider {
         Ability.ForcesOpponentToDestroyMatchingUnit ability =
                 forcesOpponentToDestroyMatchingUnitAbility(state, catalog, frame, skirmish, abilityOwner);
         Set<UnitId> destroyedSoFar = new HashSet<>();
-        PSet<UnitId> candidates = forcedDestroyCandidates(state, catalog, frame, expected, ability, destroyedSoFar);
+        PSet<UnitId> candidates = forcedDestroyCandidates(
+                state, catalog, frame, skirmish, opponentSide, expected, ability, destroyedSoFar);
         if (!candidates.contains(choose.target())) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.UnitNotAnEligibleCasualty(choose.target(), RuleId.BTL_BG_210));
@@ -1478,7 +1551,17 @@ final class SkirmishResolutionDecider {
 
         List<Event> events = new ArrayList<>();
         events.add(new Event.UnitDestroyed(expected, choose.target()));
-        if (abilityOwner == BattleSide.ATTACKER) {
+        if (ability.timing() == AbilityTiming.ON_CARDS_REVEALED) {
+            GameState afterForcedDestroy = Applier.applyAll(state, events);
+            if (abilityOwner == BattleSide.ATTACKER) {
+                resolvePreRevealForcedDestroyThenContinue(
+                        afterForcedDestroy, catalog, frame, choose.order(), choose.skirmishIndex(), skirmish,
+                        BattleSide.DEFENDER, events);
+            } else {
+                events.addAll(continueSkirmishResolution(
+                        afterForcedDestroy, catalog, frame, choose.order(), choose.skirmishIndex(), skirmish));
+            }
+        } else if (abilityOwner == BattleSide.ATTACKER) {
             Set<UnitId> destroyed = destroyedUnitsSoFar(events);
             resolveEndOfDestroyUnitsThenFinalize(
                     state, catalog, frame, choose.order(), choose.skirmishIndex(), skirmish, destroyed,
@@ -1491,11 +1574,14 @@ final class SkirmishResolutionDecider {
 
     /**
      * The single {@code Ability.ForcesOpponentToDestroyMatchingUnit} among {@code abilityOwnerSide}'s
-     * own currently-active end-of-Destroy-Units abilities.
+     * own currently-active abilities — unfiltered by {@code HookPoint}/{@code AbilityTiming}, since
+     * this resumes a pause that could have been opened at either Step-7 timing (D4, BW9.9); reading
+     * the found ability's own {@code timing()} is exactly how {@link #decideChooseForcedDestroyTarget}
+     * tells the two apart.
      */
     private static Ability.ForcesOpponentToDestroyMatchingUnit forcesOpponentToDestroyMatchingUnitAbility(
             GameState state, Catalog catalog, Frame.BattleFrame frame, Skirmish skirmish, BattleSide abilityOwnerSide) {
-        for (Ability ability : endOfDestroyUnitsAbilities(state, catalog, frame, skirmish, abilityOwnerSide)) {
+        for (Ability ability : activeAbilitiesFor(state, catalog, frame, skirmish, abilityOwnerSide)) {
             if (ability instanceof Ability.ForcesOpponentToDestroyMatchingUnit forcesDestroy) {
                 return forcesDestroy;
             }

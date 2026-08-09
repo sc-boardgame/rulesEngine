@@ -11,7 +11,7 @@ import org.pcollections.PSet;
  * A player decision {@code Frame.BattleFrame} is genuinely paused on — held in {@code
  * Frame.BattleFrame.pending}.
  *
- * <p>Only two variants, not five, because the four Step-7 concerns are not mutually exclusive
+ * <p>Three variants, not five/six, because the four Step-7 concerns are not mutually exclusive
  * alternatives: {@code SkirmishResolutionDecider.continueSkirmishResolution}/{@code resolveDestruction} can,
  * within one skirmish, open a cloak-withdrawal pause for one side and a {@code GVF-BG-040} target
  * choice for the other in the very same {@code decide} call — both are genuinely outstanding at
@@ -19,7 +19,10 @@ import org.pcollections.PSet;
  * four Step-7 facets as fields of one record rather than sealed alternatives of their own. {@link
  * Retreat} (Step 9, {@code BTL-BG-260}/{@code 290}) never coexists with a skirmish resolution — by
  * the time any retreat is owed, {@code RuleId.BTL_BG_130}'s Step 7 has already closed every
- * skirmish out — so it unifies cleanly as this interface's second, disjoint variant.
+ * skirmish out — so it unifies cleanly as its own disjoint variant. {@link StartOfBattleForcedDestroy}
+ * (Step 2, {@code BTL-BG-030}, D4/BW9.9) is disjoint from both for the same reason: Step 2 precedes
+ * Step 5's skirmish arrangement entirely, so its own forced-destroy pause can never coexist with a
+ * {@link SkirmishResolution} — there is no skirmish yet to hold it as one more facet of.
  */
 public sealed interface PendingBattleDecision extends Serializable {
 
@@ -171,6 +174,17 @@ public sealed interface PendingBattleDecision extends Serializable {
                         Optional.ofNullable(awaitingRechargeChoice), Optional.ofNullable(awaitingForcedDestroyChoice));
             }
         }
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_030} (Step 2, D4/BW9.9 — Charon Boosters/Leg Enhancements): {@code
+     * abilityOwner}'s just-used {@code Ability.ForcesOpponentToDestroyMatchingUnit} start-of-battle
+     * activation still owes its opponent {@code Command.ChooseStartOfBattleForcedDestroyTarget}
+     * before Step 2's turn cycle can continue — the same opponent-chooses mechanism {@link
+     * SkirmishResolution#awaitingForcedDestroyChoice} uses inside a skirmish, but with no skirmish
+     * to scope it to, so it needs no {@code skirmishIndex}.
+     */
+    record StartOfBattleForcedDestroy(BattleSide abilityOwner) implements PendingBattleDecision {
     }
 
     /**

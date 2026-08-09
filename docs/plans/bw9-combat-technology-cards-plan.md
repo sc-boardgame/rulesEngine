@@ -893,6 +893,78 @@ D4 + F4. No card content — the mechanism, proved against synthetic fixtures, e
 pre-reveal forced destroy is proven to change the subsequently-published `SkirmishCardsRevealed`
 values.
 
+#### As implemented — BW9.9
+
+Landed close to the plan above, with two mechanism decisions the plan's own brevity left implicit
+— both real design forks, not deviations from anything the plan text actually specified:
+
+1. **`timing` landed as a new catalog-owned enum, `engine.catalog.AbilityTiming`
+   (`START_OF_BATTLE`/`ON_CARDS_REVEALED`/`END_OF_DESTROY_UNITS`), not a direct `HookPoint` field.**
+   The plan's own "`HookPoint timing`" text, taken literally, would make `engine.catalog.Ability`
+   depend on `engine.effect.HookPoint` — a `catalog → effect` edge that inverts `docs/architecture.md
+   §9`'s "`catalog` depends on nothing" rule (`effect` already depends on `catalog`, not the other
+   way). `HookRegistry.pointOf` now reads `f.timing()` through a small nested `switch` that
+   translates each `AbilityTiming` constant to the real `HookPoint` the flow machine dispatches on
+   — "reads the field for this variant" as the plan asked, just through a translation rather than a
+   direct cast. `CandidateScope { BATTLE, SKIRMISH }` shipped exactly as planned, no such conflict
+   (it's genuinely new catalog-only vocabulary).
+2. **`START_OF_BATTLE` needed a new top-level `PendingBattleDecision` variant, not a reuse of the
+   Step-7 shapes.** `Command.ChooseForcedDestroyTarget`/`Event.ForcedDestroyChoiceAwaited`/
+   `PendingBattleDecision.SkirmishResolution.awaitingForcedDestroyChoice` all carry (or are scoped
+   to) a `skirmishIndex` — meaningless at Step 2, which precedes Step 5's skirmish arrangement
+   entirely. New `PendingBattleDecision.StartOfBattleForcedDestroy(BattleSide abilityOwner)`, the
+   same "disjoint top-level variant when the pause context is genuinely different" reasoning that
+   already keeps `Retreat` separate from `SkirmishResolution`, plus a new `Frame.BattleFrame
+   .pendingStartOfBattleForcedDestroy()` accessor mirroring `resolvingSkirmish()`/`pendingRetreat()`.
+   A dedicated `Command.ChooseStartOfBattleForcedDestroyTarget(player, order, target: UnitId)` and
+   `Event.StartOfBattleForcedDestroyChoiceAwaited(order, abilityOwner)` follow from that (no
+   `skirmishIndex` to carry); `Rejection.UnitNotAnEligibleCasualty` is still reused as-is for the
+   ineligible-target case (same payload shape, only the recomputation differs — BW8.6's own
+   precedent for this exact reuse). One more new event, `Event.StartOfBattleForcedDestroyResolved
+   (order)`, closes the pause: unlike `Event.RechargeChoiceResolved`'s own no-op sibling (Step 7's
+   own terminal event, `SkirmishResolved`, already blanket-clears `pending` for every facet), Step 2
+   has no such terminal event, so this one's own `Applier` fold must clear `pending` itself before
+   `Command.UseStartOfBattleAbility`'s ordinary `closeStartOfBattleTurn` tail can safely resume.
+   `decideUseStartOfBattleAbility` gained one more branch (`ForcesOpponentToDestroyMatchingUnit` at
+   `START_OF_BATTLE`, always a free/empty payment) alongside its existing two Detector-grant
+   branches; `LegalCommandGenerator` gained a matching `legalChooseStartOfBattleForcedDestroyTargets`
+   and an extended `legalUseStartOfBattleAbilities` branch, both over-inclusive-enumerate-then-let-
+   decide-filter, the same shape `legalChooseForcedDestroyTargets` already uses for Step 7.
+3. **The Step-7 timing branch needed no new pending shape.** `decideChooseForcedDestroyTarget`
+   determines which continuation to resume into (`resolvePreRevealForcedDestroyThenContinue` for
+   `ON_CARDS_REVEALED`, the existing `resolveEndOfDestroyUnitsThenFinalize` for
+   `END_OF_DESTROY_UNITS`) by re-finding the triggering ability among the owner's own currently-active
+   abilities and reading its `timing()` directly — `forcesOpponentToDestroyMatchingUnitAbility` was
+   widened from searching only `HookPoint.END_OF_DESTROY_UNITS`-filtered abilities to searching all
+   of `activeAbilitiesFor`'s own unfiltered list. This is exactly the "reused unchanged" the plan
+   promised for `awaitingForcedDestroyChoice`/`Command.ChooseForcedDestroyTarget`/`Event
+   .ForcedDestroyChoiceAwaited`: no field on any of those three gained a timing tag; only the
+   decider's own resumption logic branches.
+4. **`forcedDestroyCandidates` gained `Skirmish skirmish`/`BattleSide opposingSide` parameters** to
+   support `CandidateScope.SKIRMISH`'s own pool (the opposing side's front-line unit plus `{@code
+   ownSupportingUnits}` in that skirmish only) alongside the pre-existing `CandidateScope.BATTLE`
+   pool (`BattleQuery.unitsInContestedArea`, unchanged). `resolveEndOfDestroyUnitsThenFinalize`'s own
+   call site, `resolvePreRevealForcedDestroyThenContinue` (new), and `decideChooseForcedDestroyTarget`
+   all thread the extra parameters through.
+5. **New tests**: `BattleDeciderTest` gained three `ON_CARDS_REVEALED`/`CandidateScope.SKIRMISH`
+   cases (pre-reveal pause fires before `SkirmishCardsRevealed`; `SKIRMISH` scope excludes a
+   battle-wide reserve unit `CandidateScope.BATTLE`'s own existing test proves *is* legal; destroying
+   a supporting unit pre-reveal changes the published `finalAttack` from 1 to 0) and nine
+   `START_OF_BATTLE` cases (trigger pauses/fizzles, resolution destroys and continues Step 2's turn
+   cycle, three rejections, two `Applier` fold tests). `GameStateSerializationTest` gained one round
+   trip for `PendingBattleDecision.StartOfBattleForcedDestroy` — "the new frame shape" the plan's own
+   exit criterion named. The one pre-existing fixture (`FORCES_DESTROY_REINFORCEMENT`, BW8.6) was
+   updated to carry `AbilityTiming.END_OF_DESTROY_UNITS`/`CandidateScope.BATTLE` explicitly, proving
+   every one of BW8.6's own nine tests still passes byte-identical under the new fields.
+6. **`docs/data/wire-manifest.json` regenerated** (`WireManifestTest`): the new `Command`, two new
+   `Event`s, and the new `Rejection` all needed the committed manifest refreshed. `docs/api-reference.md`
+   updated: new BW9.9 status paragraph, new `Command`/`Event`/`Rejection`/`PendingBattleDecision`
+   rows, the `Ability` catalog prose widened, and the "rest of the expansion" pointer moved from
+   BW9.9 to BW9.10. No `Catalog`/`CatalogExporter` schema change — neither `timing` nor `scope` is
+   ever populated by a real exported card yet (BW9.11's job), matching BW8.6's own precedent.
+- Verified with a clean `./gradlew verify`: full suite green, rule coverage unchanged at BW 45/82
+  (every citation here reuses an already-implemented-and-tested rule ID, per the plan's own scope).
+
 ### BW9.10 — `UnitPredicate` as inert data + its query evaluator *(infrastructure)*
 
 *Depends on: BW9.8 (`UnitType` vocabulary). Blocks BW9.11.*

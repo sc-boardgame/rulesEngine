@@ -336,6 +336,8 @@ public final class Decider {
                     SkirmishResolutionDecider.decideDeclineRecharge(state, catalog, decline);
             case Command.UseStartOfBattleAbility use ->
                     BattleAbilityDecider.decideUseStartOfBattleAbility(state, catalog, use);
+            case Command.ChooseStartOfBattleForcedDestroyTarget choose ->
+                    BattleAbilityDecider.decideChooseStartOfBattleForcedDestroyTarget(state, catalog, choose);
             case Command.UseConsume use -> BattleAbilityDecider.decideUseConsume(state, catalog, use);
             case Command.PassStartOfBattleAbilities pass ->
                     BattleAbilityDecider.decidePassStartOfBattleAbilities(state, catalog, pass);

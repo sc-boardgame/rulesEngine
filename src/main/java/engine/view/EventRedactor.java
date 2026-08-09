@@ -318,6 +318,10 @@ public final class EventRedactor {
                     awaited.skirmishIndex(), awaited.side());
             case Event.ForcedDestroyChoiceAwaited awaited -> new RedactedEvent.ForcedDestroyChoiceAwaited(
                     awaited.skirmishIndex(), awaited.abilityOwner());
+            case Event.StartOfBattleForcedDestroyChoiceAwaited awaited ->
+                    new RedactedEvent.StartOfBattleForcedDestroyChoiceAwaited(awaited.abilityOwner());
+            case Event.StartOfBattleForcedDestroyResolved resolved ->
+                    new RedactedEvent.StartOfBattleForcedDestroyResolved();
             case Event.CloakWithdrawalAwaited awaited -> new RedactedEvent.CloakWithdrawalAwaited(
                     awaited.skirmishIndex(), awaited.side(), awaited.unit());
             case Event.CloakWithdrawalResolved resolved -> new RedactedEvent.CloakWithdrawalResolved(

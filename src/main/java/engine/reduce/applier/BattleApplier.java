@@ -456,6 +456,30 @@ final class BattleApplier {
     }
 
     /**
+     * D4 (BW9.9): installs the Step-2 forced-destroy pause — {@code frame.pending} has no open
+     * skirmish to fold into here (unlike {@link #applyForcedDestroyChoiceAwaited}), so this
+     * installs a fresh {@link PendingBattleDecision.StartOfBattleForcedDestroy} directly.
+     */
+    static GameState applyStartOfBattleForcedDestroyChoiceAwaited(
+            GameState state, Event.StartOfBattleForcedDestroyChoiceAwaited event) {
+        return replaceBattleFrame(state, frame -> frame.withPending(
+                Optional.of(new PendingBattleDecision.StartOfBattleForcedDestroy(event.abilityOwner()))));
+    }
+
+    /**
+     * D4 (BW9.9): closes the Step-2 forced-destroy pause. {@code Event.UnitDestroyed} (fired
+     * alongside this one) carries the actual casualty; unlike {@link
+     * #applyRechargeChoiceResolved}'s own no-op sibling, this must clear {@code pending} itself —
+     * Step 2 has no later terminal event (mirroring {@code Event.SkirmishResolved}'s own
+     * blanket clear) that would otherwise do it before {@code BattleSideAwaited}/{@code
+     * BattleStepAdvanced} carries Step 2's turn cycle onward.
+     */
+    static GameState applyStartOfBattleForcedDestroyResolved(
+            GameState state, Event.StartOfBattleForcedDestroyResolved event) {
+        return replaceBattleFrame(state, frame -> frame.withPending(Optional.empty()));
+    }
+
+    /**
      * {@code RuleId.KEY_BG_020}: adds a cloaked unit awaiting withdrawal to the frame.
      */
     static GameState applyCloakWithdrawalAwaited(GameState state, Event.CloakWithdrawalAwaited event) {
