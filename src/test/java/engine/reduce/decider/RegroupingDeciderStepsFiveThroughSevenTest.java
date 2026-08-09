@@ -57,7 +57,7 @@ class RegroupingDeciderStepsFiveThroughSevenTest {
                 .firstPlayer(turnOrder.get(0))
                 .turnOrder(turnOrder.toArray(new PlayerId[0]))
                 .stack(
-                        new Frame.BuildFrame(BuildStep.BASE, KERRIGAN_BUILD, PRIDEWATER, 0, false, false, false, false),
+                        new Frame.BuildFrame(BuildStep.BASE, KERRIGAN_BUILD, PRIDEWATER, 0, false, false, false, false, HashTreePSet.empty()),
                         new Frame.ExecutionFrame(KERRIGAN, Optional.of(KERRIGAN_BUILD)))
                 .order(KERRIGAN_BUILD, PRIDEWATER);
         for (Player player : players) {

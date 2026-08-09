@@ -304,7 +304,7 @@ class EngineTest {
                 .unit(new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 1), GameStateFixtures.PRIDEWATER, 0)
                 .unit(new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 2), GameStateFixtures.PRIDEWATER, 0)
                 .unit(new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 3), GameStateFixtures.PRIDEWATER, 0)
-                .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.PRIDEWATER, 0, false, false, false, false),
+                .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.PRIDEWATER, 0, false, false, false, false, HashTreePSet.empty()),
                         new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
                 .order(order, GameStateFixtures.PRIDEWATER)
                 .build();
@@ -314,6 +314,79 @@ class EngineTest {
         assertTrue(offered.stream().noneMatch(command ->
                         command instanceof Command.BuildUnit build && build.areaIndex() == 0),
                 "legalCommands must never offer BuildUnit into an area already at its printed unit limit: " + offered);
+    }
+
+    /**
+     * Gap-fix regression, end to end through the real facade: {@code RuleId.BLG_BG_090}'s
+     * "existing" requirement means a Mutalisk built by an earlier {@code Command.BuildUnit} within
+     * this same order can't pay a Guardian's destroy-cost, even once it's genuinely sitting in
+     * {@code state.units()} after {@code engine.reduce} applies that first build. Chains two real
+     * {@code engine.reduce} calls — the scenario neither {@code DeciderTest} (single {@code decide}
+     * calls) nor this class's other single-command tests exercise — then checks both layers: the
+     * attempt itself is refused, and {@code legalCommands} never offers it in the first place.
+     */
+    @Test
+    void aMutaliskBuiltEarlierInTheSameOrderCannotPayAGuardiansDestroyCost() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        CardId guardianAspect = techCardNamed(Faction.KERRIGAN, "Guardian Aspect");
+        BaseId base = new BaseId(GameStateFixtures.KERRIGAN, 0);
+        Player kerrigan = new Player(
+                GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
+                new WorkerPool(3, 0, HashTreePMap.empty()),
+                HashTreePMap.<BuildingType, Integer>empty().plus(BuildingType.FIRST, 1).plus(BuildingType.THIRD, 2),
+                HashTreePMap.empty(),
+                TreePVector.empty(),
+                HashTreePSet.empty(),
+                HashTreePSet.empty(),
+                HashTreePSet.empty(),
+                HashTreePSet.singleton(guardianAspect),
+                false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePMap.empty());
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .player(kerrigan)
+                .base(base, GameStateFixtures.PRIDEWATER, 0)
+                .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.PRIDEWATER, 0, false, false, false, false, HashTreePSet.empty()),
+                        new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
+                .order(order, GameStateFixtures.PRIDEWATER)
+                .build();
+
+        ResourceCardId kerriganMineral = new ResourceCardId.PermanentResourceId(GameStateFixtures.KERRIGAN, 0);
+        ResourceCardId kerriganGas = new ResourceCardId.PermanentResourceId(GameStateFixtures.KERRIGAN, 1);
+        ReduceResult buildMutaliskResult = engine.reduce(state, new Command.BuildUnit(
+                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_MUTALISK, 0,
+                new Payment(Map.of(kerriganMineral, 2, kerriganGas, 1)), Set.of(), false));
+        ReduceResult.Reduced afterMutalisk = assertInstanceOf(ReduceResult.Reduced.class, buildMutaliskResult);
+        UnitId mutalisk = new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_MUTALISK, 0);
+
+        ReduceResult buildGuardianResult = engine.reduce(afterMutalisk.state(), new Command.BuildUnit(
+                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_GUARDIAN, 0, new Payment(Map.of(kerriganGas, 1)),
+                Set.of(mutalisk), false));
+        ReduceResult.Refused refused = assertInstanceOf(ReduceResult.Refused.class, buildGuardianResult);
+        assertEquals(
+                new Rejection.InvalidTechRequiredUnitDestroyCost(CatalogFixtures.ZERG_MUTALISK, 1, RuleId.BLG_BG_090),
+                refused.rejection());
+
+        List<Command> offered = engine.legalCommands(afterMutalisk.state(), GameStateFixtures.KERRIGAN);
+        assertTrue(offered.stream().noneMatch(command -> command instanceof Command.BuildUnit build
+                        && build.unit().equals(CatalogFixtures.ZERG_GUARDIAN)),
+                "legalCommands must never offer a Guardian build whose only destroy-cost candidate was built this same order: "
+                        + offered);
+    }
+
+    /**
+     * A real catalog technology card's {@code CardId}, addressed by printed name rather than a
+     * hand-picked index — mirrors {@code DeciderTest#techCardNamed}.
+     */
+    private static CardId techCardNamed(Faction faction, String techName) {
+        for (CardId id : CatalogFixtures.m1Stub().factionCardPool().get(faction)) {
+            if (CatalogFixtures.m1Stub().cards().get(id) instanceof CardDef.TechnologyCard tech
+                    && tech.techName().equals(techName)) {
+                return id;
+            }
+        }
+        throw new IllegalStateException("no such technology card in the catalog: " + techName);
     }
 
     // -- RuleId.SPO_BG_060: the special Build order's one-resource discount, as offered by legalCommands
@@ -542,7 +615,7 @@ class EngineTest {
                 .unit(new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0),
                         GameStateFixtures.PRIDEWATER, 0)
                 .stack(new Frame.BuildFrame(step, order, GameStateFixtures.PRIDEWATER, 0, false, false, false,
-                                specialDiscountUsed),
+                                specialDiscountUsed, HashTreePSet.empty()),
                         new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
                 .order(order, GameStateFixtures.PRIDEWATER);
         if (step != BuildStep.BASE) {
@@ -781,7 +854,7 @@ class EngineTest {
                 .planet(GameStateFixtures.PRIDEWATER, 3)
                 .player(kerrigan)
                 .unit(new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.PRIDEWATER, 0)
-                .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.PRIDEWATER, 0, false, false, false, false),
+                .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.PRIDEWATER, 0, false, false, false, false, HashTreePSet.empty()),
                         new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
                 .order(order, GameStateFixtures.PRIDEWATER)
                 .build();
@@ -817,7 +890,7 @@ class EngineTest {
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
                 .planet(GameStateFixtures.PRIDEWATER, 3)
                 .player(kerrigan)
-                .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.PRIDEWATER, 0, false, false, false, false),
+                .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.PRIDEWATER, 0, false, false, false, false, HashTreePSet.empty()),
                         new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
                 .order(order, GameStateFixtures.PRIDEWATER);
         int index = 0;

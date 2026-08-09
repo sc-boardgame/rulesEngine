@@ -29,6 +29,7 @@ import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.pcollections.HashTreePMap;
+import org.pcollections.HashTreePSet;
 import org.pcollections.PMap;
 import org.pcollections.TreePVector;
 
@@ -252,7 +253,7 @@ class SpecialOrderPoolDeciderTest {
                 .turnOrder(KERRIGAN, RAYNOR)
                 .player(kerrigan)
                 .player(minimalBroodWarPlayer(RAYNOR))
-                .stack(new Frame.BuildFrame(BuildStep.BASE, kerriganBuild, PRIDEWATER, 0, false, false, false, false),
+                .stack(new Frame.BuildFrame(BuildStep.BASE, kerriganBuild, PRIDEWATER, 0, false, false, false, false, HashTreePSet.empty()),
                         new Frame.ExecutionFrame(KERRIGAN, Optional.of(kerriganBuild)))
                 .order(kerriganBuild, PRIDEWATER)
                 .build();

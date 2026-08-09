@@ -211,7 +211,7 @@ final class LeadershipApplier {
         PVector<Frame> newStack = stack.with(0, new Frame.BuildFrame(
                 frame.step(), frame.order(), frame.planet(),
                 event.unitsBuiltThisOrder(), frame.baseBuilt(), frame.buildingPurchased(), frame.modulePurchased(),
-                frame.specialDiscountUsed() || event.discountUsed()));
+                frame.specialDiscountUsed() || event.discountUsed(), frame.builtThisOrder().plus(event.unit())));
         Flow flow = afterUnit.flow();
         return Applier.withFlow(afterUnit, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
     }

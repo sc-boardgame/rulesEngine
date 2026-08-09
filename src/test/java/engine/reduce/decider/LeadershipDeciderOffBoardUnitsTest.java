@@ -259,7 +259,7 @@ class LeadershipDeciderOffBoardUnitsTest {
                 .player(withChosenCard(PlaytestFixtures.minimalPlayer(ALDARIS, Faction.ALDARIS), CONCLAVE_FLEET))
                 .planet(TARSONIS, 3)
                 .base(new BaseId(ALDARIS, 0), TARSONIS, 0)
-                .stack(new Frame.BuildFrame(BuildStep.UNITS, order, TARSONIS, 0, false, false, false, false),
+                .stack(new Frame.BuildFrame(BuildStep.UNITS, order, TARSONIS, 0, false, false, false, false, HashTreePSet.empty()),
                         new Frame.ExecutionFrame(ALDARIS, Optional.of(order)))
                 .order(order, TARSONIS)
                 .build();
@@ -296,7 +296,7 @@ class LeadershipDeciderOffBoardUnitsTest {
                 .player(raynorWithBarracks)
                 .planet(TARSONIS, 3)
                 .base(new BaseId(RAYNOR, 0), TARSONIS, 0)
-                .stack(new Frame.BuildFrame(BuildStep.UNITS, order, TARSONIS, 0, false, false, false, false),
+                .stack(new Frame.BuildFrame(BuildStep.UNITS, order, TARSONIS, 0, false, false, false, false, HashTreePSet.empty()),
                         new Frame.ExecutionFrame(RAYNOR, Optional.of(order)))
                 .order(order, TARSONIS)
                 .build();

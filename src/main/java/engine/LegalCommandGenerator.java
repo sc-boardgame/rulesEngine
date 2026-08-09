@@ -773,7 +773,11 @@ final class LegalCommandGenerator {
      * #legalUseStartOfBattleAbilities}'s own scan), tries one canonical destroy-set per area — the
      * lowest-index {@code destroyCount} friendly units of the required type present there — the
      * same "one representative combination" treatment this class's own {@code generate} Javadoc
-     * gives {@code BLD-BG-080}'s "any number" build commands.
+     * gives {@code BLD-BG-080}'s "any number" build commands. Candidates already in {@code
+     * frame.builtThisOrder()} are excluded: they were built by an earlier {@code
+     * Command.BuildUnit} within this same order, so {@code BuildDecider.validateDestroyCost}
+     * would refuse them under {@code RuleId.BLG_BG_090}'s "existing" requirement — offering one
+     * would violate {@code legalCommands}' own "every offered command is accepted" contract.
      */
     private List<Command> legalTechRequiredBuildUnit(
             GameState state, PlayerId player, Frame.BuildFrame frame, PlanetDef planetDef) {
@@ -796,7 +800,8 @@ final class LegalCommandGenerator {
                     List<UnitId> candidates = state.units().values().stream()
                             .filter(u -> UnitQuery.controllerOf(u).equals(player)
                                     && UnitLocationQuery.isInArea(u, frame.planet(), areaIndex)
-                                    && u.id().type().equals(unlock.destroys()))
+                                    && u.id().type().equals(unlock.destroys())
+                                    && !frame.builtThisOrder().contains(u.id()))
                             .map(Unit::id)
                             .sorted(Comparator.comparingInt(UnitId::index))
                             .toList();

@@ -464,16 +464,18 @@ class GameStateSerializationTest {
     }
 
     /**
-     * {@code Frame.BuildFrame.specialDiscountUsed} (M10.4, {@code SPO-BG-060}): every new state
-     * shape gets this treatment.
+     * {@code Frame.BuildFrame.specialDiscountUsed} (M10.4, {@code SPO-BG-060}) and {@code
+     * builtThisOrder} (gap-fix, {@code RuleId.BLG_BG_090}): every new state shape gets this
+     * treatment.
      */
     @Test
-    void buildFrameWithSpecialDiscountUsedRoundTripsThroughSerialization() {
+    void buildFrameWithSpecialDiscountUsedAndBuiltThisOrderRoundTripsThroughSerialization() {
         GameState original = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansBuildFrameOpen(BuildStep.UNITS);
         Frame.BuildFrame frame = (Frame.BuildFrame) original.flow().stack().get(0);
+        UnitId builtUnit = new UnitId(GameStateFixtures.KERRIGAN, new UnitDefId("zerg_zergling"), 0);
         Frame.BuildFrame withDiscountUsed = new Frame.BuildFrame(
                 frame.step(), frame.order(), frame.planet(), frame.unitsBuilt(), frame.baseBuilt(),
-                frame.buildingPurchased(), frame.modulePurchased(), true);
+                frame.buildingPurchased(), frame.modulePurchased(), true, HashTreePSet.singleton(builtUnit));
         Flow flow = original.flow();
         GameState withStack = new GameState(
                 new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), flow.stack().with(0, withDiscountUsed)),

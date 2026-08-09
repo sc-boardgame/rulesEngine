@@ -283,7 +283,11 @@ final class BuildDecider {
      * unlock.destroyCount()} of {@code player}'s own existing units of type {@code
      * unlock.destroys()}, present in {@code build.areaIndex()} of {@code frame.planet()} — the
      * area the new tech-required unit occupies ("the new unit is placed in the area where a
-     * destroyed unit stood").
+     * destroyed unit stood"). "Existing" is the rule's own word for it: a unit must have been on
+     * the planet <em>before</em> this Build order was executed, so a candidate that {@code
+     * frame.builtThisOrder()} already contains — built by an earlier {@code Command.BuildUnit}
+     * within this same order — fails this check even though it's currently present in {@code
+     * state.units()}.
      */
     private static Optional<Rejection> validateDestroyCost(
             GameState state, Command.BuildUnit build, Frame.BuildFrame frame, TechRequiredUnitUnlock unlock) {
@@ -296,7 +300,8 @@ final class BuildDecider {
             if (unit == null
                     || !UnitQuery.controllerOf(unit).equals(build.player())
                     || !UnitLocationQuery.isInArea(unit, frame.planet(), build.areaIndex())
-                    || !destroyId.type().equals(unlock.destroys())) {
+                    || !destroyId.type().equals(unlock.destroys())
+                    || frame.builtThisOrder().contains(destroyId)) {
                 return Optional.of(new Rejection.InvalidTechRequiredUnitDestroyCost(
                         unlock.destroys(), unlock.destroyCount(), RuleId.BLG_BG_090));
             }

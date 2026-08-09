@@ -603,6 +603,9 @@ class ApplierTest {
     /**
      * {@code RuleId.BLD_BG_110}: folds the payment, installs the new {@code Unit}, and installs
      * {@code event.unitsBuiltThisOrder()} onto the open {@code Frame.BuildFrame.unitsBuilt}.
+     * {@code RuleId.BLG_BG_090} (gap-fix): also folds the new unit's id into {@code
+     * Frame.BuildFrame.builtThisOrder}, the record {@code BuildDecider} later checks so a
+     * tech-required unit's destroy-cost can't name a unit built earlier in this same order.
      */
     @Test
     void unitBuiltAddsTheUnitAndUpdatesTheFramesTally() {
@@ -617,6 +620,28 @@ class ApplierTest {
         Frame.BuildFrame frame = assertInstanceOf(Frame.BuildFrame.class, next.flow().stack().get(0));
         assertEquals(1, frame.unitsBuilt());
         assertEquals(BuildStep.UNITS, frame.step());
+        assertTrue(frame.builtThisOrder().contains(unitId));
+    }
+
+    /**
+     * {@code RuleId.BLG_BG_090} (gap-fix): a second {@code Event.UnitBuilt} within the same order
+     * accumulates into {@code builtThisOrder} rather than replacing the first unit's membership.
+     */
+    @Test
+    void unitBuiltAccumulatesIntoBuiltThisOrderAcrossMultipleUnits() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansBuildFrameOpen(BuildStep.UNITS);
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3);
+        UnitId first = new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 1);
+        UnitId second = new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 2);
+
+        GameState afterFirst = Applier.apply(state, new Event.UnitBuilt(order, first, GameStateFixtures.PRIDEWATER, 0, 1,
+                Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL)), false, Map.of()));
+        GameState afterSecond = Applier.apply(afterFirst, new Event.UnitBuilt(order, second, GameStateFixtures.PRIDEWATER, 0, 2,
+                Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL)), false, Map.of()));
+
+        Frame.BuildFrame frame = assertInstanceOf(Frame.BuildFrame.class, afterSecond.flow().stack().get(0));
+        assertTrue(frame.builtThisOrder().contains(first));
+        assertTrue(frame.builtThisOrder().contains(second));
     }
 
     /**

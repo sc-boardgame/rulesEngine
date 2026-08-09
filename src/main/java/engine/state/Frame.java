@@ -344,6 +344,13 @@ public sealed interface Frame extends Serializable {
      * <p>{@code specialDiscountUsed} ({@code SPO-BG-060}): whether this order's one-resource
      * purchase discount has already been claimed — legal at most once per order. Always {@code
      * false} for an ordinary (non-special) order, which never offers the discount.
+     *
+     * <p>{@code builtThisOrder} ({@code BLG-BG-090}): the {@code UnitId}s of every unit {@code
+     * Event.UnitBuilt} has installed so far this order. A tech-required unit's destroy-cost may
+     * only name a unit that was "on the active planet before the Build order was executed" — this
+     * set is what tells {@code BuildDecider} a candidate fails that test, since {@code
+     * state.units()} alone can't distinguish a unit built earlier in this same order from one that
+     * predates it. Always empty for an ordinary (non-tech-required) build.
      */
     record BuildFrame(
             BuildStep step,
@@ -353,7 +360,8 @@ public sealed interface Frame extends Serializable {
             boolean baseBuilt,
             boolean buildingPurchased,
             boolean modulePurchased,
-            boolean specialDiscountUsed
+            boolean specialDiscountUsed,
+            PSet<UnitId> builtThisOrder
     ) implements Frame {
     }
 
