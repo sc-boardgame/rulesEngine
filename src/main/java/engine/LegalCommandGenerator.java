@@ -181,6 +181,8 @@ final class LegalCommandGenerator {
         legal.addAll(legalUseRecharges(state, player));
         legal.addAll(legalDeclineRecharges(state, player));
         legal.addAll(legalRetreats(state, player));
+        legal.addAll(legalUseInfestCommandCenterSwaps(state, player));
+        legal.addAll(legalDeclineInfestCommandCenterSwaps(state, player));
         legal.addAll(legalChooseSplashCasualties(state, player));
         legal.addAll(legalDestroyUnits(state, player));
         legal.addAll(legalDestroyBases(state, player));
@@ -1879,6 +1881,45 @@ final class LegalCommandGenerator {
             return List.of();
         }
         Command candidate = new Command.DeclineRecharge(player, frame.order(), frame.resolvingSkirmish().get().skirmishIndex());
+        return Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided ? List.of(candidate) : List.of();
+    }
+
+    /**
+     * {@code RuleId.INST_BW_050} (BW9.15): at most one candidate — the one opposing base {@code
+     * ConstructionQuery.enemyBaseInArea} names in the contested area — for {@code player} named by
+     * the open {@code Frame.BattleFrame.pendingInstallationSwapOffer}'s own {@code holder}.
+     */
+    private List<Command> legalUseInfestCommandCenterSwaps(GameState state, PlayerId player) {
+        Optional<Frame.BattleFrame> frameOpt = openBattleFrame(state);
+        if (frameOpt.isEmpty()) {
+            return List.of();
+        }
+        Frame.BattleFrame frame = frameOpt.get();
+        if (frame.pendingInstallationSwapOffer().isEmpty()) {
+            return List.of();
+        }
+        Optional<Base> targetBase = ConstructionQuery.enemyBaseInArea(state, player, frame.planet(), frame.areaIndex());
+        if (targetBase.isEmpty()) {
+            return List.of();
+        }
+        Command candidate = new Command.UseInfestCommandCenterSwap(player, frame.order(), targetBase.get().id());
+        return Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided ? List.of(candidate) : List.of();
+    }
+
+    /**
+     * {@code RuleId.INST_BW_050} (BW9.15): at most one candidate, for {@code player} named by the
+     * open {@code Frame.BattleFrame.pendingInstallationSwapOffer}'s own {@code holder}.
+     */
+    private List<Command> legalDeclineInfestCommandCenterSwaps(GameState state, PlayerId player) {
+        Optional<Frame.BattleFrame> frameOpt = openBattleFrame(state);
+        if (frameOpt.isEmpty()) {
+            return List.of();
+        }
+        Frame.BattleFrame frame = frameOpt.get();
+        if (frame.pendingInstallationSwapOffer().isEmpty()) {
+            return List.of();
+        }
+        Command candidate = new Command.DeclineInfestCommandCenterSwap(player, frame.order());
         return Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided ? List.of(candidate) : List.of();
     }
 

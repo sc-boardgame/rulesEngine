@@ -423,6 +423,7 @@ class BattleDeciderTest {
     private static final CardId PARASITE_CARD = techCardNamed(Faction.OVERMIND, "Parasite");
     private static final CardId DEFENSE_MATRIX_CARD = techCardNamed(Faction.RAYNOR, "Defense Matrix");
     private static final CardId RESTORATION_CARD = techCardNamed(Faction.RAYNOR, "Restoration");
+    private static final CardId INFEST_COMMAND_CENTER_CARD = techCardNamed(Faction.OVERMIND, "Infest Command Center");
 
     // GitHub issue #15: a Technology card whose outcome is JoinsCombatDeckAsReinforcement (e.g.
     // Singularity Charge) never became a real CardDef.CombatCard.Reinforcement once purchased —
@@ -3804,6 +3805,309 @@ class BattleDeciderTest {
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(new Event.UnitMoved(ATTACKER_UNIT, PLANET, 2), decided.events().get(0));
         assertEquals(new Event.UnitMoved(ATTACKER_UNIT_2, PLANET, 2), decided.events().get(1));
+    }
+
+    // -- RuleId.INST_BW_050 (BW9.15, Step 9 close-out): Infest Command Center's own
+    // Command.UseInfestCommandCenterSwap/DeclineInfestCommandCenterSwap --
+
+    /**
+     * Same shape as {@link #retreatState}, but the attacker also owns BW9.15's Infest Command
+     * Center ({@code Ability.OffersEndOfBattleInstallationSwap}) — the fixture every test below
+     * needing the offer to actually become eligible builds on.
+     */
+    private static GameStateBuilder retreatStateWithInfestCommandCenter(PendingBattleDecision.Retreat pendingRetreat) {
+        return new GameStateBuilder()
+                .firstPlayer(ATTACKER)
+                .turnOrder(ATTACKER, DEFENDER)
+                .player(playerWithPlayAreaTech(
+                        ATTACKER, Faction.OVERMIND, List.of(ZERG_STANDARD_2),
+                        HashTreePSet.singleton(INFEST_COMMAND_CENTER_CARD)))
+                .player(player(DEFENDER, Faction.RAYNOR, List.of(), List.of()))
+                .planet(PLANET, 3)
+                .planet(OTHER_PLANET, 3)
+                .stack(
+                        new Frame.BattleFrame(BattleStep.RESOLVE_RETREATS, ORDER, PLANET, 0, ATTACKER, DEFENDER)
+                                .withPending(Optional.of(pendingRetreat)),
+                        new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)));
+    }
+
+    /**
+     * A generic two-player state with an already-open {@code Frame.BattleFrame} at {@code
+     * BattleStep.RESOLVE_RETREATS}, {@code pending} pre-set to an open {@code
+     * PendingBattleDecision.InstallationSwapOffer(ATTACKER)} as if {@code
+     * Event.InstallationSwapOfferAwaited} had already fired — the fixture every {@code
+     * Command.UseInfestCommandCenterSwap}/{@code DeclineInfestCommandCenterSwap} legality test
+     * needs, mirroring {@link #retreatState}'s own shape.
+     */
+    private static GameStateBuilder installationSwapOfferState() {
+        return new GameStateBuilder()
+                .firstPlayer(ATTACKER)
+                .turnOrder(ATTACKER, DEFENDER)
+                .player(playerWithPlayAreaTech(
+                        ATTACKER, Faction.OVERMIND, List.of(ZERG_STANDARD_2),
+                        HashTreePSet.singleton(INFEST_COMMAND_CENTER_CARD)))
+                .player(player(DEFENDER, Faction.RAYNOR, List.of(), List.of()))
+                .planet(PLANET, 3)
+                .stack(
+                        new Frame.BattleFrame(BattleStep.RESOLVE_RETREATS, ORDER, PLANET, 0, ATTACKER, DEFENDER)
+                                .withPending(Optional.of(new PendingBattleDecision.InstallationSwapOffer(BattleSide.ATTACKER))),
+                        new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)));
+    }
+
+    /**
+     * {@code RuleId.INST_BW_050}: once a genuinely owed retreat resolves and leaves the attacker's
+     * own Queen behind alongside an opposing Terran base in the contested area, {@code
+     * BattleOutcomeDecider#concludeBattle} pauses on the offer instead of finalizing — no healing
+     * draw, no {@code Event.BattleConcluded} yet.
+     */
+    @Test
+    void aRetreatThatLeavesTheOwnersQueenAndAnOpposingTerranBaseOffersTheInstallationSwap() {
+        OrderId defenderOrder = new OrderId(DEFENDER, OrderType.MOBILIZE, false, 0);
+        GameState state = retreatStateWithInfestCommandCenter(new PendingBattleDecision.Retreat(BattleSide.ATTACKER, 1))
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(ATTACKER_QUEEN, PLANET, 0)
+                .base(new BaseId(DEFENDER, 0), PLANET, 0)
+                .order(defenderOrder, PLANET)
+                .order(ORDER, PLANET)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.Retreat(ATTACKER, ORDER, List.of(ATTACKER_UNIT), Optional.empty(), 1));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(
+                        new Event.UnitMoved(ATTACKER_UNIT, PLANET, 1),
+                        new Event.InstallationSwapOfferAwaited(ORDER, BattleSide.ATTACKER)),
+                decided.events());
+    }
+
+    /**
+     * {@code RuleId.INST_BW_050}: a Protoss opposing base never satisfies the printed
+     * Terran-race gate — the offer never opens, and the battle closes exactly as it would have
+     * without Infest Command Center in play at all.
+     */
+    @Test
+    void aProtossOpposingBaseNeverOffersTheInstallationSwap() {
+        OrderId defenderOrder = new OrderId(DEFENDER, OrderType.MOBILIZE, false, 0);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(ATTACKER)
+                .turnOrder(ATTACKER, DEFENDER)
+                .player(playerWithPlayAreaTech(
+                        ATTACKER, Faction.OVERMIND, List.of(ZERG_STANDARD_2),
+                        HashTreePSet.singleton(INFEST_COMMAND_CENTER_CARD)))
+                .player(player(DEFENDER, Faction.TASSADAR, List.of(), List.of()))
+                .planet(PLANET, 3)
+                .planet(OTHER_PLANET, 3)
+                .stack(
+                        new Frame.BattleFrame(BattleStep.RESOLVE_RETREATS, ORDER, PLANET, 0, ATTACKER, DEFENDER)
+                                .withPending(Optional.of(new PendingBattleDecision.Retreat(BattleSide.ATTACKER, 1))),
+                        new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)))
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(ATTACKER_QUEEN, PLANET, 0)
+                .base(new BaseId(DEFENDER, 0), PLANET, 0)
+                .order(defenderOrder, PLANET)
+                .order(ORDER, PLANET)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.Retreat(ATTACKER, ORDER, List.of(ATTACKER_UNIT), Optional.empty(), 1));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(
+                        new Event.UnitMoved(ATTACKER_UNIT, PLANET, 1),
+                        new Event.CombatCardsDrawn(
+                                ATTACKER, HashTreePSet.singleton(ZERG_STANDARD_2), TreePVector.empty(),
+                                HashTreePSet.empty(), state.rng()),
+                        new Event.BattleConcluded(ORDER, PLANET, 0, ATTACKER, DEFENDER),
+                        new Event.OrderReturned(ORDER, PLANET),
+                        new Event.ExecutionTurnAdvanced(DEFENDER)),
+                decided.events());
+    }
+
+    /**
+     * {@code RuleId.INST_BW_050}: with no Queen left in the contested area (only the retreating
+     * Zergling was ever there), the offer never opens even though a Terran base sits right there.
+     */
+    @Test
+    void noSurvivingQueenNeverOffersTheInstallationSwap() {
+        OrderId defenderOrder = new OrderId(DEFENDER, OrderType.MOBILIZE, false, 0);
+        GameState state = retreatStateWithInfestCommandCenter(new PendingBattleDecision.Retreat(BattleSide.ATTACKER, 1))
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .base(new BaseId(DEFENDER, 0), PLANET, 0)
+                .order(defenderOrder, PLANET)
+                .order(ORDER, PLANET)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.Retreat(ATTACKER, ORDER, List.of(ATTACKER_UNIT), Optional.empty(), 1));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(
+                        new Event.UnitMoved(ATTACKER_UNIT, PLANET, 1),
+                        new Event.CombatCardsDrawn(
+                                ATTACKER, HashTreePSet.singleton(ZERG_STANDARD_2), TreePVector.empty(),
+                                HashTreePSet.empty(), state.rng()),
+                        new Event.BattleConcluded(ORDER, PLANET, 0, ATTACKER, DEFENDER),
+                        new Event.OrderReturned(ORDER, PLANET),
+                        new Event.ExecutionTurnAdvanced(DEFENDER)),
+                decided.events());
+    }
+
+    /**
+     * {@code RuleId.UNIT_BG_050}: the attacker already has both physical Infested Command Center
+     * tokens on the board elsewhere ({@code InstallationDef.componentCount} 2) — the offer never
+     * opens, even with a live Queen and an opposing Terran base right there.
+     */
+    @Test
+    void aThirdInfestedCommandCenterIsRefusedOnComponentLimit() {
+        OrderId defenderOrder = new OrderId(DEFENDER, OrderType.MOBILIZE, false, 0);
+        GameState state = retreatStateWithInfestCommandCenter(new PendingBattleDecision.Retreat(BattleSide.ATTACKER, 1))
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(ATTACKER_QUEEN, PLANET, 0)
+                .base(new BaseId(DEFENDER, 0), PLANET, 0)
+                .installation(new InstallationId(ATTACKER, CatalogFixtures.INFESTED_COMMAND_CENTER, 0), OTHER_PLANET, 0)
+                .installation(new InstallationId(ATTACKER, CatalogFixtures.INFESTED_COMMAND_CENTER, 1), OTHER_PLANET, 1)
+                .order(defenderOrder, PLANET)
+                .order(ORDER, PLANET)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.Retreat(ATTACKER, ORDER, List.of(ATTACKER_UNIT), Optional.empty(), 1));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(
+                        new Event.UnitMoved(ATTACKER_UNIT, PLANET, 1),
+                        new Event.CombatCardsDrawn(
+                                ATTACKER, HashTreePSet.singleton(ZERG_STANDARD_2), TreePVector.empty(),
+                                HashTreePSet.empty(), state.rng()),
+                        new Event.BattleConcluded(ORDER, PLANET, 0, ATTACKER, DEFENDER),
+                        new Event.OrderReturned(ORDER, PLANET),
+                        new Event.ExecutionTurnAdvanced(DEFENDER)),
+                decided.events());
+    }
+
+    /**
+     * {@code RuleId.INST_BW_050}: accepting the offer destroys the named opposing base and places
+     * a fresh Infested Command Center of the attacker's own — {@code index} 0, his first — before
+     * the battle finalizes exactly as it would have without the offer.
+     */
+    @Test
+    void useInfestCommandCenterSwapDestroysTheOpposingBaseAndPlacesAnInstallation() {
+        OrderId defenderOrder = new OrderId(DEFENDER, OrderType.MOBILIZE, false, 0);
+        BaseId defenderBase = new BaseId(DEFENDER, 0);
+        GameState state = installationSwapOfferState()
+                .base(defenderBase, PLANET, 0)
+                // A second, untouched base elsewhere keeps the defender from being eliminated by
+                // this destruction (WinQuery.eliminationVictoryWinner) — irrelevant to the
+                // mechanism under test.
+                .base(new BaseId(DEFENDER, 1), PLANET, 2)
+                .order(defenderOrder, PLANET)
+                .order(ORDER, PLANET)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.UseInfestCommandCenterSwap(ATTACKER, ORDER, defenderBase));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        InstallationId newInstallation = new InstallationId(ATTACKER, CatalogFixtures.INFESTED_COMMAND_CENTER, 0);
+        assertEquals(
+                List.of(
+                        new Event.BaseDestroyed(DEFENDER, defenderBase),
+                        new Event.InstallationSwapUsed(ATTACKER, newInstallation, PLANET, 0),
+                        new Event.InstallationSwapOfferResolved(ORDER, BattleSide.ATTACKER),
+                        new Event.CombatCardsDrawn(
+                                ATTACKER, HashTreePSet.singleton(ZERG_STANDARD_2), TreePVector.empty(),
+                                HashTreePSet.empty(), state.rng()),
+                        new Event.BattleConcluded(ORDER, PLANET, 0, ATTACKER, DEFENDER),
+                        new Event.OrderReturned(ORDER, PLANET),
+                        new Event.ExecutionTurnAdvanced(DEFENDER)),
+                decided.events());
+    }
+
+    /**
+     * {@code RuleId.INST_BW_050}: declining leaves the opposing base and the attacker's own
+     * installation count untouched; the battle still finalizes normally.
+     */
+    @Test
+    void declineInfestCommandCenterSwapLeavesTheBaseUntouchedAndClosesTheBattle() {
+        OrderId defenderOrder = new OrderId(DEFENDER, OrderType.MOBILIZE, false, 0);
+        BaseId defenderBase = new BaseId(DEFENDER, 0);
+        GameState state = installationSwapOfferState()
+                .base(defenderBase, PLANET, 0)
+                .order(defenderOrder, PLANET)
+                .order(ORDER, PLANET)
+                .build();
+
+        DecideOutcome outcome =
+                Decider.decide(state, CATALOG, new Command.DeclineInfestCommandCenterSwap(ATTACKER, ORDER));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(
+                        new Event.InstallationSwapOfferResolved(ORDER, BattleSide.ATTACKER),
+                        new Event.CombatCardsDrawn(
+                                ATTACKER, HashTreePSet.singleton(ZERG_STANDARD_2), TreePVector.empty(),
+                                HashTreePSet.empty(), state.rng()),
+                        new Event.BattleConcluded(ORDER, PLANET, 0, ATTACKER, DEFENDER),
+                        new Event.OrderReturned(ORDER, PLANET),
+                        new Event.ExecutionTurnAdvanced(DEFENDER)),
+                decided.events());
+        assertTrue(state.bases().containsKey(defenderBase), "declining never destroys the opposing base");
+    }
+
+    @Test
+    void useInfestCommandCenterSwapRefusesATargetOutsideTheRecomputedCandidate() {
+        BaseId wrongBase = new BaseId(DEFENDER, 1);
+        GameState state = installationSwapOfferState()
+                .base(new BaseId(DEFENDER, 0), PLANET, 0)
+                .build();
+
+        DecideOutcome outcome =
+                Decider.decide(state, CATALOG, new Command.UseInfestCommandCenterSwap(ATTACKER, ORDER, wrongBase));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(
+                new Rejection.BaseNotAnEligibleInstallationSwapTarget(wrongBase, RuleId.INST_BW_050),
+                refused.rejection());
+    }
+
+    @Test
+    void useInfestCommandCenterSwapRefusesOutsideThePendingOffer() {
+        GameState state = new GameStateBuilder()
+                .firstPlayer(ATTACKER)
+                .turnOrder(ATTACKER, DEFENDER)
+                .player(player(ATTACKER, Faction.OVERMIND, List.of(), List.of()))
+                .player(player(DEFENDER, Faction.RAYNOR, List.of(), List.of()))
+                .planet(PLANET, 3)
+                .stack(
+                        new Frame.BattleFrame(BattleStep.RESOLVE_RETREATS, ORDER, PLANET, 0, ATTACKER, DEFENDER),
+                        new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)))
+                .base(new BaseId(DEFENDER, 0), PLANET, 0)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG,
+                new Command.UseInfestCommandCenterSwap(ATTACKER, ORDER, new BaseId(DEFENDER, 0)));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.NoInstallationSwapOfferPending(RuleId.INST_BW_050), refused.rejection());
+    }
+
+    @Test
+    void declineInfestCommandCenterSwapRefusesThePlayerNotOwedTheDecision() {
+        GameState state = installationSwapOfferState()
+                .base(new BaseId(DEFENDER, 0), PLANET, 0)
+                .build();
+
+        DecideOutcome outcome =
+                Decider.decide(state, CATALOG, new Command.DeclineInfestCommandCenterSwap(DEFENDER, ORDER));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.NotYourTurn(ATTACKER, DEFENDER, RuleId.INST_BW_050), refused.rejection());
     }
 
     // -- M9.4: KEY-BG-020/030/040, GVF-BG-020, GVF-BG-060, BTL-BG-160 (Stasis Field) --

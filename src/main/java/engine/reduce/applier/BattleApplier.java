@@ -11,6 +11,7 @@ import engine.state.EventCardLocation;
 import engine.state.Flow;
 import engine.state.Frame;
 import engine.state.GameState;
+import engine.state.Installation;
 import engine.state.PendingBattleDecision;
 import engine.state.Player;
 import engine.state.PlayerId;
@@ -96,6 +97,35 @@ final class BattleApplier {
         PVector<Frame> stack = state.flow().stack();
         Flow flow = state.flow();
         return Applier.withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), stack.minus(0)));
+    }
+
+    /**
+     * {@code RuleId.INST_BW_050} (BW9.15): installs an installation-swap offer decision onto the
+     * frame — mirrors {@link #applyRetreatPending}.
+     */
+    static GameState applyInstallationSwapOfferAwaited(GameState state, Event.InstallationSwapOfferAwaited event) {
+        return replaceBattleFrame(state, frame -> frame.withPending(
+                Optional.of(new PendingBattleDecision.InstallationSwapOffer(event.holder()))));
+    }
+
+    /**
+     * {@code RuleId.INST_BW_050} (BW9.15): clears the frame's own installation-swap offer decision
+     * back to empty — this event's own Javadoc explains why the fold must do this itself, unlike
+     * {@link #applyRechargeChoiceResolved}'s no-op sibling.
+     */
+    static GameState applyInstallationSwapOfferResolved(GameState state, Event.InstallationSwapOfferResolved event) {
+        return replaceBattleFrame(state, frame -> frame.withPending(Optional.empty()));
+    }
+
+    /**
+     * {@code RuleId.INST_BW_050}/{@code RuleId.UNIT_BG_050} (BW9.15): installs {@code
+     * event.installation()} into {@code state.installations()} — the swap's own destroyed-base half
+     * folds separately via {@code Event.BaseDestroyed}'s own ordinary path, since both events are
+     * emitted together by {@code Command.UseInfestCommandCenterSwap}.
+     */
+    static GameState applyInstallationSwapUsed(GameState state, Event.InstallationSwapUsed event) {
+        Installation installation = new Installation(event.installation(), event.planet(), event.areaIndex());
+        return Applier.withInstallations(state, state.installations().plus(event.installation(), installation));
     }
 
     /**

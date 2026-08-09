@@ -84,9 +84,9 @@ class BroodWarTechCardCatalogTest {
 
     @Test
     void thirteenDesignsTwentyCopiesAcrossAllThreeRacesPlusBw94AndBw95AndBw96AndBw97AndBw98Additions() {
-        assertEquals(9, TechCardFixtures.broodWarTechCards(Race.ZERG).size(),
+        assertEquals(10, TechCardFixtures.broodWarTechCards(Race.ZERG).size(),
                 "5 BW9.3 copies + 2 Improved Flyer attack (BW9.4) + 1 Metabolic Boost (BW9.6) "
-                        + "+ 1 Pneumatic Carapace (BW9.13)");
+                        + "+ 1 Pneumatic Carapace (BW9.13) + 1 Infest Command Center (BW9.15)");
         assertEquals(10, TechCardFixtures.broodWarTechCards(Race.TERRAN).size(),
                 "5 BW9.3 copies + 2 Heal (BW9.5) + 1 Optic Flare (BW9.7) + 1 Charon Boosters (BW9.11) "
                         + "+ 1 Restoration (BW9.12)");
@@ -238,6 +238,27 @@ class BroodWarTechCardCatalogTest {
                         + "limit by 3 (instead of 2).",
                 card.cardText());
         assertEquals(abilitiesOf(new Ability.IncreasesAttackerUnitLimitBonus(3)), outcome.abilities());
+    }
+
+    /**
+     * BW9.15 ({@code RuleId.INST_BW_050}): Infest Command Center — a Step-9-close-out grant read
+     * directly by {@code engine.reduce.decider.BattleOutcomeDecider}, not dispatched through the
+     * ordinary battle-value pipeline, unlike most other cards in this class.
+     */
+    @Test
+    void infestCommandCenterOffersTheEndOfBattleInstallationSwap() {
+        CardDef.TechnologyCard card = cardFor(Race.ZERG, "Infest Command Center", 0);
+        TechnologyOutcome.PermanentPlayAreaEffect outcome =
+                assertInstanceOf(TechnologyOutcome.PermanentPlayAreaEffect.class, card.outcome());
+        assertEquals(new Cost(0, 2), card.cost());
+        assertEquals("After purchasing, place in your play area. At the end of a battle, if you have a Queen "
+                        + "present, you may destroy 1 Terran base in the area and replace it with 1 of your "
+                        + "Infested Command Centers.",
+                card.cardText());
+        assertEquals(
+                abilitiesOf(new Ability.OffersEndOfBattleInstallationSwap(
+                        CatalogFixtures.ZERG_QUEEN, Race.TERRAN, CatalogFixtures.INFESTED_COMMAND_CENTER)),
+                outcome.abilities());
     }
 
     // ---------------------------------------------------------------------------------------

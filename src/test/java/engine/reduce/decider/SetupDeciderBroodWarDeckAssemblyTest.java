@@ -105,11 +105,12 @@ class SetupDeciderBroodWarDeckAssemblyTest {
      * BW9.12 then adds Terran's own <em>Restoration</em> (1 copy): 26 + 1 = 27.
      * BW9.13 then adds Zerg's own <em>Pneumatic Carapace</em> (1 copy): 24 + 1 = 25.
      * BW9.14 then adds Protoss's own <em>Maelstrom</em> (1 copy): 27 + 1 = 28.
+     * BW9.15 then adds Zerg's own <em>Infest Command Center</em> (1 copy): 25 + 1 = 26.
      */
     @Test
     void aBroodWarGameHasTheExpandedTechnologyDeckSizePerRace() {
-        assertEquals(25, split(true, Faction.OVERMIND).technologyDeck().size(), "Zerg (Overmind)");
-        assertEquals(25, split(true, Faction.KERRIGAN).technologyDeck().size(), "Zerg (Kerrigan)");
+        assertEquals(26, split(true, Faction.OVERMIND).technologyDeck().size(), "Zerg (Overmind)");
+        assertEquals(26, split(true, Faction.KERRIGAN).technologyDeck().size(), "Zerg (Kerrigan)");
         assertEquals(27, split(true, Faction.RAYNOR).technologyDeck().size(), "Terran (Raynor)");
         assertEquals(27, split(true, Faction.MENGSK).technologyDeck().size(), "Terran (Mengsk)");
         assertEquals(28, split(true, Faction.TASSADAR).technologyDeck().size(), "Protoss (Tassadar)");

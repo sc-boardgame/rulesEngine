@@ -21,6 +21,7 @@ import engine.reduce.applier.Applier;
 import engine.reduce.decider.Decider.DecideOutcome;
 import engine.rules.RuleId;
 import engine.state.BaseId;
+import engine.state.InstallationId;
 import engine.state.BuildStep;
 import engine.state.BuildingType;
 import engine.state.CardId;
@@ -3074,6 +3075,71 @@ class DeciderTest {
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(
                 new Rejection.NoFriendlyBase(GameStateFixtures.PRIDEWATER, RuleId.BLD_BG_040),
+                refused.rejection());
+    }
+
+    /**
+     * {@code RuleId.INST_BW_050} (BW9.15, gap-fix — the plan's own D7 assumed this already worked
+     * from BW4): Infested Terran has no {@code BuildingDef}-level or {@code TechRequiredUnitUnlock}
+     * unlock at all — an owned Infested Command Center on the planet is its sole unlock condition,
+     * and also waives {@code RuleId.BLD_BG_040}'s ordinary friendly-base requirement, exactly as
+     * printed. No base anywhere in this fixture.
+     */
+    @Test
+    void buildingInfestedTerranNeedsNoBaseWhenAnOwnedInfestedCommandCenterIsOnThePlanet() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        InstallationId installation =
+                new InstallationId(GameStateFixtures.KERRIGAN, CatalogFixtures.INFESTED_COMMAND_CENTER, 0);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .player(kerrigan(3, 0, HashTreePMap.empty()))
+                .installation(installation, GameStateFixtures.PRIDEWATER, 1)
+                .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.PRIDEWATER, 0, false, false, false, false, HashTreePSet.empty()),
+                        new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
+                .order(order, GameStateFixtures.PRIDEWATER)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildUnit(
+                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_INFESTED_TERRAN, 0,
+                new Payment(Map.of(KERRIGAN_MINERAL, 1)), Set.of(), false));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(new Event.UnitBuilt(
+                        order, new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_INFESTED_TERRAN, 0),
+                        GameStateFixtures.PRIDEWATER, 0, 1,
+                        Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL)), false, Map.of())),
+                decided.events());
+    }
+
+    /**
+     * {@code RuleId.INST_BW_050}: without any Infested Command Center on the planet, Infested
+     * Terran is refused as unlocked at all (not merely refused for lacking a base) — it carries no
+     * other unlock of any kind.
+     */
+    @Test
+    void buildingInfestedTerranWithNoInfestedCommandCenterAnywhereIsRefusedAsUnlocked() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .player(kerrigan(3, 0, HashTreePMap.empty()))
+                .base(new BaseId(GameStateFixtures.KERRIGAN, 0), GameStateFixtures.PRIDEWATER, 0)
+                .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.PRIDEWATER, 0, false, false, false, false, HashTreePSet.empty()),
+                        new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
+                .order(order, GameStateFixtures.PRIDEWATER)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildUnit(
+                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_INFESTED_TERRAN, 0,
+                new Payment(Map.of(KERRIGAN_MINERAL, 1)), Set.of(), false));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(
+                new Rejection.UnitTypeNotUnlocked(CatalogFixtures.ZERG_INFESTED_TERRAN, RuleId.UNIT_BG_040),
                 refused.rejection());
     }
 

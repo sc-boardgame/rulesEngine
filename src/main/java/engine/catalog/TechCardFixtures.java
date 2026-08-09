@@ -28,6 +28,7 @@ import static engine.catalog.AbilityFixtures.matchingType;
 import static engine.catalog.AbilityFixtures.mindControlsOpponentFrontLine;
 import static engine.catalog.AbilityFixtures.nukeExtraCasualties;
 import static engine.catalog.AbilityFixtures.nullifiesOpposingSupport;
+import static engine.catalog.AbilityFixtures.offersEndOfBattleInstallationSwap;
 import static engine.catalog.AbilityFixtures.opposingFrontLineIs;
 import static engine.catalog.AbilityFixtures.opposingFrontLineIsNot;
 import static engine.catalog.AbilityFixtures.opposingFrontLineRace;
@@ -46,6 +47,7 @@ import static engine.catalog.AbilityFixtures.stripsGroundCapabilityExcept;
 import static engine.catalog.AbilityFixtures.stripsOpposingCapability;
 import static engine.catalog.AbilityFixtures.suppressesOpposingAntiAircraftDefenses;
 import static engine.catalog.AbilityFixtures.vsOpposingType;
+import static engine.catalog.CatalogFixtures.INFESTED_COMMAND_CENTER;
 import static engine.catalog.CatalogFixtures.PROTOSS_ARBITER;
 import static engine.catalog.CatalogFixtures.PROTOSS_ARCHON;
 import static engine.catalog.CatalogFixtures.PROTOSS_CARRIER;
@@ -443,7 +445,9 @@ final class TechCardFixtures {
      * Flyer attack</em>, whose Guardian clause needs {@code Ability.GrantsCollateralDamage}'s new
      * conditional form (F6) — the two designs otherwise slot into this same per-race spec list.
      * BW9.6 adds <em>Metabolic Boost</em> (one copy, not two — {@code bw_tech_cards.ods}) the same
-     * way, needing {@code GainCondition.HasSufficientStrength} (D3).
+     * way, needing {@code GainCondition.HasSufficientStrength} (D3). BW9.15 adds <em>Infest Command
+     * Center</em> (one copy, {@code RuleId.INST_BW_050}), needing {@code
+     * Ability.OffersEndOfBattleInstallationSwap}.
      */
     private static final List<TechCardSpec> BROOD_WAR_ZERG_TECH_CARDS = List.of(
             techReinforcement("Dark Swarm", 0, 2, icons(ZERG_DEFILER), true,
@@ -479,6 +483,11 @@ final class TechCardFixtures {
                             + "by paying their cost and destroying 1 friendly Mutalisk on the active planet.",
                     new TechRequiredUnitUnlock(ZERG_GUARDIAN, new Cost(0, 1), ZERG_MUTALISK, 1),
                     new TechRequiredUnitUnlock(ZERG_DEVOURER, new Cost(1, 0), ZERG_MUTALISK, 1)),
+            techPlayArea("Infest Command Center", 0, 2,
+                    "After purchasing, place in your play area. At the end of a battle, if you have a Queen "
+                            + "present, you may destroy 1 Terran base in the area and replace it with 1 of your "
+                            + "Infested Command Centers.",
+                    abilities(offersEndOfBattleInstallationSwap(ZERG_QUEEN, Race.TERRAN, INFESTED_COMMAND_CENTER))),
             techPlayAreaUnlock("Lurker Aspect", 0, 1,
                     "After purchasing, place in your play area. You may now build Lurker units by paying 1 gas "
                             + "and 1 mineral and destroying 1 friendly Hydralisk on the active planet.",

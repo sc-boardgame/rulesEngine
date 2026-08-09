@@ -750,8 +750,9 @@ public final class CatalogFixtures {
      */
     private static Map<InstallationDefId, InstallationDef> installations() {
         Map<InstallationDefId, InstallationDef> installations = new LinkedHashMap<>();
-        installations.put(INFESTED_COMMAND_CENTER,
-                new InstallationDef(INFESTED_COMMAND_CENTER, Race.ZERG, "Infested Command Center", 2));
+        installations.put(INFESTED_COMMAND_CENTER, new InstallationDef(
+                INFESTED_COMMAND_CENTER, Race.ZERG, "Infested Command Center", 2,
+                TreePVector.<UnitDefId>empty().plus(ZERG_INFESTED_TERRAN)));
         installations.put(OVERMIND_TOKEN, new InstallationDef(OVERMIND_TOKEN, Race.ZERG, "Overmind", 1));
         installations.put(WARP_GATE_TOKEN, new InstallationDef(WARP_GATE_TOKEN, Race.PROTOSS, "Warp Gate", 1));
         return installations;

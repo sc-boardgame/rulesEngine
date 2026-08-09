@@ -276,6 +276,12 @@ final class AbilityFixtures {
         return new Ability.BlocksOpposingMobilizeIntoOwnUnitAreas(requiredUnit);
     }
 
+    /** {@code RuleId.INST_BW_050} (BW9.15, Zerg Infest Command Center): offers an end-of-battle base→installation swap, gated on {@code requiredUnit} (Queen) and an opposing {@code targetBaseRace} (Terran) base. */
+    static Ability.OffersEndOfBattleInstallationSwap offersEndOfBattleInstallationSwap(
+            UnitDefId requiredUnit, Race targetBaseRace, InstallationDefId installation) {
+        return new Ability.OffersEndOfBattleInstallationSwap(requiredUnit, targetBaseRace, installation);
+    }
+
     /** F13/D2 (BW9.10): "his participating flying/ground units" — Charon Boosters, BW10's Zeratul. */
     static UnitPredicate matchingType(UnitType type) {
         return new UnitPredicate.OfType(type);

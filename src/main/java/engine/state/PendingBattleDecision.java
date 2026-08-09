@@ -11,7 +11,7 @@ import org.pcollections.PSet;
  * A player decision {@code Frame.BattleFrame} is genuinely paused on — held in {@code
  * Frame.BattleFrame.pending}.
  *
- * <p>Three variants, not five/six, because the four Step-7 concerns are not mutually exclusive
+ * <p>Four variants, not five/six, because the four Step-7 concerns are not mutually exclusive
  * alternatives: {@code SkirmishResolutionDecider.continueSkirmishResolution}/{@code resolveDestruction} can,
  * within one skirmish, open a cloak-withdrawal pause for one side and a {@code GVF-BG-040} target
  * choice for the other in the very same {@code decide} call — both are genuinely outstanding at
@@ -22,7 +22,11 @@ import org.pcollections.PSet;
  * skirmish out — so it unifies cleanly as its own disjoint variant. {@link StartOfBattleForcedDestroy}
  * (Step 2, {@code BTL-BG-030}, D4/BW9.9) is disjoint from both for the same reason: Step 2 precedes
  * Step 5's skirmish arrangement entirely, so its own forced-destroy pause can never coexist with a
- * {@link SkirmishResolution} — there is no skirmish yet to hold it as one more facet of.
+ * {@link SkirmishResolution} — there is no skirmish yet to hold it as one more facet of. {@link
+ * InstallationSwapOffer} (Step 9 close-out, {@code INST-BW-050}, BW9.15) is disjoint from {@link
+ * Retreat} the same way: {@code BattleOutcomeDecider.concludeBattle} only ever opens it once any
+ * retreat this same Step 9 owed has already resolved (or none was owed at all), so the two never
+ * coexist either.
  */
 public sealed interface PendingBattleDecision extends Serializable {
 
@@ -198,5 +202,14 @@ public sealed interface PendingBattleDecision extends Serializable {
      * all ({@code BTL-BG-270}/{@code 280}).
      */
     record Retreat(BattleSide side, int requiredCount) implements PendingBattleDecision {
+    }
+
+    /**
+     * {@code RuleId.INST_BW_050} (Step 9 close-out, BW9.15's Infest Command Center): {@code
+     * holder}'s own {@code Ability.OffersEndOfBattleInstallationSwap} grant fired and still owes
+     * {@code Command.UseInfestCommandCenterSwap}/{@code DeclineInfestCommandCenterSwap} before the
+     * battle can finally close ({@code BTL-BG-320}).
+     */
+    record InstallationSwapOffer(BattleSide holder) implements PendingBattleDecision {
     }
 }

@@ -1381,6 +1381,100 @@ D7's adopted interpretation, plus the `docs/rules.md` note recording it under `I
 **Exit:** the swap fires only under all four gates; a Protoss base and a dead Queen each refuse it;
 a third Infested Command Center is refused on component count.
 
+#### As implemented — BW9.15
+
+Landed to plan for the swap ability itself, plus one real gap found and fixed while closing out.
+
+1. **New `Ability.OffersEndOfBattleInstallationSwap(requiredUnit: UnitDefId, targetBaseRace: Race,
+   installation: InstallationDefId)`**, classified at a new `HookPoint.INSTALLATION_SWAP_OFFER` —
+   the same "classified for exhaustiveness, queried directly" shape `ORDER_REVEAL_REACTION` already
+   uses, since the grant fires at Step 9 close-out, outside the ordinary value pipeline entirely.
+   Every field is data, mirroring `BlocksOpposingMobilizeIntoOwnUnitAreas`'s own precedent (D8).
+2. **`BattleOutcomeDecider.concludeBattle` split**: the old body (healing draw, `Event
+   .BattleConcluded`, `Event.OrderReturned`) moved verbatim to a new private `finalizeBattle`;
+   `concludeBattle` itself is now a gate-checking wrapper — `maybeOfferInstallationSwap` checks
+   both battle sides (attacker then defender, `BTL-BG-220` order) for an eligible grant
+   (`BattleQuery.installationSwapOfferFor`, a new query reusing `playAreaAbilitiesFor`) and, if one
+   holds, appends `Event.InstallationSwapOfferAwaited(order, holder)` instead of finalizing.
+   `eligibleForInstallationSwap` checks all three live gates in one pass: `requiredUnit` (Queen)
+   surviving in the contested area (`BattleQuery.unitsInContestedArea`), an opposing base owned by a
+   `targetBaseRace` (Terran) faction there (`ConstructionQuery.enemyBaseInArea`), and an unspent
+   component slot (`ComponentLimitQuery.installationComponentLimit`/`installationsInPlay`) — since
+   all four gates are checked *before* the offer ever opens, a Protoss base, a dead Queen, or an
+   exhausted component count each simply skip straight to `finalizeBattle` with no pause at all,
+   rather than opening the offer and refusing the accept.
+3. **New fourth `PendingBattleDecision.InstallationSwapOffer(holder: BattleSide)` variant**, disjoint
+   from `Retreat` for the same reason `StartOfBattleForcedDestroy` already is (never opens until any
+   owed retreat has already resolved). `Frame.BattleFrame.pendingInstallationSwapOffer()` narrows it,
+   mirroring `pendingRetreat()`. **`BattleDecider.autoTransition`'s own `RESOLVE_RETREATS` guard
+   changed from `frame.pendingRetreat().isEmpty()` to `frame.pending().isEmpty()`** — without this,
+   the auto-transition loop would re-enter `concludeBattle` on the very next iteration after the
+   offer opened (since `pendingRetreat()` narrows to `Retreat` only and stays empty regardless),
+   re-emitting the same `InstallationSwapOfferAwaited` event forever until `MAX_AUTO_TRANSITION_ITERATIONS`
+   throws — caught while writing the first Decider test, not left as a latent bug.
+4. **Two new commands**: `Command.UseInfestCommandCenterSwap(player, order, target: BaseId)` —
+   `target` must be `ConstructionQuery.enemyBaseInArea`'s own recomputed candidate (else the new
+   `Rejection.BaseNotAnEligibleInstallationSwapTarget`) — and `Command
+   .DeclineInfestCommandCenterSwap(player, order)`. Both check the pending offer names `player`'s
+   own side (else the new `Rejection.NoInstallationSwapOfferPending`, or `Rejection.NotYourTurn`),
+   then call `finalizeBattle` directly (never re-entering `concludeBattle`'s own gate, since at most
+   one physical copy of the granting card exists in the whole catalog — only one side can ever be
+   eligible in a given battle, so there is no second offer to chain into).
+5. **Three new events.** `Event.InstallationSwapOfferAwaited(order, holder)` opens the pause.
+   `Event.InstallationSwapOfferResolved(order, holder)` closes it — a bare event means declined,
+   mirroring `CloakWithdrawalResolved`/`RechargeChoiceResolved`'s own shape — and, since Step 9
+   close-out has no later terminal event that would otherwise do it, its own `Applier` fold clears
+   `Frame.BattleFrame.pending` itself, the same reasoning `Event.StartOfBattleForcedDestroyResolved`
+   already documents for Step 2. An accepted offer additionally emits `Event.BaseDestroyed` (reused
+   verbatim — the existing generic fold already handles it) and a new `Event.InstallationSwapUsed
+   (player, installation: InstallationId, planet, areaIndex)`, deliberately **not** a reuse of
+   `Event.InstallationPlaced`: that event's own fold is Setup-specific (it also clears `Frame
+   .SetupFrame.pendingInstallationDecision`, a shape this battle-time swap doesn't have), so sharing
+   it would force one fold to guess which frame it's running under.
+6. **One real Technology card**: `TechCardFixtures.BROOD_WAR_ZERG_TECH_CARDS` gains Infest Command
+   Center (1 copy, 0 mineral/2 gas, matching `docs/data/bw_tech_cards.ods`'s single zerg/play_area
+   row, matching unit "any"). `CatalogExporter.CATALOG_SCHEMA_VERSION` bumped 54→55;
+   `catalog.golden.json` regenerated. `docs/data/wire-manifest.json` regenerated for the new
+   `Command`/`Event`/`Rejection` shapes. `LegalCommandGenerator` gained
+   `legalUseInfestCommandCenterSwaps`/`legalDeclineInfestCommandCenterSwaps`, mirroring
+   `legalUseRecharges`/`legalDeclineRecharges`'s own "try it through `Decider.decide`" shape for
+   Decline, but computing the one live candidate directly for Use rather than guessing.
+7. **Found and fixed a real gap in `INST-BW-050`'s own second clause**, discovered while writing this
+   sub-milestone's own close-out note rather than left for a later "gap-fix" pass: "a Zerg player
+   must have an Infested Command Center on a planet to build Infested Terran units there, but he
+   does not need a base on that planet" had never actually been implemented. Infested Terran carries
+   no `BuildingDef`-level unlock and no `TechRequiredUnitUnlock` at all, so `ConstructionQuery
+   .unitTypeUnlocked` always returned `false` for it and `BuildDecider.decideBuildUnit` refused
+   every attempt as `UnitTypeNotUnlocked` — before its own separate friendly-base requirement was
+   ever reached. The plan's own D7 note assumed this already worked "against BW4's existing
+   implementation"; it didn't. Fixed: `InstallationDef` gains a trailing `unlocksUnits:
+   PVector<UnitDefId>` field (mirrors `BuildingDef.unlocksUnits`'s own shape exactly — a bare
+   `Optional` field can't round-trip through this record's plain, proxy-less `Serializable`, the
+   same reason every other catalog "may unlock nothing" field already uses an empty collection
+   instead), set to Infested Terran on Infested Command Center's own entry and empty on
+   Overmind/Warp Gate. A new `ConstructionQuery.hasFriendlyInstallationUnlocking(state, catalog,
+   player, planet, unit)` (planet-wide — mirrors `OrderPlacementQuery.hasFriendlyBase`'s own scope,
+   not area-scoped) is computed once in `decideBuildUnit` and checked as an alternative to *both*
+   the ordinary unlock test and the friendly-base requirement, since both printed facts are really
+   the same one fact read twice. `CatalogExporter.CATALOG_SCHEMA_VERSION` bumped a second time,
+   55→56; `catalog.golden.json` regenerated again.
+8. **Tests.** `BattleDeciderTest` gained a `retreatStateWithInfestCommandCenter`/
+   `installationSwapOfferState` fixture pair and eight `Decider`-level tests: the offer opening
+   after a genuinely-owed retreat resolves; a Protoss base, an absent Queen, and a maxed component
+   count each independently suppressing the offer; accepting (destroys the base, places the
+   installation, finalizes); declining (base/installation untouched, finalizes); a wrong-target
+   refusal; a no-pending refusal; a wrong-player refusal. `BattleApplierTest` gained three fold
+   tests for the new events. `GameStateSerializationTest` gained a round-trip test for the new
+   `InstallationSwapOffer` pending variant. `BroodWarTechCardCatalogTest` gained a transcription
+   test for the card and its own completeness count moved 9→10 (Zerg).
+   `SetupDeciderBroodWarDeckAssemblyTest`'s Zerg Technology deck size moved 25→26. `DeciderTest`
+   gained two tests for the gap-fix: Infested Terran buildable with no base given an owned Infested
+   Command Center on the planet, and refused as unlocked with neither. `RuleCoverageReportTest`
+   gained `INST-BW-050` to its own implemented/tested set (the first BW9.x sub-milestone whose own
+   citations weren't already covered by an earlier base-game rule).
+- Verified with a clean `./gradlew verify`: full suite green, including every existing base-game
+  and Brood War golden replay, byte-identical.
+
 ### BW9.16 — *Psionic Storm and Cloaking* ×2 (Kerrigan's per-faction deck entry)
 
 *Depends on: BW9.2.*

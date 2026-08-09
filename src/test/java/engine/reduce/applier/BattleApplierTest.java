@@ -24,6 +24,8 @@ import engine.state.GameState;
 import engine.state.GameStateFixtures;
 import engine.state.GuardToken;
 import engine.state.GuardTokenId;
+import engine.state.Installation;
+import engine.state.InstallationId;
 import engine.state.OrderId;
 import engine.state.OrderType;
 import engine.state.PendingBattleDecision;
@@ -217,6 +219,64 @@ class BattleApplierTest {
         Frame.BattleFrame battleFrame = assertInstanceOf(Frame.BattleFrame.class, next.flow().stack().get(0));
         assertEquals(
                 Optional.of(new PendingBattleDecision.Retreat(BattleSide.DEFENDER, 1)), battleFrame.pendingRetreat());
+    }
+
+    /**
+     * {@code RuleId.INST_BW_050} (BW9.15): installs {@code PendingBattleDecision
+     * .InstallationSwapOffer(holder)} as the open {@code Frame.BattleFrame.pending} — mirrors
+     * {@link #retreatPendingInstallsThePendingRetreat}.
+     */
+    @Test
+    void installationSwapOfferAwaitedInstallsThePendingOffer() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen();
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 3);
+
+        GameState next = Applier.apply(state, new Event.InstallationSwapOfferAwaited(order, BattleSide.ATTACKER));
+
+        Frame.BattleFrame battleFrame = assertInstanceOf(Frame.BattleFrame.class, next.flow().stack().get(0));
+        assertEquals(
+                Optional.of(new PendingBattleDecision.InstallationSwapOffer(BattleSide.ATTACKER)),
+                battleFrame.pendingInstallationSwapOffer());
+    }
+
+    /**
+     * {@code RuleId.INST_BW_050} (BW9.15): clears the open {@code Frame.BattleFrame.pending} back
+     * to empty — this event's own Javadoc explains why the fold must do this itself, unlike {@code
+     * Event.RechargeChoiceResolved}'s no-op sibling.
+     */
+    @Test
+    void installationSwapOfferResolvedClearsThePendingOffer() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen();
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 3);
+        GameState withOffer =
+                Applier.apply(state, new Event.InstallationSwapOfferAwaited(order, BattleSide.ATTACKER));
+
+        GameState next =
+                Applier.apply(withOffer, new Event.InstallationSwapOfferResolved(order, BattleSide.ATTACKER));
+
+        Frame.BattleFrame battleFrame = assertInstanceOf(Frame.BattleFrame.class, next.flow().stack().get(0));
+        assertEquals(Optional.empty(), battleFrame.pending());
+    }
+
+    /**
+     * {@code RuleId.INST_BW_050}/{@code RuleId.UNIT_BG_050} (BW9.15): installs the new {@code
+     * Installation} into {@code state.installations()} — the swap's own destroyed-base half folds
+     * separately via {@code Event.BaseDestroyed}'s own ordinary path.
+     */
+    @Test
+    void installationSwapUsedInstallsTheNewInstallation() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen();
+        InstallationId installationId =
+                new InstallationId(GameStateFixtures.KERRIGAN, CatalogFixtures.INFESTED_COMMAND_CENTER, 0);
+
+        GameState next = Applier.apply(
+                state,
+                new Event.InstallationSwapUsed(
+                        GameStateFixtures.KERRIGAN, installationId, GameStateFixtures.PRIDEWATER, 0));
+
+        assertEquals(
+                new Installation(installationId, GameStateFixtures.PRIDEWATER, 0),
+                next.installations().get(installationId));
     }
 
     /**

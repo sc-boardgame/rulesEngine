@@ -63,6 +63,8 @@ class BattleDeciderDriverPurityTest {
                 new DriverMethod("BattleOutcomeDecider.java", "static List<Event> concludeBattleOutcome("));
         DRIVER_METHODS.put("concludeBattle",
                 new DriverMethod("BattleOutcomeDecider.java", "static List<Event> concludeBattle("));
+        DRIVER_METHODS.put("finalizeBattle",
+                new DriverMethod("BattleOutcomeDecider.java", "private static List<Event> finalizeBattle("));
     }
 
     @Test

@@ -108,6 +108,11 @@ public final class Applier {
                     BattleApplier.applyBattleOutcomeDetermined(state, determined);
             case Event.RetreatPending pending -> BattleApplier.applyRetreatPending(state, pending);
             case Event.BattleConcluded concluded -> BattleApplier.applyBattleConcluded(state, concluded);
+            case Event.InstallationSwapOfferAwaited awaited ->
+                    BattleApplier.applyInstallationSwapOfferAwaited(state, awaited);
+            case Event.InstallationSwapOfferResolved resolved ->
+                    BattleApplier.applyInstallationSwapOfferResolved(state, resolved);
+            case Event.InstallationSwapUsed used -> BattleApplier.applyInstallationSwapUsed(state, used);
             case Event.SkirmishPaired paired -> BattleApplier.applySkirmishPaired(state, paired);
             case Event.SkirmishUnpaired unpaired -> BattleApplier.applySkirmishUnpaired(state, unpaired);
             case Event.BattleSideAwaited awaited -> BattleApplier.applyBattleSideAwaited(state, awaited);

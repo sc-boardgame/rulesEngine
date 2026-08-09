@@ -129,9 +129,14 @@ final class BattleDecider {
      * frame.skirmishes()} itself is empty too, covering an undefended contested area with no
      * special case) advances into {@code RESOLVE_SPLASH_DAMAGE} ({@code BTL-BG-240}); that step
      * itself hands off to {@link #autoTransitionSplash}. {@code RESOLVE_RETREATS} with {@code
-     * pendingRetreat} empty — true both when {@link BattleOutcomeDecider#concludeBattleOutcome} never set it (no
-     * retreat owed, or one forced by destruction instead) and once {@link BattleOutcomeDecider#decideRetreat} has just
-     * cleared the obligation it raised — hands off to {@link BattleOutcomeDecider#concludeBattle}.
+     * pending} empty — true when {@link BattleOutcomeDecider#concludeBattleOutcome} never set a
+     * retreat (no retreat owed, or one forced by destruction instead), once {@link
+     * BattleOutcomeDecider#decideRetreat} has just cleared the obligation it raised, or once BW9.15's
+     * own {@code Command.UseInfestCommandCenterSwap}/{@code DeclineInfestCommandCenterSwap} has just
+     * cleared its own installation-swap pause — checked generally rather than narrowed to {@code
+     * pendingRetreat}, so a still-open swap offer doesn't get skipped straight past into a second,
+     * spurious {@link BattleOutcomeDecider#concludeBattle} call — hands off to {@link
+     * BattleOutcomeDecider#concludeBattle}.
      */
     static List<Event> autoTransition(GameState state, Catalog catalog, Frame.BattleFrame frame) {
         if (frame.step() == BattleStep.RESOLVE_SKIRMISHES && BattleQuery.unresolvedSkirmishIndices(frame).isEmpty()) {
@@ -140,7 +145,7 @@ final class BattleDecider {
         if (frame.step() == BattleStep.RESOLVE_SPLASH_DAMAGE) {
             return autoTransitionSplash(state, catalog, frame);
         }
-        if (frame.step() == BattleStep.RESOLVE_RETREATS && frame.pendingRetreat().isEmpty()) {
+        if (frame.step() == BattleStep.RESOLVE_RETREATS && frame.pending().isEmpty()) {
             return BattleOutcomeDecider.concludeBattle(state, catalog, frame, new ArrayList<>());
         }
         return List.of();

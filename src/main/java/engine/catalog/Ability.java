@@ -578,4 +578,23 @@ public sealed interface Ability extends Serializable {
      */
     record BlocksOpposingMobilizeIntoOwnUnitAreas(UnitDefId requiredUnit) implements Ability {
     }
+
+    /**
+     * {@code RuleId.INST_BW_050} (BW9.15, Zerg *Infest Command Center*): "At the end of a battle,
+     * if you have a Queen present, you may destroy 1 Terran base in the area and replace it with 1
+     * of your Infested Command Centers." Classified at {@code HookPoint#INSTALLATION_SWAP_OFFER} —
+     * {@code engine.reduce.decider.BattleOutcomeDecider} reads it (via {@code
+     * engine.query.BattleQuery#installationSwapOfferFor}) once Step 9's own outcome/retreat has
+     * settled, offering the holder {@code Command.UseInfestCommandCenterSwap}/{@code
+     * DeclineInfestCommandCenterSwap} whenever {@code requiredUnit} (Queen) survives in the
+     * contested area, an opposing base owned by a {@code targetBaseRace} (Terran) faction sits
+     * there too, and {@code installation}'s own printed component count ({@code UNIT-BG-050}) isn't
+     * already exhausted. Every field is data rather than hardcoded — {@code requiredUnit} mirrors
+     * {@link BlocksOpposingMobilizeIntoOwnUnitAreas}'s own precedent, {@code targetBaseRace}/{@code
+     * installation} the same "printed condition, not code" reasoning. A play-area grant only, like
+     * {@link BlocksOpposingMobilizeIntoOwnUnitAreas} — no printed unit carries this trait.
+     */
+    record OffersEndOfBattleInstallationSwap(UnitDefId requiredUnit, Race targetBaseRace, InstallationDefId installation)
+            implements Ability {
+    }
 }

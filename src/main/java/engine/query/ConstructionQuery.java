@@ -4,6 +4,7 @@ import engine.catalog.Ability;
 import engine.catalog.BuildingDef;
 import engine.catalog.Catalog;
 import engine.catalog.CardDef;
+import engine.catalog.InstallationDef;
 import engine.catalog.Race;
 import engine.catalog.TechRequiredUnitUnlock;
 import engine.catalog.TechnologyOutcome;
@@ -436,6 +437,29 @@ public final class ConstructionQuery {
             }
         }
         return Optional.empty();
+    }
+
+    /**
+     * {@code RuleId.INST_BW_050}: whether {@code player} owns an installation somewhere on {@code
+     * planet} (any area — planet-wide, exactly like {@link OrderPlacementQuery#hasFriendlyBase}'s
+     * own scope, not area-scoped) whose own {@code InstallationDef.unlocksUnits} names {@code unit}.
+     * Infested Command Center's own clause is both {@code unit}'s sole unlock condition (it carries
+     * no {@code BuildingDef}-level or {@link TechRequiredUnitUnlock} unlock at all) and the reason
+     * {@code BuildDecider.decideBuildUnit} waives {@code RuleId.BLD_BG_040}'s ordinary friendly-base
+     * requirement for it — both read off this one fact.
+     */
+    public static boolean hasFriendlyInstallationUnlocking(
+            GameState state, Catalog catalog, PlayerId player, PlanetId planet, UnitDefId unit) {
+        for (Installation installation : state.installations().values()) {
+            if (!installation.id().owner().equals(player) || !installation.planet().equals(planet)) {
+                continue;
+            }
+            InstallationDef def = catalog.installations().get(installation.id().type());
+            if (def.unlocksUnits().contains(unit)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

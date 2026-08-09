@@ -239,6 +239,12 @@ public final class EventRedactor {
                     pending.side(), pending.requiredCount());
             case Event.BattleConcluded concluded -> new RedactedEvent.BattleConcluded(
                     concluded.planet(), concluded.areaIndex(), concluded.attacker(), concluded.defender());
+            case Event.InstallationSwapOfferAwaited awaited ->
+                    new RedactedEvent.InstallationSwapOfferAwaited(awaited.holder());
+            case Event.InstallationSwapOfferResolved resolved ->
+                    new RedactedEvent.InstallationSwapOfferResolved(resolved.holder());
+            case Event.InstallationSwapUsed used -> new RedactedEvent.InstallationSwapUsed(
+                    used.player(), used.installation(), used.planet(), used.areaIndex());
             case Event.SkirmishPaired paired -> new RedactedEvent.SkirmishPaired(
                     paired.attackerUnit(), paired.defenderUnit());
             case Event.SkirmishUnpaired unpaired -> new RedactedEvent.SkirmishUnpaired(unpaired.skirmishIndex());

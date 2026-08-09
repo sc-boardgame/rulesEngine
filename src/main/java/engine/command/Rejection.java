@@ -1110,6 +1110,24 @@ public sealed interface Rejection {
     }
 
     /**
+     * {@code Command.UseInfestCommandCenterSwap}/{@code DeclineInfestCommandCenterSwap} ({@code
+     * RuleId.INST_BW_050}) was submitted while the open {@code
+     * Frame.BattleFrame.pendingInstallationSwapOffer} is empty — nobody owes this decision right
+     * now, either because no player's own grant is eligible this battle or because it was already
+     * resolved.
+     */
+    record NoInstallationSwapOfferPending(RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.UseInfestCommandCenterSwap} ({@code RuleId.INST_BW_050}) named {@code target}
+     * — not the one opposing base {@code engine.query.ConstructionQuery.enemyBaseInArea} names in
+     * the contested area (owned by a matching-race faction), the offer's own recomputed candidate.
+     */
+    record BaseNotAnEligibleInstallationSwapTarget(BaseId target, RuleId rule) implements Rejection {
+    }
+
+    /**
      * {@code Command.Retreat} ({@code RuleId.BTL_BG_300}) named {@code actual} units instead
      * of the open {@code Frame.BattleFrame.pendingRetreat}'s own {@code expected} — either too many
      * (only the retreat-owing units may be named at all), too few (every one of them must retreat

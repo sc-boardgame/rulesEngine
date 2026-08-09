@@ -531,6 +531,13 @@ class RuleCoverageReportTest {
             // SkirmishResolutionDecider#resolveEndOfDestroyUnitsThenFinalize's own Javadoc, plus a
             // citation on each of the three's own BattleDeciderTest cases.
             "BTL-BW-205",
+            // BW9.15 (docs/plans/bw9-combat-technology-cards-plan.md): Infest Command Center — the
+            // Ability.OffersEndOfBattleInstallationSwap grant, BattleOutcomeDecider's Step 9
+            // close-out installation-swap offer/use/decline (concludeBattle/finalizeBattle split),
+            // and Command.UseInfestCommandCenterSwap/DeclineInfestCommandCenterSwap. Every other
+            // rule the card's own mechanism cites (INST-BW-010, BTL-BG-240, UNIT-BG-050) was already
+            // in this set.
+            "INST-BW-050",
             // Citation-only gap-fix: these four base-game rules were already implemented (and
             // already exercised by an existing test) since the milestones named above, just never
             // cited by their own RuleId — RegroupingDecider's unsupported-transport destruction

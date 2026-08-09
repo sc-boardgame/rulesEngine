@@ -1882,6 +1882,47 @@ public sealed interface Event {
     }
 
     /**
+     * {@code RuleId.INST_BW_050} (Step 9 close-out, BW9.15's Infest Command Center): {@code
+     * order}'s open {@code Frame.BattleFrame} now awaits {@code holder}'s own {@code
+     * Command.UseInfestCommandCenterSwap}/{@code DeclineInfestCommandCenterSwap} — his own {@code
+     * Ability.OffersEndOfBattleInstallationSwap} grant fired because a surviving Queen, an
+     * opposing Terran base, and an unspent component slot all held true in the contested area once
+     * Step 9's own outcome/retreat (if any) settled. Fired instead of {@link BattleConcluded} —
+     * the battle stays open until this resolves.
+     */
+    record InstallationSwapOfferAwaited(OrderId order, BattleSide holder) implements Event {
+    }
+
+    /**
+     * {@code RuleId.INST_BW_050} (BW9.15): {@code holder}'s own {@link InstallationSwapOfferAwaited}
+     * pause is settled — a bare event means declined (nothing else changes), the same "bare event
+     * means declined" shape {@code Event.CloakWithdrawalResolved}/{@code RechargeChoiceResolved}
+     * already use; an accepted offer additionally carries {@link BaseDestroyed} and {@link
+     * InstallationSwapUsed} in the very same {@code decide} call. Unlike those two siblings' own
+     * "resolved" fold, this one must clear {@code Frame.BattleFrame.pending} itself — Step 9 close-out
+     * has no later terminal event that would otherwise do it, the same reasoning {@code
+     * Event.StartOfBattleForcedDestroyResolved}'s own Javadoc already gives for Step 2's identical
+     * shape.
+     */
+    record InstallationSwapOfferResolved(OrderId order, BattleSide holder) implements Event {
+    }
+
+    /**
+     * {@code RuleId.INST_BW_050}/{@code RuleId.UNIT_BG_050} (BW9.15): {@code player}'s new {@code
+     * installation} token is placed in {@code areaIndex} of {@code planet} — fired alongside {@link
+     * BaseDestroyed} and {@link InstallationSwapOfferResolved} only when {@code
+     * Command.UseInfestCommandCenterSwap} is accepted. Deliberately its own event rather than a
+     * reuse of {@code Event.InstallationPlaced}: that event's own fold is Setup-specific (it also
+     * clears {@code Frame.SetupFrame.pendingInstallationDecision}, a shape this battle-time swap
+     * doesn't have — {@link InstallationSwapOfferResolved} already owns clearing this decision's own
+     * pending field), so a shared event would force one fold to guess which frame it's running
+     * under.
+     */
+    record InstallationSwapUsed(PlayerId player, InstallationId installation, PlanetId planet, int areaIndex)
+            implements Event {
+    }
+
+    /**
      * {@code RuleId.CBT_BG_040} (Step 4): {@code order}'s open {@code Frame.BattleFrame}
      * gains a new front-line pairing, {@code attackerUnit} against {@code defenderUnit} — {@code
      * Applier} appends a fresh {@code Skirmish(attackerUnit, defenderUnit)} to {@code

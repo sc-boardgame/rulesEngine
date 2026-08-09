@@ -174,6 +174,22 @@ public final class BattleQuery {
     }
 
     /**
+     * {@code RuleId.INST_BW_050} (BW9.15): {@code holder}'s own {@code
+     * Ability.OffersEndOfBattleInstallationSwap} grant, if any of his play-area technologies carry
+     * one — at most one, since the shipped catalog prints exactly one copy of Infest Command
+     * Center.
+     */
+    public static Optional<Ability.OffersEndOfBattleInstallationSwap> installationSwapOfferFor(
+            GameState state, Catalog catalog, PlayerId holder) {
+        for (Ability ability : playAreaAbilitiesFor(state, catalog, holder)) {
+            if (ability instanceof Ability.OffersEndOfBattleInstallationSwap offer) {
+                return Optional.of(offer);
+            }
+        }
+        return Optional.empty();
+    }
+
+    /**
      * {@code RuleId.KEY_BW_270}: {@code owner}'s own currently-active, not-yet-depleted {@code
      * Ability.GrantsRecharge} whose {@code cardType} matches {@code slot} — the play-area
      * Technology card carrying it, if any (deterministic {@code Player.playAreaTechnologies}

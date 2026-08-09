@@ -203,7 +203,9 @@ final class BuildDecider {
         if (discountPrecondition.isPresent()) {
             return new Decider.DecideOutcome.Refused(discountPrecondition.get());
         }
-        if (!ConstructionQuery.unitTypeUnlocked(state, catalog, build.player(), build.unit())) {
+        boolean installationUnlock = ConstructionQuery.hasFriendlyInstallationUnlocking(
+                state, catalog, build.player(), frame.planet(), build.unit());
+        if (!installationUnlock && !ConstructionQuery.unitTypeUnlocked(state, catalog, build.player(), build.unit())) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.UnitTypeNotUnlocked(build.unit(), RuleId.UNIT_BG_040));
         }
@@ -235,7 +237,7 @@ final class BuildDecider {
         } else if (!build.destroys().isEmpty()) {
             return new Decider.DecideOutcome.Refused(new Rejection.UnitTypeNotUnlocked(build.unit(), RuleId.UNIT_BG_040));
         } else {
-            if (!OrderPlacementQuery.hasFriendlyBase(state, build.player(), frame.planet())) {
+            if (!installationUnlock && !OrderPlacementQuery.hasFriendlyBase(state, build.player(), frame.planet())) {
                 return new Decider.DecideOutcome.Refused(
                         new Rejection.NoFriendlyBase(frame.planet(), RuleId.BLD_BG_040));
             }

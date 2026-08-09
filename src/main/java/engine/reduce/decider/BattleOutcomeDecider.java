@@ -1,7 +1,9 @@
 package engine.reduce.decider;
 
+import engine.catalog.Ability;
 import engine.catalog.AreaDef;
 import engine.catalog.Catalog;
+import engine.catalog.InstallationDefId;
 import engine.catalog.PlanetDef;
 import engine.catalog.PlanetDefId;
 import engine.catalog.Race;
@@ -11,14 +13,17 @@ import engine.command.Rejection;
 import engine.event.Event;
 import engine.query.AreaRestrictionQuery;
 import engine.query.BattleQuery;
+import engine.query.ComponentLimitQuery;
 import engine.query.ConstructionQuery;
 import engine.query.SpecialOrderQuery;
 import engine.rules.RuleId;
+import engine.state.Base;
 import engine.state.BattleOutcome;
 import engine.state.BattleSide;
 import engine.state.BattleStep;
 import engine.state.Frame;
 import engine.state.GameState;
+import engine.state.InstallationId;
 import engine.state.OrderId;
 import engine.state.PendingBattleDecision;
 import engine.state.PlanetId;
@@ -441,23 +446,42 @@ final class BattleOutcomeDecider {
     }
 
     /**
-     * {@code RuleId.BTL_BG_320}/{@code RuleId.BTL_BG_340} (Step 9 close-out): every Zerg
-     * participant draws 1 Combat card ({@code BTL-BG-340}'s Healing racial ability, attacker then
-     * defender — reusing {@link BattleDecider#drawCombatCards} and {@link Event.CombatCardsDrawn} verbatim, the
-     * same generic "player draws N cards" shape {@code BTL-BG-040}'s Step 3 draw already uses),
-     * then pops the {@code Frame.BattleFrame} ({@link Event.BattleConcluded}) and appends a bare
-     * {@code Event.OrderReturned} — {@code Decider.closeOrderTail} supplies the ordinary
-     * turn-advance-or-phase-end tail, via the same auto-transition loop, once this returns.
-     * {@code events} already carries whatever this call's own leading events are — the automatic
+     * {@code RuleId.INST_BW_050} (Step 9 close-out, BW9.15's Infest Command Center): {@code
+     * events} already carries whatever this call's own leading events are — the automatic
      * conclusion arm ({@code BattleDecider.autoTransition}) passes a fresh list, {@link
      * #decideRetreat} passes its own already-appended {@code Event.UnitMoved}/{@code UnitDestroyed}
-     * events. Reads {@code state.players()} directly with no discard-pile bookkeeping of its own:
-     * this only ever runs after the skirmish that placed those cards was already resolved and
-     * folded in an earlier loop iteration or an earlier line of this same command's own event
-     * list, so {@code state.players()}' discard piles are already accurate by the time {@link
-     * #maybeHealingDraw} reads them.
+     * events. Before finalizing, checks whether either side's own {@code
+     * Ability.OffersEndOfBattleInstallationSwap} grant is eligible this battle ({@link
+     * #maybeOfferInstallationSwap}); if so, appends the pause event instead of finalizing — {@code
+     * Command.UseInfestCommandCenterSwap}/{@code DeclineInfestCommandCenterSwap} resolves it and
+     * calls {@link #finalizeBattle} directly, never re-entering this gate (at most one physical
+     * copy of the granting card exists, so at most one side is ever eligible in a given battle).
+     * Otherwise finalizes immediately, exactly as this method always did before BW9.15.
      */
     static List<Event> concludeBattle(GameState state, Catalog catalog, Frame.BattleFrame frame, List<Event> events) {
+        Optional<Event> offer = maybeOfferInstallationSwap(state, catalog, frame);
+        if (offer.isPresent()) {
+            events.add(offer.get());
+            return events;
+        }
+        return finalizeBattle(state, catalog, frame, events);
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_320}/{@code RuleId.BTL_BG_340}: every Zerg participant draws 1 Combat
+     * card ({@code BTL-BG-340}'s Healing racial ability, attacker then defender — reusing {@link
+     * BattleDecider#drawCombatCards} and {@link Event.CombatCardsDrawn} verbatim, the same generic
+     * "player draws N cards" shape {@code BTL-BG-040}'s Step 3 draw already uses), then pops the
+     * {@code Frame.BattleFrame} ({@link Event.BattleConcluded}) and appends a bare {@code
+     * Event.OrderReturned} — {@code Decider.closeOrderTail} supplies the ordinary
+     * turn-advance-or-phase-end tail, via the same auto-transition loop, once this returns. Reads
+     * {@code state.players()} directly with no discard-pile bookkeeping of its own: by the time
+     * this runs (whether straight from {@link #concludeBattle} or after an installation-swap
+     * decision resolved), every event affecting a player's hand/discard pile is already folded, so
+     * {@code state.players()}' discard piles are already accurate by the time {@link
+     * #maybeHealingDraw} reads them.
+     */
+    private static List<Event> finalizeBattle(GameState state, Catalog catalog, Frame.BattleFrame frame, List<Event> events) {
         Rng rng = state.rng();
         rng = maybeHealingDraw(state, rng, frame.attacker(), events);
         rng = maybeHealingDraw(state, rng, frame.defender(), events);
@@ -466,6 +490,127 @@ final class BattleOutcomeDecider {
         events.add(new Event.OrderReturned(frame.order(), frame.planet(),
                 SpecialOrderQuery.returnsToSpecialOrderPool(state, catalog, frame.order(), frame.planet())));
         return events;
+    }
+
+    /**
+     * {@code RuleId.INST_BW_050}: whichever side ({@code BTL-BG-220} order — attacker then
+     * defender) holds an eligible {@code Ability.OffersEndOfBattleInstallationSwap} grant, as the
+     * pause event that opens it, or empty if neither does.
+     */
+    private static Optional<Event> maybeOfferInstallationSwap(GameState state, Catalog catalog, Frame.BattleFrame frame) {
+        for (BattleSide side : List.of(BattleSide.ATTACKER, BattleSide.DEFENDER)) {
+            PlayerId holder = side == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
+            Optional<Ability.OffersEndOfBattleInstallationSwap> offer =
+                    BattleQuery.installationSwapOfferFor(state, catalog, holder);
+            if (offer.isPresent() && eligibleForInstallationSwap(state, catalog, frame, holder, offer.get())) {
+                return Optional.of(new Event.InstallationSwapOfferAwaited(frame.order(), side));
+            }
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * {@code RuleId.INST_BW_050}'s own four printed gates: {@code holder} controls a surviving
+     * {@code offer.requiredUnit()} (Queen) in the contested area, an opposing base owned by a
+     * {@code offer.targetBaseRace()} (Terran) faction sits there too, and {@code
+     * offer.installation()}'s own printed component count ({@code UNIT-BG-050}, via {@code
+     * ComponentLimitQuery}) isn't already exhausted. The area-restriction/one-base-or-installation
+     * checks {@code Command.PlaceInstallation} needs at Setup are never repeated here: a base
+     * already legally occupies this exact area, so the area is provably eligible for whichever one
+     * token replaces it.
+     */
+    private static boolean eligibleForInstallationSwap(
+            GameState state, Catalog catalog, Frame.BattleFrame frame, PlayerId holder,
+            Ability.OffersEndOfBattleInstallationSwap offer) {
+        boolean requiredUnitPresent = BattleQuery.unitsInContestedArea(state, frame, holder).stream()
+                .anyMatch(unit -> unit.type().equals(offer.requiredUnit()));
+        if (!requiredUnitPresent) {
+            return false;
+        }
+        Optional<Base> targetBase = ConstructionQuery.enemyBaseInArea(state, holder, frame.planet(), frame.areaIndex());
+        if (targetBase.isEmpty()
+                || state.players().get(targetBase.get().id().owner()).faction().race() != offer.targetBaseRace()) {
+            return false;
+        }
+        int limit = ComponentLimitQuery.installationComponentLimit(catalog, offer.installation());
+        return ComponentLimitQuery.installationsInPlay(state, holder, offer.installation()) < limit;
+    }
+
+    /**
+     * {@code RuleId.INST_BW_050}: {@code use.player()} — named by the open {@code
+     * Frame.BattleFrame.pendingInstallationSwapOffer}'s own {@code holder} — accepts the offer.
+     * {@code use.target()} must be {@link ConstructionQuery#enemyBaseInArea}'s own recomputed
+     * candidate for the contested area. Destroys it ({@link Event.BaseDestroyed}), places a fresh
+     * installation of the granting ability's own printed type ({@link Event.InstallationSwapUsed}),
+     * clears the pause ({@link Event.InstallationSwapOfferResolved}), then finalizes the battle
+     * exactly as it would have closed without the offer.
+     */
+    static Decider.DecideOutcome decideUseInfestCommandCenterSwap(
+            GameState state, Catalog catalog, Command.UseInfestCommandCenterSwap use) {
+        BattleDecider.FrameTurn turn = BattleDecider.battleFrameTurn(state, use.order());
+        if (!(turn instanceof BattleDecider.FrameTurn.Ready(Frame.BattleFrame frame))) {
+            return ((BattleDecider.FrameTurn.Refused) turn).outcome();
+        }
+        if (frame.pendingInstallationSwapOffer().isEmpty()) {
+            return new Decider.DecideOutcome.Refused(new Rejection.NoInstallationSwapOfferPending(RuleId.INST_BW_050));
+        }
+        BattleSide holderSide = frame.pendingInstallationSwapOffer().get().holder();
+        PlayerId expected = holderSide == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
+        if (!use.player().equals(expected)) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.NotYourTurn(expected, use.player(), RuleId.INST_BW_050));
+        }
+        Optional<Base> targetBase = ConstructionQuery.enemyBaseInArea(state, expected, frame.planet(), frame.areaIndex());
+        if (targetBase.isEmpty() || !targetBase.get().id().equals(use.target())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.BaseNotAnEligibleInstallationSwapTarget(use.target(), RuleId.INST_BW_050));
+        }
+        Ability.OffersEndOfBattleInstallationSwap offer =
+                BattleQuery.installationSwapOfferFor(state, catalog, expected).orElseThrow();
+        InstallationId installation = new InstallationId(
+                expected, offer.installation(), nextInstallationIndex(state, expected, offer.installation()));
+
+        List<Event> events = new ArrayList<>();
+        events.add(new Event.BaseDestroyed(targetBase.get().id().owner(), targetBase.get().id()));
+        events.add(new Event.InstallationSwapUsed(expected, installation, frame.planet(), frame.areaIndex()));
+        events.add(new Event.InstallationSwapOfferResolved(use.order(), holderSide));
+        return new Decider.DecideOutcome.Decided(finalizeBattle(state, catalog, frame, events));
+    }
+
+    /**
+     * {@code RuleId.INST_BW_050}: {@code decline.player()} — named by the open {@code
+     * Frame.BattleFrame.pendingInstallationSwapOffer}'s own {@code holder} — declines the offer;
+     * neither the opposing base nor his own installation count changes. Mirrors {@link
+     * #decideUseInfestCommandCenterSwap}'s own turn/pending checks.
+     */
+    static Decider.DecideOutcome decideDeclineInfestCommandCenterSwap(
+            GameState state, Catalog catalog, Command.DeclineInfestCommandCenterSwap decline) {
+        BattleDecider.FrameTurn turn = BattleDecider.battleFrameTurn(state, decline.order());
+        if (!(turn instanceof BattleDecider.FrameTurn.Ready(Frame.BattleFrame frame))) {
+            return ((BattleDecider.FrameTurn.Refused) turn).outcome();
+        }
+        if (frame.pendingInstallationSwapOffer().isEmpty()) {
+            return new Decider.DecideOutcome.Refused(new Rejection.NoInstallationSwapOfferPending(RuleId.INST_BW_050));
+        }
+        BattleSide holderSide = frame.pendingInstallationSwapOffer().get().holder();
+        PlayerId expected = holderSide == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
+        if (!decline.player().equals(expected)) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.NotYourTurn(expected, decline.player(), RuleId.INST_BW_050));
+        }
+
+        List<Event> events = new ArrayList<>();
+        events.add(new Event.InstallationSwapOfferResolved(decline.order(), holderSide));
+        return new Decider.DecideOutcome.Decided(finalizeBattle(state, catalog, frame, events));
+    }
+
+    /** Next unused index for {@code owner}'s installations of type {@code type} — mirrors {@code SetupDecider.nextInstallationIndex}. */
+    private static int nextInstallationIndex(GameState state, PlayerId owner, InstallationDefId type) {
+        int index = 0;
+        while (state.installations().containsKey(new InstallationId(owner, type, index))) {
+            index++;
+        }
+        return index;
     }
 
     /**

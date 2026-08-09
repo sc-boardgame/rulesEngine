@@ -763,6 +763,29 @@ public sealed interface RedactedEvent {
     }
 
     /**
+     * {@code RuleId.INST_BW_050} (BW9.15): whose turn to accept/decline the installation-swap
+     * offer is always public.
+     */
+    record InstallationSwapOfferAwaited(BattleSide holder) implements RedactedEvent {
+    }
+
+    /**
+     * {@code RuleId.INST_BW_050} (BW9.15): the installation-swap offer's own resolution is always
+     * public — a bare event means declined, mirroring {@code Event.InstallationSwapOfferResolved}'s
+     * own shape.
+     */
+    record InstallationSwapOfferResolved(BattleSide holder) implements RedactedEvent {
+    }
+
+    /**
+     * {@code RuleId.INST_BW_050}/{@code RuleId.UNIT_BG_050} (BW9.15): a new installation token
+     * entering play is always public, exactly like {@code RedactedEvent.InstallationPlaced}.
+     */
+    record InstallationSwapUsed(PlayerId player, InstallationId installation, PlanetId planet, int areaIndex)
+            implements RedactedEvent {
+    }
+
+    /**
      * {@code CBT-BG-040}: a new front-line pairing is always public.
      */
     record SkirmishPaired(UnitId attackerUnit, UnitId defenderUnit) implements RedactedEvent {

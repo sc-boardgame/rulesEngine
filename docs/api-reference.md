@@ -788,7 +788,46 @@
 > card: `TechCardFixtures.BROOD_WAR_PROTOSS_TECH_CARDS` gains Maelstrom (1 copy, 1 mineral/0 gas) —
 > bumping `CatalogExporter.CATALOG_SCHEMA_VERSION` 53→54.
 >
-> The rest of the expansion (BW9.15…BW14) is not yet implemented — commands/fields for it are noted
+> **BW9.15 — *Infest Command Center*.** One new `Ability` variant: `OffersEndOfBattleInstallationSwap
+> (requiredUnit: UnitDefId, targetBaseRace: Race, installation: InstallationDefId)` — classified at
+> the new `HookPoint.INSTALLATION_SWAP_OFFER` (queried directly, never dispatched through
+> `HookRegistry.at`, the same treatment `ORDER_REVEAL_REACTION` already gets). Read by
+> `BattleOutcomeDecider.concludeBattle` once Step 9's own outcome/retreat has settled: `concludeBattle`
+> is now a gate-checking wrapper (the old body moved to a new private `finalizeBattle`) that, whenever
+> either battle side holds this grant and its own Queen survives in the contested area alongside an
+> opposing Terran base and an unspent Infested Command Center component slot (`ComponentLimitQuery`),
+> pauses with a new `Event.InstallationSwapOfferAwaited(order, holder: BattleSide)` instead of
+> finalizing — a new fourth `PendingBattleDecision.InstallationSwapOffer(holder)` variant, disjoint
+> from `Retreat` (`Frame.BattleFrame.pendingInstallationSwapOffer()` narrows it, mirroring
+> `pendingRetreat()`). Two new commands resolve it: `Command.UseInfestCommandCenterSwap(player, order,
+> target: BaseId)` — `target` must be the one opposing base `ConstructionQuery.enemyBaseInArea` names
+> (else the new `Rejection.BaseNotAnEligibleInstallationSwapTarget`) — destroys it (`Event
+> .BaseDestroyed`, reused verbatim) and places a fresh installation of the granting ability's own
+> printed type (a new `Event.InstallationSwapUsed(player, installation: InstallationId, planet,
+> areaIndex)`, deliberately not a reuse of `Event.InstallationPlaced` since that event's own fold is
+> Setup-specific); and `Command.DeclineInfestCommandCenterSwap(player, order)`. Both emit a new bare
+> `Event.InstallationSwapOfferResolved(order, holder)` that clears the pending decision itself (no
+> later terminal event does it for Step 9, the same reasoning `Event
+> .StartOfBattleForcedDestroyResolved`'s own Step-2 fold already documents), and both then finalize
+> the battle exactly as it would have closed without the offer. A new `Rejection
+> .NoInstallationSwapOfferPending` covers either command submitted with nothing pending. One new
+> Technology card: `TechCardFixtures.BROOD_WAR_ZERG_TECH_CARDS` gains Infest Command Center (1 copy,
+> 0 mineral/2 gas) — bumping `CatalogExporter.CATALOG_SCHEMA_VERSION` 54→55. **Gap-fix, found while
+> closing out this sub-milestone:** `INST-BW-050`'s other clause — "a Zerg player must have an
+> Infested Command Center on a planet to build Infested Terran units there, but he does not need a
+> base on that planet" — turned out never to have been implemented at all: Infested Terran carries
+> no `BuildingDef`-level or `TechRequiredUnitUnlock` unlock of its own, so `BuildDecider
+> .decideBuildUnit` refused it outright as `UnitTypeNotUnlocked`, before its separate friendly-base
+> requirement was ever reached. `InstallationDef` gains a trailing `unlocksUnits: PVector<UnitDefId>`
+> field (mirrors `BuildingDef.unlocksUnits`'s own shape — a bare `Optional` can't round-trip through
+> this record's plain, proxy-less `Serializable`), set to Infested Terran on Infested Command
+> Center's own catalog entry and empty on Overmind/Warp Gate. A new `ConstructionQuery
+> .hasFriendlyInstallationUnlocking(state, catalog, player, planet, unit)` (planet-wide, mirroring
+> `OrderPlacementQuery.hasFriendlyBase`'s own scope) is now checked as an alternative to both the
+> ordinary unlock test and the friendly-base requirement in `decideBuildUnit` — bumping
+> `CatalogExporter.CATALOG_SCHEMA_VERSION` 55→56.
+>
+> The rest of the expansion (BW9.16…BW14) is not yet implemented — commands/fields for it are noted
 > where relevant. Rule IDs like `PLAN-BG-040` reference [`rules.md`](rules.md).
 >
 > **Keeping this current:** this document has no build-time check keeping it honest — nothing
@@ -1119,6 +1158,8 @@ voluntary destroy commands ([§3.9](#39-voluntary-destruction-unit-bg-070)) are 
 | `DeclineRecharge` | `(PlayerId player, OrderId order, int skirmishIndex)` | 7 | (Brood War, BW8.5) Declines the recharge; the card discards normally once `SkirmishResolved` folds, and the granting Technology's depletion token is left unspent — free to trigger again later the same Action Phase. Mirrors `DeclineCloakWithdrawal`. | `NoRechargeChoicePending` |
 | `ChooseSplashCasualty` | `(PlayerId player, OrderId order, UnitId target)` | 8 Resolve splash damage | Destroys `target` for whichever `triggeredSplash` entry is next in `KEY-BG-190`/`200`'s own priority order (attacker-triggered before defender-triggered; type-restricted before unrestricted). Never offered for an entry with no eligible candidate — `BattleDecider` auto-resolves that one instead. | `NoSplashCasualtyPending`, `UnitNotAnEligibleCasualty` |
 | `Retreat` | `(PlayerId player, OrderId order, List<UnitId> units, Optional<RouteId> route, int destAreaIndex)` | 9 Retreat | Move exactly the retreat-owing `units` together to a friendly-or-empty destination (same planet, or across `route`); units beyond capacity are destroyed. `BTL-BG-290`'s exception: if every remaining defender has Assist, the *attacker* wins and it's the **defender** who retreats — `pending`'s own `side` names whichever side genuinely owes it. | `NoRetreatPending`, `RetreatUnitCountMismatch`, `RetreatDestinationSameArea` |
+| `UseInfestCommandCenterSwap` | `(PlayerId player, OrderId order, BaseId target)` | 9 Close-out | (Brood War, BW9.15, `INST-BW-050`) Accepts a pending `InstallationSwapOffer`: `target` — the one opposing base `ConstructionQuery.enemyBaseInArea` names — is destroyed and replaced with a fresh Infested Command Center installation of `player`'s own. The offer only ever opens (see `Event.InstallationSwapOfferAwaited`, §5.9) once `player`'s own live Queen and an opposing Terran base both sit in the contested area and his own component count isn't exhausted. | `NoInstallationSwapOfferPending`, `NotYourTurn`, `BaseNotAnEligibleInstallationSwapTarget` |
+| `DeclineInfestCommandCenterSwap` | `(PlayerId player, OrderId order)` | 9 | (Brood War, BW9.15) Declines the pending offer; nothing changes and the battle closes as usual. | `NoInstallationSwapOfferPending`, `NotYourTurn` |
 
 ### 3.8 Regrouping phase — Steps 8 & 9 (`REGR-BG-*`)
 
@@ -1528,6 +1569,8 @@ for brevity). Group by theme:
 | `NoRetreatPending` | `()` | Nobody owes a retreat. |
 | `RetreatUnitCountMismatch` | `(int expected, int actual)` | Wrong number of retreating units. |
 | `RetreatDestinationSameArea` | `()` | Destination is the units' current area. |
+| `NoInstallationSwapOfferPending` | `()` | (Brood War, BW9.15, `INST-BW-050`) `UseInfestCommandCenterSwap`/`DeclineInfestCommandCenterSwap`: the open `Frame.BattleFrame.pending` isn't currently an `InstallationSwapOffer`. |
+| `BaseNotAnEligibleInstallationSwapTarget` | `(BaseId target)` | (Brood War, BW9.15) `target` isn't the one opposing base `ConstructionQuery.enemyBaseInArea` names in the contested area. |
 
 **Combat — abilities & keywords (M9)**
 
@@ -1820,6 +1863,9 @@ Units) — is documented in [§5.5](#55-mobilize--voluntary-destruction) instead
 | `SplashCasualtyResolved` | `(OrderId order, TriggeredSplash resolved, boolean returnedToTechnologyDeck)` | Step 8 (M9.7, `KEY-BG-190`/`200`/`210`, `BTL-BG-240`): the next queued `triggeredSplash` entry is resolved and removed. A preceding `UnitDestroyed` fires unless no eligible unit remained (`KEY-BG-200`'s "as many as possible" — the entry is still consumed either way). |
 | `BattleOutcomeDetermined` | `(OrderId order, BattleOutcome outcome)` | Step 9: classified outcome — now including `ATTACKER_WINS_BY_DEFENDER_ASSIST` (M9.6, `BTL-BG-290`'s exception). |
 | `RetreatPending` | `(OrderId order, BattleSide side, int requiredCount)` | Step 9: `side` owes a retreat of `requiredCount` — `side` may now be the **defender** under Assist's `BTL-BG-290` exception. |
+| `InstallationSwapOfferAwaited` | `(OrderId order, BattleSide holder)` | Step 9 close-out (Brood War, BW9.15, `INST-BW-050`): `holder`'s own `Ability.OffersEndOfBattleInstallationSwap` grant fired (a surviving Queen, an opposing Terran base, and an unspent component slot all held true) — fires instead of `BattleConcluded`; the battle stays open until `UseInfestCommandCenterSwap`/`DeclineInfestCommandCenterSwap` resolves it. |
+| `InstallationSwapOfferResolved` | `(OrderId order, BattleSide holder)` | Step 9 close-out (Brood War, BW9.15): `holder`'s offer is settled — a bare event means declined, mirroring `CloakWithdrawalResolved`/`RechargeChoiceResolved`; an accepted offer also emits `BaseDestroyed` and `InstallationSwapUsed`. Unlike those two siblings, this fold clears `Frame.BattleFrame.pending` itself (no later terminal event does it for Step 9), the same reasoning `StartOfBattleForcedDestroyResolved` documents for Step 2. |
+| `InstallationSwapUsed` | `(PlayerId player, InstallationId installation, PlanetId planet, int areaIndex)` | Step 9 close-out (Brood War, BW9.15, `UNIT-BG-050`): `player`'s new Infested Command Center `installation` is placed — fired alongside `BaseDestroyed` and `InstallationSwapOfferResolved` only when the offer is accepted. Deliberately its own event rather than a reuse of `InstallationPlaced`, whose fold is Setup-specific. |
 | `BattleConcluded` | `(OrderId order, PlanetId planet, int areaIndex, PlayerId attacker, PlayerId defender)` | Step 9: battle over, `BattleFrame` popped. |
 
 ### 5.10 Brood War — Leadership cards & off-board units (BW3–BW4)
@@ -2006,7 +2052,7 @@ eliminated seats, so it is stored, not recomputed.
 `sealed interface Frame extends Serializable` — permitted: `SetupFrame`, `PlanningFrame`,
 `ExecutionFrame`, `BuildFrame`, `RegroupingFrame`, `MobilizeFrame`, `DefendFrame`, `ResearchFrame`,
 `BattleFrame`, `GameOverFrame`. (The nested cursor records `PendingBaseDecision`/`PendingInstallationDecision` and
-`engine.state.PendingBattleDecision`'s own three variants below implement `Serializable`, **not**
+`engine.state.PendingBattleDecision`'s own four variants below implement `Serializable`, **not**
 `Frame` — they are fields of other frames, never stack entries.)
 
 | Frame | Components | Role |
@@ -2039,9 +2085,10 @@ redacted views twice (see `docs/plans/m9-combat-cards-keywords-plan.md`'s "Stand
 | `PendingBattleDecision.SkirmishResolution` | `(int skirmishIndex, PSet<BattleSide> awaitingCancelReplacement, PSet<BattleSide> awaitingTargetChoice, PMap<BattleSide,UnitId> awaitingCloakWithdrawal, Optional<BattleSide> awaitingEndOfDestroyChoice, Optional<BattleSide> awaitingCollateralDamageChoice, Optional<BattleSide> awaitingRechargeChoice, Optional<BattleSide> awaitingForcedDestroyChoice)` | Step 7: the one skirmish at `skirmishIndex` mid-resolution and its concurrent pending sub-facets — several can be genuinely outstanding at once (e.g. a Cancel replacement on one side and a target choice on the other, within the same skirmish). `awaitingCollateralDamageChoice` (Brood War, BW8.3, `KEY-BW-240`) is kept separate from `awaitingEndOfDestroyChoice` rather than unified: Spawn Broodling's opponent-chooses shape and Collateral Damage's own-side-chooses shape name different deciding players. `awaitingRechargeChoice` (Brood War, BW8.5, `KEY-BW-270`) is checked strictly after those two settle, one side at a time — at most one Recharge grant exists per player, so at most one card per side is ever a candidate. `awaitingForcedDestroyChoice` (Brood War, BW8.6, F13; timing widened BW9.9/D4) is likewise its own facet, not folded into `awaitingEndOfDestroyChoice`: its own candidate set is battle- or skirmish-scoped per the triggering ability's own `scope()`, and — since BW9.9 — can now open either after cards flip but before values compute (`AbilityTiming.ON_CARDS_REVEALED`) or post-destruction (`END_OF_DESTROY_UNITS`, the original BW8.6 timing). `hasOutstanding()` is `false` once every facet clears. |
 | `PendingBattleDecision.Retreat` | `(BattleSide side, int requiredCount)` | Step 9: `side` owes a retreat of `requiredCount`. Never coexists with a `SkirmishResolution` — by the time any retreat is owed, Step 7 has already closed every skirmish out. |
 | `PendingBattleDecision.StartOfBattleForcedDestroy` | `(BattleSide abilityOwner)` | Step 2 (Brood War, D4, BW9.9): `abilityOwner`'s just-used `Ability.ForcesOpponentToDestroyMatchingUnit` start-of-battle activation still owes its opponent `Command.ChooseStartOfBattleForcedDestroyTarget`. Its own disjoint top-level variant — Step 2 precedes Step 5's skirmish arrangement entirely, so there's no skirmish to fold this pause into as one more `SkirmishResolution` facet, the same reasoning that already keeps `Retreat` separate. Read back via `Frame.BattleFrame.pendingStartOfBattleForcedDestroy()`. |
+| `PendingBattleDecision.InstallationSwapOffer` | `(BattleSide holder)` | Step 9 close-out (Brood War, BW9.15, `INST-BW-050`): `holder`'s own `Ability.OffersEndOfBattleInstallationSwap` grant fired and still owes `Command.UseInfestCommandCenterSwap`/`DeclineInfestCommandCenterSwap` before the battle can finally close. Never coexists with `Retreat` — `BattleOutcomeDecider.concludeBattle` only ever opens this once any retreat this same Step 9 owed has already resolved (or none was owed at all). Read back via `Frame.BattleFrame.pendingInstallationSwapOffer()`. |
 
-`BattleFrame.resolvingSkirmish()` / `pendingRetreat()` narrow `pending` to each variant (empty if
-the wrong variant, or none, is currently present).
+`BattleFrame.resolvingSkirmish()` / `pendingRetreat()` / `pendingInstallationSwapOffer()` narrow
+`pending` to each variant (empty if the wrong variant, or none, is currently present).
 
 ### 8.3 Entities
 
@@ -2285,7 +2332,7 @@ call sites until a milestone actually needs an Archon to have correct Brood War 
 | 16 | `factionSheets` | `Map<Faction, FactionSheetDef>` | Each faction's base-game Faction Sheet — order token counts, hand limit, starting roster, module-space cap. |
 | 17 | `broodWarFactionSheets` | `Map<Faction, FactionSheetDef>` | Each faction's Brood War Faction Sheet (`SET-BW-008`) — replaces the core sheet wholesale, not a per-field overlay; `startingUnits`/`startingWorkers`/`startingTransports` are structurally empty/zero here (they move onto the player's Stage I Leadership card, not built until BW3). |
 | 18 | `broodWarUnitOverlays` | `Map<UnitDefId, UnitDef>` | The unit types Brood War re-stats wholesale under a Brood War ruleset: Protoss Archon (support 2→1, cost 0/1→0/2 gas) and, since BW8.2, Zerg Scourge — its own overlay entry changes only `abilities` (gains `Ability.Sacrifice`, `KEY-BW-280`), every other field identical to its base entry. |
-| 19 | `installations` | `Map<InstallationDefId, InstallationDef>` | The installation component library (`INST-BW-010`…`050`) — the Infested Command Center (2 per Zerg faction, BW1) plus, as of BW4.4, The Overmind and Warp Gate (1 each, one-per-card by construction); the Cerebrate still has no entry (BW10). |
+| 19 | `installations` | `Map<InstallationDefId, InstallationDef>` | The installation component library (`INST-BW-010`…`050`) — the Infested Command Center (2 per Zerg faction, BW1; as of BW9.15 its own `unlocksUnits` names Infested Terran) plus, as of BW4.4, The Overmind and Warp Gate (1 each, one-per-card by construction, empty `unlocksUnits`); the Cerebrate still has no entry (BW10). |
 | 20 | `leadershipCards` | `Map<LeadershipCardId, LeadershipCardDef>` | (BW3) All 42 real cards (6 factions × 3 Stage I + 2 Stage II + 2 Stage III) — every card's printed data is transcribed regardless of whether its mechanic is authored yet; `LeadershipCardDef.effects` is the one field left empty until it is (`engine.query.LeadershipCardOfferingQuery.isOffered` is the read-time gate `Command.ChooseLeadershipCard` checks). |
 | 21 | `guardTokenComponentLimit` | `int` | (BW6) The printed physical supply of 12 guard tokens, shared across every player — the same "genuinely separate ruleset-scoped scalar" role `ordersPerRound` already plays. |
 
@@ -2454,7 +2501,13 @@ classified at the new `HookPoint.ORDER_REVEAL_REACTION` for `HookRegistry.pointO
 only, read directly by `ExecutionDecider.orderRevealReactionRoster` (roster enrollment) and
 `MobilizeDecider.decideDestination` (the live per-move block against `Frame.ExecutionFrame
 .maelstromBlockers`, since by the time a move is checked the card itself has already left play area
-— see BW9.14's own status paragraph above for the full mechanism).
+— see BW9.14's own status paragraph above for the full mechanism), `OffersEndOfBattleInstallationSwap`
+(BW9.15, `INST-BW-050`, Infest Command Center — play-area-only, never `Ability.Innate`;
+`requiredUnit: UnitDefId, targetBaseRace: Race, installation: InstallationDefId`): consumed at Step
+9 close-out rather than through the ordinary value pipeline — classified at the new
+`HookPoint.INSTALLATION_SWAP_OFFER` for `HookRegistry.pointOf`'s exhaustiveness only, read directly
+by `BattleOutcomeDecider.concludeBattle`/`maybeOfferInstallationSwap` — see BW9.15's own status
+paragraph above for the full mechanism.
 `sealed interface GainCondition` (AND-combined, used by
 both `Gain` and `Splash`): `OwnFrontLineIs`, `OpposingFrontLineType`, `OwnSupportingUnitPresent`,
 `OwnBaseInBattleArea`, `OwnSupportingUnitIs`, `IsAttacker`, `OpposingFrontLineIs`,
@@ -2608,7 +2661,9 @@ public record FactionSheetDef(
         int moduleSpaceLimit,
         int defendOrderTokenCount)  // (BW6) 0 on a base-game sheet, 1 on every Brood War sheet
 
-public record InstallationDef(InstallationDefId id, Race race, String printedName, int componentCount)
+public record InstallationDef(
+        InstallationDefId id, Race race, String printedName, int componentCount,
+        PVector<UnitDefId> unlocksUnits)  // (BW9.15) mirrors BuildingDef.unlocksUnits; empty except Infested Command Center
 
 public enum ComponentAvailability { BASE_ONLY, BOTH, BROOD_WAR_ONLY }
 public enum AreaRestriction { ANY, GROUND_ONLY, FLYING_ONLY }
@@ -2721,7 +2776,7 @@ TASSADAR (P) 8 · ALDARIS (P) 7 — every faction 1 transport; hand limit 6 (8 f
 ### 9.4 JSON export — `CatalogExporter`
 
 `public static String toJson(Catalog)` renders the catalog as pretty JSON; `CATALOG_SCHEMA_VERSION`
-is currently **53** (every bump from 42 onward is narrated inline in the "Scope / status" blockquote
+is currently **56** (every bump from 42 onward is narrated inline in the "Scope / status" blockquote
 above, alongside the milestone that caused it, rather than continued here). 41 was
 BW6's own jump from 40: the new 21st `Catalog` component, `guardTokenComponentLimit:
 int`, and `FactionSheetDef`'s new `defendOrderTokenCount: int` field — enforced by the same

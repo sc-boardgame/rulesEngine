@@ -57,5 +57,13 @@ public enum HookPoint {
      * HookRegistry#at}, the same "classified for exhaustiveness, queried directly" treatment {@link
      * #MODIFIES_ATTACKER_UNIT_LIMIT} already gets.
      */
-    ORDER_REVEAL_REACTION
+    ORDER_REVEAL_REACTION,
+    /**
+     * {@code RuleId.INST_BW_050}'s Step-9 close-out optional base→installation swap (BW9.15's
+     * Infest Command Center) — read directly by {@code
+     * engine.reduce.decider.BattleOutcomeDecider#maybeOfferInstallationSwap}, not dispatched
+     * through {@link HookRegistry#at}, the same "classified for exhaustiveness, queried directly"
+     * treatment {@link #ORDER_REVEAL_REACTION} already gets.
+     */
+    INSTALLATION_SWAP_OFFER
 }

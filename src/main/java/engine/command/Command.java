@@ -1077,6 +1077,27 @@ public sealed interface Command {
     }
 
     /**
+     * {@code RuleId.INST_BW_050} (Step 9 close-out, BW9.15's Infest Command Center): {@code
+     * player} — named by the open {@code Frame.BattleFrame.pendingInstallationSwapOffer}'s own
+     * {@code holder} — accepts the offer: {@code target}, the one opposing base {@code
+     * engine.query.ConstructionQuery.enemyBaseInArea} names in the contested area, is destroyed
+     * ({@code Event.BaseDestroyed}) and replaced with one of {@code player}'s own Infested Command
+     * Center installations ({@code Event.InstallationSwapUsed}). The battle then closes exactly as
+     * it would have without the offer ({@code Event.BattleConcluded}, the order returns as usual).
+     */
+    record UseInfestCommandCenterSwap(PlayerId player, OrderId order, BaseId target) implements Command {
+    }
+
+    /**
+     * {@code RuleId.INST_BW_050} (Step 9 close-out, BW9.15's Infest Command Center): {@code
+     * player} declines the open {@code Frame.BattleFrame.pendingInstallationSwapOffer}; neither the
+     * opposing base nor {@code player}'s own installation count changes, and the battle closes as
+     * usual. Mirrors {@code Command.DeclineRecharge}'s own accept/decline shape.
+     */
+    record DeclineInfestCommandCenterSwap(PlayerId player, OrderId order) implements Command {
+    }
+
+    /**
      * {@code BTL-BG-210} (Spawn Broodling's own end-of-Destroy-Units-step ability): {@code
      * player} — the side opposing whichever side the open {@code Frame.BattleFrame.pending}'s own
      * {@code awaitingEndOfDestroyChoice} names — destroys his own {@code

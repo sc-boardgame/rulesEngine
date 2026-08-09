@@ -817,6 +817,16 @@ public sealed interface Frame extends Serializable {
         }
 
         /**
+         * {@code pending} narrowed to {@link PendingBattleDecision.InstallationSwapOffer} — empty
+         * unless a Step-9 close-out swap offer (BW9.15) is genuinely open. Mirrors {@link
+         * #pendingRetreat}.
+         */
+        public Optional<PendingBattleDecision.InstallationSwapOffer> pendingInstallationSwapOffer() {
+            return pending.filter(p -> p instanceof PendingBattleDecision.InstallationSwapOffer)
+                    .map(p -> (PendingBattleDecision.InstallationSwapOffer) p);
+        }
+
+        /**
          * {@code pending} narrowed to {@link PendingBattleDecision.StartOfBattleForcedDestroy} —
          * empty unless a Step-2 forced-destroy choice (D4/BW9.9) is genuinely owed. Mirrors {@link
          * #resolvingSkirmish}/{@link #pendingRetreat}.
