@@ -1,0 +1,491 @@
+# BW10 — Heroes & Stage II Leadership cards
+
+> **Scope:** `docs/brood-war-plan.md` §6's BW10 — the `HERO-BW-*` family and all 12 Stage II
+> Leadership cards, seven of which *are* heroes. This is the second of the three card-content
+> milestones (BW9 → BW10 → BW11) and the one that finally gives `UnitQuery.isHero` something real
+> to read.
+>
+> **Exit (unchanged from `docs/brood-war-plan.md`):** a hero survives a splash resolution that
+> destroys a non-hero beside it and is refused as a Mind Control target; each of the 12 Stage II
+> cards has a `Decider` test.
+
+---
+
+## 1. Scope recap
+
+**Rules in scope:** `HERO-BW-010`…`070`, `LEAD-BW-080`. Every one of the seven is cited exactly
+once today — in `RuleId.java` itself — so the whole family is uncovered going in.
+
+**Also touched, without changing their meaning:** `KEY-BG-190` (splash casualty choice gains a
+hero exclusion), `KEY-BW-260` (BW8's Mind Control gate goes live), `BTL-BG-030` (a second,
+non-card source of start-of-battle abilities), `PLAN-BG-010`/`020`/`080` (Cerebrate's free order,
+Khala Devotee's stack rotation), `REGR-BG-110`/`WIN-BG-030` (Tactical Mastery's conquest-point
+overlay), `MOD-BG-020`/`030` and `SPO-BW-035` (Make Do With Little's module doubling),
+`INST-BW-010`…`040` (the Cerebrate token), `RCH-BG-060` (Kerrigan's free research),
+`UNIT-BG-050`/`UNIT-BW-015` (hero placement legality), `REGR-BG-190` (the end-of-Regrouping slot
+Torrasque shares with the Warp Gate).
+
+**Out of scope, deliberately:** the 12 Stage III cards and the 7 Brood War Event cards — BW11.
+*Inspiring Leadership* (BW11) executes an **unused** Stage II card and is the one BW11 card that
+reads back into this milestone's data; nothing here needs to anticipate it beyond leaving
+unchosen Stage II cards addressable, which `Player.chosenLeadershipCards` already does by
+omission.
+
+---
+
+## 2. What the data actually says
+
+Transcribed from `docs/data/bw_leadership_cards.ods`, `stage == 2`. Twelve cards: two per faction,
+seven with the Hero trait (`LEAD-BW-080`), five without. **Tassadar's are both heroes** (F17) —
+every other faction has exactly one hero and one non-hero.
+
+### 2.1 The five non-hero cards
+
+| Faction | Card | Printed mechanic | Where it lands |
+|---|---|---|---|
+| Overmind | **Cerebrate Doggath** | Play area. Place the Cerebrate token in any friendly area. While in play: 1 free order at the start of each Planning Phase, not counting against the four. | New `InstallationDef`; a prepended entry in the Planning schedule |
+| Kerrigan | **Hasten The End** | Draw the top 4 cards from the Event deck. | Four `Event.EventCardDrawn`, resolved at reveal |
+| Raynor | **Make Do With Little** | Play area. Each Build order → 1 free worker or transport. R&D and Supply modules each count as 2. | `BuildFrame` flag + a derived module-count query |
+| Mengsk | **Tactical Mastery** | Play area. Place 2 special conquest-point tokens in any 2 areas with no printed conquest points; such an area provides 1 conquest point. | New token entity + a conquest-point overlay |
+| Aldaris | **Khala Devotee** | Play area. At the end of each Planning Phase, may move one order stack's bottom token to its top. | New end-of-Planning pending decision |
+
+### 2.2 The seven heroes, clause by clause
+
+Every hero card opens with the same sentence — *"Hero: Place a \<unit\> with a hero token
+underneath it in any friendly area"* — which is `HERO-BW-020` verbatim and is therefore **shared
+machinery, authored once** (BW10.1). What differs is the trailing clauses. Decomposed by *timing*,
+because timing is what decides where each clause lives in the engine:
+
+| Hero | Figure | On gain | Start of battle (`BTL-BG-030` Step 2) | Front-line, per skirmish | Other timing |
+|---|---|---|---|---|---|
+| **Torrasque** (Overmind) | Ultralisk | — | — | — | End of each Regrouping Phase: respawn if not in play |
+| **Sarah Kerrigan** (Kerrigan) | Infested Terran | may research both *Psionic Storm and Cloaking* copies free | — | — | Uses **major** values of all Combat cards; does **not** have Sacrifice |
+| **Jim Raynor** (Raynor) | Vulture | — | present → +1 attack in **each** skirmish | +2 health | — |
+| **The Norad II** (Mengsk) | Battlecruiser | search Combat deck for 1 card → hand, reshuffle | — | +1 health | — |
+| **Fenix** (Aldaris) | Dragoon (or onto *Conclave Fleet*) | — | — | +2 health | May use High Templar **and** Dragoon Combat cards |
+| **Zeratul** (Tassadar) | Dark Templar | — | present → opponent must destroy one of his ground units | +1 attack, +1 health | — |
+| **Gantrithor** (Tassadar) | Carrier | — | — | +1 health | On destruction: may destroy 1 enemy unit/base/installation on the same planet |
+
+Read the table column-wise and the milestone's shape falls out: **one** shared gain procedure,
+**five** ordinary front-line `Ability.Gain`s, **two** Step-2 abilities, and **four** genuinely new
+timings (respawn, on-destruction, printed-trait suppression, on-gain grants).
+
+### 2.3 Corrections to earlier docs
+
+1. **`AbilityTiming.END_OF_DESTROY_UNITS`'s javadoc is stale.** It reads *"BW8.6's own original
+   classification — `BTL-BG-210`, kept for BW10's Zeratul."* Zeratul prints *"At the start of a
+   battle:"*, so he is `START_OF_BATTLE`, exactly like Leg Enhancements. The enum constant stays
+   (it costs nothing and the classification is coherent), but the javadoc's claim about its
+   consumer is wrong and gets corrected in BW10.4. **No BW10 card uses it**, which makes it the
+   milestone's one genuinely unconsumed piece of vocabulary — flagged in §7 rather than removed.
+2. **`docs/brood-war-plan.md` §6 BW10 lists Fenix's clause as "overridden Combat-card icon-match
+   set."** The data is narrower and additive: Fenix *is* a Dragoon, so Dragoon cards already match
+   by type; the card only *adds* High Templar. Modelled as an extension, not a replacement (D4).
+3. **`docs/brood-war-plan.md` §6 BW10 describes Tactical Mastery as "a runtime overlay on
+   `AreaDef.conquestPoints`."** Correct, and the overlay's read set is wider than that phrasing
+   suggests — it must also be seen by special-victory objectives phrased as "areas that provide
+   conquest points" (D8).
+
+---
+
+## 3. Decisions settled with the repo owner
+
+### D1 — A hero is a field on `Unit`, and its placement is chosen *after* the reveal
+
+`Unit` grows `Optional<LeadershipCardId> heroFrom`, mirroring D5's `mindControlledBy`
+field-for-field (same `SerialProxy` treatment, same "legacy constructors default it to empty"
+compatibility trick, same `withHeroFrom` accessor for the relocate-an-existing-unit sites). This
+is `HERO-BW-020`'s "the token stays under the unit and moves with it" expressed structurally: a
+unit's location changes, its hero-ness rides along for free, and no separate entity has to be kept
+in sync. Naming the *granting card* rather than a bare boolean is what makes `UnitIconSet.Hero`
+(D4) and per-hero ability lookup possible with no second map.
+
+Placement is **not** carried in `Command.ChooseLeadershipCard.resolution` (the Emperor Arcturus I
+/ Storage Facilities precedent). Instead the reveal opens a `pendingHeroPlacements` roster on
+`Frame.RegroupingFrame`, drained by a dedicated `Command.PlaceHero`. Three reasons:
+
+- `HERO-BW-040`/`050` must read **post-reveal** state, and `LEAD-BW-040` resolves cards clockwise,
+  so an earlier player's resolution can legitimately change a later player's legal area set.
+- Kerrigan's free research and The Norad II's deck search are *separate* choices that happen at
+  gain time; a roster gives all three a home without a three-field resolution record.
+- It matches how BW4 already handled the structurally identical Overmind/Warp Gate installation
+  placement — a decision opened by the card's resolution, not carried into it.
+
+Stage II is only ever reached through `REGR-BW-107`, never at Setup (`SET-BW-075` is Stage I
+only), so the roster lives on `RegroupingFrame` alone. No `SetupFrame` variant is needed.
+
+### D2 — An unplaceable hero is spent, not refused
+
+`HERO-BW-040` is judged at **resolution** time against live state. No legal area → no roster
+entry, no hero, and the card is still that player's Stage II choice (`LEAD-BW-050` keeps a
+Hero-trait card in the play area regardless). Refusing the *commit* was rejected: it would judge
+against pre-reveal state, and it would leave a Tassadar player — whose only two Stage II cards are
+both heroes — with no legal choice at all.
+
+An explicit `Event.HeroPlacementImpossible(player, card)` is emitted so a client can render "no
+hero gained" without recomputing the legality itself (`docs/architecture.md §3.1`'s event-
+expressiveness bar).
+
+### D3 — `HERO-BW-070`'s destroy-immunity is uniform, whatever the source
+
+The printed text says "all **Technology-card** abilities that destroy units," but Zeratul's own
+hero ability uses the *same* `Ability.ForcesOpponentToDestroyMatchingUnit` variant as Leg
+Enhancements, Charon Boosters and Feedback. **Owner ruling: a hero is never a legal target of a
+forced-destroy ability, regardless of whether its source is a Technology card, a Leadership card,
+or a hero.** One uniform filter in the candidate-set query; no provenance field on the ability
+record, no per-call-site source tracking.
+
+This extends to `Ability.SpawnBroodling`, the other named carrier in `HERO-BW-070`. It does **not**
+extend to ordinary combat destruction, to `KEY-BW-280` Sacrifice, or to area-wipe effects — heroes
+die in battle like anything else (which is precisely what makes Gantrithor's and Torrasque's
+clauses meaningful). Splash is covered separately and explicitly by `HERO-BW-060`.
+
+Consistent with BW8's own "Mind Control reads as full control, uniformly, with no per-rule
+carve-out" ruling: this project resolves hero/control edge cases with one rule, not a table of
+exceptions.
+
+### D4 — `UnitIconSet.matches` takes the `Unit`; Kerrigan's clause is standard-cards-only
+
+Today `matchingUnits().matches(catalog.units().get(frontLine.type()))` sees only the unit **type**,
+which cannot distinguish a hero Dragoon from an ordinary one. `UnitIconSet.matches` is swept to
+accept the `Unit` instance alongside its `UnitDef`, which unlocks a `UnitIconSet.Hero(
+LeadershipCardId)` variant. Three separate printed texts pay for that sweep immediately:
+
+- ***Psionic Storm and Cloaking***'s `matchingUnits`, parked at `icons()` (empty) by BW9.16
+  precisely because "the Sarah Kerrigan hero" had no expressible form. It becomes
+  `UnitIconSet.Hero(SARAH_KERRIGAN)`, and its trailing "Your Sarah Kerrigan hero gains Cloaking"
+  clause becomes `Ability.GrantsCloaking(UnitIconSet.Hero(SARAH_KERRIGAN))` — BW9's own named
+  hand-off, closed here.
+- **Zeratul**'s "if Zeratul is present" gate becomes `requiredOwnUnitPresent =
+  UnitIconSet.Hero(ZERATUL)` on the *existing* `ForcesOpponentToDestroyMatchingUnit` record. No
+  new ability variant at all.
+- **Every hero's front-line gain** becomes `Ability.Gain(a, h, [GainCondition.OwnFrontLineIs(
+  UnitIconSet.Hero(<card>))])` — reusing `GainCondition.OwnFrontLineIs`, which already takes a
+  `UnitIconSet` (BW9.5 widened it). This also self-solves the pooling problem: `innateAbilitiesFor`
+  pools a *supporting* unit's abilities into the front line's pool, and a supporting Gantrithor's
+  `OwnFrontLineIs(Hero(GANTRITHOR))` correctly evaluates false.
+
+**Kerrigan's "uses the major values of all Combat cards" applies to standard cards only** —
+reinforcement cards print no major/minor values, so the clause cannot apply to them. Her
+eligibility for the reinforcement *Psionic Storm and Cloaking* comes from `UnitIconSet.Hero`
+matching, not from this clause. **Fenix's clause applies to both** standard and reinforcement
+matching, since "is able to use ... combat cards" is about matching, not about values.
+
+### D5 — Hero start-of-battle clauses consume `BTL-BG-030`'s one-ability slot
+
+Directly governed by `docs/plans/bw9-combat-technology-cards-plan.md` **D1**, which already ruled
+that all three "At the start of a battle" Technology cards consume the slot — *including the two
+that are mandatory in tone* ("your opponent **must** destroy…"). Raynor and Zeratul print exactly
+that trigger phrase, and each card internally distinguishes it from a separate "when this hero is
+a front-line unit" clause. The card is telling us which clause is a Step-2 ability.
+
+Consequences, all of them simplifications:
+
+- **`Frame.BattleFrame.battleWideBonus` needs no shape change.** Raynor installs the single
+  `PMap<BattleSide, Ability.GrantsBattleWideBonus>` entry through the existing
+  `Event.BattleWideBonusGranted` path.
+- **Raynor and a discarded guard token are mutually exclusive because of `BTL-BG-030` itself**, not
+  an invented restriction. F9's structural enforcement of `DEF-BW-060`'s "may not be combined with
+  any other health-bonus ability" stays honest and untouched.
+- Invoking the ability is **optional** (the player chooses which of his available Step-2 abilities
+  to spend); its *effect*, once invoked, is mandatory — Zeratul's opponent must destroy.
+
+`Command.UseStartOfBattleAbility` names a `CardId` and a hero is not a card, so BW10 adds a
+sibling command naming a `UnitId`. **BW6 already set that precedent** with `Command.UseGuardToken`
+— a non-card Step-2 action naming a `GuardTokenId`, routed through the same `awaitedTurn` /
+`closeStartOfBattleTurn` machinery.
+
+### D6 — Torrasque's respawn is a full `HERO-BW-020` gain with a narrower area set
+
+A respawn needs an unbuilt Ultralisk figure; `HERO-BW-050`'s destroy-a-friendly-Ultralisk fallback
+is available again; `UNIT-BG-050` component limits and `UNIT-BW-015` ground/flying restrictions
+apply. The *only* difference from the original placement is the legal-area set: an area containing
+one of the owner's bases or Overmind installations, rather than any friendly area. It rides the
+same end-of-Regrouping roster slot the Warp Gate relocation already occupies (opened after Step 9,
+gating Step 10).
+
+### D7 — Cerebrate's free order is prepended, before `PLAN-BG-020`'s cycle
+
+"At the start of each Planning Phase" is read as a **position**, not merely a frequency: one extra
+entry for the Cerebrate owner at the head of `Frame.PlanningFrame.pending`, ahead of the ordinary
+first-player-clockwise cycle. It obeys every ordinary placement rule — `PLAN-BG-040`'s friendly
+presence, `SPO-BW-025`'s special-order rules, `PLAN-BG-050`/`080` stacking, and `PLAN-BW-055`'s
+Defend exception — and simply isn't counted against `PLAN-BG-010`'s four.
+
+### D8 — Tactical Mastery's tokens go anywhere and count everywhere
+
+"Any 2 areas not already containing conquest points" is literal: the only restriction is
+`AreaDef.conquestPoints == 0`, and the owner may place them on areas he does not control. Once
+placed the tokens are **owner-neutral** — whoever controls the area gains the point.
+
+The derived overlay is read by `REGR-BG-110`'s Step-5 tally, `WIN-BG-030`'s "most areas
+controlled" tiebreaker, **and** special-victory objectives phrased as "areas that provide conquest
+points" (Kerrigan's *A New Power Rising*). Placement is permanent; no printed text removes them.
+
+### D9 — Make Do With Little doubles rule-effect readings only
+
+A derived `effectiveModuleCount(state, catalog, player, type)` doubles R&D and Supply at the sites
+where a module's *ability* is read — `ConstructionQuery.unitBuildLimit` (`MOD-BG-020`) and
+`SpecialOrderQuery`'s special-order allowance (`MOD-BG-030` / `SPO-BW-035`).
+`ComponentLimitQuery` keeps reading the raw stored count: that governs how many physical module
+tokens exist, which no card changes. `Player.moduleCounts` itself is never rewritten — storing the
+doubled value would break the "this field means modules built" invariant every other rule assumes.
+
+### D10 — Khala Devotee may rotate *any* order stack
+
+"An order stack" is unqualified, and order stacks are shared across players anyway (`PLAN-BG-050`
+stacks every player's orders on one planet together), so "your own stack" isn't a well-defined
+notion. A single-order stack is a legal but no-op choice; declining is always available.
+
+### D11 — The Norad II's search reveals the searching player's own draw pile, to him alone
+
+`PlayerView` blanks every player's `combatCardDrawPile` down to a size. While a Norad II search is
+pending, the projector unredacts **that one player's own** pile for **that one player's** view, and
+re-redacts once the search resolves. Opponents continue to see a size only. This mirrors the
+physical game (you fan your own deck), keeps the legality check in `decide` reading real state, and
+avoids leaking the same information implicitly through `legalCommands` enumeration.
+
+### D12 — Gantrithor triggers on *any* destruction, and retaliates planet-wide
+
+Combat resolution, a forced-destroy ability, a Regrouping base-loss cascade, an Event card — all
+of them fire the trigger. The retaliation may name any enemy unit, base, or installation anywhere
+on that planet, not merely in the contested area, exactly as printed. Because destruction happens
+in and out of battle, the pending decision is a **frame pushed on the flow stack** rather than a
+`PendingBattleDecision` facet (§5, BW10.5).
+
+---
+
+## 4. Findings from the current tree
+
+**F1 — `UnitQuery.isHero(Unit)` already exists and already has a live consumer.** BW8.4 wrote it
+returning `false` unconditionally, with the Mind Control eligibility gate calling it and citing
+`RuleId.HERO_BW_070`. BW10 changes *what it reads*, not where it is called from — exactly as BW8
+promised. Its javadoc's "until BW10 gives `Unit` a hero marker to read" clause is deleted here.
+
+**F2 — `LeadershipCardOfferingQuery.isResolvable` and `LeadershipDecider.resolveEffect` are a
+matched pair with a `default -> false` / `default -> throw` guard.** Every sub-milestone that
+authors a card extends *both*, in lockstep, one case at a time. This is the milestone's
+completeness ratchet: an unauthored Stage II card is structurally unchoosable, and an authored one
+that forgot its resolution branch throws rather than silently no-oping. Twelve cards → twelve
+paired extensions.
+
+**F3 — `innateAbilitiesFor` is the designed hook for per-instance ability overrides.** BW8.2's
+`Ability.Sacrifice` javadoc says so explicitly: Sacrifice was made an `Innate` rather than a card
+grant *so that* `HERO-BW-070`'s future per-instance override (Kerrigan's Infested Terran lacking
+it) would have this pooling seam to hook into. Kerrigan's suppression is a filter applied at
+exactly that site — the seam was built for her.
+
+**F4 — `GainCondition.OwnFrontLineIs` already takes a `UnitIconSet`.** BW9.5 widened it from a
+single `UnitDefId` for *Heal*. Combined with D4's `UnitIconSet.Hero`, all five heroes' front-line
+gains need **zero** new `GainCondition` variants and **zero** new `Ability` variants.
+
+**F5 — the end-of-Regrouping roster slot already exists and already has two occupants.**
+`RegroupingDecider` opens `pendingUndepleteChoices` (Riches Of Aiur) and
+`pendingWarpGateRelocationChoices` (Warp Gate) after Step 9, and gates Step 10 on both draining.
+Torrasque's respawn is a third occupant of the same slot, following the same open-roster /
+gate-Step-10 shape verbatim.
+
+**F6 — `Event.EventCardDrawn(player, card)` is context-free.** `ExecutionDecider` already emits it
+from two distinct call sites with no order or forfeiture context attached — precisely the
+granularity CLAUDE.md's event-granularity convention argued for. *Hasten The End* is a third
+caller, emitting four of them, needing no new event.
+
+**F7 — `GuardToken` is the template for Tactical Mastery's tokens.** A thin
+`(Id, PlanetId, int areaIndex)` record in its own `GameState` map, with an owner baked into the id
+— BW6 built exactly this shape for a placed, area-scoped, non-unit token. Reusing it avoids
+inventing a general-purpose "area reference" type the codebase has so far done without.
+
+**F8 — no Cerebrate `InstallationDef` exists yet.** `CatalogFixtures` defines
+`INFESTED_COMMAND_CENTER`, `OVERMIND_TOKEN` and `WARP_GATE_TOKEN`. `INST-BW-040` names four
+installations; the Cerebrate is the missing one, deferred by BW4 because its granting card is
+Stage II. It is one-per-card by construction, `unlocksUnits` empty.
+
+**F9 — `Frame.PlanningFrame.pending` is a flat schedule, not a per-player counter.** The whole
+round's placement order is computed once in `RegroupingDecider` and installed verbatim by
+`RegroupingApplier.applyPlanningPhaseBegan`. Both Cerebrate's extra turn (D7) and — later —
+BW11's *The Will Of The Conclave* are schedule-construction changes in `decide`, with the applier
+untouched. This is the right shape for both; nothing needs restructuring.
+
+**F10 — the four `matchingUnits()` read sites are already enumerated.** `CombatValueRules:80`
+(`majorUsed`), `CombatValueRules:111`/`118` (reinforcement eligibility), `ValuePipeline:98`, and
+`SkirmishResolutionDecider:875`/`1000`. BW9.8 already performed one `matches` sweep (for
+`UnitIconSet.OfType`), so the site list is known-good and recent; D4's sweep re-walks the same set
+with a wider parameter.
+
+---
+
+## 5. Sub-milestones
+
+Split by **mechanism**, not by card, so each commit lands one testable capability. Sub-milestones
+BW10.1–BW10.3 are infrastructure with no playable card of their own; every later one closes at
+least one printed card.
+
+### BW10.1 — The hero marker and the `HERO-BW-020`/`040`/`050` gain procedure *(infrastructure)*
+
+- `Unit.heroFrom: Optional<LeadershipCardId>` + `withHeroFrom` + `SerialProxy` update; legacy
+  constructors keep defaulting the new field, per D5's own compatibility pattern.
+- `UnitQuery.isHero` reads it for real; stale javadoc deleted.
+- `LeadershipCardEffect.GrantsHero(UnitDefId figure, PVector<Ability> abilities, …)` — the shared
+  shape all seven heroes instantiate. Bespoke gain-time and out-of-combat facts ride as further
+  fields (free technologies, combat-deck search, respawn rule, extra placement destination),
+  keeping combat-time facts in `abilities` where `innateAbilitiesFor` can pool them.
+- `Frame.RegroupingFrame.pendingHeroPlacements` + `Event.HeroPlacementPending` /
+  `Command.PlaceHero(player, card, planet, areaIndex, Optional<UnitId> destroyedForFigure)` /
+  `Event.HeroPlaced` / `Event.HeroPlacementImpossible` (D2).
+- Placement legality: friendly area, `UNIT-BW-015` ground/flying, `UNIT-BG-010` area unit limit,
+  `UNIT-BG-050` component limit, and `HERO-BW-050`'s destroy-a-friendly-of-that-type fallback when
+  no unbuilt figure remains.
+- `LeadershipCardOfferingQuery` / `LeadershipDecider.resolveEffect` paired extension (F2).
+- Serialization round-trip for `Unit`'s new shape; `Applier` fold tests for both new events.
+
+**Rules:** `HERO-BW-010`/`020`/`040`/`050`, `LEAD-BW-080`.
+
+### BW10.2 — `HERO-BW-060`/`070`: the immunity sweep
+
+- `BattleQuery.splashCasualtyCandidates` excludes heroes; when the pool empties as a result, the
+  splash is **ignored** rather than falling through to a hero (`HERO-BW-060`'s own second clause) —
+  reusing the existing empty-pool auto-skip.
+- BW8's Mind Control gate goes live with no code change at its call site; a test proves a hero is
+  refused and an ordinary unit is not.
+- `UnitPredicateQuery`'s candidate sets exclude heroes for every
+  `ForcesOpponentToDestroyMatchingUnit`, whatever the source (D3), and for `SpawnBroodling`.
+
+**Rules:** `HERO-BW-060`, `HERO-BW-070`, `KEY-BG-190`, `KEY-BW-260`.
+
+**This sub-milestone alone satisfies the `docs/brood-war-plan.md` exit criterion's first half.**
+
+### BW10.3 — Hero-aware Combat-card matching, and BW9.16's backfill *(infrastructure)*
+
+- `UnitIconSet.matches` sweep to take the `Unit` instance (F10's four sites), plus the new
+  `UnitIconSet.Hero(LeadershipCardId)` variant.
+- `Ability.ExtendsCombatCardMatching(UnitIconSet extra)` (Fenix) and
+  `Ability.UsesMajorCombatCardValues()` (Kerrigan, standard cards only — D4).
+- **Backfill:** *Psionic Storm and Cloaking* ×2 get `matchingUnits = UnitIconSet.Hero(
+  SARAH_KERRIGAN)` and a real `Ability.GrantsCloaking(UnitIconSet.Hero(SARAH_KERRIGAN))`, closing
+  BW9.16's explicitly-named hand-off.
+- `CatalogExporter` schema version bump.
+
+### BW10.4 — The five hero combat profiles
+
+Jim Raynor, The Norad II, Fenix, Zeratul, Gantrithor's front-line gains, plus the two Step-2
+abilities.
+
+- `innateAbilitiesFor` pools a hero unit's own `GrantsHero.abilities`, self-gated by
+  `GainCondition.OwnFrontLineIs(UnitIconSet.Hero(...))` (F4) — no new `Ability`/`GainCondition`
+  variants for any of the five gains.
+- `Command.UseHeroStartOfBattleAbility(player, order, UnitId hero)` (D5), mirroring
+  `Command.UseGuardToken`'s non-card Step-2 shape; `LegalCommandGenerator` enumerates heroes as a
+  second start-of-battle source alongside `Player.playAreaTechnologies`.
+- Raynor → the existing `Ability.GrantsBattleWideBonus(1, 0)` and `Event.BattleWideBonusGranted`.
+- Zeratul → the existing `ForcesOpponentToDestroyMatchingUnit(UnitPredicate.OfType(GROUND),
+  START_OF_BATTLE, BATTLE, Optional.empty(), UnitIconSet.Hero(ZERATUL))`. Zero new vocabulary.
+- `AbilityTiming.END_OF_DESTROY_UNITS`'s javadoc corrected (§2.3 item 1).
+- Explicit test: Raynor's +1 attack and a guard-token discard are mutually exclusive **for
+  `BTL-BG-030`'s reason**, and the guard token remains combinable with everything BW6 said it was.
+
+### BW10.5 — Gantrithor's on-destruction trigger *(new timing)*
+
+The milestone's largest new seam. Per D12 the trigger fires wherever a unit dies, so:
+
+- A shared "did this destruction remove a hero with an on-destruction ability" helper that every
+  unit-destruction site calls — combat destroy, forced destroy, splash, Sacrifice, the
+  `REGR-BW-025` cascade, Event cards, `BLG-BG-090`'s build-cost destruction, and
+  `HERO-BW-050`'s own destroy-a-friendly fallback. Auditing that site list *is* the work.
+- `Frame.HeroRetaliationFrame` pushed on the flow stack by whichever event destroyed him, popped
+  by `Command.ChooseHeroRetaliationTarget` / `Command.DeclineHeroRetaliation`. A frame rather than
+  a `PendingBattleDecision` facet, because destruction happens outside battles too.
+- `Ability.OnDestructionDestroyEnemyOnPlanet()`.
+
+### BW10.6 — Sarah Kerrigan
+
+- Suppression: `GrantsHero` carries the printed traits this hero instance **lacks**, filtered at
+  `innateAbilitiesFor` (F3 — the seam BW8.2 built for exactly this). Test: an ordinary Infested
+  Terran self-destructs at `BTL-BW-205`; Kerrigan's does not.
+- `Ability.UsesMajorCombatCardValues()` wired into `majorUsed` (BW10.3's variant, consumed here).
+- On gain: optionally research both *Psionic Storm and Cloaking* copies free, reusing
+  `ResearchDecider`'s existing `RCH-BG-060` gain/routing path with no payment.
+
+### BW10.7 — Torrasque's respawn
+
+End-of-Regrouping roster alongside the Warp Gate (F5); `Command.RespawnHero`; D6's full gain
+procedure with the narrower base-or-Overmind area set.
+
+### BW10.8 — The Norad II's Combat-deck search
+
+`PendingCombatDeckSearch` on `RegroupingFrame`; `Command.SearchCombatDeck(player, card)`; reshuffle
+through the in-state `Rng`; D11's `PlayerView` reveal and its `EventRedactor` treatment.
+
+### BW10.9 — Cerebrate Doggath
+
+New Cerebrate `InstallationDef` (F8); installation placement resolved at reveal (Stage II resolves
+mid-game, so unlike the Overmind's Setup-time placement there is nothing to wait for); D7's
+prepended schedule entry, computed in `decide` and installed verbatim by the untouched applier
+(F9); "while the token is in play" derived from the `Installation` still existing.
+
+### BW10.10 — Hasten The End
+
+Four `Event.EventCardDrawn` at reveal (F6), capped at the remaining deck size. Explicit tests for
+the two orderings this creates: the drawn cards are playable at Step 8 of the *same* Regrouping
+Phase, and a draw that flips the deck's top card into a new stage correctly moves
+`LeadershipChoiceQuery.currentStage` for the *next* phase without re-opening the one in progress.
+
+### BW10.11 — Make Do With Little
+
+D9's `effectiveModuleCount` query and its two consumer sites; the free-worker-or-transport per
+Build order as a `BuildFrame` flag plus a free-build command path.
+
+### BW10.12 — Tactical Mastery
+
+F7's token entity and `GameState` map; the two-area placement choice at reveal with D8's
+`AreaDef.conquestPoints == 0` restriction; the conquest-point overlay query swept into
+`RegroupingQuery.conquestPointsControlled`, `WIN-BG-030`'s tiebreaker, and the special-victory
+objective evaluator.
+
+### BW10.13 — Khala Devotee
+
+End-of-Planning-Phase pending decision, draining before any order is revealed;
+`Command.RotateOrderStack(player, planet)` over any stack (D10); `Event.OrderStackRotated`.
+
+### BW10.14 — Close-out
+
+- **Completeness gate:** all 12 Stage II cards `isOffered`, for all six factions, with no card
+  withheld — the Stage II analogue of BW5.3's Stage I gate.
+- Golden replay: a Brood War game reaching a Stage II Regrouping Phase, choosing Leadership cards,
+  placing a hero, and fighting a battle it participates in.
+- `docs/api-reference.md` (new commands, events, rejections, the `PlayerView` search-reveal field,
+  `GameState`'s new token map, the `Catalog` schema bump) and `CLAUDE.md`'s status bullet.
+
+---
+
+## 6. Rule IDs in scope
+
+**Newly implemented and tested:** `HERO-BW-010`, `020`, `030`, `040`, `050`, `060`, `070`;
+`LEAD-BW-080`.
+
+**Re-exercised, unchanged in meaning:** `KEY-BG-190`, `KEY-BW-260`, `BTL-BG-030`, `PLAN-BG-010`,
+`020`, `040`, `050`, `080`, `REGR-BG-110`, `REGR-BG-190`, `WIN-BG-030`, `MOD-BG-020`, `MOD-BG-030`,
+`SPO-BW-035`, `INST-BW-010`…`040`, `RCH-BG-060`, `UNIT-BG-010`, `UNIT-BG-050`, `UNIT-BW-015`,
+`LEAD-BW-020`, `030`, `040`, `050`.
+
+`HERO-BW-030` ("a hero functions as a normal unit of its type … plus any granted by its Leadership
+card") is not a single call site but a **negative** property: it is discharged by the fact that
+`heroFrom` changes nothing about how a unit is read anywhere except the sites BW10.2/10.3/10.4
+deliberately touch. Its test is a hero proving indistinguishable from an ordinary figure of the
+same type at movement, transport, build-limit, area-control and combat-value sites.
+
+---
+
+## 7. Known gaps this milestone deliberately does not close
+
+- **`AbilityTiming.END_OF_DESTROY_UNITS` ends BW10 with no consumer.** BW8.6 introduced it and
+  reserved it for Zeratul; §2.3 shows Zeratul is `START_OF_BATTLE` instead. The constant is kept —
+  it is a coherent classification and removing it would churn a sealed enum for nothing — but it is
+  flagged here rather than silently rediscovered. BW11's Stage III cards are its next candidate
+  consumer.
+- **Hero tokens are not component-limited.** Per `docs/brood-war-plan.md` §5 item 11, hero tokens
+  are supply-unconstrained by construction (no game state can demand more than the box provides), so
+  no `UNIT-BG-050`-style limit is modelled for the token itself. The *figure* underneath it is
+  fully component-limited, which is what `HERO-BW-050` is about.
+- **BW11's *Inspiring Leadership*** ("execute one of your unused Stage II Leadership cards")
+  consumes this milestone's data and is not anticipated here beyond leaving unchosen Stage II cards
+  addressable by omission from `Player.chosenLeadershipCards`.
