@@ -83,10 +83,10 @@ the printed card content that carries no rule ID of its own, which is the bulk o
 | Family | Distinct designs | Physical copies | Milestone |
 |--------|-----------------|-----------------|-----------|
 | Combat cards | 19 | 19 | BW9 |
-| Technology cards | 24 | 35 | BW9 |
+| Technology cards | 24 | 34 | BW9 |
 | Event cards | 7 | 7 | BW11 |
 | Leadership cards | 42 | 42 | BW3 / BW4 / BW5 / BW10 / BW11 |
-| **Total** | **92** | **103** | |
+| **Total** | **92** | **102** | |
 
 For calibration: M9 authored 54 Combat-card designs across 8 sub-milestones and M11 authored 37
 Event-card designs across 6. Brood War's 92 is those two milestones put together.
@@ -643,7 +643,7 @@ and `8deed4e`). The table below is the original content checklist with each row'
 | 3 | BW Faction Sheets: order-token counts incl. Defend, module spaces, hand limit, starting workers/transports | `bw_modules_spaces.ods` (Zerg 5, Terran 6, Protoss 6) + owner answers | ✅ resolved — starting workers/transports moved to Leadership cards (D2b); **one Defend token per faction**, **one Star token, Mengsk only via *The Sons Of Korhal*** (D13); no other order-count or hand-limit change under BW |
 | 4 | Buildings per `(race, track, level)`: cost and the **list** of units each level unlocks | `bw_buildings.ods` (8 rows) | ✅ complete — Terran Starport I is a physically larger token with **no rules or content change**, so the base-game row stands unmodified under BW (owner-confirmed); Zerg has no BW building changes at all, since all three new Zerg units arrive via Technology cards or an installation |
 | 5 | Defensive/Assist/Offensive module gas costs per race | — | ✅ **struck** — already printed in `MOD-BW-120`/`130`/`140` themselves (Zerg 2/2/1, Terran 2/1/2, Protoss 1/2/2). No data file needed |
-| 6 | BW Combat + Technology cards with full printed text, incl. the new tech-required-unit unlocks | `bw_combat_cards.ods` (19), `bw_tech_cards.ods` (24 designs / 35 copies) | ✅ complete — deck counts reconcile against `SET-BW-006` (see below) |
+| 6 | BW Combat + Technology cards with full printed text, incl. the new tech-required-unit unlocks | `bw_combat_cards.ods` (19), `bw_tech_cards.ods` (24 designs / 34 copies) | ✅ complete — deck counts reconcile against `SET-BW-006` (see below) |
 | 7 | BW Event cards with printed text; `SET-BW-065`'s removal counts | `bw_event_cards.ods` (7: 3 Stage I, 3 Stage II, 1 Stage III) | ✅ complete — reconciles against `SET-BW-065` (see below) |
 | 8 | Leadership cards per faction × stage: name, traits, printed text, Stage I starting roster, SV objective | `bw_leadership_cards.ods` (42) | ✅ complete — also supplies starting workers and transports, which `LEAD-BW-060` doesn't mention |
 | 9 | The four installations, with component counts and the printed rules text for Cerebrate/Overmind/Warp Gate | rules text on the Leadership cards themselves (A12, confirmed) + owner answers | ✅ resolved — **2 Infested Command Centers per Zerg faction**; the Cerebrate, Overmind and Warp Gate are one-per-card by construction |
@@ -877,7 +877,7 @@ the expansion's analogue of M9. Sub-milestones by race are likely.
 
 - 19 Combat cards (Zerg 7, Terran 7, Protoss 5), `SET-BW-006`'s 20-cards-per-deck count as the
   completeness check.
-- 24 Technology card designs / 35 physical copies, including the copies-differ cases the base game
+- 24 Technology card designs / 34 physical copies, including the copies-differ cases the base game
   already handles (`SPO-BG-110`'s non-fungible copies: *Increased Reaver Capacity* ×3 and *Improved
   Flyer Attack* ×2 have **different printed text and values per copy**).
 - The three F4 tech-required-unit unlock carriers on BW1's pluralized shape.
@@ -890,8 +890,10 @@ the expansion's analogue of M9. Sub-milestones by race are likely.
   (a `GainCondition` over a *computed comparison*, not a printed fact), and *Pneumatic Carapace*'s
   "exceed the area's unit limit by 3 instead of 2" (`MOB-BG-090`).
 - One faction-scoped Technology card: *Psionic Storm and Cloaking* is keyed to **Kerrigan**, not to
-  Zerg, and enters play only via the Sarah Kerrigan hero granting it free. `Catalog.cards` is keyed
-  by `CardId` with a race association; a faction association is needed here.
+  Zerg, and enters play only via the Sarah Kerrigan hero granting it free. (Correction, `docs/plans/
+  bw9-combat-technology-cards-plan.md §1.3` item 3: owner-confirmed no new `Catalog` field is
+  needed — the card sits in Kerrigan's own Technology deck and is ordinarily purchasable, per
+  Decision D6; it simply matches no unit until the Sarah Kerrigan hero exists.)
 
 **Exit:** every printed Brood War Combat and Technology card has typed effect data or a written
 justification for having none, the bar M9.8 set.

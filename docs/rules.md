@@ -949,6 +949,14 @@ new subsystems.
 > opponent's final health value; whether a unit is actually destroyed then depends on the
 > targeting rules above.
 
+> _Correction (owner ruling, BW9.18/BW9.6, `docs/plans/bw9-combat-technology-cards-plan.md` D3):_
+> the Technology card *Metabolic Boost* — both the base-game printing and its near-identical Brood
+> War replacement — grants its own bonus "if your front-line Zergling unit has sufficient strength
+> to destroy an opposing ground unit," which is this same final-attack-vs-final-health comparison,
+> not merely "the opponent's front line is a ground unit." M9 originally transcribed the base-game
+> card as the latter, weaker reading (`TechCardFixtures`'s own comment on that entry names the
+> gap); BW9 corrects both cards to the real comparison.
+
 ---
 
 ## SPO — Special orders
@@ -1108,6 +1116,17 @@ _Base game (`BG`):_
   Center" Technology card. A Zerg player must have an Infested Command Center on a planet to build
   Infested Terran units there, but he does **not** need a base on that planet to build Infested
   Terrans.
+
+> _Interpretation note (owner ruling, BW9.18, `docs/plans/bw9-combat-technology-cards-plan.md` D7):_
+> the "Infest Command Center" Technology card's own printed end-of-battle swap clause ("At the end
+> of a battle, if you have a Queen present, you may destroy 1 Terran base in the area and replace
+> it with 1 of your Infested Command Centers") resolves as follows. **"Present"** means a Queen its
+> owner still controls in the contested area *after* Step 9 resolves — a Queen destroyed during the
+> battle does not enable the swap. **"Terran base"** means a base owned by a player whose
+> `Faction.race()` is `TERRAN` (Raynor or Mengsk), read literally rather than as flavour for "any
+> opposing base" — a Protoss base is never a legal target. The offer fires whether the Zerg player
+> attacked or defended, and is blocked once the owner already has both of his own Infested Command
+> Centers on the board.
 
 ---
 

@@ -858,7 +858,30 @@
 > `catalog.units()`, so this fix is unreachable there for Archon specifically today) but is
 > directly reachable — and tested — via `Command.BuildUnitOntoLeadershipCard` (Conclave Fleet).
 >
-> The rest of the expansion (BW9.18…BW14) is not yet implemented — commands/fields for it are noted
+> **BW9.18 — close-out.** No new `Command`/`Event`/`Rejection`/`Ability`/`Catalog` shape and no
+> `CatalogExporter.CATALOG_SCHEMA_VERSION` bump — the milestone's own completeness audit rather than
+> new card content. `AbilityAuthoringAuditTest` already proved (unchanged) that every card in
+> `CatalogFixtures.m1Stub()`, Brood War included, has typed effect data or a `DELIBERATELY_DEFERRED`
+> justification; a new `Bw9CloseOutTest` restates the milestone's own exit-criterion counts as
+> assertions — 19 Combat + 24 Technology designs (34 physical copies, corrected from the original
+> plan's 35 — `docs/brood-war-plan.md §1.3` item 1) = 43, and `SET-BW-006`'s 18 − removed + added =
+> 20-per-race Combat deck arithmetic — alongside `SetupDeciderBroodWarDeckAssemblyTest`'s own
+> pre-existing end-to-end proof of the latter. A new `EngineTest` golden replay
+> (`aBroodWarBattleWhereARealCombatCardOnEachSideMateriallyChangesTheOutcome`) seeds a Brood
+> War-ruleset battle directly at `Frame.BattleFrame` and proves two real Brood War Combat cards —
+> one per side — each materially change who survives: Zerg Combat 6's own Splash grant off a Lurker
+> front line produces a casualty ordinary combat alone never would, and Terran Combat 15's own
+> `Gain(0, 1, OwnFrontLineIs(SIEGE_TANK))` is the exact margin between the Siege Tank's own
+> destruction and survival. `docs/rules.md` gained two interpretation notes: `INST-BW-050`'s own
+> "present"/"Terran base" reading for *Infest Command Center*'s end-of-battle swap (D7), and a
+> correction under `GVF-BG-030`'s "sufficient strength" note recording that *Metabolic Boost* (both
+> printings) uses the real comparison, not the weaker reading M9 originally transcribed (D3,
+> already fixed in code at BW9.6 — this is the rules-reference catch-up). `docs/brood-war-plan.md`
+> corrected per its own §1.3: the Technology-card physical-copy count (35→34, grand total 103→102)
+> and the stale claim that *Psionic Storm and Cloaking* needs a new per-faction `Catalog` field
+> (D6 resolved that with no schema change at all, BW9.16).
+>
+> The rest of the expansion (BW10…BW14) is not yet implemented — commands/fields for it are noted
 > where relevant. Rule IDs like `PLAN-BG-040` reference [`rules.md`](rules.md).
 >
 > **Keeping this current:** this document has no build-time check keeping it honest — nothing
@@ -2810,7 +2833,7 @@ TASSADAR (P) 8 · ALDARIS (P) 7 — every faction 1 transport; hand limit 6 (8 f
 ### 9.4 JSON export — `CatalogExporter`
 
 `public static String toJson(Catalog)` renders the catalog as pretty JSON; `CATALOG_SCHEMA_VERSION`
-is currently **56** (every bump from 42 onward is narrated inline in the "Scope / status" blockquote
+is currently **57** (every bump from 42 onward is narrated inline in the "Scope / status" blockquote
 above, alongside the milestone that caused it, rather than continued here). 41 was
 BW6's own jump from 40: the new 21st `Catalog` component, `guardTokenComponentLimit:
 int`, and `FactionSheetDef`'s new `defendOrderTokenCount: int` field — enforced by the same

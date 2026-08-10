@@ -68,9 +68,10 @@ and gap-fixes between milestones don't get their own bullet here; find them via 
 - M10 — Research, Modules, and Buildings. `docs/plans/m10-research-modules-buildings-plan.md`
 - M11 — Event-card effects, closing out base-game scope. `docs/plans/m11-event-card-effects-plan.md`
 
-**Brood War (`docs/brood-war-plan.md`): BW1–BW8 done.** All 18 Stage I Leadership cards are
-authored; Stage II/III cards and the rest of the 92-card Brood War library are later milestones'
-job — see `docs/brood-war-plan.md` for what's next.
+**Brood War (`docs/brood-war-plan.md`): BW1–BW9 done.** All 43 Brood War Combat and Technology
+card designs are authored and `SET-BW-006`'s 20-card-per-race Combat deck is real; Stage II/III
+Leadership cards, heroes, and Brood War Event cards are later milestones' job — see
+`docs/brood-war-plan.md` for what's next.
 
 - BW1 — Component data & catalog schema. `docs/plans/bw1-component-data-catalog-schema-plan.md`
 - BW2 — Resource tokens & the `Payment` refactor. `docs/plans/bw2-resource-tokens-payment-refactor-plan.md`
@@ -80,6 +81,7 @@ job — see `docs/brood-war-plan.md` for what's next.
 - BW6 — The Defend order & guard tokens. `docs/plans/bw6-defend-order-guard-tokens-plan.md`
 - BW7 — The new modules: Defensive, Assist, Offensive. `docs/plans/bw7-new-modules-plan.md`
 - BW8 — The new combat keywords: Cloaking, Sacrifice, Collateral Damage, Mind Control, Recharge, plus BW9/BW10 supporting `Ability` infrastructure. `docs/plans/bw8-new-combat-keywords-plan.md`
+- BW9 — All 43 Brood War Combat and Technology card designs, deck assembly completed. `docs/plans/bw9-combat-technology-cards-plan.md`
 
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of

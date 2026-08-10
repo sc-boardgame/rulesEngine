@@ -1616,6 +1616,63 @@ Landed close to plan, with one correction the audit itself surfaced.
 **Exit:** `docs/brood-war-plan.md §6`'s own BW9 exit criterion — "every printed Brood War Combat
 and Technology card has typed effect data or a written justification for having none."
 
+#### As implemented — BW9.18
+
+Landed as an audit-and-documentation close-out, with no production code changes at all — every
+sub-milestone from BW9.1 through BW9.17 had already built its own real content and its own
+completeness assertion as it landed, so BW9.18's job was to prove the *aggregate* bar and correct
+the plan-doc/rules-doc drift the individual sub-milestones' own corrections hadn't propagated back
+to yet.
+
+1. **The authoring audit was already satisfied**, unchanged: `AbilityAuthoringAuditTest` iterates
+   every `CardDef` in `CatalogFixtures.m1Stub()`, which has carried the full Brood War card library
+   since BW9.16/BW9.17 landed, and its `DELIBERATELY_DEFERRED` set already named all three Brood
+   War tech-required-unit-unlock designs (*Lurker Aspect*, *Guardian And Devourer Aspect*, *Summon
+   Archon and Dark Archon*) alongside their base-game counterparts. Ran clean with no edits needed.
+2. **New completeness assertions, `Bw9CloseOutTest`** (`src/test/java/engine/catalog/`):
+   `nineteenCombatDesignsPlusTwentyFourTechnologyDesignsAccountForAllFortyThreeBroodWarCards` sums
+   `CombatCardFixtures.broodWarCombatCardSpecs` across all three races (19) and the distinct design
+   names across `TechCardFixtures.broodWarTechCards`/`perFactionTechCards` across every
+   race/faction (24 designs, 34 copies — reconciling `docs/brood-war-plan.md §1.3` item 1's
+   correction), asserting they sum to 43. `setBw006sCombatDeckArithmeticReconcilesForEveryRace`
+   restates `SET-BW-006`'s own 18 − removed + added = 20 arithmetic at the catalog-spec layer,
+   complementing (not replacing) `SetupDeciderBroodWarDeckAssemblyTest
+   .aBroodWarGameDealsATwentyCardCombatDrawPileForEveryRace`'s pre-existing end-to-end proof through
+   real `SetupStep.SPLIT_DECKS` deck assembly, which already covered this exact fact since BW9.2.
+3. **A Brood War golden replay, `EngineTest
+   .aBroodWarBattleWhereARealCombatCardOnEachSideMateriallyChangesTheOutcome`**: seeded directly at
+   `Frame.BattleFrame` (`GuardTokenBattleDeciderTest`'s own shape — the point is battle mechanics,
+   not re-proving Planning/Mobilize navigation the base-game golden replays already cover), a
+   two-skirmish battle where a real Brood War Combat card on each side is the exact margin between
+   survival and destruction: Zerg Combat 6's own Splash grant (Lurker front line) produces a second
+   casualty ordinary combat alone never would; Terran Combat 15's own `Gain(0, 1,
+   OwnFrontLineIs(SIEGE_TANK))` is the precise 7-vs-8 margin that saves the Siege Tank from the
+   Mutalisk's own attack. One correction made while building this test, worth recording since it's
+   a real trap: Terran Combat 4's own icon set includes Marine (not just Firebat), so a Marine
+   front line takes its *major*, not minor, values — an earlier draft of this scenario picked that
+   card assuming minor values applied and hit a real, correct `awaitingCloakWithdrawal` pause (the
+   Lurker's own printed Cloaking correctly triggering on a computed mutual kill neither side's
+   numbers were meant to produce). Swapped to Terran Combat 19 (icon set: Goliath/Valkyrie only, so
+   Marine genuinely takes minor values) to keep the scenario's own two effects isolated.
+4. **Docs corrected.** `docs/brood-war-plan.md`: §2's card table (35→34 Technology copies, grand
+   total 103→102) and §5's own manifest row, both per §1.3 item 1; §6's BW9 bullet's stale "a
+   faction association is needed" claim corrected to record Decision D6's actual resolution (no new
+   `Catalog` field — BW9.16). `docs/rules.md`: an interpretation note under `INST-BW-050` recording
+   D7's "present"/"Terran base" reading, and a correction note under `GVF-BG-030`'s own "sufficient
+   strength" note recording D3's *Metabolic Boost* fix (already live in code since BW9.6 — this is
+   the rules-reference catch-up). `docs/api-reference.md`: a new BW9.18 status paragraph (no
+   `Catalog`/`Command`/`Event`/`Rejection` shape changed, so no schema bump — the brief's own
+   "`Catalog` schema bump, new `Command`s/`Event`s/`Rejection`s, new `Frame` fields" line above was
+   speculative boilerplate carried from the "closing out a milestone" checklist, not a real need
+   this milestone turned out to have), the "rest of the expansion" pointer moved from BW9.18 to
+   BW10, and a pre-existing, unrelated drift fixed in passing (§9.4's own "`CATALOG_SCHEMA_VERSION`
+   is currently 56" line was stale since BW9.16 bumped it to 57 and nothing had corrected the
+   summary line since). `CLAUDE.md`'s status bullet updated to **BW1–BW9 done**.
+5. Verified with a clean `./gradlew verify`: full suite green, including the two new test files and
+   every pre-existing base-game and Brood War golden replay, byte-identical. Rule coverage
+   unchanged — BW9 cites no new rule IDs of its own beyond what BW9.1–BW9.17 already exercised (§6
+   below).
+
 ---
 
 ## 6. Rule IDs in scope

@@ -8,7 +8,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import engine.catalog.Ability;
 import engine.catalog.CardDef;
+import engine.catalog.Catalog;
 import engine.catalog.CatalogFixtures;
+import engine.catalog.ComponentAvailability;
 import engine.catalog.Faction;
 import engine.catalog.FactionSheetDef;
 import engine.catalog.Race;
@@ -4010,6 +4012,155 @@ class EngineTest {
         engine.viewFor(state, kerrigan);
         engine.viewFor(state, raynor);
         assertEquals(state, roundTrip(state));
+    }
+
+    /**
+     * `docs/plans/bw9-combat-technology-cards-plan.md` BW9.18's own close-out golden replay: a
+     * Brood War-ruleset battle (seeded directly at {@code Frame.BattleFrame} — {@code
+     * GuardTokenBattleDeciderTest}'s own shape, since the point here is the battle mechanics, not
+     * re-proving Planning/Mobilize navigation) in which a real, catalog-authored Brood War card on
+     * <em>each</em> side materially changes who survives, not merely fires inertly.
+     *
+     * <p><b>Skirmish 0 (Zerg's own Splash):</b> Kerrigan's Lurker (Zerg Combat 6, Brood War: major
+     * 6/6 — Lurker matches that card's own icon set — {@code Splash(GROUND, any,
+     * [OwnFrontLineIs(LURKER)])}) vs. Raynor's first Marine (Terran Combat 19, Brood War: minor 1/6,
+     * since Marine doesn't match that card's own Goliath/Valkyrie icon set). The Lurker's major
+     * attack (6) meets the Marine's minor health (6) exactly, destroying it; the Marine's own minor
+     * attack (1) falls far short of the Lurker's major health (6), so the Lurker survives untouched
+     * (and never reaches its own Cloaking's withdrawal choice — that's a "would be destroyed" facet
+     * this scenario deliberately avoids, to keep the Splash story uncluttered). Because the
+     * destroyed unit was the opposing front line, the Lurker's own Splash grant (gated on {@code
+     * OwnFrontLineIs(LURKER)} — a genuinely Brood War-only combat card, not some base-game ability
+     * riding a Brood War unit) triggers at Step 8, destroying a second, previously-untouched Marine
+     * — a casualty ordinary combat alone never would have produced.
+     *
+     * <p><b>Skirmish 1 (Terran's own Gain):</b> Kerrigan's Mutalisk (Zerg Combat 14, Brood War:
+     * major 7/8) vs. Raynor's Siege Tank (Terran Combat 15, Brood War: major 7/7, {@code
+     * Gain(0, 1, OwnFrontLineIs(SIEGE_TANK))}). Without the Gain bonus the Siege Tank's own health
+     * (7) would exactly meet the Mutalisk's attack (7 &gt;= 7) and be destroyed; the bonus pushes it
+     * to 8, exactly surviving (7 &lt; 8). The Mutalisk's own health (8) comfortably exceeds the Siege
+     * Tank's own attack (7) either way, so the Mutalisk is never threatened.
+     *
+     * <p>Both sides end with survivors in the contested area (Kerrigan's Lurker and Mutalisk;
+     * Raynor's Siege Tank) — {@code BTL-BG-290}'s {@code BOTH_SURVIVE} outcome forces every one of
+     * the attacker's own survivors to retreat.
+     */
+    @Test
+    void aBroodWarBattleWhereARealCombatCardOnEachSideMateriallyChangesTheOutcome() {
+        PlayerId kerrigan = GameStateFixtures.KERRIGAN;
+        PlayerId raynor = GameStateFixtures.RAYNOR;
+        PlanetId pridewater = GameStateFixtures.PRIDEWATER;
+
+        UnitId lurker = new UnitId(kerrigan, CatalogFixtures.ZERG_LURKER, 0);
+        UnitId mutalisk = new UnitId(kerrigan, CatalogFixtures.ZERG_MUTALISK, 0);
+        UnitId marine1 = new UnitId(raynor, CatalogFixtures.TERRAN_MARINE, 0);
+        UnitId marine2 = new UnitId(raynor, CatalogFixtures.TERRAN_MARINE, 1);
+        UnitId siegeTank = new UnitId(raynor, CatalogFixtures.TERRAN_SIEGE_TANK, 0);
+
+        CardId zergCombat6 = broodWarCardId(Faction.KERRIGAN, "Zerg Combat 6");
+        CardId zergCombat14 = broodWarCardId(Faction.KERRIGAN, "Zerg Combat 14");
+        CardId terranCombat19 = broodWarCardId(Faction.RAYNOR, "Terran Combat 19");
+        CardId terranCombat15 = broodWarCardId(Faction.RAYNOR, "Terran Combat 15");
+
+        Player kerriganPlayer = new Player(
+                kerrigan, GameStateFixtures.factionOf(kerrigan), 0, new WorkerPool(0, 0, HashTreePMap.empty()),
+                HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
+                HashTreePSet.from(List.of(zergCombat6, zergCombat14)),
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false, HashTreePMap.empty(),
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePMap.empty());
+        Player raynorPlayer = new Player(
+                raynor, GameStateFixtures.factionOf(raynor), 0, new WorkerPool(0, 0, HashTreePMap.empty()),
+                HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
+                HashTreePSet.from(List.of(terranCombat19, terranCombat15)),
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false, HashTreePMap.empty(),
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePMap.empty());
+
+        OrderId order = new OrderId(kerrigan, OrderType.MOBILIZE, false, 0);
+        GameState state = new GameStateBuilder()
+                .broodWar(true)
+                .firstPlayer(kerrigan)
+                .turnOrder(kerrigan, raynor)
+                .player(kerriganPlayer)
+                .player(raynorPlayer)
+                .planet(pridewater, 2)
+                .order(order, pridewater)
+                .unit(lurker, pridewater, 1)
+                .unit(mutalisk, pridewater, 1)
+                .unit(marine1, pridewater, 1)
+                .unit(marine2, pridewater, 1)
+                .unit(siegeTank, pridewater, 1)
+                .stack(
+                        new Frame.BattleFrame(BattleStep.START_OF_BATTLE_ABILITIES, order, pridewater, 1, kerrigan, raynor)
+                                .withAwaiting(Optional.of(BattleSide.ATTACKER)),
+                        new Frame.ExecutionFrame(kerrigan, Optional.of(order)))
+                .build();
+
+        state = reduced(engine.reduce(state, new Command.PassStartOfBattleAbilities(kerrigan, order)));
+        state = reduced(engine.reduce(state, new Command.PassStartOfBattleAbilities(raynor, order)));
+        assertInstanceOf(Frame.BattleFrame.class, state.flow().stack().get(0));
+
+        state = reduced(engine.reduce(state, new Command.PairSkirmish(kerrigan, order, lurker, marine1)));
+        state = reduced(engine.reduce(state, new Command.PairSkirmish(kerrigan, order, mutalisk, siegeTank)));
+        state = reduced(engine.reduce(state, new Command.ConfirmArrangement(kerrigan, order)));
+
+        state = reduced(engine.reduce(state, new Command.ConfirmSupport(kerrigan, order)));
+        state = reduced(engine.reduce(state, new Command.AssignSupport(raynor, order, marine2, 1)));
+        state = reduced(engine.reduce(state, new Command.ConfirmSupport(raynor, order)));
+
+        state = reduced(engine.reduce(state, new Command.PlaceStandardCard(kerrigan, order, 0, zergCombat6)));
+        state = reduced(engine.reduce(state, new Command.PlaceStandardCard(kerrigan, order, 1, zergCombat14)));
+        state = reduced(engine.reduce(state, new Command.ConfirmCardPlacement(kerrigan, order)));
+        state = reduced(engine.reduce(state, new Command.PlaceStandardCard(raynor, order, 0, terranCombat19)));
+        state = reduced(engine.reduce(state, new Command.PlaceStandardCard(raynor, order, 1, terranCombat15)));
+        state = reduced(engine.reduce(state, new Command.ConfirmCardPlacement(raynor, order)));
+
+        state = reduced(engine.reduce(state, new Command.ResolveSkirmish(kerrigan, order, 0)));
+        assertFalse(state.units().containsKey(marine1), "minor health 6 <= the Lurker's major attack 6");
+        assertTrue(state.units().containsKey(lurker), "minor attack 1 < the Lurker's own major health 6");
+
+        state = reduced(engine.reduce(state, new Command.ResolveSkirmish(kerrigan, order, 1)));
+        assertTrue(state.units().containsKey(siegeTank),
+                "base health 7 would exactly meet attack 7, but Terran Combat 15's own Gain(0, 1) pushes it to 8");
+        assertTrue(state.units().containsKey(mutalisk), "attack 7 < the Mutalisk's own major health 8 regardless");
+
+        Frame.BattleFrame atSplash = assertInstanceOf(Frame.BattleFrame.class, state.flow().stack().get(0));
+        assertEquals(BattleStep.RESOLVE_SPLASH_DAMAGE, atSplash.step(),
+                "Zerg Combat 6's own Splash grant triggered off the Marine 1 kill in skirmish 0");
+        state = reduced(engine.reduce(state, new Command.ChooseSplashCasualty(raynor, order, marine2)));
+        assertFalse(state.units().containsKey(marine2), "the Splash-triggered casualty, distinct from skirmish 0's own victim");
+
+        Frame.BattleFrame atRetreat = assertInstanceOf(Frame.BattleFrame.class, state.flow().stack().get(0));
+        assertEquals(BattleStep.RESOLVE_RETREATS, atRetreat.step());
+        assertEquals(Optional.of(new PendingBattleDecision.Retreat(BattleSide.ATTACKER, 2)), atRetreat.pendingRetreat(),
+                "BOTH_SURVIVE: every one of the attacker's own survivors must retreat");
+        state = reduced(engine.reduce(
+                state, new Command.Retreat(kerrigan, order, List.of(lurker, mutalisk), Optional.empty(), 0)));
+
+        // The battle concludes (RuleId.BTL_BG_320); this order was the round's only one, so its own
+        // return cascades straight through Regrouping into the next round's Planning Phase, exactly
+        // as the base-game golden replay above ends.
+        assertEquals(1, state.flow().stack().size());
+        assertInstanceOf(Frame.PlanningFrame.class, state.flow().stack().get(0));
+        assertTrue(state.orders().isEmpty());
+        assertEquals(0, state.units().get(lurker).inArea().orElseThrow().areaIndex());
+        assertEquals(0, state.units().get(mutalisk).inArea().orElseThrow().areaIndex());
+        assertEquals(1, state.units().get(siegeTank).inArea().orElseThrow().areaIndex(), "never threatened, never moved");
+
+        engine.viewFor(state, kerrigan);
+        engine.viewFor(state, raynor);
+        assertEquals(state, roundTrip(state));
+    }
+
+    /** The real Brood War-only {@link CardId} for {@code printedName} in {@code faction}'s own deck. */
+    private static CardId broodWarCardId(Faction faction, String printedName) {
+        Catalog catalog = CatalogFixtures.m1Stub();
+        for (CardId id : catalog.factionCardPool().get(faction)) {
+            CardDef def = catalog.cards().get(id);
+            if (def.printedName().equals(printedName) && def.availability() == ComponentAvailability.BROOD_WAR_ONLY) {
+                return id;
+            }
+        }
+        throw new IllegalStateException("no Brood War card named \"" + printedName + "\" in " + faction + "'s pool");
     }
 
     /**
