@@ -83,6 +83,7 @@ import static engine.catalog.CatalogFixtures.ZERG_ZERGLING;
 
 import engine.state.BattleSide;
 import engine.state.CombatCardSlot;
+import engine.state.LeadershipCardId;
 import java.util.List;
 import java.util.Set;
 import org.pcollections.PVector;
@@ -656,22 +657,28 @@ final class TechCardFixtures {
      * lives outside {@link #BROOD_WAR_ZERG_TECH_CARDS} and is reached through {@link
      * #perFactionTechCards} instead of {@link #broodWarTechCards}. Both printed copies reuse the
      * base game's own <em>Psionic Storm</em> triple ({@code gain(2, 0)} + {@code grantsDetector()}
-     * + {@code splash(GROUND_OR_FLYING)}) verbatim. The printed {@code matching_units} column
-     * names the Sarah Kerrigan hero, which does not exist until BW10 (no {@code UnitDefId} to
-     * build a {@link UnitIconSet} from), so {@code icons()} with no arguments is used — matching
-     * unit is empty, meaning today the card is legal to purchase but has no eligible front line or
-     * support unit to attach to (`docs/plans/bw9-combat-technology-cards-plan.md §1.3`'s D6
-     * correction: a legal-but-pointless early purchase, not something the engine must prohibit).
-     * The printed "Your Sarah Kerrigan hero gains Cloaking" clause is BW10's own job, once a
-     * {@code GrantsCloaking} has a hero unit to target.
+     * + {@code splash(GROUND_OR_FLYING)}) verbatim.
+     *
+     * <p>{@code docs/plans/bw10-heroes-stage-two-leadership-plan.md} BW10.3 (D4) closes BW9.16's own
+     * named hand-off: the printed {@code matching_units} column names the Sarah Kerrigan hero, now
+     * expressible as {@code UnitIconSet.hero(SARAH_KERRIGAN)}, and the trailing "Your Sarah Kerrigan
+     * hero gains Cloaking" clause becomes a real {@code Ability.GrantsCloaking} targeting the same
+     * hero. {@code SARAH_KERRIGAN} is Kerrigan's first Stage II card ({@code
+     * LeadershipCardFixtures}'s own per-faction Stage II ordering, index 0) — matched by identity
+     * here rather than a shared constant, the same "own-file `new LeadershipCardId(...)`" precedent
+     * every other card-identity test/fixture in this project already uses.
      */
+    private static final LeadershipCardId SARAH_KERRIGAN = new LeadershipCardId(Faction.KERRIGAN, Stage.II, 0);
+
     private static final List<TechCardSpec> KERRIGAN_TECH_CARDS = List.of(
-            techReinforcement("Psionic Storm and Cloaking", 0, 0, icons(), true,
+            techReinforcement("Psionic Storm and Cloaking", 0, 0, UnitIconSet.hero(SARAH_KERRIGAN), true,
                     "Gain +2 attack Detector, and Ground/Flying Splash Damage. Your Sarah Kerrigan hero gains Cloaking.",
-                    abilities(gain(2, 0), grantsDetector(), splash(SplashRestriction.GROUND_OR_FLYING))),
-            techReinforcement("Psionic Storm and Cloaking", 0, 0, icons(), true,
+                    abilities(gain(2, 0), grantsDetector(), splash(SplashRestriction.GROUND_OR_FLYING),
+                            grantsCloaking(UnitIconSet.hero(SARAH_KERRIGAN)))),
+            techReinforcement("Psionic Storm and Cloaking", 0, 0, UnitIconSet.hero(SARAH_KERRIGAN), true,
                     "Gain +2 attack Detector, and Ground/Flying Splash Damage. Your Sarah Kerrigan hero gains Cloaking.",
-                    abilities(gain(2, 0), grantsDetector(), splash(SplashRestriction.GROUND_OR_FLYING)))
+                    abilities(gain(2, 0), grantsDetector(), splash(SplashRestriction.GROUND_OR_FLYING),
+                            grantsCloaking(UnitIconSet.hero(SARAH_KERRIGAN))))
     );
 
     /**

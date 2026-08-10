@@ -73,8 +73,8 @@ class CombatCardCatalogTest {
         assertEquals(5, card.majorHealth());
         assertEquals(4, card.minorAttack());
         assertEquals(3, card.minorHealth());
-        assertTrue(card.matchingUnits().matches(unit(CatalogFixtures.ZERG_ZERGLING)));
-        assertFalse(card.matchingUnits().matches(unit(CatalogFixtures.ZERG_HYDRALISK)));
+        assertTrue(card.matchingUnits().matches(unit(CatalogFixtures.ZERG_ZERGLING), null));
+        assertFalse(card.matchingUnits().matches(unit(CatalogFixtures.ZERG_HYDRALISK), null));
     }
 
     @Test
@@ -83,8 +83,8 @@ class CombatCardCatalogTest {
                 assertInstanceOf(CardDef.CombatCard.Reinforcement.class, cardAt(Faction.OVERMIND, 17));
 
         assertFalse(card.matchesSupportUnits());
-        assertTrue(card.matchingUnits().matches(unit(CatalogFixtures.ZERG_ZERGLING)));
-        assertTrue(card.matchingUnits().matches(unit(CatalogFixtures.TERRAN_MARINE)));
+        assertTrue(card.matchingUnits().matches(unit(CatalogFixtures.ZERG_ZERGLING), null));
+        assertTrue(card.matchingUnits().matches(unit(CatalogFixtures.TERRAN_MARINE), null));
     }
 
     @Test
@@ -95,10 +95,10 @@ class CombatCardCatalogTest {
         assertEquals(4, card.majorHealth());
         assertEquals(2, card.minorAttack());
         assertEquals(5, card.minorHealth());
-        assertTrue(card.matchingUnits().matches(unit(CatalogFixtures.TERRAN_MARINE)));
-        assertTrue(card.matchingUnits().matches(unit(CatalogFixtures.TERRAN_GHOST)));
-        assertTrue(card.matchingUnits().matches(unit(CatalogFixtures.TERRAN_FIREBAT)));
-        assertFalse(card.matchingUnits().matches(unit(CatalogFixtures.TERRAN_VULTURE)));
+        assertTrue(card.matchingUnits().matches(unit(CatalogFixtures.TERRAN_MARINE), null));
+        assertTrue(card.matchingUnits().matches(unit(CatalogFixtures.TERRAN_GHOST), null));
+        assertTrue(card.matchingUnits().matches(unit(CatalogFixtures.TERRAN_FIREBAT), null));
+        assertFalse(card.matchingUnits().matches(unit(CatalogFixtures.TERRAN_VULTURE), null));
     }
 
     @Test
@@ -107,9 +107,9 @@ class CombatCardCatalogTest {
                 assertInstanceOf(CardDef.CombatCard.Reinforcement.class, cardAt(Faction.RAYNOR, 17));
 
         assertFalse(card.matchesSupportUnits());
-        assertTrue(card.matchingUnits().matches(unit(CatalogFixtures.TERRAN_BATTLECRUISER)));
-        assertTrue(card.matchingUnits().matches(unit(CatalogFixtures.TERRAN_GOLIATH)));
-        assertFalse(card.matchingUnits().matches(unit(CatalogFixtures.TERRAN_MARINE)));
+        assertTrue(card.matchingUnits().matches(unit(CatalogFixtures.TERRAN_BATTLECRUISER), null));
+        assertTrue(card.matchingUnits().matches(unit(CatalogFixtures.TERRAN_GOLIATH), null));
+        assertFalse(card.matchingUnits().matches(unit(CatalogFixtures.TERRAN_MARINE), null));
     }
 
     @Test
@@ -120,16 +120,16 @@ class CombatCardCatalogTest {
         assertEquals(7, card.majorHealth());
         assertEquals(2, card.minorAttack());
         assertEquals(5, card.minorHealth());
-        assertTrue(card.matchingUnits().matches(unit(CatalogFixtures.PROTOSS_ZEALOT)));
-        assertFalse(card.matchingUnits().matches(unit(CatalogFixtures.PROTOSS_DRAGOON)));
+        assertTrue(card.matchingUnits().matches(unit(CatalogFixtures.PROTOSS_ZEALOT), null));
+        assertFalse(card.matchingUnits().matches(unit(CatalogFixtures.PROTOSS_DRAGOON), null));
     }
 
     @Test
     void protossCombatCardTwelveNamesTheArchon() {
         CardDef.CombatCard.Standard card = assertInstanceOf(CardDef.CombatCard.Standard.class, cardAt(Faction.TASSADAR, 12));
 
-        assertTrue(card.matchingUnits().matches(unit(CatalogFixtures.PROTOSS_ARCHON)));
-        assertTrue(card.matchingUnits().matches(unit(CatalogFixtures.PROTOSS_REAVER)));
+        assertTrue(card.matchingUnits().matches(unit(CatalogFixtures.PROTOSS_ARCHON), null));
+        assertTrue(card.matchingUnits().matches(unit(CatalogFixtures.PROTOSS_REAVER), null));
     }
 
     @Test

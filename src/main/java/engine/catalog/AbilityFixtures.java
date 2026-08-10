@@ -53,6 +53,11 @@ final class AbilityFixtures {
         return new Ability.GrantsCloaking(icons(targets));
     }
 
+    /** {@code RuleId.KEY_BG_020} **Cloaking**, granted to a named hero (BW10.3): Psionic Storm and Cloaking. */
+    static Ability.GrantsCloaking grantsCloaking(UnitIconSet targets) {
+        return new Ability.GrantsCloaking(targets);
+    }
+
     /** {@code RuleId.KEY_BG_040} **Detector**: Ensnare, Psionic Storm, Plague. */
     static Ability.GrantsDetector grantsDetector() {
         return new Ability.GrantsDetector();

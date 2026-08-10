@@ -319,6 +319,36 @@ class AbilityTest {
         assertEquals(original, restored);
     }
 
+    /** {@code HERO-BW-030} (BW10.3, Fenix): an extension to {@code BTL-BG-180}'s icon match, not a replacement. */
+    @Test
+    void extendsCombatCardMatchingCarriesItsExtraIconSet() {
+        Ability.ExtendsCombatCardMatching ability =
+                new Ability.ExtendsCombatCardMatching(UnitIconSet.of(CatalogFixtures.PROTOSS_HIGH_TEMPLAR));
+
+        assertEquals(UnitIconSet.of(CatalogFixtures.PROTOSS_HIGH_TEMPLAR), ability.extra());
+    }
+
+    @Test
+    void extendsCombatCardMatchingRoundTripsThroughSerialization() throws IOException, ClassNotFoundException {
+        Ability original = new Ability.ExtendsCombatCardMatching(UnitIconSet.of(CatalogFixtures.PROTOSS_HIGH_TEMPLAR));
+
+        Ability restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+    }
+
+    /** {@code HERO-BW-030} (BW10.3, Sarah Kerrigan): no fields, every printed carrier applies it unconditionally. */
+    @Test
+    void usesMajorCombatCardValuesRoundTripsThroughSerialization() throws IOException, ClassNotFoundException {
+        Ability original = new Ability.UsesMajorCombatCardValues();
+
+        Ability restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+    }
+
     private static Ability roundTrip(Ability original) throws IOException, ClassNotFoundException {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try (ObjectOutputStream out = new ObjectOutputStream(bytes)) {

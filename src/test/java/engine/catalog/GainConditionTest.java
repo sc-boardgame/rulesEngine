@@ -37,10 +37,10 @@ class GainConditionTest {
         GainCondition.OwnFrontLineIs condition = new GainCondition.OwnFrontLineIs(
                 UnitIconSet.of(CatalogFixtures.TERRAN_MARINE, CatalogFixtures.TERRAN_FIREBAT, CatalogFixtures.TERRAN_GHOST));
 
-        assertTrue(condition.units().matches(unit(CatalogFixtures.TERRAN_MARINE)));
-        assertTrue(condition.units().matches(unit(CatalogFixtures.TERRAN_FIREBAT)));
-        assertTrue(condition.units().matches(unit(CatalogFixtures.TERRAN_GHOST)));
-        assertFalse(condition.units().matches(unit(CatalogFixtures.TERRAN_MEDIC)));
+        assertTrue(condition.units().matches(unit(CatalogFixtures.TERRAN_MARINE), null));
+        assertTrue(condition.units().matches(unit(CatalogFixtures.TERRAN_FIREBAT), null));
+        assertTrue(condition.units().matches(unit(CatalogFixtures.TERRAN_GHOST), null));
+        assertFalse(condition.units().matches(unit(CatalogFixtures.TERRAN_MEDIC), null));
     }
 
     @Test

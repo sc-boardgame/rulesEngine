@@ -10,6 +10,7 @@ import engine.effect.ValuePipeline;
 import engine.rules.CombatValueRules;
 import engine.state.CardId;
 import engine.state.PlayerId;
+import engine.state.Unit;
 import engine.state.UnitId;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -19,6 +20,8 @@ import java.io.ObjectOutputStream;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
+import org.pcollections.HashTreePMap;
+import org.pcollections.PMap;
 import org.pcollections.PVector;
 import org.pcollections.TreePVector;
 
@@ -89,12 +92,14 @@ class BroodWarCombatCardCatalogTest {
         assertEquals(ComponentAvailability.BROOD_WAR_ONLY, card.availability());
     }
 
+    private static final PMap<UnitId, Unit> NO_UNITS = HashTreePMap.empty();
+
     private static CombatValueRules.SideValues compute(
             CardDef.CombatCard.Standard card, UnitDefId frontLineUnit, UnitType opposingType) {
         UnitDefId opposingUnit =
                 opposingType == UnitType.GROUND ? CatalogFixtures.ZERG_ZERGLING : CatalogFixtures.ZERG_GUARDIAN;
         return ValuePipeline.compute(
-                CATALOG, false, card, unit(frontLineUnit), Set.of(), opposingType, opposingUnit,
+                CATALOG, NO_UNITS, false, card, unit(frontLineUnit), Set.of(), opposingType, opposingUnit,
                 card.abilities(), NO_ABILITIES, NO_ABILITIES, NO_ABILITIES, NONE, false, false, Integer.MAX_VALUE);
     }
 
@@ -130,9 +135,9 @@ class BroodWarCombatCardCatalogTest {
         CardDef.CombatCard.Standard card = standard(Race.ZERG, 6);
         assertStandardValues(card, 6, 6, 2, 5,
                 "Gain +1 attack vs. a flying unit. If your front-line unit is a Lurker, gain Ground Splash Damage.");
-        assertTrue(card.matchingUnits().matches(def(CatalogFixtures.ZERG_HYDRALISK)));
-        assertTrue(card.matchingUnits().matches(def(CatalogFixtures.ZERG_LURKER)));
-        assertFalse(card.matchingUnits().matches(def(CatalogFixtures.ZERG_ZERGLING)));
+        assertTrue(card.matchingUnits().matches(def(CatalogFixtures.ZERG_HYDRALISK), null));
+        assertTrue(card.matchingUnits().matches(def(CatalogFixtures.ZERG_LURKER), null));
+        assertFalse(card.matchingUnits().matches(def(CatalogFixtures.ZERG_ZERGLING), null));
         assertEquals(abilitiesOf(
                 new Ability.Gain(1, 0, conditions(new GainCondition.OpposingFrontLineType(UnitType.FLYING))),
                 new Ability.Splash(SplashRestriction.GROUND, UnitIconSet.any(), false,
@@ -153,9 +158,9 @@ class BroodWarCombatCardCatalogTest {
         assertCardHasNoAbilities(standard(Race.ZERG, 12), 9, 6, 5, 2);
         for (int printed : List.of(10, 11, 12)) {
             CardDef.CombatCard.Standard card = standard(Race.ZERG, printed);
-            assertTrue(card.matchingUnits().matches(def(CatalogFixtures.ZERG_SCOURGE)));
-            assertTrue(card.matchingUnits().matches(def(CatalogFixtures.ZERG_INFESTED_TERRAN)));
-            assertFalse(card.matchingUnits().matches(def(CatalogFixtures.ZERG_MUTALISK)));
+            assertTrue(card.matchingUnits().matches(def(CatalogFixtures.ZERG_SCOURGE), null));
+            assertTrue(card.matchingUnits().matches(def(CatalogFixtures.ZERG_INFESTED_TERRAN), null));
+            assertFalse(card.matchingUnits().matches(def(CatalogFixtures.ZERG_MUTALISK), null));
         }
     }
 
@@ -172,8 +177,8 @@ class BroodWarCombatCardCatalogTest {
                 "If your front-line unit is a Mutalisk, gain Ground Splash Damage. This splash damage can only "
                         + "destroy a Marine, Zealot, or Zergling unit. If your front-line unit is a Devourer, gain "
                         + "+1 attack.");
-        assertTrue(card.matchingUnits().matches(def(CatalogFixtures.ZERG_MUTALISK)));
-        assertTrue(card.matchingUnits().matches(def(CatalogFixtures.ZERG_DEVOURER)));
+        assertTrue(card.matchingUnits().matches(def(CatalogFixtures.ZERG_MUTALISK), null));
+        assertTrue(card.matchingUnits().matches(def(CatalogFixtures.ZERG_DEVOURER), null));
         assertEquals(abilitiesOf(
                 new Ability.Splash(SplashRestriction.GROUND,
                         UnitIconSet.of(CatalogFixtures.TERRAN_MARINE, CatalogFixtures.PROTOSS_ZEALOT, CatalogFixtures.ZERG_ZERGLING),
@@ -254,9 +259,9 @@ class BroodWarCombatCardCatalogTest {
     void terranCombatCardFifteenGatesASiegeTankHealthBonus() {
         CardDef.CombatCard.Standard card = standard(Race.TERRAN, 15);
         assertStandardValues(card, 7, 7, 2, 5, "If your front-line unit is a Siege Tank, gain +1 health.");
-        assertTrue(card.matchingUnits().matches(def(CatalogFixtures.TERRAN_VULTURE)));
-        assertTrue(card.matchingUnits().matches(def(CatalogFixtures.TERRAN_VALKYRIE)));
-        assertTrue(card.matchingUnits().matches(def(CatalogFixtures.TERRAN_SIEGE_TANK)));
+        assertTrue(card.matchingUnits().matches(def(CatalogFixtures.TERRAN_VULTURE), null));
+        assertTrue(card.matchingUnits().matches(def(CatalogFixtures.TERRAN_VALKYRIE), null));
+        assertTrue(card.matchingUnits().matches(def(CatalogFixtures.TERRAN_SIEGE_TANK), null));
         assertEquals(
                 abilitiesOf(new Ability.Gain(0, 1, conditions(new GainCondition.OwnFrontLineIs(UnitIconSet.of(CatalogFixtures.TERRAN_SIEGE_TANK))))),
                 card.abilities());
@@ -272,9 +277,9 @@ class BroodWarCombatCardCatalogTest {
             assertFalse(card.matchesSupportUnits());
             assertEquals("Gain +1 health and, if able, move one worker from your Worker Pool to your Unavailable Pool.",
                     card.cardText());
-            assertTrue(card.matchingUnits().matches(def(CatalogFixtures.TERRAN_BATTLECRUISER)));
-            assertTrue(card.matchingUnits().matches(def(CatalogFixtures.TERRAN_GOLIATH)));
-            assertFalse(card.matchingUnits().matches(def(CatalogFixtures.TERRAN_MARINE)));
+            assertTrue(card.matchingUnits().matches(def(CatalogFixtures.TERRAN_BATTLECRUISER), null));
+            assertTrue(card.matchingUnits().matches(def(CatalogFixtures.TERRAN_GOLIATH), null));
+            assertFalse(card.matchingUnits().matches(def(CatalogFixtures.TERRAN_MARINE), null));
             assertEquals(abilitiesOf(new Ability.Gain(0, 1), new Ability.MovesWorkerToUnavailablePool()), card.abilities());
         }
     }
@@ -298,8 +303,8 @@ class BroodWarCombatCardCatalogTest {
     void terranCombatCardTwentyIsAnUnconditionalFlyingSplashCard() {
         CardDef.CombatCard.Standard card = standard(Race.TERRAN, 20);
         assertStandardValues(card, 9, 6, 6, 1, "Flying Splash Damage");
-        assertTrue(card.matchingUnits().matches(def(CatalogFixtures.TERRAN_VALKYRIE)));
-        assertFalse(card.matchingUnits().matches(def(CatalogFixtures.TERRAN_WRAITH)));
+        assertTrue(card.matchingUnits().matches(def(CatalogFixtures.TERRAN_VALKYRIE), null));
+        assertFalse(card.matchingUnits().matches(def(CatalogFixtures.TERRAN_WRAITH), null));
         assertEquals(abilitiesOf(new Ability.Splash(SplashRestriction.FLYING)), card.abilities());
     }
 
@@ -352,8 +357,8 @@ class BroodWarCombatCardCatalogTest {
         CardDef.CombatCard.Reinforcement card = reinforcementCard(Race.PROTOSS, 19);
         assertFalse(card.matchesSupportUnits());
         assertEquals("Gain +1 health.", card.cardText());
-        assertTrue(card.matchingUnits().matches(def(CatalogFixtures.PROTOSS_ZEALOT)));
-        assertTrue(card.matchingUnits().matches(def(CatalogFixtures.ZERG_ZERGLING)));
+        assertTrue(card.matchingUnits().matches(def(CatalogFixtures.PROTOSS_ZEALOT), null));
+        assertTrue(card.matchingUnits().matches(def(CatalogFixtures.ZERG_ZERGLING), null));
         assertEquals(abilitiesOf(new Ability.Gain(0, 1)), card.abilities());
     }
 

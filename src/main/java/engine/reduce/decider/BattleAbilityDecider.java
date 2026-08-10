@@ -129,7 +129,7 @@ final class BattleAbilityDecider {
             }
             boolean ownRequiredUnitPresent = BattleQuery.unitsInContestedArea(state, frame, use.player()).stream()
                     .anyMatch(unit -> forcesDestroy.requiredOwnUnitPresent()
-                            .matches(UnitDefQuery.of(catalog, state.ruleset().broodWar(), unit.type())));
+                            .matches(UnitDefQuery.of(catalog, state.ruleset().broodWar(), unit.type()), state.units().get(unit)));
             if (!ownRequiredUnitPresent) {
                 return new Decider.DecideOutcome.Refused(
                         new Rejection.ForcedDestroyAbilityRequiredUnitAbsent(RuleId.BTL_BG_030));
@@ -150,7 +150,7 @@ final class BattleAbilityDecider {
             }
             boolean requiredUnitPresent = BattleQuery.unitsInContestedArea(state, frame, use.player()).stream()
                     .anyMatch(unit -> drawsCards.requiredUnitPresent()
-                            .matches(UnitDefQuery.of(catalog, state.ruleset().broodWar(), unit.type())));
+                            .matches(UnitDefQuery.of(catalog, state.ruleset().broodWar(), unit.type()), state.units().get(unit)));
             if (!requiredUnitPresent) {
                 return new Decider.DecideOutcome.Refused(
                         new Rejection.RestorationRequiresUnitPresent(RuleId.BTL_BG_030));
@@ -285,10 +285,10 @@ final class BattleAbilityDecider {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.NotAStartOfBattleAbility(use.ability(), RuleId.BTL_BG_030));
         }
-        // UnitIconSet.matches only reads id/type, neither of which differs under
-        // broodWarUnitOverlays() (SET-BW-008) — the base entry is correct.
+        // UnitIconSet.matches reads id/type plus (BW10.3) the live instance's own heroFrom — the
+        // def half never differs under broodWarUnitOverlays() (SET-BW-008).
         boolean requiredUnitPresent = BattleQuery.unitsInContestedArea(state, frame, use.player()).stream()
-                .anyMatch(unit -> consume.requiredUnitPresent().matches(catalog.units().get(unit.type())));
+                .anyMatch(unit -> consume.requiredUnitPresent().matches(catalog.units().get(unit.type()), state.units().get(unit)));
         if (!requiredUnitPresent) {
             return new Decider.DecideOutcome.Refused(new Rejection.ConsumeRequiresUnitPresent(RuleId.BTL_BG_030));
         }

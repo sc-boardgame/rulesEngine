@@ -13,10 +13,13 @@ import engine.catalog.UnitIconSet;
 import engine.catalog.UnitType;
 import engine.state.CardId;
 import engine.state.PlayerId;
+import engine.state.Unit;
 import engine.state.UnitId;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
+import org.pcollections.HashTreePMap;
 import org.pcollections.HashTreePSet;
+import org.pcollections.PMap;
 
 /**
  * {@code RuleId.BTL_BG_160}/{@code RuleId.BTL_BG_170}/{@code RuleId.BTL_BG_180}, {@code
@@ -30,6 +33,7 @@ import org.pcollections.HashTreePSet;
 class CombatValueRulesTest {
 
     private static final Catalog CATALOG = CatalogFixtures.m1Stub();
+    private static final PMap<UnitId, Unit> NO_UNITS = HashTreePMap.empty();
     private static final PlayerId PLAYER = new PlayerId("player");
     private static final UnitId ZERGLING = new UnitId(PLAYER, CatalogFixtures.ZERG_ZERGLING, 0);
     private static final UnitId MARINE = new UnitId(PLAYER, CatalogFixtures.TERRAN_MARINE, 0);
@@ -48,7 +52,7 @@ class CombatValueRulesTest {
     @Test
     void majorValuesApplyWhenTheStandardCardsIconMatchesTheFrontLineUnit() {
         CombatValueRules.SideValues values =
-                CombatValueRules.finalValues(CATALOG, false, ZERG_STANDARD_1, ZERGLING, Set.of(), UnitType.GROUND);
+                CombatValueRules.finalValues(CATALOG, NO_UNITS, false, ZERG_STANDARD_1, ZERGLING, Set.of(), UnitType.GROUND);
 
         assertTrue(values.majorUsed(), "RuleId.BTL_BG_170: the card's icon matches the Zergling front-line unit");
         assertEquals(4, values.finalAttack());
@@ -58,7 +62,7 @@ class CombatValueRulesTest {
     @Test
     void minorValuesApplyWhenTheStandardCardsIconDoesNotMatchTheFrontLineUnit() {
         CombatValueRules.SideValues values =
-                CombatValueRules.finalValues(CATALOG, false, ZERG_STANDARD_1, HYDRALISK, Set.of(), UnitType.GROUND);
+                CombatValueRules.finalValues(CATALOG, NO_UNITS, false, ZERG_STANDARD_1, HYDRALISK, Set.of(), UnitType.GROUND);
 
         assertFalse(
                 values.majorUsed(), "RuleId.BTL_BG_170: the card only bears the Zergling icon, not the Hydralisk's");
@@ -71,7 +75,7 @@ class CombatValueRulesTest {
     @Test
     void supportValueCountsOnlyWhenTheSupportingUnitCanTargetTheOpposingFrontLineType() {
         CombatValueRules.SideValues values = CombatValueRules.finalValues(
-                CATALOG, false, ZERG_STANDARD_1, ZERGLING, Set.of(ULTRALISK, HYDRALISK), UnitType.FLYING);
+                CATALOG, NO_UNITS, false, ZERG_STANDARD_1, ZERGLING, Set.of(ULTRALISK, HYDRALISK), UnitType.FLYING);
 
         // Ultralisk can't target flying units (excluded); Hydralisk can (support 1 counted).
         assertEquals(4 + 1, values.finalAttack());
@@ -86,7 +90,7 @@ class CombatValueRulesTest {
         // data — both already guarantee a zero contribution.
         UnitId scienceVessel = new UnitId(PLAYER, CatalogFixtures.TERRAN_SCIENCE_VESSEL, 0);
         CombatValueRules.SideValues values = CombatValueRules.finalValues(
-                CATALOG, false, ZERG_STANDARD_1, ZERGLING, Set.of(scienceVessel), UnitType.GROUND);
+                CATALOG, NO_UNITS, false, ZERG_STANDARD_1, ZERGLING, Set.of(scienceVessel), UnitType.GROUND);
 
         assertEquals(4, values.finalAttack());
     }
@@ -102,9 +106,9 @@ class CombatValueRulesTest {
         UnitId archon = new UnitId(PLAYER, CatalogFixtures.PROTOSS_ARCHON, 0);
 
         CombatValueRules.SideValues baseGame = CombatValueRules.finalValues(
-                CATALOG, false, ZERG_STANDARD_1, ZERGLING, Set.of(archon), UnitType.GROUND);
+                CATALOG, NO_UNITS, false, ZERG_STANDARD_1, ZERGLING, Set.of(archon), UnitType.GROUND);
         CombatValueRules.SideValues broodWar = CombatValueRules.finalValues(
-                CATALOG, true, ZERG_STANDARD_1, ZERGLING, Set.of(archon), UnitType.GROUND);
+                CATALOG, NO_UNITS, true, ZERG_STANDARD_1, ZERGLING, Set.of(archon), UnitType.GROUND);
 
         assertEquals(4 + 2, baseGame.finalAttack(), "the Archon's own printed base-game support value is 2");
         assertEquals(4 + 1, broodWar.finalAttack(), "the Archon's own broodWarUnitOverlays() support value is 1");
@@ -117,7 +121,7 @@ class CombatValueRulesTest {
         CardDef.CombatCard.Reinforcement reinforcement = new CardDef.CombatCard.Reinforcement(
                 new CardId(900), "Test", UnitIconSet.of(CatalogFixtures.ZERG_ZERGLING), false, "");
 
-        assertTrue(CombatValueRules.reinforcementEligible(CATALOG, reinforcement, ZERGLING, Set.of()));
+        assertTrue(CombatValueRules.reinforcementEligible(CATALOG, NO_UNITS, reinforcement, ZERGLING, Set.of()));
     }
 
     /** {@code RuleId.BTL_BG_100}/{@code RuleId.KEY_BG_230} (M9.4, the specialty support icon's own ability meaning): the same widening. */
@@ -126,7 +130,7 @@ class CombatValueRulesTest {
         CardDef.CombatCard.Reinforcement reinforcement = new CardDef.CombatCard.Reinforcement(
                 new CardId(901), "Test", UnitIconSet.of(CatalogFixtures.ZERG_HYDRALISK), true, "");
 
-        assertTrue(CombatValueRules.reinforcementEligible(CATALOG, reinforcement, ZERGLING, Set.of(HYDRALISK)),
+        assertTrue(CombatValueRules.reinforcementEligible(CATALOG, NO_UNITS, reinforcement, ZERGLING, Set.of(HYDRALISK)),
                 "RuleId.BTL_BG_100/RuleId.KEY_BG_230: matchesSupportUnits widens eligibility to a matching supporting unit");
     }
 
@@ -136,7 +140,7 @@ class CombatValueRulesTest {
                 new CardId(902), "Test", UnitIconSet.of(CatalogFixtures.ZERG_HYDRALISK), false, "");
 
         assertFalse(
-                CombatValueRules.reinforcementEligible(CATALOG, reinforcement, ZERGLING, Set.of(HYDRALISK)),
+                CombatValueRules.reinforcementEligible(CATALOG, NO_UNITS, reinforcement, ZERGLING, Set.of(HYDRALISK)),
                 "RuleId.BTL_BG_090: no widening without matchesSupportUnits, so a supporting-only match doesn't"
                         + " save it");
     }
@@ -152,9 +156,9 @@ class CombatValueRulesTest {
         CardDef.CombatCard.Reinforcement reinforcement = new CardDef.CombatCard.Reinforcement(
                 new CardId(903), "Test", UnitIconSet.of(CatalogFixtures.ZERG_ZERGLING), false, "");
 
-        assertTrue(CombatValueRules.reinforcementEligible(CATALOG, reinforcement, ZERGLING, Set.of()));
+        assertTrue(CombatValueRules.reinforcementEligible(CATALOG, NO_UNITS, reinforcement, ZERGLING, Set.of()));
         assertTrue(
-                CombatValueRules.reinforcementEligible(CATALOG, reinforcement, ZERGLING, Set.of()),
+                CombatValueRules.reinforcementEligible(CATALOG, NO_UNITS, reinforcement, ZERGLING, Set.of()),
                 "RuleId.BTL_BG_110: re-checking the same frozen facts yields the same eligibility");
     }
 

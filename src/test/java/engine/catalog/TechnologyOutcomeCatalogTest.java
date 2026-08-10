@@ -67,8 +67,8 @@ class TechnologyOutcomeCatalogTest {
 
         assertEquals("Hallucination", card.techName());
         assertTrue(outcome.matchesSupportUnits());
-        assertTrue(outcome.matchingUnits().matches(unit(CatalogFixtures.PROTOSS_HIGH_TEMPLAR)));
-        assertFalse(outcome.matchingUnits().matches(unit(CatalogFixtures.PROTOSS_ZEALOT)));
+        assertTrue(outcome.matchingUnits().matches(unit(CatalogFixtures.PROTOSS_HIGH_TEMPLAR), null));
+        assertFalse(outcome.matchingUnits().matches(unit(CatalogFixtures.PROTOSS_ZEALOT), null));
     }
 
     @Test

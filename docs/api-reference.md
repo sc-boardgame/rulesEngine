@@ -902,7 +902,25 @@
 > only `owesDiscard` resets; every other pending-* roster carries over.
 > `CatalogExporter.CATALOG_SCHEMA_VERSION` bumped 57→58.
 >
-> The rest of the expansion (BW10.3…BW14) is not yet implemented — commands/fields for it are noted
+> **BW10.3 — Hero-aware Combat-card matching, and BW9.16's backfill.** `UnitIconSet.matches`
+> widened to `matches(UnitDef unit, Unit instance)` (§9.2) — a unit's own printed type can't tell a
+> hero apart from an ordinary unit of the same type; only the live instance's `heroFrom` can. Every
+> non-`Hero` variant ignores `instance` (callers with no live unit in scope pass `null`, which is
+> safe everywhere no `UnitIconSet.Hero` value is constructed yet). New `UnitIconSet.Hero(
+> LeadershipCardId card)` variant (§9.2/§9.4). Two new `Ability` variants, both unconsumed data
+> until BW10.4 (`ExtendsCombatCardMatching`)/BW10.6 (`UsesMajorCombatCardValues`) wire them into
+> `CombatValueRules`/`ValuePipeline`'s own `matchingUnits()`/`majorUsed` reads — a new `HookPoint
+> .MODIFIES_COMBAT_CARD_MATCHING` classifies both for `HookRegistry` exhaustiveness, queried
+> directly rather than dispatched through `HookRegistry.at` (§9.2). `CombatValueRules.finalValues`/
+> `reinforcementEligible` and `ValuePipeline.compute`/`activeAbilities` each gained a leading
+> `PMap<UnitId, Unit> units` parameter (the caller's own `GameState.units()`, threaded straight
+> through — `rules`/`effect` still depend on nothing beyond `state`/`catalog`) to resolve the live
+> instance at the four sites that actually read `matchingUnits()`. BW9.16's own named hand-off
+> closes: both copies of *Psionic Storm and Cloaking* now carry `matchingUnits = UnitIconSet.hero(
+> SARAH_KERRIGAN)` and a real `Ability.GrantsCloaking(UnitIconSet.hero(SARAH_KERRIGAN))`.
+> `CatalogExporter.CATALOG_SCHEMA_VERSION` bumped 58→59.
+>
+> The rest of the expansion (BW10.4…BW14) is not yet implemented — commands/fields for it are noted
 > where relevant. Rule IDs like `PLAN-BG-040` reference [`rules.md`](rules.md).
 >
 > **Keeping this current:** this document has no build-time check keeping it honest — nothing
@@ -2602,7 +2620,15 @@ only, read directly by `ExecutionDecider.orderRevealReactionRoster` (roster enro
 9 close-out rather than through the ordinary value pipeline — classified at the new
 `HookPoint.INSTALLATION_SWAP_OFFER` for `HookRegistry.pointOf`'s exhaustiveness only, read directly
 by `BattleOutcomeDecider.concludeBattle`/`maybeOfferInstallationSwap` — see BW9.15's own status
-paragraph above for the full mechanism.
+paragraph above for the full mechanism), `ExtendsCombatCardMatching(UnitIconSet extra)` (BW10.3,
+`HERO-BW-030`, Fenix — an extension to `BTL-BG-180`'s icon match, not a replacement: Fenix already
+matches Dragoon cards by printed type, this grants High Templar cards on top) and
+`UsesMajorCombatCardValues()` (BW10.3, `HERO-BW-030`, Sarah Kerrigan — always uses a standard
+card's major values, standard cards only per D4; no fields): both data-only until BW10.4/BW10.6
+wire them into `CombatValueRules`/`ValuePipeline`'s own `matchingUnits()`/`majorUsed` reads —
+classified at the new `HookPoint.MODIFIES_COMBAT_CARD_MATCHING` for `HookRegistry.pointOf`'s
+exhaustiveness only, the same "classified but queried directly" treatment as the two above, since
+both abilities must be known *before* a side's active-ability list even exists.
 `sealed interface GainCondition` (AND-combined, used by
 both `Gain` and `Splash`): `OwnFrontLineIs`, `OpposingFrontLineType`, `OwnSupportingUnitPresent`,
 `OwnBaseInBattleArea`, `OwnSupportingUnitIs`, `IsAttacker`, `OpposingFrontLineIs`,
@@ -2700,14 +2726,20 @@ conquestPoints)` (Stalling Tactic — always 1, never a resolution of its own), 
 `EventCardResolution.GainConquestPointChoice`/`ExecuteAnotherEventCardChoice`, the latter
 recursing into `resolveCard` for one of your own other currently-`Revealed` cards).
 
-`sealed interface UnitIconSet` (`boolean matches(UnitDef)` — BW9.8: was `matches(UnitDefId)`, since
-`OfType` can only answer against a unit's own printed `UnitType`, which a `UnitDefId` doesn't
-carry; every caller resolves the unit's own `UnitDef` first, typically `catalog.units().get(id)`):
+`sealed interface UnitIconSet` (`boolean matches(UnitDef unit, Unit instance)` — BW9.8: was
+`matches(UnitDefId)`, since `OfType` can only answer against a unit's own printed `UnitType`, which
+a `UnitDefId` doesn't carry; every caller resolves the unit's own `UnitDef` first, typically
+`catalog.units().get(id)`. BW10.3, D4: `instance` was added alongside `unit` since a `UnitDef` names
+only a unit's printed type, which can't distinguish a hero from an ordinary unit of the same type —
+only `instance.heroFrom()` can. Every pre-BW10.3 variant ignores `instance`; callers with no live
+unit in scope pass `null`, safe wherever no `UnitIconSet.Hero` value is constructed):
 - `record Specific(Set<UnitDefId> units)` — matches iff in the set.
 - `record Any()` — the printed "Any" wildcard; always matches.
 - `record OfType(UnitType type)` (BW9.8, F5) — matches every unit of the printed type ("all
   opposing ground units", `Disruptive Web`), so a type-class match stays correct as new units are
   added, unlike a hand-enumerated `Specific` list.
+- `record Hero(LeadershipCardId card)` (BW10.3, D4, `HERO-BW-020`) — matches only the one unit
+  instance whose own `heroFrom` equals `card` ("your Sarah Kerrigan hero").
 
 ```java
 public record PlanetDef(PlanetDefId id, String printedName,
@@ -2878,8 +2910,11 @@ TASSADAR (P) 8 · ALDARIS (P) 7 — every faction 1 transport; hand limit 6 (8 f
 ### 9.4 JSON export — `CatalogExporter`
 
 `public static String toJson(Catalog)` renders the catalog as pretty JSON; `CATALOG_SCHEMA_VERSION`
-is currently **58** (every bump from 42 onward is narrated inline in the "Scope / status" blockquote
-above, alongside the milestone that caused it, rather than continued here). 58 was BW10.1's own
+is currently **59** (every bump from 42 onward is narrated inline in the "Scope / status" blockquote
+above, alongside the milestone that caused it, rather than continued here). 59 was BW10.3's own
+jump from 58: `UnitIconSet`'s new `Hero(LeadershipCardId)` variant, the two new `Ability` variants
+(`ExtendsCombatCardMatching`, `UsesMajorCombatCardValues`), and both copies of *Psionic Storm and
+Cloaking* gaining a real `matchingUnits`/`GrantsCloaking` grant. 58 was BW10.1's own
 jump from 57: the seven Hero-trait Stage II cards each gaining a real
 `LeadershipCardEffect.GrantsHero` entry. 41 was
 BW6's own jump from 40: the new 21st `Catalog` component, `guardTokenComponentLimit:

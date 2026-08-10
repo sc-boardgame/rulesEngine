@@ -5,9 +5,11 @@ import engine.catalog.CardDef;
 import engine.catalog.UnitDef;
 import engine.catalog.UnitDefId;
 import engine.catalog.UnitType;
+import engine.state.Unit;
 import engine.state.UnitId;
 import java.util.Set;
 import org.pcollections.HashTreePSet;
+import org.pcollections.PMap;
 import org.pcollections.PSet;
 
 /**
@@ -73,11 +75,18 @@ public final class CombatValueRules {
      * lowers its printed support from 2 to 1. Inlined here rather than routed through {@code
      * engine.query.UnitDefQuery#of}: {@code docs/architecture.md §9}'s dependency direction has
      * {@code rules} depend only on {@code state}/{@code catalog}, never {@code query}.
+     *
+     * <p>{@code units} (BW10.3, D4): the live {@link Unit} instances backing {@code frontLine}'s own
+     * {@code UnitId}, resolved so {@code standard.matchingUnits()} can distinguish a hero from an
+     * ordinary unit of the same printed type ({@code UnitIconSet.Hero}) — {@code GameState.units()}
+     * itself, threaded straight through rather than resolved via {@code engine.query}, the same
+     * "{@code rules} depends only on {@code state}/{@code catalog}" reasoning as {@code broodWar}
+     * above.
      */
     public static SideValues finalValues(
-            Catalog catalog, boolean broodWar, CardDef.CombatCard.Standard standard, UnitId frontLine,
-            Set<UnitId> ownSupportingUnits, UnitType opposingFrontLineType) {
-        boolean majorUsed = standard.matchingUnits().matches(catalog.units().get(frontLine.type()));
+            Catalog catalog, PMap<UnitId, Unit> units, boolean broodWar, CardDef.CombatCard.Standard standard,
+            UnitId frontLine, Set<UnitId> ownSupportingUnits, UnitType opposingFrontLineType) {
+        boolean majorUsed = standard.matchingUnits().matches(catalog.units().get(frontLine.type()), units.get(frontLine));
         int attack = majorUsed ? standard.majorAttack() : standard.minorAttack();
         int health = majorUsed ? standard.majorHealth() : standard.minorHealth();
         int supportTotal = 0;
@@ -106,16 +115,16 @@ public final class CombatValueRules {
      * parameter of its own.
      */
     public static boolean reinforcementEligible(
-            Catalog catalog, CardDef.CombatCard.Reinforcement reinforcement, UnitId frontLine,
-            Set<UnitId> ownSupportingUnits) {
-        if (reinforcement.matchingUnits().matches(catalog.units().get(frontLine.type()))) {
+            Catalog catalog, PMap<UnitId, Unit> units, CardDef.CombatCard.Reinforcement reinforcement,
+            UnitId frontLine, Set<UnitId> ownSupportingUnits) {
+        if (reinforcement.matchingUnits().matches(catalog.units().get(frontLine.type()), units.get(frontLine))) {
             return true;
         }
         if (!reinforcement.matchesSupportUnits()) {
             return false;
         }
         for (UnitId supporter : ownSupportingUnits) {
-            if (reinforcement.matchingUnits().matches(catalog.units().get(supporter.type()))) {
+            if (reinforcement.matchingUnits().matches(catalog.units().get(supporter.type()), units.get(supporter))) {
                 return true;
             }
         }

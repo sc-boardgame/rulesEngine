@@ -425,7 +425,8 @@ public final class BattleQuery {
                 continue;
             }
             UnitDef def = catalog.units().get(unit.type());
-            if (restriction.matches(def.type()) && eligibleTargets.matches(def)) {
+            // The live instance is never consulted (null): heroes are already excluded above (HERO-BW-060).
+            if (restriction.matches(def.type()) && eligibleTargets.matches(def, null)) {
                 result = result.plus(unit);
             }
         }

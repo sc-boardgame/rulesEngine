@@ -7,10 +7,12 @@ import engine.catalog.GainCondition;
 import engine.catalog.UnitDefId;
 import engine.catalog.UnitType;
 import engine.rules.CombatValueRules;
+import engine.state.Unit;
 import engine.state.UnitId;
 import java.util.HashSet;
 import java.util.Set;
 import org.pcollections.HashTreePSet;
+import org.pcollections.PMap;
 import org.pcollections.PVector;
 
 /**
@@ -57,20 +59,21 @@ public final class ValuePipeline {
      * broodWarUnitOverlays()} entry can actually change (Protoss Archon).
      */
     public static CombatValueRules.SideValues compute(
-            Catalog catalog, boolean broodWar, CardDef.CombatCard.Standard standard, UnitId frontLine,
-            Set<UnitId> ownSupportingUnits, UnitType opposingFrontLineType, UnitDefId opposingFrontLineUnit,
+            Catalog catalog, PMap<UnitId, Unit> units, boolean broodWar, CardDef.CombatCard.Standard standard,
+            UnitId frontLine, Set<UnitId> ownSupportingUnits, UnitType opposingFrontLineType,
+            UnitDefId opposingFrontLineUnit,
             PVector<Ability> standardAbilities, PVector<Ability> reinforcementAbilities,
             PVector<Ability> playAreaAbilities,
             PVector<Ability> opposingActiveAbilities, CombatValueRules.CapabilityOverrides overrides,
             boolean ownBaseInBattleArea, boolean isAttacker, int opposingFinalHealth) {
         PVector<Ability> activeAbilities = activeAbilities(
-                catalog, standard, frontLine, standardAbilities, reinforcementAbilities, playAreaAbilities);
+                catalog, units, standard, frontLine, standardAbilities, reinforcementAbilities, playAreaAbilities);
 
         Set<UnitId> capableSupport = modifyCapabilities(ownSupportingUnits, opposingFrontLineType, overrides);
         Set<UnitId> effectiveSupport = modifySupport(capableSupport, opposingActiveAbilities);
 
-        CombatValueRules.SideValues base =
-                CombatValueRules.finalValues(catalog, broodWar, standard, frontLine, effectiveSupport, opposingFrontLineType);
+        CombatValueRules.SideValues base = CombatValueRules.finalValues(
+                catalog, units, broodWar, standard, frontLine, effectiveSupport, opposingFrontLineType);
         CombatValueRules.SideValues withBonuses = applyAdditiveBonuses(
                 catalog, base, activeAbilities, frontLine, ownSupportingUnits, opposingFrontLineType,
                 opposingFrontLineUnit, ownBaseInBattleArea, isAttacker, opposingFinalHealth, opposingActiveAbilities);
@@ -91,11 +94,12 @@ public final class ValuePipeline {
      * (or lack thereof) say so.
      */
     public static PVector<Ability> activeAbilities(
-            Catalog catalog, CardDef.CombatCard.Standard standard, UnitId frontLine, PVector<Ability> standardAbilities,
-            PVector<Ability> reinforcementAbilities, PVector<Ability> playAreaAbilities) {
-        // matches only reads id/type — base entry is correct (SET-BW-008); never differs under
-        // broodWarUnitOverlays().
-        boolean majorUsed = standard.matchingUnits().matches(catalog.units().get(frontLine.type()));
+            Catalog catalog, PMap<UnitId, Unit> units, CardDef.CombatCard.Standard standard, UnitId frontLine,
+            PVector<Ability> standardAbilities, PVector<Ability> reinforcementAbilities,
+            PVector<Ability> playAreaAbilities) {
+        // matches only reads id/type plus (BW10.3) the live instance's own heroFrom — base entry is
+        // correct (SET-BW-008); the def half never differs under broodWarUnitOverlays().
+        boolean majorUsed = standard.matchingUnits().matches(catalog.units().get(frontLine.type()), units.get(frontLine));
         PVector<Ability> gated = majorUsed ? standardAbilities.plusAll(reinforcementAbilities) : reinforcementAbilities;
         return gated.plusAll(playAreaAbilities);
     }
@@ -140,9 +144,11 @@ public final class ValuePipeline {
             Set<UnitId> groundStripped, Set<UnitId> airStripped) {
         for (Ability ability : HookRegistry.at(HookPoint.MODIFY_CAPABILITIES, sourceAbilities)) {
             if (ability instanceof Ability.StripsOpposingCapability strip) {
-                // matches only reads id/type — base entry is correct (SET-BW-008).
+                // matches only reads id/type — base entry is correct (SET-BW-008). No printed
+                // StripsOpposingCapability carries a UnitIconSet.Hero target (BW10.3), so the live
+                // instance is never consulted here — null is safe.
                 for (UnitId unit : targetUnits) {
-                    if (strip.targets().matches(catalog.units().get(unit.type()))) {
+                    if (strip.targets().matches(catalog.units().get(unit.type()), null)) {
                         if (strip.ground()) {
                             groundStripped.add(unit);
                         }
@@ -160,9 +166,11 @@ public final class ValuePipeline {
             Catalog catalog, PVector<Ability> sourceAbilities, Set<UnitId> targetUnits, Set<UnitId> groundStripped) {
         for (Ability ability : HookRegistry.at(HookPoint.MODIFY_CAPABILITIES, sourceAbilities)) {
             if (ability instanceof Ability.StripsGroundCapabilityExcept strip) {
-                // matches only reads id/type — base entry is correct (SET-BW-008).
+                // matches only reads id/type — base entry is correct (SET-BW-008). No printed
+                // StripsGroundCapabilityExcept carries a UnitIconSet.Hero exemption (BW10.3), so the
+                // live instance is never consulted here — null is safe.
                 for (UnitId unit : targetUnits) {
-                    if (!strip.exempt().matches(catalog.units().get(unit.type()))) {
+                    if (!strip.exempt().matches(catalog.units().get(unit.type()), null)) {
                         groundStripped.add(unit);
                     }
                 }
@@ -282,8 +290,11 @@ public final class ValuePipeline {
         for (GainCondition condition : conditions) {
             // matches/race only read id/type/race, none of which differ under
             // broodWarUnitOverlays() (SET-BW-008) — base entries are correct throughout this switch.
+            // OwnFrontLineIs's live instance is null here: no BW10.3 card constructs a
+            // UnitIconSet.Hero condition — BW10.4's own five hero front-line Gains (F4) are the
+            // first, and that sub-milestone must thread the live unit through to here.
             boolean holds = switch (condition) {
-                case GainCondition.OwnFrontLineIs c -> c.units().matches(catalog.units().get(frontLine.type()));
+                case GainCondition.OwnFrontLineIs c -> c.units().matches(catalog.units().get(frontLine.type()), null);
                 case GainCondition.OpposingFrontLineType c -> c.type() == opposingFrontLineType;
                 case GainCondition.OwnSupportingUnitPresent c -> !ownSupportingUnits.isEmpty();
                 case GainCondition.OwnBaseInBattleArea c -> ownBaseInBattleArea;

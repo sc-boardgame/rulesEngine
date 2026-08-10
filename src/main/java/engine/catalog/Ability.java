@@ -597,4 +597,32 @@ public sealed interface Ability extends Serializable {
     record OffersEndOfBattleInstallationSwap(UnitDefId requiredUnit, Race targetBaseRace, InstallationDefId installation)
             implements Ability {
     }
+
+    /**
+     * {@code HERO-BW-030} (BW10.3/BW10.4, Fenix): this hero is additionally able to use Combat cards
+     * printed for {@code extra} — Fenix, a printed Dragoon, already matches Dragoon cards by type
+     * (needing no ability of his own for those); this grants High Templar cards on top, an
+     * <em>extension</em> of {@code BTL-BG-180}'s own icon match rather than a replacement of it
+     * (docs/plans/bw10-heroes-stage-two-leadership-plan.md §2.3 item 2). Consumed at {@code
+     * engine.rules.CombatValueRules}/{@code engine.effect.ValuePipeline}'s own {@code
+     * matchingUnits()} reads (BW10.4) — unused before then, the same "data now, wiring later"
+     * shape {@link ExtendsCombatCardMatching}'s own sibling {@link UsesMajorCombatCardValues} takes
+     * for Kerrigan.
+     */
+    record ExtendsCombatCardMatching(UnitIconSet extra) implements Ability {
+    }
+
+    /**
+     * {@code HERO-BW-030} (BW10.3/BW10.6, Sarah Kerrigan): this hero always uses a standard Combat
+     * card's <em>major</em> attack/health, regardless of {@code BTL-BG-170}'s own icon match —
+     * standard cards only (D4): reinforcement cards print no major/minor split, so this clause
+     * cannot apply to one, and Kerrigan's eligibility for her own reinforcement (<em>Psionic Storm
+     * and Cloaking</em>) already comes from {@link UnitIconSet.Hero} matching, not from this
+     * ability. No fields: the one printed carrier applies it unconditionally whenever she is the
+     * front line. Consumed at {@code engine.rules.CombatValueRules#finalValues}/{@code
+     * engine.effect.ValuePipeline#activeAbilities}'s own {@code majorUsed} computation (BW10.6) —
+     * unused before then.
+     */
+    record UsesMajorCombatCardValues() implements Ability {
+    }
 }

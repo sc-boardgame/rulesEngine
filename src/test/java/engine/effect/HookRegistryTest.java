@@ -116,6 +116,20 @@ class HookRegistryTest {
         assertEquals(HookPoint.COMPUTE_VALUES, HookRegistry.pointOf(new Ability.SuppressesOpposingAntiAircraftDefenses()));
     }
 
+    /**
+     * {@code HERO-BW-030} (BW10.3): both hero Combat-card-matching abilities are classified for
+     * exhaustiveness but queried directly at their own consumption sites (BW10.4/BW10.6), not
+     * dispatched through {@link HookRegistry#at} — matching must be known before a side's active
+     * list even exists.
+     */
+    @Test
+    void heroCombatCardMatchingAbilitiesAreClassifiedButQueriedDirectly() {
+        assertEquals(HookPoint.MODIFIES_COMBAT_CARD_MATCHING,
+                HookRegistry.pointOf(new Ability.ExtendsCombatCardMatching(UnitIconSet.any())));
+        assertEquals(HookPoint.MODIFIES_COMBAT_CARD_MATCHING,
+                HookRegistry.pointOf(new Ability.UsesMajorCombatCardValues()));
+    }
+
     @Test
     void atPreservesOriginalOrder() {
         Ability first = new Ability.Gain(1, 0);

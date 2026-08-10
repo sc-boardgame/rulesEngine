@@ -421,6 +421,66 @@ Landed together in one pass. Matched the plan above closely; the deviations and 
   BW9.16's explicitly-named hand-off.
 - `CatalogExporter` schema version bump.
 
+#### As implemented (BW10.3)
+
+Shipped as planned, with the interface sweep landing wider than F10's own four sites — a real
+consequence of `matches` being one interface method, not a per-call-site choice:
+
+- **`UnitIconSet.matches(UnitDef unit, Unit instance)`** — every one of the ~20 production call
+  sites across `catalog`/`rules`/`effect`/`query`/`reduce.decider` was touched, the same "one
+  interface method, every caller updates" shape BW9.8's own `matches` sweep already set precedent
+  for. Only the sites that read a `matchingUnits()` field off a Combat/Technology card (F10's own
+  four — `CombatValueRules.finalValues`/`reinforcementEligible`, `ValuePipeline.activeAbilities`,
+  and `SkirmishResolutionDecider`'s own two `matchingUnits()` reads for splash/cancel eligibility)
+  plus `SkirmishResolutionDecider.isCloakedAndUndetected`'s `GrantsCloaking.targets()` read (a
+  genuine fifth site, not named in F10 — needed because BW10.3's own backfill constructs a
+  `Hero`-typed `GrantsCloaking` grant, and leaving that site non-hero-aware would have made the
+  backfill type-correct but functionally inert) resolve and pass the real live `Unit`. Every other
+  call site (`StripsOpposingCapability`/`StripsGroundCapabilityExcept` targets,
+  `GrantsDetectorIfUnitPresent`/`ForcesOpponentCardsFaceUpIfUnitPresent`/`DestroyForCombatCards`/
+  `DrawsCombatCardsIfUnitPresent` required-unit gates, `ForcesOpponentToDestroyMatchingUnit
+  .requiredOwnUnitPresent`, `Ability.Splash`/`SpawnBroodling` eligible-target checks,
+  `GainCondition.OwnFrontLineIs`) passes `null` for `instance`, each site commented with *why* —
+  no printed card constructs a `Hero`-typed value there yet. Two of these are explicitly BW10.4's
+  own job to wire for real: `BattleAbilityDecider`'s `ForcesOpponentToDestroyMatchingUnit
+  .requiredOwnUnitPresent` gate (Zeratul's own ability, authored in BW10.4, reads exactly this
+  site) already threads the live `Unit` through regardless, since `state`/the candidate `UnitId`
+  were both already in scope there at zero extra cost — `GainCondition.OwnFrontLineIs` inside
+  `ValuePipeline.conditionsHold` stays `null` and is flagged for BW10.4's five hero front-line
+  `Gain`s to revisit, since wiring it there would have meant threading a `PMap<UnitId, Unit>`
+  through `capabilityOverrides`/`conditionsHold` and every one of their own callers for no
+  BW10.3-era consumer.
+- **`CombatValueRules.finalValues`/`reinforcementEligible` and `ValuePipeline.compute`/
+  `activeAbilities` each gained a leading `PMap<UnitId, Unit> units` parameter** (the caller's own
+  `GameState.units()`, threaded straight through) rather than a `GameState` — keeps both classes'
+  existing "pure functions over `Catalog` + primitives" shape intact, matching `docs/architecture.md
+  §9`'s dependency direction (`rules`/`effect` depend on `state`/`catalog`, never wrap a whole
+  `GameState`). `capabilityOverrides`/`conditionsHold` and their private helpers deliberately did
+  **not** gain the parameter (see above) — `null` stayed correct for every site they touch.
+- **`Ability.ExtendsCombatCardMatching(UnitIconSet extra)`/`Ability.UsesMajorCombatCardValues()`**
+  shipped as plain data, classified at a new `HookPoint.MODIFIES_COMBAT_CARD_MATCHING` —
+  "classified for exhaustiveness, queried directly," the same treatment `ORDER_REVEAL_REACTION`/
+  `INSTALLATION_SWAP_OFFER` already established, since both abilities must be read *before* a
+  side's active-ability list even exists (matching decides what becomes active — dispatching them
+  through the ordinary `HookRegistry.at` active-list scan would be circular). Genuinely unconsumed
+  until BW10.4 (Fenix)/BW10.6 (Kerrigan).
+- **Backfill landed exactly as planned**, plus the fifth call-site wiring above so it's not just
+  type-correct but actually functions once BW10.6 places a Sarah Kerrigan hero in a skirmish.
+- `CatalogExporter.CATALOG_SCHEMA_VERSION` bumped 58→59; `catalog.golden.json` regenerated.
+- **Tests:** `UnitIconSetTest` gained `Hero` matching + serialization-round-trip cases;
+  `AbilityTest` gained round-trip cases for both new variants; `HookRegistryTest` gained a
+  classification proof for `MODIFIES_COMBAT_CARD_MATCHING`; `BroodWarTechCardCatalogTest`'s own
+  *Psionic Storm and Cloaking* test rewritten from "matches no unit yet" to prove the `Hero` match
+  against a real synthetic hero `Unit` and the full `abilities()` list including the new
+  `GrantsCloaking`. Every other touched test file (`GainConditionTest`, `TechnologyOutcomeCatalogTest`,
+  `CombatCardCatalogTest`, `BroodWarCombatCardCatalogTest`, `ValuePipelineTest`,
+  `CombatValueRulesTest`) is mechanical fallout from the signature sweep — `, null` appended at
+  every pre-existing `.matches(...)` call, a `PMap<UnitId, Unit>` (usually `NO_UNITS`, an empty
+  map) threaded to every touched `finalValues`/`reinforcementEligible`/`compute`/`activeAbilities`
+  call — no behavioral change to what any of those tests already proved.
+- `docs/api-reference.md` updated: a new BW10.3 paragraph in the intro "Scope / status" blockquote,
+  §9.2's `UnitIconSet`/`Ability` entries, and §9.4's schema-version history.
+
 ### BW10.4 — The five hero combat profiles
 
 Jim Raynor, The Norad II, Fenix, Zeratul, Gantrithor's front-line gains, plus the two Step-2

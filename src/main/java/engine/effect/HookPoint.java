@@ -65,5 +65,16 @@ public enum HookPoint {
      * through {@link HookRegistry#at}, the same "classified for exhaustiveness, queried directly"
      * treatment {@link #ORDER_REVEAL_REACTION} already gets.
      */
-    INSTALLATION_SWAP_OFFER
+    INSTALLATION_SWAP_OFFER,
+    /**
+     * {@code HERO-BW-030} (BW10.3): a hero's own extension to {@code BTL-BG-180}'s Combat-card icon
+     * match (Fenix's own {@code Ability.ExtendsCombatCardMatching}) or its major/minor value
+     * selector (Kerrigan's own {@code Ability.UsesMajorCombatCardValues}) — read directly at {@code
+     * engine.rules.CombatValueRules}/{@code engine.effect.ValuePipeline}'s own {@code
+     * matchingUnits()} sites once BW10.4/BW10.6 wires each in, not dispatched through {@link
+     * HookRegistry#at}: both abilities must be consulted <em>before</em> a side's active-ability list
+     * even exists (matching decides what becomes active), the same "classified for exhaustiveness,
+     * queried directly" treatment {@link #ORDER_REVEAL_REACTION} already gets.
+     */
+    MODIFIES_COMBAT_CARD_MATCHING
 }

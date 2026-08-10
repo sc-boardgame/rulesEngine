@@ -8,12 +8,19 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import engine.state.CardId;
 import engine.state.CombatCardSlot;
+import engine.state.LeadershipCardId;
+import engine.state.PlanetId;
+import engine.state.PlayerId;
+import engine.state.Unit;
+import engine.state.UnitId;
+import engine.state.UnitLocation;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.pcollections.PVector;
 import org.pcollections.TreePVector;
@@ -131,20 +138,29 @@ class BroodWarTechCardCatalogTest {
      * bw9-combat-technology-cards-plan.md §1.3`'s D6 correction).
      */
     @Test
-    void psionicStormAndCloakingIsKeyedToKerriganAndMatchesNoUnitYet() {
+    void psionicStormAndCloakingIsKeyedToKerriganAndMatchesOnlyTheSarahKerriganHero() {
+        LeadershipCardId sarahKerrigan = new LeadershipCardId(Faction.KERRIGAN, Stage.II, 0);
+        UnitId infestedTerran = new UnitId(new PlayerId("player"), CatalogFixtures.ZERG_INFESTED_TERRAN, 0);
+        Unit ordinaryInfestedTerran = new Unit(infestedTerran, new UnitLocation.InArea(new PlanetId("p"), 0));
+        Unit heroInfestedTerran = new Unit(
+                infestedTerran, new UnitLocation.InArea(new PlanetId("p"), 0), Optional.empty(), Optional.of(sarahKerrigan));
+
         for (int copy = 0; copy < 2; copy++) {
             CardDef.TechnologyCard card = cardForFaction(Faction.KERRIGAN, "Psionic Storm and Cloaking", copy);
             TechnologyOutcome.JoinsCombatDeckAsReinforcement outcome =
                     assertInstanceOf(TechnologyOutcome.JoinsCombatDeckAsReinforcement.class, card.outcome());
             assertEquals(new Cost(0, 0), card.cost());
             assertTrue(outcome.matchesSupportUnits());
-            assertFalse(outcome.matchingUnits().matches(unit(CatalogFixtures.ZERG_HYDRALISK)),
-                    "no Sarah Kerrigan hero unit exists yet (BW10)");
+            assertFalse(outcome.matchingUnits().matches(unit(CatalogFixtures.ZERG_HYDRALISK), ordinaryInfestedTerran),
+                    "an ordinary unit is never the Sarah Kerrigan hero (BW10.3, D4)");
+            assertTrue(outcome.matchingUnits().matches(unit(CatalogFixtures.ZERG_INFESTED_TERRAN), heroInfestedTerran),
+                    "HERO-BW-020: the Sarah Kerrigan hero itself matches (BW10.3, D4)");
             assertEquals("Gain +2 attack Detector, and Ground/Flying Splash Damage. Your Sarah Kerrigan hero "
                             + "gains Cloaking.",
                     card.cardText());
             assertEquals(abilitiesOf(new Ability.Gain(2, 0), new Ability.GrantsDetector(),
-                    new Ability.Splash(SplashRestriction.GROUND_OR_FLYING)), outcome.abilities());
+                    new Ability.Splash(SplashRestriction.GROUND_OR_FLYING),
+                    new Ability.GrantsCloaking(UnitIconSet.hero(sarahKerrigan))), outcome.abilities());
         }
     }
 
@@ -170,7 +186,7 @@ class BroodWarTechCardCatalogTest {
                     assertInstanceOf(TechnologyOutcome.JoinsCombatDeckAsReinforcement.class, card.outcome());
             assertEquals(new Cost(0, 2), card.cost());
             assertTrue(outcome.matchesSupportUnits());
-            assertTrue(outcome.matchingUnits().matches(unit(CatalogFixtures.ZERG_DEFILER)));
+            assertTrue(outcome.matchingUnits().matches(unit(CatalogFixtures.ZERG_DEFILER), null));
             assertEquals("All units in this skirmish except Firebats, Zerglings, Ultralisks, Zealots, and Dark "
                     + "Templars lose ground attack capabilities.", card.cardText());
             assertEquals(abilitiesOf(new Ability.StripsGroundCapabilityExcept(UnitIconSet.of(
@@ -223,8 +239,8 @@ class BroodWarTechCardCatalogTest {
         assertEquals(8, firstOutcome.majorHealth());
         assertEquals(5, firstOutcome.minorAttack());
         assertEquals(4, firstOutcome.minorHealth());
-        assertTrue(firstOutcome.matchingUnits().matches(unit(CatalogFixtures.ZERG_GUARDIAN)));
-        assertTrue(firstOutcome.matchingUnits().matches(unit(CatalogFixtures.ZERG_DEVOURER)));
+        assertTrue(firstOutcome.matchingUnits().matches(unit(CatalogFixtures.ZERG_GUARDIAN), null));
+        assertTrue(firstOutcome.matchingUnits().matches(unit(CatalogFixtures.ZERG_DEVOURER), null));
         assertEquals(abilitiesOf(
                 new Ability.Gain(1, 0, TreePVector.<GainCondition>empty()
                         .plus(new GainCondition.OwnFrontLineIs(UnitIconSet.of(CatalogFixtures.ZERG_GUARDIAN)))),
@@ -336,7 +352,7 @@ class BroodWarTechCardCatalogTest {
                     assertInstanceOf(TechnologyOutcome.JoinsCombatDeckAsReinforcement.class, card.outcome());
             assertEquals(new Cost(0, 1), card.cost());
             assertTrue(outcome.matchesSupportUnits());
-            assertTrue(outcome.matchingUnits().matches(unit(CatalogFixtures.TERRAN_GHOST)));
+            assertTrue(outcome.matchingUnits().matches(unit(CatalogFixtures.TERRAN_GHOST), null));
             Ability.StripsOpposingCapability expected = new Ability.StripsOpposingCapability(
                     UnitIconSet.of(
                             CatalogFixtures.TERRAN_VULTURE, CatalogFixtures.TERRAN_GOLIATH, CatalogFixtures.TERRAN_SIEGE_TANK,
@@ -345,8 +361,8 @@ class BroodWarTechCardCatalogTest {
                             CatalogFixtures.PROTOSS_SCOUT, CatalogFixtures.PROTOSS_CARRIER, CatalogFixtures.PROTOSS_REAVER),
                     true, true);
             assertEquals(abilitiesOf(expected), outcome.abilities());
-            assertTrue(expected.targets().matches(unit(CatalogFixtures.TERRAN_VALKYRIE)));
-            assertTrue(expected.targets().matches(unit(CatalogFixtures.PROTOSS_CORSAIR)));
+            assertTrue(expected.targets().matches(unit(CatalogFixtures.TERRAN_VALKYRIE), null));
+            assertTrue(expected.targets().matches(unit(CatalogFixtures.PROTOSS_CORSAIR), null));
         }
     }
 
@@ -360,7 +376,7 @@ class BroodWarTechCardCatalogTest {
         assertEquals(9, firstOutcome.majorHealth());
         assertEquals(6, firstOutcome.minorAttack());
         assertEquals(5, firstOutcome.minorHealth());
-        assertTrue(firstOutcome.matchingUnits().matches(unit(CatalogFixtures.TERRAN_SIEGE_TANK)));
+        assertTrue(firstOutcome.matchingUnits().matches(unit(CatalogFixtures.TERRAN_SIEGE_TANK), null));
         assertEquals(abilitiesOf(new Ability.Splash(SplashRestriction.GROUND), new Ability.GrantsCollateralDamage()),
                 firstOutcome.abilities());
 
@@ -386,7 +402,7 @@ class BroodWarTechCardCatalogTest {
                     assertInstanceOf(TechnologyOutcome.JoinsCombatDeckAsReinforcement.class, card.outcome());
             assertEquals(new Cost(0, 1), card.cost());
             assertTrue(outcome.matchesSupportUnits());
-            assertTrue(outcome.matchingUnits().matches(unit(CatalogFixtures.TERRAN_MEDIC)));
+            assertTrue(outcome.matchingUnits().matches(unit(CatalogFixtures.TERRAN_MEDIC), null));
             assertEquals("If your Medic is supporting a front-line Marine, Firebat, or Ghost, gain +2 health.",
                     card.cardText());
 
@@ -397,10 +413,10 @@ class BroodWarTechCardCatalogTest {
             assertEquals(abilitiesOf(expected), outcome.abilities());
 
             GainCondition.OwnFrontLineIs frontLineCondition = (GainCondition.OwnFrontLineIs) expected.conditions().get(1);
-            assertTrue(frontLineCondition.units().matches(unit(CatalogFixtures.TERRAN_MARINE)));
-            assertTrue(frontLineCondition.units().matches(unit(CatalogFixtures.TERRAN_FIREBAT)));
-            assertTrue(frontLineCondition.units().matches(unit(CatalogFixtures.TERRAN_GHOST)));
-            assertFalse(frontLineCondition.units().matches(unit(CatalogFixtures.TERRAN_VULTURE)));
+            assertTrue(frontLineCondition.units().matches(unit(CatalogFixtures.TERRAN_MARINE), null));
+            assertTrue(frontLineCondition.units().matches(unit(CatalogFixtures.TERRAN_FIREBAT), null));
+            assertTrue(frontLineCondition.units().matches(unit(CatalogFixtures.TERRAN_GHOST), null));
+            assertFalse(frontLineCondition.units().matches(unit(CatalogFixtures.TERRAN_VULTURE), null));
         }
     }
 
@@ -419,7 +435,7 @@ class BroodWarTechCardCatalogTest {
                 assertInstanceOf(TechnologyOutcome.JoinsCombatDeckAsReinforcement.class, card.outcome());
         assertEquals(new Cost(1, 1), card.cost());
         assertTrue(outcome.matchesSupportUnits());
-        assertTrue(outcome.matchingUnits().matches(unit(CatalogFixtures.TERRAN_MEDIC)));
+        assertTrue(outcome.matchingUnits().matches(unit(CatalogFixtures.TERRAN_MEDIC), null));
         assertEquals("If your opponent does not have a supporting unit in this skirmish, reduce his final attack "
                         + "value to 0.", card.cardText());
         assertEquals(abilitiesOf(new Ability.SetsOpposingAttackToZeroIfUnsupported()), outcome.abilities());
@@ -500,7 +516,7 @@ class BroodWarTechCardCatalogTest {
                     assertInstanceOf(TechnologyOutcome.JoinsCombatDeckAsReinforcement.class, card.outcome());
             assertEquals(new Cost(0, 2), card.cost());
             assertTrue(outcome.matchesSupportUnits());
-            assertTrue(outcome.matchingUnits().matches(unit(CatalogFixtures.PROTOSS_CORSAIR)));
+            assertTrue(outcome.matchingUnits().matches(unit(CatalogFixtures.PROTOSS_CORSAIR), null));
             assertEquals("All opposing ground units in this skirmish lose air attack capability. In "
                             + "addition, your opponent's Air Support modules lose the \"Anti-Aircraft "
                             + "Defense\" ability in this skirmish.",
@@ -511,8 +527,8 @@ class BroodWarTechCardCatalogTest {
             assertEquals(
                     abilitiesOf(expectedStrip, new Ability.SuppressesOpposingAntiAircraftDefenses()),
                     outcome.abilities());
-            assertTrue(expectedStrip.targets().matches(unit(CatalogFixtures.ZERG_ZERGLING)), "Zergling is a ground unit");
-            assertFalse(expectedStrip.targets().matches(unit(CatalogFixtures.TERRAN_WRAITH)), "Wraith is a flying unit");
+            assertTrue(expectedStrip.targets().matches(unit(CatalogFixtures.ZERG_ZERGLING), null), "Zergling is a ground unit");
+            assertFalse(expectedStrip.targets().matches(unit(CatalogFixtures.TERRAN_WRAITH), null), "Wraith is a flying unit");
         }
     }
 
@@ -531,7 +547,7 @@ class BroodWarTechCardCatalogTest {
                     assertInstanceOf(TechnologyOutcome.JoinsCombatDeckAsReinforcement.class, card.outcome());
             assertEquals(new Cost(0, 1), card.cost());
             assertTrue(outcome.matchesSupportUnits());
-            assertTrue(outcome.matchingUnits().matches(unit(CatalogFixtures.PROTOSS_DARK_ARCHON)));
+            assertTrue(outcome.matchingUnits().matches(unit(CatalogFixtures.PROTOSS_DARK_ARCHON), null));
             assertEquals("Your opponent must destroy 1 of his assist units in the skirmish. His Reinforcement "
                             + "card is then canceled if he does not have any matching units.",
                     card.cardText());
@@ -553,7 +569,7 @@ class BroodWarTechCardCatalogTest {
             assertEquals(values[copy][1], outcome.majorHealth(), "copy " + copy);
             assertEquals(6, outcome.minorAttack());
             assertEquals(5, outcome.minorHealth());
-            assertTrue(outcome.matchingUnits().matches(unit(CatalogFixtures.PROTOSS_REAVER)));
+            assertTrue(outcome.matchingUnits().matches(unit(CatalogFixtures.PROTOSS_REAVER), null));
             assertEquals(abilitiesOf(new Ability.GrantsCollateralDamage(), new Ability.Splash(SplashRestriction.GROUND),
                     new Ability.ReturnsToTechnologyDeck()), outcome.abilities());
         }
@@ -566,8 +582,8 @@ class BroodWarTechCardCatalogTest {
                 assertInstanceOf(TechnologyOutcome.JoinsCombatDeckAsReinforcement.class, card.outcome());
         assertEquals(new Cost(2, 2), card.cost());
         assertTrue(outcome.matchesSupportUnits());
-        assertTrue(outcome.matchingUnits().matches(unit(CatalogFixtures.PROTOSS_DARK_ARCHON)));
-        assertFalse(outcome.matchingUnits().matches(unit(CatalogFixtures.PROTOSS_ARCHON)));
+        assertTrue(outcome.matchingUnits().matches(unit(CatalogFixtures.PROTOSS_DARK_ARCHON), null));
+        assertFalse(outcome.matchingUnits().matches(unit(CatalogFixtures.PROTOSS_ARCHON), null));
         assertEquals(abilitiesOf(new Ability.MindControlsOpponentFrontLine()), outcome.abilities());
     }
 

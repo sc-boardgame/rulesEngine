@@ -727,10 +727,11 @@ final class SkirmishArrangementDecider {
         Set<UnitId> defenderSupport = SkirmishResolutionDecider.ownSupportingUnits(state, skirmish, frame.defender());
         PVector<Ability> opposingPlayArea = SkirmishResolutionDecider.playAreaAbilitiesFor(state, catalog, frame, opposingSide);
         for (Ability ability : HookRegistry.at(HookPoint.CARD_PLAY_CONSTRAINTS, opposingPlayArea)) {
-            // UnitIconSet.matches only reads id/type, neither of which differs under
-            // broodWarUnitOverlays() (SET-BW-008) — the base entry is correct.
+            // UnitIconSet.matches reads id/type plus (BW10.3) the live instance's own heroFrom —
+            // the def half never differs under broodWarUnitOverlays() (SET-BW-008).
             if (ability instanceof Ability.ForcesOpponentCardsFaceUpIfUnitPresent forces
-                    && (forces.requiredUnit().matches(catalog.units().get(skirmish.defenderUnit().type()))
+                    && (forces.requiredUnit().matches(catalog.units().get(skirmish.defenderUnit().type()),
+                                state.units().get(skirmish.defenderUnit()))
                             || SkirmishResolutionDecider.anyUnitMatches(catalog, defenderSupport, forces.requiredUnit()))) {
                 return true;
             }

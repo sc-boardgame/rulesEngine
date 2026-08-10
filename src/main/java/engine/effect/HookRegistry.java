@@ -67,6 +67,8 @@ public final class HookRegistry {
             case Ability.IncreasesAttackerUnitLimitBonus i -> HookPoint.MODIFIES_ATTACKER_UNIT_LIMIT;
             case Ability.BlocksOpposingMobilizeIntoOwnUnitAreas b -> HookPoint.ORDER_REVEAL_REACTION;
             case Ability.OffersEndOfBattleInstallationSwap o -> HookPoint.INSTALLATION_SWAP_OFFER;
+            case Ability.ExtendsCombatCardMatching e -> HookPoint.MODIFIES_COMBAT_CARD_MATCHING;
+            case Ability.UsesMajorCombatCardValues u -> HookPoint.MODIFIES_COMBAT_CARD_MATCHING;
         };
     }
 
