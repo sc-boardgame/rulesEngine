@@ -5880,7 +5880,7 @@ class BattleDeciderTest {
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
-                List.of(new Event.StartOfBattleForcedDestroyChoiceAwaited(ORDER, BattleSide.ATTACKER)),
+                List.of(new Event.StartOfBattleForcedDestroyChoiceAwaited(ORDER, BattleSide.ATTACKER, Optional.empty())),
                 decided.events());
     }
 
@@ -5973,7 +5973,7 @@ class BattleDeciderTest {
                 .planet(OTHER_PLANET, 1)
                 .stack(
                         new Frame.BattleFrame(BattleStep.START_OF_BATTLE_ABILITIES, ORDER, PLANET, 0, ATTACKER, DEFENDER)
-                                .withPending(Optional.of(new PendingBattleDecision.StartOfBattleForcedDestroy(BattleSide.ATTACKER))),
+                                .withPending(Optional.of(new PendingBattleDecision.StartOfBattleForcedDestroy(BattleSide.ATTACKER, Optional.empty()))),
                         new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)))
                 .unit(ATTACKER_UNIT, PLANET, 0)
                 .unit(DEFENDER_UNIT, PLANET, 0)
@@ -6049,11 +6049,11 @@ class BattleDeciderTest {
         GameState state = startOfBattleState(BattleSide.ATTACKER, HashTreePSet.empty(), HashTreePSet.empty()).build();
 
         GameState folded =
-                Applier.apply(state, new Event.StartOfBattleForcedDestroyChoiceAwaited(ORDER, BattleSide.ATTACKER));
+                Applier.apply(state, new Event.StartOfBattleForcedDestroyChoiceAwaited(ORDER, BattleSide.ATTACKER, Optional.empty()));
 
         Frame.BattleFrame frame = (Frame.BattleFrame) folded.flow().stack().get(0);
         assertEquals(
-                Optional.of(new PendingBattleDecision.StartOfBattleForcedDestroy(BattleSide.ATTACKER)),
+                Optional.of(new PendingBattleDecision.StartOfBattleForcedDestroy(BattleSide.ATTACKER, Optional.empty())),
                 frame.pendingStartOfBattleForcedDestroy());
     }
 
@@ -6141,7 +6141,7 @@ class BattleDeciderTest {
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
-                List.of(new Event.StartOfBattleForcedDestroyChoiceAwaited(ORDER, BattleSide.DEFENDER)),
+                List.of(new Event.StartOfBattleForcedDestroyChoiceAwaited(ORDER, BattleSide.DEFENDER, Optional.empty())),
                 decided.events());
     }
 
@@ -6204,7 +6204,7 @@ class BattleDeciderTest {
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
-                List.of(new Event.StartOfBattleForcedDestroyChoiceAwaited(ORDER, BattleSide.ATTACKER)),
+                List.of(new Event.StartOfBattleForcedDestroyChoiceAwaited(ORDER, BattleSide.ATTACKER, Optional.empty())),
                 decided.events());
     }
 

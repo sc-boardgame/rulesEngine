@@ -181,14 +181,28 @@ public sealed interface PendingBattleDecision extends Serializable {
     }
 
     /**
-     * {@code RuleId.BTL_BG_030} (Step 2, D4/BW9.9 — Charon Boosters/Leg Enhancements): {@code
-     * abilityOwner}'s just-used {@code Ability.ForcesOpponentToDestroyMatchingUnit} start-of-battle
-     * activation still owes its opponent {@code Command.ChooseStartOfBattleForcedDestroyTarget}
-     * before Step 2's turn cycle can continue — the same opponent-chooses mechanism {@link
-     * SkirmishResolution#awaitingForcedDestroyChoice} uses inside a skirmish, but with no skirmish
-     * to scope it to, so it needs no {@code skirmishIndex}.
+     * {@code RuleId.BTL_BG_030} (Step 2, D4/BW9.9 — Charon Boosters/Leg Enhancements; BW10.4 —
+     * Zeratul): {@code abilityOwner}'s just-used {@code Ability.ForcesOpponentToDestroyMatchingUnit}
+     * start-of-battle activation still owes its opponent {@code
+     * Command.ChooseStartOfBattleForcedDestroyTarget} before Step 2's turn cycle can continue — the
+     * same opponent-chooses mechanism {@link SkirmishResolution#awaitingForcedDestroyChoice} uses
+     * inside a skirmish, but with no skirmish to scope it to, so it needs no {@code skirmishIndex}.
+     * {@code heroSource} mirrors {@code Event.StartOfBattleForcedDestroyChoiceAwaited}'s own field —
+     * see that event's Javadoc for why a bare {@code abilityOwner} can't disambiguate the trigger on
+     * its own.
      */
-    record StartOfBattleForcedDestroy(BattleSide abilityOwner) implements PendingBattleDecision {
+    record StartOfBattleForcedDestroy(BattleSide abilityOwner, Optional<UnitId> heroSource)
+            implements PendingBattleDecision {
+
+        private Object writeReplace() {
+            return new SerialProxy(abilityOwner, heroSource.orElse(null));
+        }
+
+        private record SerialProxy(BattleSide abilityOwner, UnitId heroSource) implements Serializable {
+            private Object readResolve() {
+                return new StartOfBattleForcedDestroy(abilityOwner, Optional.ofNullable(heroSource));
+            }
+        }
     }
 
     /**

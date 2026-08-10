@@ -1,16 +1,23 @@
 package engine.rules;
 
+import engine.catalog.Ability;
 import engine.catalog.Catalog;
 import engine.catalog.CardDef;
+import engine.catalog.LeadershipCardDef;
+import engine.catalog.LeadershipCardEffect;
 import engine.catalog.UnitDef;
 import engine.catalog.UnitDefId;
+import engine.catalog.UnitIconSet;
 import engine.catalog.UnitType;
 import engine.state.Unit;
 import engine.state.UnitId;
+import java.util.Collections;
 import java.util.Set;
 import org.pcollections.HashTreePSet;
 import org.pcollections.PMap;
 import org.pcollections.PSet;
+import org.pcollections.PVector;
+import org.pcollections.TreePVector;
 
 /**
  * {@code RuleId.BTL_BG_160}/{@code RuleId.BTL_BG_170}/{@code RuleId.BTL_BG_180}, {@code
@@ -117,18 +124,73 @@ public final class CombatValueRules {
     public static boolean reinforcementEligible(
             Catalog catalog, PMap<UnitId, Unit> units, CardDef.CombatCard.Reinforcement reinforcement,
             UnitId frontLine, Set<UnitId> ownSupportingUnits) {
-        if (reinforcement.matchingUnits().matches(catalog.units().get(frontLine.type()), units.get(frontLine))) {
+        if (matchesOrExtended(catalog, reinforcement.matchingUnits(), catalog.units().get(frontLine.type()), units.get(frontLine))) {
             return true;
         }
         if (!reinforcement.matchesSupportUnits()) {
             return false;
         }
         for (UnitId supporter : ownSupportingUnits) {
-            if (reinforcement.matchingUnits().matches(catalog.units().get(supporter.type()), units.get(supporter))) {
+            if (matchesOrExtended(
+                    catalog, reinforcement.matchingUnits(), catalog.units().get(supporter.type()), units.get(supporter))) {
                 return true;
             }
         }
         return false;
+    }
+
+    /**
+     * {@code HERO-BW-030} (BW10.4, Fenix): as {@code matchingUnits.matches(def, instance)}, but
+     * also true if {@code instance} is a hero whose own {@code LeadershipCardEffect.GrantsHero
+     * #abilities} carries {@code Ability.ExtendsCombatCardMatching} over an icon set overlapping
+     * {@code matchingUnits} — Fenix's own printed "is able to use High Templar [Reinforcement]
+     * Combat cards" on top of his native Dragoon matching. Only ever wired at the two printed
+     * carriers of a High Templar-only {@code matchingUnits} (Hallucination, Psionic Storm), both
+     * Reinforcement cards, so this is consulted from {@link #reinforcementEligible} alone — no
+     * shipped Standard card is printed exclusively for a unit a hero could extend into, so {@link
+     * #finalValues}'s own {@code majorUsed} read needs no equivalent call (docs/plans/
+     * bw10-heroes-stage-two-leadership-plan.md §5 BW10.4). Both icon sets are {@link
+     * UnitIconSet.Specific} for every shipped carrier — the only shape a set-intersection test is
+     * defined for here; any other combination (e.g. a hypothetical {@code OfType} extension) is
+     * simply never granted, so it correctly answers {@code false}.
+     */
+    private static boolean matchesOrExtended(Catalog catalog, UnitIconSet matchingUnits, UnitDef def, Unit instance) {
+        if (matchingUnits.matches(def, instance)) {
+            return true;
+        }
+        if (!(matchingUnits instanceof UnitIconSet.Specific card)) {
+            return false;
+        }
+        for (Ability ability : heroAbilities(catalog, instance)) {
+            if (ability instanceof Ability.ExtendsCombatCardMatching extend
+                    && extend.extra() instanceof UnitIconSet.Specific extra
+                    && !Collections.disjoint(card.units(), extra.units())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * {@code HERO-BW-030} (BW10.4): {@code instance}'s own hero-granted abilities — {@code
+     * LeadershipCardEffect.GrantsHero#abilities} for whichever Leadership card granted {@code
+     * instance.heroFrom()} — empty for a non-hero instance (including {@code null}, the sentinel
+     * every caller with no live unit in scope already passes, {@code UnitIconSet}'s own Javadoc).
+     * Lives here rather than {@code engine.query} so {@link #reinforcementEligible} can reach it
+     * without crossing {@code rules}' own "depends only on state/catalog" boundary
+     * (docs/architecture.md §9); {@code engine.reduce.decider.SkirmishResolutionDecider} reuses it
+     * for the identical reason one layer up.
+     */
+    public static PVector<Ability> heroAbilities(Catalog catalog, Unit instance) {
+        if (instance == null || instance.heroFrom().isEmpty()) {
+            return TreePVector.empty();
+        }
+        LeadershipCardDef def = catalog.leadershipCards().get(instance.heroFrom().get());
+        if (def == null || def.effects().isEmpty()
+                || !(def.effects().get(0) instanceof LeadershipCardEffect.GrantsHero grant)) {
+            return TreePVector.empty();
+        }
+        return grant.abilities();
     }
 
     /**

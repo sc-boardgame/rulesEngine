@@ -492,8 +492,9 @@ public sealed interface Ability extends Serializable {
      * AbilityTiming#START_OF_BATTLE}, {@code CandidateScope#BATTLE}), Feedback ({@code
      * AbilityTiming#ON_CARDS_REVEALED}, {@code CandidateScope#SKIRMISH}) — {@code
      * engine.effect.HookRegistry#pointOf} reads {@code timing} rather than returning a constant for
-     * this one variant. {@code AbilityTiming#END_OF_DESTROY_UNITS} is BW8.6's own original
-     * classification, kept for BW10's Zeratul. {@code predicate: UnitPredicate} (D2, BW9.10) is
+     * this one variant — Zeratul (BW10.4) turned out to be {@code AbilityTiming#START_OF_BATTLE}
+     * too, not {@code END_OF_DESTROY_UNITS} as originally reserved for him (BW8.6); see that
+     * constant's own Javadoc. {@code predicate: UnitPredicate} (D2, BW9.10) is
      * resolved against a real unit by {@code engine.query.UnitPredicateQuery} — see that class's
      * and {@code UnitPredicate}'s own Javadoc for the three variants BW9.11's cards need.
      *
@@ -604,10 +605,11 @@ public sealed interface Ability extends Serializable {
      * (needing no ability of his own for those); this grants High Templar cards on top, an
      * <em>extension</em> of {@code BTL-BG-180}'s own icon match rather than a replacement of it
      * (docs/plans/bw10-heroes-stage-two-leadership-plan.md §2.3 item 2). Consumed at {@code
-     * engine.rules.CombatValueRules}/{@code engine.effect.ValuePipeline}'s own {@code
-     * matchingUnits()} reads (BW10.4) — unused before then, the same "data now, wiring later"
-     * shape {@link ExtendsCombatCardMatching}'s own sibling {@link UsesMajorCombatCardValues} takes
-     * for Kerrigan.
+     * engine.rules.CombatValueRules#reinforcementEligible} (BW10.4) — the only shipped {@code
+     * matchingUnits()} read that ever needs it, since both printed carriers of a High Templar-only
+     * icon set (Hallucination, Psionic Storm) are Reinforcement cards, not Standard ones; {@link
+     * UsesMajorCombatCardValues}, this record's own sibling, is still data-now-wiring-later for
+     * Kerrigan (BW10.6).
      */
     record ExtendsCombatCardMatching(UnitIconSet extra) implements Ability {
     }

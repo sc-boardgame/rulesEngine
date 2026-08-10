@@ -842,6 +842,15 @@ public sealed interface RedactedEvent {
     }
 
     /**
+     * {@code HERO-BW-030} (BW10.4, Jim Raynor): a hero's own whole-battle attack/health bonus grant
+     * is always public — the hero token is a visible board piece, like a guard token's own health
+     * bonus.
+     */
+    record HeroBattleWideBonusGranted(BattleSide side, UnitId hero, Ability.GrantsBattleWideBonus bonus)
+            implements RedactedEvent {
+    }
+
+    /**
      * Which side must place its own Combat cards first and face-up is always public.
      */
     record CardPlayConstraintImposed(BattleSide constrainedSide, EventCardId card) implements RedactedEvent {
@@ -1030,8 +1039,9 @@ public sealed interface RedactedEvent {
     record ForcedDestroyChoiceAwaited(int skirmishIndex, BattleSide abilityOwner) implements RedactedEvent {
     }
 
-    /** D4 (BW9.9): whose Step-2 forced-destroy grant triggered a choice is public. */
-    record StartOfBattleForcedDestroyChoiceAwaited(BattleSide abilityOwner) implements RedactedEvent {
+    /** D4 (BW9.9; BW10.4's {@code heroSource}): whose Step-2 forced-destroy grant triggered a choice, and which hero granted it (if any), are both public. */
+    record StartOfBattleForcedDestroyChoiceAwaited(BattleSide abilityOwner, Optional<UnitId> heroSource)
+            implements RedactedEvent {
     }
 
     /** D4 (BW9.9): a Step-2 forced-destroy choice resolving is public. */

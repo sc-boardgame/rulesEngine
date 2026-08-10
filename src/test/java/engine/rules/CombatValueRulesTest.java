@@ -5,21 +5,28 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import engine.catalog.Ability;
 import engine.catalog.Catalog;
 import engine.catalog.CardDef;
 import engine.catalog.CatalogFixtures;
 import engine.catalog.Faction;
+import engine.catalog.Stage;
 import engine.catalog.UnitIconSet;
 import engine.catalog.UnitType;
 import engine.state.CardId;
+import engine.state.LeadershipCardId;
+import engine.state.PlanetId;
 import engine.state.PlayerId;
 import engine.state.Unit;
 import engine.state.UnitId;
+import engine.state.UnitLocation;
+import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.pcollections.HashTreePMap;
 import org.pcollections.HashTreePSet;
 import org.pcollections.PMap;
+import org.pcollections.PVector;
 
 /**
  * {@code RuleId.BTL_BG_160}/{@code RuleId.BTL_BG_170}/{@code RuleId.BTL_BG_180}, {@code
@@ -160,6 +167,69 @@ class CombatValueRulesTest {
         assertTrue(
                 CombatValueRules.reinforcementEligible(CATALOG, NO_UNITS, reinforcement, ZERGLING, Set.of()),
                 "RuleId.BTL_BG_110: re-checking the same frozen facts yields the same eligibility");
+    }
+
+    // -- HERO-BW-030 (BW10.4, D4): a hero's own matching extension and ability list --
+
+    private static final PlanetId PLANET = new PlanetId(CatalogFixtures.PRIDEWATER.name());
+    private static final LeadershipCardId FENIX = new LeadershipCardId(Faction.ALDARIS, Stage.II, 1);
+    private static final LeadershipCardId ZERATUL = new LeadershipCardId(Faction.TASSADAR, Stage.II, 0);
+
+    private static Unit heroUnit(UnitId id, LeadershipCardId card) {
+        return new Unit(id, new UnitLocation.InArea(PLANET, 0), Optional.empty(), Optional.of(card));
+    }
+
+    /**
+     * D4: Fenix, a printed Dragoon, is additionally eligible for a Reinforcement card printed
+     * exclusively for High Templar (Hallucination/Psionic Storm's own real shape) via his own
+     * {@code Ability.ExtendsCombatCardMatching} grant — proved with a synthetic card carrying that
+     * exact icon set rather than one of the two real carriers, so this test is independent of
+     * BW9.16's own Sarah Kerrigan backfill.
+     */
+    @Test
+    void reinforcementEligibleViaFenixsOwnExtendedMatchingForHighTemplarCards() {
+        UnitId fenix = new UnitId(PLAYER, CatalogFixtures.PROTOSS_DRAGOON, 0);
+        PMap<UnitId, Unit> units = HashTreePMap.<UnitId, Unit>empty().plus(fenix, heroUnit(fenix, FENIX));
+        CardDef.CombatCard.Reinforcement highTemplarOnly = new CardDef.CombatCard.Reinforcement(
+                new CardId(904), "Test", UnitIconSet.of(CatalogFixtures.PROTOSS_HIGH_TEMPLAR), false, "");
+
+        assertTrue(CombatValueRules.reinforcementEligible(CATALOG, units, highTemplarOnly, fenix, Set.of()),
+                "HERO-BW-030 (D4): Fenix's own ExtendsCombatCardMatching grant reaches a High Templar-only card");
+    }
+
+    @Test
+    void reinforcementIneligibleForAnOrdinaryDragoonEvenForAHighTemplarOnlyCard() {
+        UnitId ordinaryDragoon = new UnitId(PLAYER, CatalogFixtures.PROTOSS_DRAGOON, 1);
+        CardDef.CombatCard.Reinforcement highTemplarOnly = new CardDef.CombatCard.Reinforcement(
+                new CardId(905), "Test", UnitIconSet.of(CatalogFixtures.PROTOSS_HIGH_TEMPLAR), false, "");
+
+        assertFalse(CombatValueRules.reinforcementEligible(CATALOG, NO_UNITS, highTemplarOnly, ordinaryDragoon, Set.of()),
+                "an ordinary Dragoon (no heroFrom) has no ExtendsCombatCardMatching grant to extend from");
+    }
+
+    @Test
+    void heroAbilitiesReturnsTheGrantingCardsOwnAbilitiesForALiveHeroInstance() {
+        UnitId zeratul = new UnitId(PLAYER, CatalogFixtures.PROTOSS_DARK_TEMPLAR, 0);
+
+        PVector<Ability> abilities = CombatValueRules.heroAbilities(CATALOG, heroUnit(zeratul, ZERATUL));
+
+        assertEquals(2, abilities.size());
+        assertTrue(abilities.stream().anyMatch(a -> a instanceof Ability.Gain));
+        assertTrue(abilities.stream().anyMatch(a -> a instanceof Ability.ForcesOpponentToDestroyMatchingUnit));
+    }
+
+    @Test
+    void heroAbilitiesIsEmptyForANonHeroInstance() {
+        Unit ordinary = new Unit(
+                new UnitId(PLAYER, CatalogFixtures.ZERG_ZERGLING, 0), new UnitLocation.InArea(PLANET, 0),
+                Optional.empty(), Optional.empty());
+
+        assertTrue(CombatValueRules.heroAbilities(CATALOG, ordinary).isEmpty());
+    }
+
+    @Test
+    void heroAbilitiesIsEmptyForANullInstance() {
+        assertTrue(CombatValueRules.heroAbilities(CATALOG, null).isEmpty());
     }
 
     // -- GVF-BG-030/040/050: targeting --

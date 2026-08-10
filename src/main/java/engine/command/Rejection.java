@@ -1262,6 +1262,16 @@ public sealed interface Rejection {
     }
 
     /**
+     * {@code Command.UseHeroStartOfBattleAbility} ({@code HERO-BW-030}, BW10.4) named {@code hero},
+     * but he carries no start-of-battle clause at all (Fenix, The Norad II, Gantrithor — their own
+     * front-line gains aren't Step-2 abilities) or {@code hero} isn't a hero of the acting player's
+     * own — mirrors {@link NotAStartOfBattleAbility}'s own shape for a hero source instead of a
+     * {@code CardId}.
+     */
+    record NotAHeroStartOfBattleAbility(UnitId hero, RuleId rule) implements Rejection {
+    }
+
+    /**
      * {@code Command.UseMaelstromReaction} ({@code KEY-BG-120}, BW9.14) named {@code card}, but none
      * of its own printed abilities is {@code Ability.BlocksOpposingMobilizeIntoOwnUnitAreas} —
      * mirrors {@link NotAStartOfBattleAbility}'s own shape for this reaction-window ability instead.

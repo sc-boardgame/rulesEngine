@@ -262,6 +262,8 @@ public final class EventRedactor {
                     discarded.player(), discarded.card());
             case Event.BattleWideBonusGranted granted -> new RedactedEvent.BattleWideBonusGranted(
                     granted.side(), granted.card(), granted.bonus());
+            case Event.HeroBattleWideBonusGranted granted -> new RedactedEvent.HeroBattleWideBonusGranted(
+                    granted.side(), granted.hero(), granted.bonus());
             case Event.CardPlayConstraintImposed imposed -> new RedactedEvent.CardPlayConstraintImposed(
                     imposed.constrainedSide(), imposed.card());
             case Event.PlayAreaTechnologyReturnedToDeck returned -> new RedactedEvent.PlayAreaTechnologyReturnedToDeck(
@@ -336,7 +338,7 @@ public final class EventRedactor {
             case Event.ForcedDestroyChoiceAwaited awaited -> new RedactedEvent.ForcedDestroyChoiceAwaited(
                     awaited.skirmishIndex(), awaited.abilityOwner());
             case Event.StartOfBattleForcedDestroyChoiceAwaited awaited ->
-                    new RedactedEvent.StartOfBattleForcedDestroyChoiceAwaited(awaited.abilityOwner());
+                    new RedactedEvent.StartOfBattleForcedDestroyChoiceAwaited(awaited.abilityOwner(), awaited.heroSource());
             case Event.StartOfBattleForcedDestroyResolved resolved ->
                     new RedactedEvent.StartOfBattleForcedDestroyResolved();
             case Event.CloakWithdrawalAwaited awaited -> new RedactedEvent.CloakWithdrawalAwaited(

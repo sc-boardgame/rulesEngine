@@ -1,5 +1,6 @@
 package engine.reduce.applier;
 
+import engine.catalog.Ability;
 import engine.event.Event;
 import engine.state.AdaptiveStrategyDraw;
 import engine.state.BattleSide;
@@ -501,8 +502,8 @@ final class BattleApplier {
      */
     static GameState applyStartOfBattleForcedDestroyChoiceAwaited(
             GameState state, Event.StartOfBattleForcedDestroyChoiceAwaited event) {
-        return replaceBattleFrame(state, frame -> frame.withPending(
-                Optional.of(new PendingBattleDecision.StartOfBattleForcedDestroy(event.abilityOwner()))));
+        return replaceBattleFrame(state, frame -> frame.withPending(Optional.of(
+                new PendingBattleDecision.StartOfBattleForcedDestroy(event.abilityOwner(), event.heroSource()))));
     }
 
     /**
@@ -584,11 +585,19 @@ final class BattleApplier {
     }
 
     /**
+     * Installs a battle-wide bonus onto the frame for a side — the one fold shared by every
+     * source of {@code Frame.BattleFrame.battleWideBonus} ({@link #applyBattleWideBonusGranted},
+     * {@link #applyGuardTokenDiscardedForHealthBonus}, {@link #applyHeroBattleWideBonusGranted}).
+     */
+    private static GameState installBattleWideBonus(GameState state, BattleSide side, Ability.GrantsBattleWideBonus bonus) {
+        return replaceBattleFrame(state, frame -> frame.withBattleWideBonus(frame.battleWideBonus().plus(side, bonus)));
+    }
+
+    /**
      * Installs a battle-wide bonus onto the frame for a side.
      */
     static GameState applyBattleWideBonusGranted(GameState state, Event.BattleWideBonusGranted event) {
-        return replaceBattleFrame(state, frame -> frame.withBattleWideBonus(
-                frame.battleWideBonus().plus(event.side(), event.bonus())));
+        return installBattleWideBonus(state, event.side(), event.bonus());
     }
 
     /**
@@ -599,8 +608,17 @@ final class BattleApplier {
     static GameState applyGuardTokenDiscardedForHealthBonus(
             GameState state, Event.GuardTokenDiscardedForHealthBonus event) {
         GameState withoutToken = Applier.withGuardTokens(state, state.guardTokens().minus(event.token()));
-        return replaceBattleFrame(withoutToken, frame -> frame.withBattleWideBonus(
-                frame.battleWideBonus().plus(event.side(), event.bonus())));
+        return installBattleWideBonus(withoutToken, event.side(), event.bonus());
+    }
+
+    /**
+     * {@code HERO-BW-030} (BW10.4, Jim Raynor): installs {@code bonus} onto the frame for {@code
+     * event.side()} — mirrors {@link #applyBattleWideBonusGranted} exactly; unlike {@link
+     * #applyGuardTokenDiscardedForHealthBonus}, nothing is removed, since the hero stays on the
+     * board.
+     */
+    static GameState applyHeroBattleWideBonusGranted(GameState state, Event.HeroBattleWideBonusGranted event) {
+        return installBattleWideBonus(state, event.side(), event.bonus());
     }
 
     /**

@@ -75,7 +75,7 @@ public final class ValuePipeline {
         CombatValueRules.SideValues base = CombatValueRules.finalValues(
                 catalog, units, broodWar, standard, frontLine, effectiveSupport, opposingFrontLineType);
         CombatValueRules.SideValues withBonuses = applyAdditiveBonuses(
-                catalog, base, activeAbilities, frontLine, ownSupportingUnits, opposingFrontLineType,
+                catalog, units.get(frontLine), base, activeAbilities, frontLine, ownSupportingUnits, opposingFrontLineType,
                 opposingFrontLineUnit, ownBaseInBattleArea, isAttacker, opposingFinalHealth, opposingActiveAbilities);
         return applyOverrides(withBonuses, activeAbilities, opposingActiveAbilities, ownSupportingUnits);
     }
@@ -239,17 +239,18 @@ public final class ValuePipeline {
      * capability.
      */
     private static CombatValueRules.SideValues applyAdditiveBonuses(
-            Catalog catalog, CombatValueRules.SideValues base, PVector<Ability> activeAbilities, UnitId frontLine,
-            Set<UnitId> ownSupportingUnits, UnitType opposingFrontLineType, UnitDefId opposingFrontLineUnit,
-            boolean ownBaseInBattleArea, boolean isAttacker, int opposingFinalHealth,
+            Catalog catalog, Unit frontLineInstance, CombatValueRules.SideValues base, PVector<Ability> activeAbilities,
+            UnitId frontLine, Set<UnitId> ownSupportingUnits, UnitType opposingFrontLineType,
+            UnitDefId opposingFrontLineUnit, boolean ownBaseInBattleArea, boolean isAttacker, int opposingFinalHealth,
             PVector<Ability> opposingActiveAbilities) {
         int attack = base.finalAttack();
         int health = base.finalHealth();
         boolean antiAircraftDefensesSuppressed = hasSuppressesOpposingAntiAircraftDefenses(opposingActiveAbilities);
         for (Ability ability : HookRegistry.at(HookPoint.COMPUTE_VALUES, activeAbilities)) {
             if (ability instanceof Ability.Gain gain
-                    && conditionsHold(catalog, gain.conditions(), frontLine, ownSupportingUnits, opposingFrontLineType,
-                            opposingFrontLineUnit, ownBaseInBattleArea, isAttacker, attack, opposingFinalHealth)) {
+                    && conditionsHold(catalog, gain.conditions(), frontLineInstance, frontLine, ownSupportingUnits,
+                            opposingFrontLineType, opposingFrontLineUnit, ownBaseInBattleArea, isAttacker, attack,
+                            opposingFinalHealth)) {
                 attack += gain.attackBonus();
                 health += gain.healthBonus();
             } else if (ability instanceof Ability.GrantsBattleWideBonus bonus) {
@@ -281,20 +282,21 @@ public final class ValuePipeline {
      * opposingFinalHealth} are {@link GainCondition.HasSufficientStrength}'s own context (BW9.6);
      * no printed {@code Splash}/{@code GrantsCollateralDamage} carries that condition today, so
      * those two callers pass values that make it provably evaluate {@code false} rather than
-     * recomputing a real answer nothing currently reads.
+     * recomputing a real answer nothing currently reads. {@code frontLineInstance} (BW10.4, D4) is
+     * the live {@link Unit} backing {@code frontLine}'s own id — {@code null} where no live unit is
+     * in scope, safe since only {@link GainCondition.OwnFrontLineIs}'s own {@code UnitIconSet.Hero}
+     * case ever reads it.
      */
     public static boolean conditionsHold(
-            Catalog catalog, PVector<GainCondition> conditions, UnitId frontLine, Set<UnitId> ownSupportingUnits,
-            UnitType opposingFrontLineType, UnitDefId opposingFrontLineUnit, boolean ownBaseInBattleArea,
-            boolean isAttacker, int ownFinalAttack, int opposingFinalHealth) {
+            Catalog catalog, PVector<GainCondition> conditions, Unit frontLineInstance, UnitId frontLine,
+            Set<UnitId> ownSupportingUnits, UnitType opposingFrontLineType, UnitDefId opposingFrontLineUnit,
+            boolean ownBaseInBattleArea, boolean isAttacker, int ownFinalAttack, int opposingFinalHealth) {
         for (GainCondition condition : conditions) {
             // matches/race only read id/type/race, none of which differ under
             // broodWarUnitOverlays() (SET-BW-008) — base entries are correct throughout this switch.
-            // OwnFrontLineIs's live instance is null here: no BW10.3 card constructs a
-            // UnitIconSet.Hero condition — BW10.4's own five hero front-line Gains (F4) are the
-            // first, and that sub-milestone must thread the live unit through to here.
             boolean holds = switch (condition) {
-                case GainCondition.OwnFrontLineIs c -> c.units().matches(catalog.units().get(frontLine.type()), null);
+                case GainCondition.OwnFrontLineIs c ->
+                        c.units().matches(catalog.units().get(frontLine.type()), frontLineInstance);
                 case GainCondition.OpposingFrontLineType c -> c.type() == opposingFrontLineType;
                 case GainCondition.OwnSupportingUnitPresent c -> !ownSupportingUnits.isEmpty();
                 case GainCondition.OwnBaseInBattleArea c -> ownBaseInBattleArea;

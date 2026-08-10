@@ -22,6 +22,7 @@ import engine.query.UnitLocationQuery;
 import engine.query.UnitPredicateQuery;
 import engine.query.UnitQuery;
 import engine.reduce.applier.Applier;
+import engine.rules.CombatValueRules;
 import engine.rules.RuleId;
 import engine.state.BattleSide;
 import engine.state.BattleStep;
@@ -32,6 +33,8 @@ import engine.state.EventCardLocation;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.GuardToken;
+import engine.state.OrderId;
+import engine.state.PendingBattleDecision;
 import engine.state.Player;
 import engine.state.PlayerId;
 import engine.state.Rng;
@@ -123,26 +126,7 @@ final class BattleAbilityDecider {
                 return new Decider.DecideOutcome.Refused(
                         new Rejection.IncorrectResourcePayment(new Cost(0, 0), RuleId.BTL_BG_030));
             }
-            if (forcesDestroy.requiredSide().isPresent() && forcesDestroy.requiredSide().get() != side) {
-                return new Decider.DecideOutcome.Refused(
-                        new Rejection.ForcedDestroyAbilityWrongBattleSide(RuleId.BTL_BG_030));
-            }
-            boolean ownRequiredUnitPresent = BattleQuery.unitsInContestedArea(state, frame, use.player()).stream()
-                    .anyMatch(unit -> forcesDestroy.requiredOwnUnitPresent()
-                            .matches(UnitDefQuery.of(catalog, state.ruleset().broodWar(), unit.type()), state.units().get(unit)));
-            if (!ownRequiredUnitPresent) {
-                return new Decider.DecideOutcome.Refused(
-                        new Rejection.ForcedDestroyAbilityRequiredUnitAbsent(RuleId.BTL_BG_030));
-            }
-            PlayerId opposingController = side == BattleSide.ATTACKER ? frame.defender() : frame.attacker();
-            PSet<UnitId> candidates =
-                    startOfBattleForcedDestroyCandidates(state, catalog, frame, use.player(), opposingController, forcesDestroy);
-            if (candidates.isEmpty()) {
-                events.addAll(closeStartOfBattleTurn(state, catalog, state.rng(), frame, side));
-            } else {
-                events.add(new Event.StartOfBattleForcedDestroyChoiceAwaited(use.order(), side));
-            }
-            return new Decider.DecideOutcome.Decided(events);
+            return forcedDestroyStartOfBattle(state, catalog, frame, side, use.player(), use.order(), forcesDestroy, Optional.empty());
         } else if (ability.isPresent() && ability.get() instanceof Ability.DrawsCombatCardsIfUnitPresent drawsCards) {
             if (!use.payment().workers().isEmpty() || !use.payment().tokens().isEmpty()) {
                 return new Decider.DecideOutcome.Refused(
@@ -173,6 +157,104 @@ final class BattleAbilityDecider {
     }
 
     /**
+     * {@code HERO-BW-030} (BW10.4, Step 2): {@code use.player()} — named by the open {@code
+     * Frame.BattleFrame.awaiting} — uses {@code use.hero()}'s own printed start-of-battle clause,
+     * one of his own units currently in the contested area carrying a hero token. Mirrors {@link
+     * #decideUseStartOfBattleAbility}'s own shape for the two ability kinds a hero can print: {@code
+     * Ability.GrantsBattleWideBonus} (Jim Raynor) installs the whole-battle bonus directly ({@link
+     * Event.HeroBattleWideBonusGranted}) and closes the turn; {@code
+     * Ability.ForcesOpponentToDestroyMatchingUnit} (Zeratul) shares {@link
+     * #forcedDestroyStartOfBattle} with the Technology-card path, naming {@code use.hero()} as the
+     * pending pause's own {@code heroSource} (D4) so a later {@code
+     * Command.ChooseStartOfBattleForcedDestroyTarget} recomputes the right ability even for a
+     * Tassadar player who also owns a matching Protoss Technology card. Always a free action — no
+     * hero start-of-battle clause prints a cost.
+     */
+    static Decider.DecideOutcome decideUseHeroStartOfBattleAbility(
+            GameState state, Catalog catalog, Command.UseHeroStartOfBattleAbility use) {
+        BattleDecider.AwaitedTurn turn = BattleDecider.awaitedTurn(
+                state, use.order(), use.player(), BattleStep.START_OF_BATTLE_ABILITIES, RuleId.HERO_BW_030);
+        if (!(turn instanceof BattleDecider.AwaitedTurn.Ready(Frame.BattleFrame frame, BattleSide side))) {
+            return ((BattleDecider.AwaitedTurn.Refused) turn).outcome();
+        }
+
+        Unit hero = state.units().get(use.hero());
+        if (hero == null || !use.hero().owner().equals(use.player())
+                || !UnitLocationQuery.isInArea(hero, frame.planet(), frame.areaIndex())) {
+            return new Decider.DecideOutcome.Refused(new Rejection.UnitNotInContestedArea(
+                    use.hero(), frame.planet(), frame.areaIndex(), RuleId.HERO_BW_030));
+        }
+        Optional<Ability> ability = heroStartOfBattleAbilityOf(catalog, hero);
+        if (ability.isEmpty()) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.NotAHeroStartOfBattleAbility(use.hero(), RuleId.HERO_BW_030));
+        }
+
+        if (ability.get() instanceof Ability.GrantsBattleWideBonus bonus) {
+            List<Event> events = new ArrayList<>();
+            events.add(new Event.HeroBattleWideBonusGranted(use.order(), side, use.hero(), bonus));
+            events.addAll(closeStartOfBattleTurn(state, catalog, state.rng(), frame, side));
+            return new Decider.DecideOutcome.Decided(events);
+        }
+        Ability.ForcesOpponentToDestroyMatchingUnit forcesDestroy = (Ability.ForcesOpponentToDestroyMatchingUnit) ability.get();
+        return forcedDestroyStartOfBattle(
+                state, catalog, frame, side, use.player(), use.order(), forcesDestroy, Optional.of(use.hero()));
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_030} Step 2's forced-destroy branch, shared by {@link
+     * #decideUseStartOfBattleAbility} (a Technology card) and {@link
+     * #decideUseHeroStartOfBattleAbility} (Zeratul): checks {@code forcesDestroy}'s own {@code
+     * requiredSide}/{@code requiredOwnUnitPresent} gates (BW9.11), then either fizzles straight into
+     * {@link #closeStartOfBattleTurn} (an empty candidate pool) or opens {@link
+     * Event.StartOfBattleForcedDestroyChoiceAwaited} with {@code heroSource} recording which of the
+     * two sources triggered it (D4).
+     */
+    private static Decider.DecideOutcome forcedDestroyStartOfBattle(
+            GameState state, Catalog catalog, Frame.BattleFrame frame, BattleSide side, PlayerId player,
+            OrderId order, Ability.ForcesOpponentToDestroyMatchingUnit forcesDestroy, Optional<UnitId> heroSource) {
+        if (forcesDestroy.requiredSide().isPresent() && forcesDestroy.requiredSide().get() != side) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.ForcedDestroyAbilityWrongBattleSide(RuleId.BTL_BG_030));
+        }
+        boolean ownRequiredUnitPresent = BattleQuery.unitsInContestedArea(state, frame, player).stream()
+                .anyMatch(unit -> forcesDestroy.requiredOwnUnitPresent()
+                        .matches(UnitDefQuery.of(catalog, state.ruleset().broodWar(), unit.type()), state.units().get(unit)));
+        if (!ownRequiredUnitPresent) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.ForcedDestroyAbilityRequiredUnitAbsent(RuleId.BTL_BG_030));
+        }
+        PlayerId opposingController = side == BattleSide.ATTACKER ? frame.defender() : frame.attacker();
+        PSet<UnitId> candidates =
+                startOfBattleForcedDestroyCandidates(state, catalog, frame, player, opposingController, forcesDestroy);
+        List<Event> events = new ArrayList<>();
+        if (candidates.isEmpty()) {
+            events.addAll(closeStartOfBattleTurn(state, catalog, state.rng(), frame, side));
+        } else {
+            events.add(new Event.StartOfBattleForcedDestroyChoiceAwaited(order, side, heroSource));
+        }
+        return new Decider.DecideOutcome.Decided(events);
+    }
+
+    /**
+     * {@code HERO-BW-030} (BW10.4): {@code hero}'s own {@code CombatValueRules#heroAbilities} entry
+     * that classifies as a Step-2 action — {@code Ability.GrantsBattleWideBonus} (Jim Raynor) or
+     * {@code Ability.ForcesOpponentToDestroyMatchingUnit} at {@code AbilityTiming#START_OF_BATTLE}
+     * (Zeratul) — mirroring {@link #startOfBattleAbilityOf}'s own tech-card lookup for a hero
+     * source instead. Empty for a hero with no such clause (Fenix, The Norad II, Gantrithor).
+     */
+    private static Optional<Ability> heroStartOfBattleAbilityOf(Catalog catalog, Unit hero) {
+        for (Ability ability : CombatValueRules.heroAbilities(catalog, hero)) {
+            if (ability instanceof Ability.GrantsBattleWideBonus
+                    || (ability instanceof Ability.ForcesOpponentToDestroyMatchingUnit forcesDestroy
+                            && forcesDestroy.timing() == AbilityTiming.START_OF_BATTLE)) {
+                return Optional.of(ability);
+            }
+        }
+        return Optional.empty();
+    }
+
+    /**
      * D4 (BW9.9, {@code RuleId.BTL_BG_030} Step 2): {@code choose.player()} must be the side
      * opposing whichever side the open {@code Frame.BattleFrame.pending}'s own {@code
      * PendingBattleDecision.StartOfBattleForcedDestroy.abilityOwner} names — the same
@@ -192,7 +274,8 @@ final class BattleAbilityDecider {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.NoStartOfBattleForcedDestroyChoicePending(RuleId.BTL_BG_030));
         }
-        BattleSide abilityOwner = frame.pendingStartOfBattleForcedDestroy().get().abilityOwner();
+        PendingBattleDecision.StartOfBattleForcedDestroy pending = frame.pendingStartOfBattleForcedDestroy().get();
+        BattleSide abilityOwner = pending.abilityOwner();
         BattleSide opponentSide = abilityOwner == BattleSide.ATTACKER ? BattleSide.DEFENDER : BattleSide.ATTACKER;
         PlayerId ownerController = abilityOwner == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
         PlayerId expected = opponentSide == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
@@ -202,7 +285,7 @@ final class BattleAbilityDecider {
         }
 
         Ability.ForcesOpponentToDestroyMatchingUnit ability =
-                startOfBattleForcedDestroyAbility(state, catalog, frame, abilityOwner);
+                startOfBattleForcedDestroyAbility(state, catalog, frame, abilityOwner, pending.heroSource());
         PSet<UnitId> candidates =
                 startOfBattleForcedDestroyCandidates(state, catalog, frame, ownerController, expected, ability);
         if (!candidates.contains(choose.target())) {
@@ -238,14 +321,28 @@ final class BattleAbilityDecider {
     }
 
     /**
-     * The single {@code Ability.ForcesOpponentToDestroyMatchingUnit} among {@code abilityOwnerSide}'s
-     * own {@code Player.playAreaTechnologies} whose printed ability classifies at {@code
-     * HookPoint#START_OF_BATTLE} — recomputed rather than threaded through the pending facet, the
-     * same "pure given nothing else changes it" recomputation {@code
-     * SkirmishResolutionDecider#forcesOpponentToDestroyMatchingUnitAbility} already uses.
+     * The single {@code Ability.ForcesOpponentToDestroyMatchingUnit} that triggered this pending
+     * pause — recomputed rather than threaded through the pending facet directly, the same "pure
+     * given nothing else changes it" recomputation {@code
+     * SkirmishResolutionDecider#forcesOpponentToDestroyMatchingUnitAbility} already uses. {@code
+     * heroSource} (D4, BW10.4) picks which of the two possible sources to recompute from: {@code
+     * abilityOwnerSide}'s own {@link CombatValueRules#heroAbilities} when present (Zeratul), else
+     * his {@code Player.playAreaTechnologies} as before (Charon Boosters/Leg Enhancements) — needed
+     * because a Tassadar player can legally own both at once, so scanning both unconditionally could
+     * find the wrong one.
      */
     private static Ability.ForcesOpponentToDestroyMatchingUnit startOfBattleForcedDestroyAbility(
-            GameState state, Catalog catalog, Frame.BattleFrame frame, BattleSide abilityOwnerSide) {
+            GameState state, Catalog catalog, Frame.BattleFrame frame, BattleSide abilityOwnerSide,
+            Optional<UnitId> heroSource) {
+        if (heroSource.isPresent()) {
+            for (Ability ability : CombatValueRules.heroAbilities(catalog, state.units().get(heroSource.get()))) {
+                if (ability instanceof Ability.ForcesOpponentToDestroyMatchingUnit forcesDestroy) {
+                    return forcesDestroy;
+                }
+            }
+            throw new IllegalStateException(
+                    "StartOfBattleForcedDestroy pending with no matching hero Ability.ForcesOpponentToDestroyMatchingUnit");
+        }
         PlayerId owner = abilityOwnerSide == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
         for (CardId card : state.players().get(owner).playAreaTechnologies()) {
             Optional<Ability> ability = startOfBattleAbilityOf(catalog, card);

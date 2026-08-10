@@ -362,14 +362,53 @@ final class SkirmishResolutionDecider {
      * #of} rather than a plain {@code catalog.units().get(...)} read, since Scourge's Sacrifice
      * trait lives on its {@code broodWarUnitOverlays()} entry, not its base one — the one call site
      * this milestone wires the overlay accessor into (see that class's own Javadoc).
+     *
+     * <p>{@code HERO-BW-030} (BW10.4, F3/F4): each present unit's own hero-granted abilities
+     * ({@link #heroInnateAbilities}) pool in the same ungated way — a hero's own trailing clauses
+     * are self-gated by {@code GainCondition.OwnFrontLineIs(UnitIconSet.Hero(...))} on whichever of
+     * them are {@code Ability.Gain}s, so pooling from a <em>supporting</em> hero is exactly as safe
+     * as pooling his printed {@code UnitDef.abilities} would be — {@code ValuePipeline
+     * #conditionsHold} evaluates that condition against the skirmish's real front line, not against
+     * whichever unit contributed the ability, so a supporting hero's own "when this hero is a
+     * front-line unit" clause correctly evaluates false.
      */
     static PVector<Ability> innateAbilitiesFor(
             GameState state, Catalog catalog, UnitId frontLine, Set<UnitId> support) {
         boolean broodWar = state.ruleset().broodWar();
         PVector<Ability> result =
-                TreePVector.<Ability>from(UnitDefQuery.of(catalog, broodWar, frontLine.type()).abilities());
+                TreePVector.<Ability>from(UnitDefQuery.of(catalog, broodWar, frontLine.type()).abilities())
+                        .plusAll(heroInnateAbilities(catalog, state.units().get(frontLine)));
         for (UnitId unit : support) {
-            result = result.plusAll(TreePVector.<Ability>from(UnitDefQuery.of(catalog, broodWar, unit.type()).abilities()));
+            result = result.plusAll(TreePVector.<Ability>from(UnitDefQuery.of(catalog, broodWar, unit.type()).abilities()))
+                    .plusAll(heroInnateAbilities(catalog, state.units().get(unit)));
+        }
+        return result;
+    }
+
+    /**
+     * {@code HERO-BW-030} (BW10.4): {@code instance}'s own hero-granted abilities ({@code
+     * CombatValueRules#heroAbilities}), minus whichever one is that hero's own Step-2 clause —
+     * Raynor's {@code Ability.GrantsBattleWideBonus} or Zeratul's {@code
+     * Ability.ForcesOpponentToDestroyMatchingUnit} at {@code AbilityTiming#START_OF_BATTLE} — since
+     * those take effect only through {@code Command.UseHeroStartOfBattleAbility} ({@code
+     * BattleAbilityDecider#heroStartOfBattleAbilityOf}, reading {@code
+     * CombatValueRules#heroAbilities} directly), not automatically whenever the hero is present.
+     * Filtered by identity, not by {@code engine.effect.HookRegistry#pointOf}: {@code
+     * GrantsBattleWideBonus} itself classifies at {@code HookPoint#COMPUTE_VALUES} (it's read
+     * additively once installed), so a {@code HookPoint}-based filter would miss it and pool it a
+     * second time here — {@link #playAreaAbilitiesFor} already appends the one battle-wide grant
+     * {@code Frame.BattleFrame.battleWideBonus} installed, every skirmish, regardless of this
+     * method's own front-line/support split.
+     */
+    private static PVector<Ability> heroInnateAbilities(Catalog catalog, Unit instance) {
+        PVector<Ability> result = TreePVector.empty();
+        for (Ability ability : CombatValueRules.heroAbilities(catalog, instance)) {
+            boolean stepTwoClause = ability instanceof Ability.GrantsBattleWideBonus
+                    || (ability instanceof Ability.ForcesOpponentToDestroyMatchingUnit forcesDestroy
+                            && forcesDestroy.timing() == AbilityTiming.START_OF_BATTLE);
+            if (!stepTwoClause) {
+                result = result.plus(ability);
+            }
         }
         return result;
     }
@@ -840,8 +879,8 @@ final class SkirmishResolutionDecider {
             if (!splash.triggersWithoutDestruction() && !destroyedOpposingUnit) {
                 continue;
             }
-            if (!ValuePipeline.conditionsHold(catalog, splash.conditions(), frontLine, ownSupport,
-                    opposingFrontLineType, opposingFrontLine.type(), ownBaseInBattleArea, isAttacker,
+            if (!ValuePipeline.conditionsHold(catalog, splash.conditions(), state.units().get(frontLine), frontLine,
+                    ownSupport, opposingFrontLineType, opposingFrontLine.type(), ownBaseInBattleArea, isAttacker,
                     NO_SUFFICIENT_STRENGTH_ATTACK, NO_SUFFICIENT_STRENGTH_HEALTH)) {
                 continue;
             }
@@ -1358,8 +1397,8 @@ final class SkirmishResolutionDecider {
         boolean ownBaseInBattleArea =
                 ConstructionQuery.hasFriendlyBaseInArea(state, controller, frame.planet(), frame.areaIndex());
         boolean isAttacker = side == BattleSide.ATTACKER;
-        return ValuePipeline.conditionsHold(catalog, grantsCollateralDamage.conditions(), frontLine, ownSupport,
-                opposingFrontLineType, opposingFrontLine.type(), ownBaseInBattleArea, isAttacker,
+        return ValuePipeline.conditionsHold(catalog, grantsCollateralDamage.conditions(), state.units().get(frontLine),
+                frontLine, ownSupport, opposingFrontLineType, opposingFrontLine.type(), ownBaseInBattleArea, isAttacker,
                 NO_SUFFICIENT_STRENGTH_ATTACK, NO_SUFFICIENT_STRENGTH_HEALTH);
     }
 

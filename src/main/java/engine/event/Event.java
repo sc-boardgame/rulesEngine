@@ -2067,6 +2067,21 @@ public sealed interface Event {
     }
 
     /**
+     * {@code HERO-BW-030} (BW10.4, Step 2, Jim Raynor): {@code side}'s controller gains {@code
+     * bonus}'s own flat attack/health, in every skirmish for the rest of the battle, by using {@code
+     * hero}'s own printed start-of-battle clause — {@code Applier} folds this onto {@code
+     * Frame.BattleFrame.battleWideBonus}, the identical whole-battle-grant shape {@link
+     * BattleWideBonusGranted}/{@link GuardTokenDiscardedForHealthBonus} already give an Event card
+     * or a guard token. A distinct event rather than reusing either verbatim, the same reason {@link
+     * GuardTokenDiscardedForHealthBonus}'s own Javadoc already gives for its own split from {@link
+     * BattleWideBonusGranted}: neither existing event's own identity field ({@code EventCardId}/
+     * {@code GuardTokenId}) has an analogue here (a hero is a unit, not a card or a board token).
+     */
+    record HeroBattleWideBonusGranted(OrderId order, BattleSide side, UnitId hero, Ability.GrantsBattleWideBonus bonus)
+            implements Event {
+    }
+
+    /**
      * (Step 2, Advanced Reconnaissance): {@code constrainedSide}'s controller — the card
      * user's own opponent — must place every one of his own Combat cards in Step 6 first, and
      * face-up, for the rest of the battle. {@code Applier} installs {@code constrainedSide} onto
@@ -2473,9 +2488,17 @@ public sealed interface Event {
      * {@code Frame.BattleFrame}'s Step 2 has triggered {@code abilityOwner}'s own {@code
      * Ability.ForcesOpponentToDestroyMatchingUnit} grant — the opposing side owes {@code
      * Command.ChooseStartOfBattleForcedDestroyTarget}. Mirrors {@link ForcedDestroyChoiceAwaited}'s
-     * own shape, minus {@code skirmishIndex}: Step 2 precedes any skirmish.
+     * own shape, minus {@code skirmishIndex}: Step 2 precedes any skirmish. {@code heroSource}
+     * (BW10.4, D4/HERO-BW-030) names the granting hero when the trigger came from {@code
+     * Command.UseHeroStartOfBattleAbility} (Zeratul) rather than an owned Technology card — empty
+     * for the original tech-card path. Needed because a Tassadar player can legally own both
+     * Zeratul and a matching Protoss Technology (Leg Enhancements) at once, so recomputing the
+     * triggering ability from {@code abilityOwner} alone (as {@code
+     * BattleAbilityDecider#startOfBattleForcedDestroyAbility} already does for the tech path) would
+     * be ambiguous without this field to pick the right source.
      */
-    record StartOfBattleForcedDestroyChoiceAwaited(OrderId order, BattleSide abilityOwner) implements Event {
+    record StartOfBattleForcedDestroyChoiceAwaited(OrderId order, BattleSide abilityOwner, Optional<UnitId> heroSource)
+            implements Event {
     }
 
     /**

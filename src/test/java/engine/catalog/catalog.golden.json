@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 59,
+  "schemaVersion": 60,
   "cards": [
     {
       "kind": "Standard",
@@ -16266,7 +16266,35 @@
         {
           "kind": "GrantsHero",
           "figure": "protoss_dragoon",
-          "abilities": []
+          "abilities": [
+            {
+              "kind": "Gain",
+              "attackBonus": 0,
+              "healthBonus": 2,
+              "conditions": [
+                {
+                  "kind": "OwnFrontLineIs",
+                  "units": {
+                    "kind": "Hero",
+                    "card": {
+                      "faction": "ALDARIS",
+                      "stage": "II",
+                      "index": 1
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "ExtendsCombatCardMatching",
+              "extra": {
+                "kind": "Specific",
+                "units": [
+                  "protoss_high_templar"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
@@ -16563,7 +16591,26 @@
         {
           "kind": "GrantsHero",
           "figure": "terran_battlecruiser",
-          "abilities": []
+          "abilities": [
+            {
+              "kind": "Gain",
+              "attackBonus": 0,
+              "healthBonus": 1,
+              "conditions": [
+                {
+                  "kind": "OwnFrontLineIs",
+                  "units": {
+                    "kind": "Hero",
+                    "card": {
+                      "faction": "MENGSK",
+                      "stage": "II",
+                      "index": 0
+                    }
+                  }
+                }
+              ]
+            }
+          ]
         }
       ]
     },
@@ -16890,7 +16937,31 @@
         {
           "kind": "GrantsHero",
           "figure": "terran_vulture",
-          "abilities": []
+          "abilities": [
+            {
+              "kind": "Gain",
+              "attackBonus": 0,
+              "healthBonus": 2,
+              "conditions": [
+                {
+                  "kind": "OwnFrontLineIs",
+                  "units": {
+                    "kind": "Hero",
+                    "card": {
+                      "faction": "RAYNOR",
+                      "stage": "II",
+                      "index": 0
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "GrantsBattleWideBonus",
+              "attackBonus": 1,
+              "healthBonus": 0
+            }
+          ]
         }
       ]
     },
@@ -17048,7 +17119,44 @@
         {
           "kind": "GrantsHero",
           "figure": "protoss_dark_templar",
-          "abilities": []
+          "abilities": [
+            {
+              "kind": "Gain",
+              "attackBonus": 1,
+              "healthBonus": 1,
+              "conditions": [
+                {
+                  "kind": "OwnFrontLineIs",
+                  "units": {
+                    "kind": "Hero",
+                    "card": {
+                      "faction": "TASSADAR",
+                      "stage": "II",
+                      "index": 0
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "ForcesOpponentToDestroyMatchingUnit",
+              "predicate": {
+                "kind": "OfType",
+                "type": "GROUND"
+              },
+              "timing": "START_OF_BATTLE",
+              "scope": "BATTLE",
+              "requiredSide": null,
+              "requiredOwnUnitPresent": {
+                "kind": "Hero",
+                "card": {
+                  "faction": "TASSADAR",
+                  "stage": "II",
+                  "index": 0
+                }
+              }
+            }
+          ]
         }
       ]
     },
@@ -17072,7 +17180,26 @@
         {
           "kind": "GrantsHero",
           "figure": "protoss_carrier",
-          "abilities": []
+          "abilities": [
+            {
+              "kind": "Gain",
+              "attackBonus": 0,
+              "healthBonus": 1,
+              "conditions": [
+                {
+                  "kind": "OwnFrontLineIs",
+                  "units": {
+                    "kind": "Hero",
+                    "card": {
+                      "faction": "TASSADAR",
+                      "stage": "II",
+                      "index": 1
+                    }
+                  }
+                }
+              ]
+            }
+          ]
         }
       ]
     },

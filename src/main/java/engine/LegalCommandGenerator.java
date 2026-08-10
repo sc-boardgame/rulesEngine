@@ -134,6 +134,7 @@ final class LegalCommandGenerator {
         legal.addAll(legalTransportUnitsForDefend(state, player));
         legal.addAll(legalPassDefendMoveUnits(state, player));
         legal.addAll(legalUseGuardToken(state, player));
+        legal.addAll(legalUseHeroStartOfBattleAbility(state, player));
         legal.addAll(legalRevealOrders(state, player));
         legal.addAll(legalDeclineOrderRevealReactions(state, player));
         legal.addAll(legalUseMaelstromReaction(state, player));
@@ -573,6 +574,34 @@ final class LegalCommandGenerator {
         List<Command> legal = new ArrayList<>();
         for (GuardTokenId token : owned) {
             Command candidate = new Command.UseGuardToken(player, frame.order(), token);
+            if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                legal.add(candidate);
+            }
+        }
+        return legal;
+    }
+
+    /**
+     * {@code HERO-BW-030} (BW10.4): every hero unit {@code player} owns is tried — {@code decide}
+     * keeps only the one, if any, currently in the open {@code Frame.BattleFrame}'s own contested
+     * area whose own hero-granted abilities carry a Step-2 clause. Mirrors {@link
+     * #legalUseGuardToken}'s own shape.
+     */
+    private List<Command> legalUseHeroStartOfBattleAbility(GameState state, PlayerId player) {
+        Optional<Frame.BattleFrame> frameOpt = openAwaitedBattleFrame(state, player, BattleStep.START_OF_BATTLE_ABILITIES);
+        if (frameOpt.isEmpty()) {
+            return List.of();
+        }
+        Frame.BattleFrame frame = frameOpt.get();
+        List<UnitId> heroes = state.units().values().stream()
+                .filter(unit -> unit.id().owner().equals(player) && unit.heroFrom().isPresent())
+                .map(Unit::id)
+                .sorted(Comparator.comparingInt(UnitId::index))
+                .toList();
+
+        List<Command> legal = new ArrayList<>();
+        for (UnitId hero : heroes) {
+            Command candidate = new Command.UseHeroStartOfBattleAbility(player, frame.order(), hero);
             if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
                 legal.add(candidate);
             }

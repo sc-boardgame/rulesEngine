@@ -557,7 +557,12 @@ class RuleCoverageReportTest {
             // BW10.2: the immunity sweep — a hero is never a splash casualty (HERO-BW-060) and
             // never a legal target of any destroy-ability regardless of source, nor of Mind
             // Control's own now-live gate (HERO-BW-070).
-            "HERO-BW-060", "HERO-BW-070");
+            "HERO-BW-060", "HERO-BW-070",
+            // BW10.4 (docs/plans/bw10-heroes-stage-two-leadership-plan.md): the five hero combat
+            // profiles — a hero "functions as a normal unit of its type ... plus any abilities
+            // granted by its Leadership card" (front-line Gains, Fenix's matching extension,
+            // Command.UseHeroStartOfBattleAbility for Raynor/Zeratul's own Step-2 clauses).
+            "HERO-BW-030");
 
     @Test
     void m3ThroughM104AreImplementedAndTestedAndNothingElseIsYet() {

@@ -156,6 +156,7 @@ public final class Applier {
             case Event.EventCardDiscardedFromPlayArea discarded ->
                     BattleApplier.applyEventCardDiscardedFromPlayArea(state, discarded);
             case Event.BattleWideBonusGranted granted -> BattleApplier.applyBattleWideBonusGranted(state, granted);
+            case Event.HeroBattleWideBonusGranted granted -> BattleApplier.applyHeroBattleWideBonusGranted(state, granted);
             case Event.CardPlayConstraintImposed imposed -> BattleApplier.applyCardPlayConstraintImposed(state, imposed);
             case Event.WorkerDestroyed destroyed -> BattleApplier.applyWorkerDestroyed(state, destroyed);
             case Event.WorkerMovedToUnavailablePool moved ->

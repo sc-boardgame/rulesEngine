@@ -6,8 +6,10 @@ import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import engine.catalog.Ability;
+import engine.catalog.CatalogFixtures;
 import engine.catalog.Faction;
 import engine.catalog.ResourceType;
+import engine.catalog.Stage;
 import engine.catalog.UnitDefId;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -999,11 +1001,43 @@ class GameStateSerializationTest {
         PlayerId defender = new PlayerId("defender");
         OrderId order = new OrderId(attacker, OrderType.MOBILIZE, false, 0);
         PendingBattleDecision.StartOfBattleForcedDestroy pending =
-                new PendingBattleDecision.StartOfBattleForcedDestroy(BattleSide.DEFENDER);
+                new PendingBattleDecision.StartOfBattleForcedDestroy(BattleSide.DEFENDER, java.util.Optional.empty());
         GameState original = new GameStateBuilder()
                 .firstPlayer(attacker)
                 .turnOrder(attacker, defender)
                 .planet(new PlanetId("abaddon"), 2)
+                .stack(new Frame.BattleFrame(
+                                BattleStep.START_OF_BATTLE_ABILITIES, order, new PlanetId("abaddon"), 0, attacker, defender)
+                        .withPending(java.util.Optional.of(pending)))
+                .build();
+
+        GameState restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+        Frame.BattleFrame frame = (Frame.BattleFrame) restored.flow().stack().get(0);
+        assertEquals(java.util.Optional.of(pending), frame.pendingStartOfBattleForcedDestroy());
+    }
+
+    /**
+     * {@code HERO-BW-030} (BW10.4, D4): the same pending facet, but with {@code heroSource}
+     * present (Zeratul) instead of empty (a Technology card) — the field the tech-only test above
+     * predates.
+     */
+    @Test
+    void battleFrameWithAHeroSourcedPendingStartOfBattleForcedDestroyRoundTripsThroughSerialization() {
+        PlayerId attacker = new PlayerId("attacker");
+        PlayerId defender = new PlayerId("defender");
+        OrderId order = new OrderId(attacker, OrderType.MOBILIZE, false, 0);
+        UnitId zeratul = new UnitId(defender, CatalogFixtures.PROTOSS_DARK_TEMPLAR, 0);
+        LeadershipCardId zeratulCard = new LeadershipCardId(Faction.TASSADAR, Stage.II, 0);
+        PendingBattleDecision.StartOfBattleForcedDestroy pending =
+                new PendingBattleDecision.StartOfBattleForcedDestroy(BattleSide.DEFENDER, java.util.Optional.of(zeratul));
+        GameState original = new GameStateBuilder()
+                .firstPlayer(attacker)
+                .turnOrder(attacker, defender)
+                .planet(new PlanetId("abaddon"), 2)
+                .heroUnit(zeratul, new PlanetId("abaddon"), 0, zeratulCard)
                 .stack(new Frame.BattleFrame(
                                 BattleStep.START_OF_BATTLE_ABILITIES, order, new PlanetId("abaddon"), 0, attacker, defender)
                         .withPending(java.util.Optional.of(pending)))

@@ -499,6 +499,61 @@ abilities.
 - Explicit test: Raynor's +1 attack and a guard-token discard are mutually exclusive **for
   `BTL-BG-030`'s reason**, and the guard token remains combinable with everything BW6 said it was.
 
+#### As implemented (BW10.4)
+
+Shipped close to plan, with one real bug caught by the layered tests and one deliberate deviation
+from D5's own event choice:
+
+- **`Event.HeroBattleWideBonusGranted`, not a reused `Event.BattleWideBonusGranted`.** D5 said
+  "Raynor installs the single `PMap<BattleSide, Ability.GrantsBattleWideBonus>` entry through the
+  existing `Event.BattleWideBonusGranted` path" — true of the *fold*, false of the *event itself*:
+  `BattleWideBonusGranted`'s own `EventCardId card` field has no analogue for a hero (a unit, not a
+  card), exactly the reasoning `GuardTokenDiscardedForHealthBonus` already gave for its own split
+  from that same event. `HeroBattleWideBonusGranted(order, side, hero: UnitId, bonus)` is the third
+  sibling in that family; `BattleApplier` factors a shared `installBattleWideBonus` helper all three
+  now fold through.
+- **A Tassadar player can legally own both Zeratul (hero) and Leg Enhancements** (a Protoss
+  Technology printing the identical `ForcesOpponentToDestroyMatchingUnit` shape) **at once** — not
+  anticipated in §5's own bullet list. `BattleAbilityDecider#startOfBattleForcedDestroyAbility`'s
+  "recompute, don't persist" design (D4/BW9.9) assumed exactly one such source per player; with a
+  second now possible, `Event.StartOfBattleForcedDestroyChoiceAwaited` and `PendingBattleDecision
+  .StartOfBattleForcedDestroy` both grew a trailing `Optional<UnitId> heroSource` so the later
+  `ChooseStartOfBattleForcedDestroyTarget` recomputes from the right source — `heroAbilities` when
+  present, the old `Player.playAreaTechnologies` scan otherwise. `PendingBattleDecision
+  .StartOfBattleForcedDestroy` needed a `SerialProxy` for the new `Optional` field (plain `Optional`
+  isn't `Serializable`) — the same treatment `SkirmishResolution`'s own `Optional<BattleSide>`
+  facets already use; caught immediately by `GameStateSerializationTest`'s
+  `NotSerializableException`, not discovered later.
+- **Real bug caught by `SkirmishResolutionDeciderHeroTest`:** the first cut of `innateAbilitiesFor`'s
+  hero-pooling filtered out abilities classified `HookPoint.START_OF_BATTLE` to avoid double-counting
+  Raynor's own whole-battle bonus (once via `Frame.BattleFrame.battleWideBonus`, again if pooled as
+  "always active"). `Ability.GrantsBattleWideBonus` is actually classified `HookPoint.COMPUTE_VALUES`
+  (it's read additively once installed, not dispatched at Step 2), so that filter missed it entirely
+  — Raynor's bonus would have applied twice in every skirmish he's present in. Fixed by filtering on
+  ability *identity* (`instanceof GrantsBattleWideBonus`, or `ForcesOpponentToDestroyMatchingUnit` at
+  `START_OF_BATTLE`) instead of `HookPoint`. `excludesJimRaynorsOwnStartOfBattleBattleWideGrant`
+  failed against the buggy version before this fix landed.
+- **`CombatValueRules.reinforcementEligible`'s Fenix extension** (`matchesOrExtended`) only ever
+  needs to test `UnitIconSet.Specific`-vs-`Specific` overlap: both shipped High Templar-only
+  Reinforcement cards (Hallucination, Psionic Storm) and Fenix's own `extra` field are `Specific`
+  singletons in the real data, so `Collections.disjoint` on their `units()` sets is the whole
+  implementation — no general `UnitIconSet` overlap API was added for a shape nothing prints.
+  `CombatValueRules.finalValues`'s own `majorUsed` read needs no equivalent call: no shipped Standard
+  card is printed exclusively for a unit a hero's `ExtendsCombatCardMatching` could reach.
+- `CatalogExporter.CATALOG_SCHEMA_VERSION` bumped 59→60 — no new shape, but real `Catalog` content
+  (five heroes' `GrantsHero.abilities` filled in), the same "content, not just shape" bump BW9.2/9.3
+  already established; `catalog.golden.json` regenerated (its own `m1Stub()` embeds the real
+  Leadership card library, so the five heroes' entries changed there too).
+- `RuleCoverageReportTest.IMPLEMENTED_RULES` gained `HERO-BW-030`; `docs/data/wire-manifest.json`
+  regenerated for the new `Command`/`Event`/`Rejection` shapes.
+- `docs/api-reference.md` updated: a new BW10.4 paragraph in the intro "Scope / status" blockquote,
+  a new §3.12 (`UseHeroStartOfBattleAbility`), §4's `NotAHeroStartOfBattleAbility` row, §5.9's
+  `HeroBattleWideBonusGranted` row and the updated `StartOfBattleForcedDestroyChoiceAwaited` row,
+  §8.2's `PendingBattleDecision.StartOfBattleForcedDestroy` row, and §9.4's schema-version history.
+- Deferred to later BW10 sub-milestones, unchanged from the plan: Gantrithor's on-destruction trigger
+  (BW10.5), Kerrigan's suppression/major-values/free-research (BW10.6), Torrasque's respawn (BW10.7),
+  The Norad II's deck search (BW10.8), and the five non-hero Stage II cards (BW10.9–BW10.13).
+
 ### BW10.5 — Gantrithor's on-destruction trigger *(new timing)*
 
 The milestone's largest new seam. Per D12 the trigger fires wherever a unit dies, so:

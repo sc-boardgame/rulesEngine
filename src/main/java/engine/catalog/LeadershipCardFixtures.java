@@ -1,5 +1,13 @@
 package engine.catalog;
 
+import static engine.catalog.AbilityFixtures.abilities;
+import static engine.catalog.AbilityFixtures.extendsCombatCardMatching;
+import static engine.catalog.AbilityFixtures.forcesOpponentToDestroyMatchingUnit;
+import static engine.catalog.AbilityFixtures.gain;
+import static engine.catalog.AbilityFixtures.grantsBattleWideBonus;
+import static engine.catalog.AbilityFixtures.matchingType;
+import static engine.catalog.AbilityFixtures.ownFrontLineIsHero;
+
 import engine.state.LeadershipCardId;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -39,10 +47,23 @@ final class LeadershipCardFixtures {
     private static final UnitDefId ULTRALISK = new UnitDefId("zerg_ultralisk");
     private static final UnitDefId BATTLECRUISER = new UnitDefId("terran_battlecruiser");
     private static final UnitDefId CARRIER = new UnitDefId("protoss_carrier");
+    private static final UnitDefId HIGH_TEMPLAR = new UnitDefId("protoss_high_templar");
 
     /** {@code INST-BW-040} (BW4.4) — must match {@code CatalogFixtures}'s own keys exactly. */
     private static final InstallationDefId OVERMIND_TOKEN = new InstallationDefId("overmind_token");
     private static final InstallationDefId WARP_GATE_TOKEN = new InstallationDefId("warp_gate_token");
+
+    /**
+     * (BW10.4) each Stage II hero's own id — {@link #leadershipCards()}'s own {@code (faction,
+     * stage, index)} keying, referenced here so a hero's own combat abilities can name "this hero"
+     * via {@code UnitIconSet.hero} (D4). Only the five BW10.4-scoped heroes are named; Torrasque
+     * and Sarah Kerrigan's own ids are BW10.6/BW10.7's job to add.
+     */
+    private static final LeadershipCardId JIM_RAYNOR = new LeadershipCardId(Faction.RAYNOR, Stage.II, 0);
+    private static final LeadershipCardId THE_NORAD_II = new LeadershipCardId(Faction.MENGSK, Stage.II, 0);
+    private static final LeadershipCardId FENIX = new LeadershipCardId(Faction.ALDARIS, Stage.II, 1);
+    private static final LeadershipCardId ZERATUL = new LeadershipCardId(Faction.TASSADAR, Stage.II, 0);
+    private static final LeadershipCardId GANTRITHOR = new LeadershipCardId(Faction.TASSADAR, Stage.II, 1);
 
     /** {@code count} copies of {@code type}, flattened into {@link #roster}'s own index-per-unit shape. */
     private static List<UnitDefId> n(UnitDefId type, int count) {
@@ -263,7 +284,9 @@ final class LeadershipCardFixtures {
                                     + "skirmish. When this hero is a front-line unit, gain +2 health in the "
                                     + "skirmish.",
                             true, true,
-                            new LeadershipCardEffect.GrantsHero(VULTURE, TreePVector.empty())),
+                            new LeadershipCardEffect.GrantsHero(VULTURE, abilities(
+                                    gain(0, 2, ownFrontLineIsHero(JIM_RAYNOR)),
+                                    grantsBattleWideBonus(1, 0)))),
                     laterStageCard(faction, Stage.II, "Make Do With Little",
                             "Place in your play area. Each time you execute a Build order, you may build 1 "
                                     + "free worker or transport. Each of your “Research and "
@@ -277,7 +300,8 @@ final class LeadershipCardFixtures {
                                     + "your hand. Then reshuffle your deck. When this hero is a front-line "
                                     + "unit, gain +1 health in the skirmish.",
                             true, true,
-                            new LeadershipCardEffect.GrantsHero(BATTLECRUISER, TreePVector.empty())),
+                            new LeadershipCardEffect.GrantsHero(BATTLECRUISER, abilities(
+                                    gain(0, 1, ownFrontLineIsHero(THE_NORAD_II))))),
                     laterStageCard(faction, Stage.II, "Tactical Mastery",
                             "Place in your play area. Take the 2 special conquest point tokens and place "
                                     + "them in any 2 areas not already containing conquest points. An area "
@@ -296,7 +320,9 @@ final class LeadershipCardFixtures {
                                     + "The unit is able to use High Templar and Dragoon combat cards. When "
                                     + "this unit is a front-line unit, gain +2 health in the skirmish.",
                             true, true,
-                            new LeadershipCardEffect.GrantsHero(DRAGOON, TreePVector.empty())));
+                            new LeadershipCardEffect.GrantsHero(DRAGOON, abilities(
+                                    gain(0, 2, ownFrontLineIsHero(FENIX)),
+                                    extendsCombatCardMatching(HIGH_TEMPLAR)))));
             case TASSADAR -> List.of(
                     laterStageCard(faction, Stage.II, "Zeratul",
                             "Hero: Place a Dark Templar with a hero token underneath it in any friendly "
@@ -304,14 +330,19 @@ final class LeadershipCardFixtures {
                                     + "in the skirmish. At the start of a battle: If Zeratul is present, your "
                                     + "opponent must destroy one of his ground units.",
                             true, true,
-                            new LeadershipCardEffect.GrantsHero(DARK_TEMPLAR, TreePVector.empty())),
+                            new LeadershipCardEffect.GrantsHero(DARK_TEMPLAR, abilities(
+                                    gain(1, 1, ownFrontLineIsHero(ZERATUL)),
+                                    forcesOpponentToDestroyMatchingUnit(
+                                            matchingType(UnitType.GROUND), AbilityTiming.START_OF_BATTLE,
+                                            CandidateScope.BATTLE, ZERATUL)))),
                     laterStageCard(faction, Stage.II, "Gantrithor",
                             "Hero: Place a Carrier with a hero token underneath it in any friendly area. "
                                     + "When this hero is a front-line unit, gain +1 health in the skirmish. "
                                     + "When this hero is destroyed, you may destroy 1 enemy unit, base, or "
                                     + "installation on the same planet.",
                             true, true,
-                            new LeadershipCardEffect.GrantsHero(CARRIER, TreePVector.empty())));
+                            new LeadershipCardEffect.GrantsHero(CARRIER, abilities(
+                                    gain(0, 1, ownFrontLineIsHero(GANTRITHOR))))));
         };
     }
 

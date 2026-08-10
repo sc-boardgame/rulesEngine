@@ -1280,6 +1280,20 @@ public sealed interface Command {
     }
 
     /**
+     * {@code HERO-BW-030} (BW10.4, Step 2): {@code player} — whichever side {@code
+     * Frame.BattleFrame.awaiting} currently names — uses {@code hero}'s own printed start-of-battle
+     * clause (Jim Raynor's {@code Ability.GrantsBattleWideBonus}, Zeratul's {@code
+     * Ability.ForcesOpponentToDestroyMatchingUnit}), one of his own units currently in the contested
+     * area carrying a hero token from a Leadership card granting such a clause. Mirrors {@code
+     * Command.UseGuardToken}'s own shape — a non-card Step-2 action naming a {@code UnitId} instead
+     * of a {@code CardId} — and {@code BTL-BG-030}'s own "one such ability per player per battle"
+     * cap and turn-handoff; always free, like {@code UseGuardToken}, since neither hero clause
+     * prints a cost.
+     */
+    record UseHeroStartOfBattleAbility(PlayerId player, OrderId order, UnitId hero) implements Command {
+    }
+
+    /**
      * (Step 2, Retreat): {@code player} — whichever side {@code Frame.BattleFrame.awaiting}
      * currently names — discards {@code card}, one of his own currently {@code
      * EventCardLocation.InPlayArea} Retreat cards, canceling the battle before Step 3's Combat-card

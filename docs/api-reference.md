@@ -920,7 +920,39 @@
 > SARAH_KERRIGAN)` and a real `Ability.GrantsCloaking(UnitIconSet.hero(SARAH_KERRIGAN))`.
 > `CatalogExporter.CATALOG_SCHEMA_VERSION` bumped 58→59.
 >
-> The rest of the expansion (BW10.4…BW14) is not yet implemented — commands/fields for it are noted
+> **BW10.4 — The five hero combat profiles.** Jim Raynor, The Norad II, Fenix, Zeratul, and
+> Gantrithor's front-line `Ability.Gain`s (§5's own `GrantsHero.abilities`, no new `Ability`/
+> `GainCondition` variant — each reuses `GainCondition.OwnFrontLineIs(UnitIconSet.hero(card))`).
+> `ValuePipeline.conditionsHold`/`applyAdditiveBonuses` gained a leading `Unit frontLineInstance`
+> parameter so that condition can finally read the live front-line unit (BW10.3 flagged this as its
+> own unconsumed gap) — the two `SkirmishResolutionDecider` call sites (splash/Collateral Damage
+> conditions) now pass `state.units().get(frontLine)` instead of `null`.
+> `SkirmishResolutionDecider.innateAbilitiesFor` pools a present hero's own trailing-clause
+> abilities the same ungated way it already pools a unit's printed `UnitDef.abilities`, **except**
+> whichever one is that hero's own Step-2 clause (Raynor's `GrantsBattleWideBonus`, Zeratul's
+> `ForcesOpponentToDestroyMatchingUnit`) — those take effect only through the new command below, and
+> pooling them here too would double-count them every skirmish the hero is in.
+> `CombatValueRules.reinforcementEligible` consumes BW10.3's own `ExtendsCombatCardMatching`
+> (Fenix): a hero instance is also eligible for a Reinforcement card whose `matchingUnits` overlaps
+> the grant's own `extra` set — the only shipped carriers (Hallucination, Psionic Storm) are both
+> Reinforcement, so `finalValues`' own `majorUsed` read needs no equivalent. New
+> `Command.UseHeroStartOfBattleAbility(player, order, hero)` (§3.11) mirrors `UseGuardToken`'s own
+> non-card Step-2 shape: Raynor installs his bonus directly (`Event.HeroBattleWideBonusGranted`,
+> §5.9); Zeratul shares the Technology-card forced-destroy path (`BattleAbilityDecider
+> .forcedDestroyStartOfBattle`), naming himself as `Event.StartOfBattleForcedDestroyChoiceAwaited`'s
+> new `heroSource` field (also on `PendingBattleDecision.StartOfBattleForcedDestroy`, §8.2) so the
+> later `ChooseStartOfBattleForcedDestroyTarget` recomputes the right ability even for a Tassadar
+> player who also owns Leg Enhancements — a bare `abilityOwner` side can't disambiguate the two.
+> Fenix/The Norad II/Gantrithor have no Step-2 clause at all (`Rejection
+> .NotAHeroStartOfBattleAbility` if tried). No new `Ability`/`GainCondition`/`LeadershipCardEffect`
+> shape — every variant used here already existed as of BW10.3 — but real `Catalog` content changed
+> (five heroes' `GrantsHero.abilities` go from empty to populated), so
+> `CatalogExporter.CATALOG_SCHEMA_VERSION` still bumps 59→60 per this doc's own "new content, not
+> just new shape" convention (§9.4's history list, e.g. BW9.2/9.3's card-content bumps); `catalog
+> .golden.json` regenerated (`m1Stub()` embeds the real Leadership card library, so its own hero
+> entries changed too).
+>
+> The rest of the expansion (BW10.5…BW14) is not yet implemented — commands/fields for it are noted
 > where relevant. Rule IDs like `PLAN-BG-040` reference [`rules.md`](rules.md).
 >
 > **Keeping this current:** this document has no build-time check keeping it honest — nothing
@@ -1480,6 +1512,18 @@ chosen area. `UseGuardToken` is a new Step-2 (start-of-battle) option, alongside
 | `PassDefendMoveUnits` | `(PlayerId player)` | Closes out the open `Frame.DefendFrame`: mints a new `GuardToken` in its own area, pops the frame, marks `Frame.PlanningFrame.usedDefendOrderThisPhase`, then runs the shared turn-advance-or-phase-end tail. | `NoDefendOrderInProgress` |
 | `UseGuardToken` | `(PlayerId player, OrderId order, GuardTokenId token)` | Step 2: the contested area's **defender** discards his own `token`, sitting in that exact area, for a fixed `+2` health bonus in every skirmish this battle (`Frame.BattleFrame.battleWideBonus`) — mutual exclusion with any other health-bonus ability holds structurally, via `BTL-BG-030`'s own one-Step-2-action-per-side cap, not an extra check here. | `WrongBattleStep`, `NotABattleParticipant`, `NotYourTurn`, `GuardTokenNotInContestedArea`, `StartOfBattleForcedDestroyChoicePending` |
 
+### 3.12 Brood War — heroes' own start-of-battle clauses (BW10.4)
+
+`Command.UseHeroStartOfBattleAbility` is a third Step-2 option alongside `UseStartOfBattleAbility`
+(a Technology card, §3.7) and `UseGuardToken` (§3.11) — a non-card action naming a `UnitId` instead
+of a `CardId`, the same shape `UseGuardToken` already established. Only Jim Raynor and Zeratul print
+a Step-2 clause; Fenix, The Norad II, and Gantrithor's own hero grants are front-line-only (§5.9's
+`SkirmishCardsRevealed`, no command of their own).
+
+| Command | Components | What it does | Key rejections |
+|---|---|---|---|
+| `UseHeroStartOfBattleAbility` | `(PlayerId player, OrderId order, UnitId hero)` | Step 2: the awaited side uses `hero`'s own printed start-of-battle clause — one of his own units, currently in the contested area, carrying a hero token whose granting card's `GrantsHero.abilities` include a `GrantsBattleWideBonus` (Jim Raynor: installs the bonus directly, `Event.HeroBattleWideBonusGranted`, §5.9) or a `ForcesOpponentToDestroyMatchingUnit` at `AbilityTiming.START_OF_BATTLE` (Zeratul: shares `UseStartOfBattleAbility`'s own forced-destroy path — `requiredSide`/`requiredOwnUnitPresent` gates, `Event.StartOfBattleForcedDestroyChoiceAwaited` with `heroSource = Some(hero)`, §5.9). Always free — neither hero clause prints a cost. | `WrongBattleStep`, `NotABattleParticipant`, `NotYourTurn`, `UnitNotInContestedArea`, `NotAHeroStartOfBattleAbility`, `ForcedDestroyAbilityWrongBattleSide`, `ForcedDestroyAbilityRequiredUnitAbsent`, `StartOfBattleForcedDestroyChoicePending` |
+
 ---
 
 ## 4. Rejections (why a command was refused)
@@ -1678,6 +1722,7 @@ for brevity). Group by theme:
 | `NoCloakWithdrawalPending` | `()` | No cloak withdraw-or-decline decision owed to `player` right now. |
 | `PlayAreaTechnologyNotOwned` | `(CardId card)` | `card` isn't currently in the acting player's own `Player.playAreaTechnologies`. |
 | `NotAStartOfBattleAbility` | `(CardId card)` | `card` carries no `HookPoint.START_OF_BATTLE` ability at all, or none matching the specific command submitted (e.g. `UseConsume` naming Observers). |
+| `NotAHeroStartOfBattleAbility` | `(UnitId hero)` | (BW10.4) `UseHeroStartOfBattleAbility` named `hero`, but he carries no `GrantsBattleWideBonus`/`ForcesOpponentToDestroyMatchingUnit` clause at all (Fenix, The Norad II, Gantrithor — front-line-only) — mirrors `NotAStartOfBattleAbility` for a hero source instead of a `CardId`. |
 | `NotAMaelstromCard` | `(CardId card)` | (BW9.14) `UseMaelstromReaction` named `card`, but it carries no `Ability.BlocksOpposingMobilizeIntoOwnUnitAreas` — mirrors `NotAStartOfBattleAbility` for this reaction-window ability instead. |
 | `ConsumeRequiresUnitPresent` | `()` | Consume needs a Defiler present in the contested area. |
 | `ForcedDestroyAbilityWrongBattleSide` | `()` | (Brood War, BW9.11) `UseStartOfBattleAbility` named a `Ability.ForcesOpponentToDestroyMatchingUnit` whose own `requiredSide` names the acting player's opposite battle role (Charon Boosters requires the defender, Leg Enhancements the attacker). |
@@ -1918,6 +1963,7 @@ Units) — is documented in [§5.5](#55-mobilize--voluntary-destruction) instead
 | `EventCardDiscardedFromPlayArea` | `(PlayerId player, EventCardId card)` | Step 2 (M11.1): `player`'s own play-area Event card `card` moves to the discard pile — the printed cost of using a battle-modifier Event card's start-of-battle ability. |
 | `BattleWideBonusGranted` | `(OrderId order, BattleSide side, EventCardId card, Ability.GrantsBattleWideBonus bonus)` | Step 2 (M11.1, Flawless Defense/Attack Plan): `side`'s controller gains `bonus`'s flat attack/health in every skirmish for the rest of the battle. |
 | `GuardTokenDiscardedForHealthBonus` | `(PlayerId player, BattleSide side, GuardTokenId token, Ability.GrantsBattleWideBonus bonus)` | Step 2 (Brood War, `BTL-BW-035`/`DEF-BW-060`, BW6): `player` (always the defender) discards his own `token` for a fixed `new Ability.GrantsBattleWideBonus(0, 2)`, installed onto `side` exactly like `BattleWideBonusGranted` — a distinct event since a guard token carries no `EventCardId` to reuse that one's own card field for. |
+| `HeroBattleWideBonusGranted` | `(OrderId order, BattleSide side, UnitId hero, Ability.GrantsBattleWideBonus bonus)` | Step 2 (Brood War, `HERO-BW-030`, BW10.4, Jim Raynor): `hero` uses his own printed start-of-battle clause, installing `bonus` onto `side` exactly like `BattleWideBonusGranted`/`GuardTokenDiscardedForHealthBonus` — a distinct event for the same reason those two are already distinct: a hero carries no `EventCardId`/`GuardTokenId` to reuse either one's own identity field for. |
 | `CardPlayConstraintImposed` | `(OrderId order, BattleSide constrainedSide, EventCardId card)` | Step 2 (M11.1, Advanced Reconnaissance): `constrainedSide`'s controller — the card user's own opponent — must place Combat cards first and face-up in Step 6 for the rest of the battle. |
 | `CombatCardsDrawn` **[rng]** | `(PlayerId player, PSet<CardId> hand, PVector<CardId> combatCardDrawPile, PSet<CardId> discardPile, Rng rng)` | Step 3: drew combat cards (hand private to owner). |
 | `SkirmishPaired` | `(OrderId order, UnitId attackerUnit, UnitId defenderUnit)` | Step 4: new pairing appended. |
@@ -1944,7 +1990,7 @@ Units) — is documented in [§5.5](#55-mobilize--voluntary-destruction) instead
 | `EndOfDestroyUnitsCasualtyAwaited` | `(OrderId order, int skirmishIndex, BattleSide abilityOwner)` | Step 7 (M9.3, `BTL-BG-210`): `abilityOwner`'s placed card triggered a forced casualty (Spawn Broodling); the opposing side owes `ChooseEndOfDestroyUnitsCasualty`. |
 | `CollateralDamageChoiceAwaited` | `(OrderId order, int skirmishIndex, BattleSide side)` | Step 7 (Brood War, BW8.3, `KEY-BW-240`): `side`'s own surviving front-line unit's card grants Collateral Damage; `side`'s own controller owes `ChooseCollateralDamageTarget`. |
 | `ForcedDestroyChoiceAwaited` | `(OrderId order, int skirmishIndex, BattleSide abilityOwner)` | Step 7 (Brood War, BW8.6, F13; timing widened BW9.9/D4): `abilityOwner`'s placed card triggered `Ability.ForcesOpponentToDestroyMatchingUnit`; the opposing side owes `ChooseForcedDestroyTarget`. Fired either right after `CombatCardsFlipped` but before `SkirmishCardsRevealed` (`AbilityTiming.ON_CARDS_REVEALED` — after cards are shown, before final values are computed, per `BTL-BG-210`'s "no printed timing resolves during sub-step (b)" default) or post-destruction (`END_OF_DESTROY_UNITS`, mirroring `EndOfDestroyUnitsCasualtyAwaited`'s own shape) depending on the triggering ability's own `timing()`; its own candidate set is battle- or skirmish-scoped per the ability's own `scope()`. |
-| `StartOfBattleForcedDestroyChoiceAwaited` | `(OrderId order, BattleSide abilityOwner)` | Step 2 (Brood War, D4, BW9.9): `abilityOwner`'s used play-area technology triggered `Ability.ForcesOpponentToDestroyMatchingUnit` at `AbilityTiming.START_OF_BATTLE`; the opposing side owes `ChooseStartOfBattleForcedDestroyTarget`. Mirrors `ForcedDestroyChoiceAwaited`'s own shape, minus `skirmishIndex`. |
+| `StartOfBattleForcedDestroyChoiceAwaited` | `(OrderId order, BattleSide abilityOwner, Optional<UnitId> heroSource)` | Step 2 (Brood War, D4, BW9.9; `heroSource` BW10.4): `abilityOwner`'s used play-area technology (`heroSource` empty) or hero (`heroSource` present, Zeratul) triggered `Ability.ForcesOpponentToDestroyMatchingUnit` at `AbilityTiming.START_OF_BATTLE`; the opposing side owes `ChooseStartOfBattleForcedDestroyTarget`. Mirrors `ForcedDestroyChoiceAwaited`'s own shape, minus `skirmishIndex`. `heroSource` exists so a Tassadar player who owns both Zeratul and a matching Technology card (Leg Enhancements) resolves against the right one. |
 | `StartOfBattleForcedDestroyResolved` | `(OrderId order)` | Step 2 (Brood War, D4, BW9.9): closes `StartOfBattleForcedDestroyChoiceAwaited`'s own pause — fired alongside the actual `UnitDestroyed` casualty. Unlike `RechargeChoiceResolved`'s own no-op fold, this one's `Applier` fold clears `Frame.BattleFrame.pending` itself, since Step 2 has no later terminal event that would otherwise do it. |
 | `WorkersDestroyedOnResourceCard` | `(PlayerId player, ResourceCardId.AreaResourceCardId card)` | (Brood War, BW8.3, `KEY-BW-240`) Collateral Damage's "destroy all enemy workers" branch: every one of `player`'s own workers assigned to `card` is destroyed — removed from `WorkerPool.working()` without moving anywhere (mirrors `ResourceCardLost`'s own worker-removal shape); `card`'s own ownership is untouched. |
 | `UnitMindControlled` | `(UnitId unit, PlayerId newController)` | Step 7 (Brood War, BW8.4, `KEY-BW-260`): `unit` — the opposing front-line unit relative to the Mind Control card's own owner — is stolen by `newController`. `Applier` sets `Unit.mindControlledBy` to `newController`; `unit`'s permanent `id().owner()` and its location are unchanged. Fully public (stealing a plastic figure and placing a mind control token beneath it is a physical, public act). |
@@ -2182,7 +2228,7 @@ redacted views twice (see `docs/plans/m9-combat-cards-keywords-plan.md`'s "Stand
 |---|---|---|
 | `PendingBattleDecision.SkirmishResolution` | `(int skirmishIndex, PSet<BattleSide> awaitingCancelReplacement, PSet<BattleSide> awaitingTargetChoice, PMap<BattleSide,UnitId> awaitingCloakWithdrawal, Optional<BattleSide> awaitingEndOfDestroyChoice, Optional<BattleSide> awaitingCollateralDamageChoice, Optional<BattleSide> awaitingRechargeChoice, Optional<BattleSide> awaitingForcedDestroyChoice)` | Step 7: the one skirmish at `skirmishIndex` mid-resolution and its concurrent pending sub-facets — several can be genuinely outstanding at once (e.g. a Cancel replacement on one side and a target choice on the other, within the same skirmish). `awaitingCollateralDamageChoice` (Brood War, BW8.3, `KEY-BW-240`) is kept separate from `awaitingEndOfDestroyChoice` rather than unified: Spawn Broodling's opponent-chooses shape and Collateral Damage's own-side-chooses shape name different deciding players. `awaitingRechargeChoice` (Brood War, BW8.5, `KEY-BW-270`) is checked strictly after those two settle, one side at a time — at most one Recharge grant exists per player, so at most one card per side is ever a candidate. `awaitingForcedDestroyChoice` (Brood War, BW8.6, F13; timing widened BW9.9/D4) is likewise its own facet, not folded into `awaitingEndOfDestroyChoice`: its own candidate set is battle- or skirmish-scoped per the triggering ability's own `scope()`, and — since BW9.9 — can now open either after cards flip but before values compute (`AbilityTiming.ON_CARDS_REVEALED`) or post-destruction (`END_OF_DESTROY_UNITS`, the original BW8.6 timing). `hasOutstanding()` is `false` once every facet clears. |
 | `PendingBattleDecision.Retreat` | `(BattleSide side, int requiredCount)` | Step 9: `side` owes a retreat of `requiredCount`. Never coexists with a `SkirmishResolution` — by the time any retreat is owed, Step 7 has already closed every skirmish out. |
-| `PendingBattleDecision.StartOfBattleForcedDestroy` | `(BattleSide abilityOwner)` | Step 2 (Brood War, D4, BW9.9): `abilityOwner`'s just-used `Ability.ForcesOpponentToDestroyMatchingUnit` start-of-battle activation still owes its opponent `Command.ChooseStartOfBattleForcedDestroyTarget`. Its own disjoint top-level variant — Step 2 precedes Step 5's skirmish arrangement entirely, so there's no skirmish to fold this pause into as one more `SkirmishResolution` facet, the same reasoning that already keeps `Retreat` separate. Read back via `Frame.BattleFrame.pendingStartOfBattleForcedDestroy()`. |
+| `PendingBattleDecision.StartOfBattleForcedDestroy` | `(BattleSide abilityOwner, Optional<UnitId> heroSource)` | Step 2 (Brood War, D4, BW9.9; `heroSource` BW10.4): `abilityOwner`'s just-used `Ability.ForcesOpponentToDestroyMatchingUnit` start-of-battle activation still owes its opponent `Command.ChooseStartOfBattleForcedDestroyTarget`. Its own disjoint top-level variant — Step 2 precedes Step 5's skirmish arrangement entirely, so there's no skirmish to fold this pause into as one more `SkirmishResolution` facet, the same reasoning that already keeps `Retreat` separate. `heroSource` names the granting hero (Zeratul) rather than an owned Technology card, when that's the trigger — needed to disambiguate a Tassadar player who owns both. Read back via `Frame.BattleFrame.pendingStartOfBattleForcedDestroy()`. |
 | `PendingBattleDecision.InstallationSwapOffer` | `(BattleSide holder)` | Step 9 close-out (Brood War, BW9.15, `INST-BW-050`): `holder`'s own `Ability.OffersEndOfBattleInstallationSwap` grant fired and still owes `Command.UseInfestCommandCenterSwap`/`DeclineInfestCommandCenterSwap` before the battle can finally close. Never coexists with `Retreat` — `BattleOutcomeDecider.concludeBattle` only ever opens this once any retreat this same Step 9 owed has already resolved (or none was owed at all). Read back via `Frame.BattleFrame.pendingInstallationSwapOffer()`. |
 
 `BattleFrame.resolvingSkirmish()` / `pendingRetreat()` / `pendingInstallationSwapOffer()` narrow
@@ -2910,8 +2956,11 @@ TASSADAR (P) 8 · ALDARIS (P) 7 — every faction 1 transport; hand limit 6 (8 f
 ### 9.4 JSON export — `CatalogExporter`
 
 `public static String toJson(Catalog)` renders the catalog as pretty JSON; `CATALOG_SCHEMA_VERSION`
-is currently **59** (every bump from 42 onward is narrated inline in the "Scope / status" blockquote
-above, alongside the milestone that caused it, rather than continued here). 59 was BW10.3's own
+is currently **60** (every bump from 42 onward is narrated inline in the "Scope / status" blockquote
+above, alongside the milestone that caused it, rather than continued here). 60 was BW10.4's own
+jump from 59: no new shape, but real content — five heroes' `GrantsHero.abilities` filled in (Jim
+Raynor, The Norad II, Fenix, Zeratul, Gantrithor), the same "new content, not just new shape"
+bump BW9.2/9.3's own card-content additions already established. 59 was BW10.3's own
 jump from 58: `UnitIconSet`'s new `Hero(LeadershipCardId)` variant, the two new `Ability` variants
 (`ExtendsCombatCardMatching`, `UsesMajorCombatCardValues`), and both copies of *Psionic Storm and
 Cloaking* gaining a real `matchingUnits`/`GrantsCloaking` grant. 58 was BW10.1's own

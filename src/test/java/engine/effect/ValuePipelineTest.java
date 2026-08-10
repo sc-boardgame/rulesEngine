@@ -15,10 +15,15 @@ import engine.catalog.TechnologyOutcome;
 import engine.catalog.UnitDefId;
 import engine.catalog.UnitIconSet;
 import engine.catalog.UnitType;
+import engine.catalog.Stage;
 import engine.rules.CombatValueRules;
+import engine.state.LeadershipCardId;
+import engine.state.PlanetId;
 import engine.state.PlayerId;
 import engine.state.Unit;
 import engine.state.UnitId;
+import engine.state.UnitLocation;
+import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.pcollections.HashTreePMap;
@@ -295,6 +300,35 @@ class ValuePipelineTest {
         assertTrue(withGuardian.majorUsed(), "both Ultralisk and Guardian match the card's printed icons");
         assertEquals(8, withUltralisk.finalHealth(), "the +1 health bonus applies only for the Ultralisk specifically");
         assertEquals(baseWithGuardian.finalHealth(), withGuardian.finalHealth(), "no bonus when the front-line unit is the Guardian instead");
+    }
+
+    /**
+     * {@code HERO-BW-030} (BW10.4, D4): {@code GainCondition.OwnFrontLineIs(UnitIconSet.Hero(...))}
+     * — every hero's own front-line Gain (Gantrithor's here) — needs the live front-line {@link
+     * Unit} instance, not just its printed type, since a hero Carrier and an ordinary Carrier share
+     * the same {@code UnitDefId}. BW10.3 flagged {@link #conditionsHold}'s own {@code null}
+     * placeholder as unconsumed until this milestone threaded the real instance through.
+     */
+    @Test
+    void conditionsHoldOwnFrontLineIsHeroReadsTheLiveInstanceNotJustThePrintedType() {
+        LeadershipCardId gantrithor = new LeadershipCardId(Faction.TASSADAR, Stage.II, 1);
+        PlanetId planet = new PlanetId(CatalogFixtures.PRIDEWATER.name());
+        UnitId heroCarrier = new UnitId(PLAYER, CatalogFixtures.PROTOSS_CARRIER, 0);
+        UnitId ordinaryCarrier = new UnitId(PLAYER, CatalogFixtures.PROTOSS_CARRIER, 1);
+        Unit heroInstance = new Unit(heroCarrier, new UnitLocation.InArea(planet, 0), Optional.empty(), Optional.of(gantrithor));
+        Unit ordinaryInstance = new Unit(ordinaryCarrier, new UnitLocation.InArea(planet, 0), Optional.empty(), Optional.empty());
+        PVector<GainCondition> condition =
+                TreePVector.<GainCondition>empty().plus(new GainCondition.OwnFrontLineIs(UnitIconSet.hero(gantrithor)));
+
+        assertTrue(ValuePipeline.conditionsHold(
+                CATALOG, condition, heroInstance, heroCarrier, Set.of(), UnitType.GROUND, ZERGLING.type(), false, false,
+                0, IRRELEVANT_OPPOSING_FINAL_HEALTH));
+        assertFalse(ValuePipeline.conditionsHold(
+                CATALOG, condition, ordinaryInstance, ordinaryCarrier, Set.of(), UnitType.GROUND, ZERGLING.type(), false,
+                false, 0, IRRELEVANT_OPPOSING_FINAL_HEALTH), "an ordinary Carrier of the same printed type isn't Gantrithor");
+        assertFalse(ValuePipeline.conditionsHold(
+                CATALOG, condition, null, heroCarrier, Set.of(), UnitType.GROUND, ZERGLING.type(), false, false, 0,
+                IRRELEVANT_OPPOSING_FINAL_HEALTH), "no live unit in scope must never spuriously match a Hero condition");
     }
 
     /** The Bunker/Shield Battery/Sunken Colony condition: gated on a flag the caller supplies, not derived here. */

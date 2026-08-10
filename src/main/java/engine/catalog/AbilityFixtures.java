@@ -2,6 +2,7 @@ package engine.catalog;
 
 import engine.state.BattleSide;
 import engine.state.CombatCardSlot;
+import engine.state.LeadershipCardId;
 import java.util.List;
 import java.util.Optional;
 import org.pcollections.PVector;
@@ -101,6 +102,11 @@ final class AbilityFixtures {
     /** {@code RuleId.KEY_BG_070} **vs.**: "vs. a ground/flying unit". */
     static GainCondition vsOpposingType(UnitType type) {
         return new GainCondition.OpposingFrontLineType(type);
+    }
+
+    /** {@code HERO-BW-030} (BW10.4, D4): "when this hero is a front-line unit" — every hero's own front-line Gain. */
+    static GainCondition ownFrontLineIsHero(LeadershipCardId card) {
+        return new GainCondition.OwnFrontLineIs(UnitIconSet.hero(card));
     }
 
     /** "if you have at least one supporting unit in this skirmish" (Zerg Combat 17/18). */
@@ -321,5 +327,22 @@ final class AbilityFixtures {
             BattleSide requiredSide, UnitDefId requiredOwnUnitPresent) {
         return new Ability.ForcesOpponentToDestroyMatchingUnit(
                 predicate, timing, scope, Optional.of(requiredSide), icons(requiredOwnUnitPresent));
+    }
+
+    /** F13/D4 (BW10.4): gated on a required own hero unit present, no battle-side restriction — Zeratul. */
+    static Ability.ForcesOpponentToDestroyMatchingUnit forcesOpponentToDestroyMatchingUnit(
+            UnitPredicate predicate, AbilityTiming timing, CandidateScope scope, LeadershipCardId requiredOwnHero) {
+        return new Ability.ForcesOpponentToDestroyMatchingUnit(
+                predicate, timing, scope, Optional.empty(), UnitIconSet.hero(requiredOwnHero));
+    }
+
+    /** (BW10.4, Jim Raynor): a hero's own Step-2 whole-battle Gain, used via {@code Command.UseHeroStartOfBattleAbility}. */
+    static Ability.GrantsBattleWideBonus grantsBattleWideBonus(int attackBonus, int healthBonus) {
+        return new Ability.GrantsBattleWideBonus(attackBonus, healthBonus);
+    }
+
+    /** {@code HERO-BW-030} (BW10.3/BW10.4, Fenix): additionally able to use Combat cards printed for {@code extra}. */
+    static Ability.ExtendsCombatCardMatching extendsCombatCardMatching(UnitDefId... extra) {
+        return new Ability.ExtendsCombatCardMatching(icons(extra));
     }
 }
