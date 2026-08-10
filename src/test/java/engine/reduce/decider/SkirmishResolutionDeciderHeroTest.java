@@ -23,11 +23,13 @@ import org.pcollections.PVector;
  * printed {@code UnitDef.abilities} — proved directly against the seam rather than through a full
  * skirmish, mirroring {@code BattleQueryHeroTest}'s own "prove it at the one shared reading" style
  * for BW10.2's immunity sweep. The exclusion tests below are the real regression coverage: a
- * hero's own Step-2 clause (Jim Raynor's {@code Ability.GrantsBattleWideBonus}, Zeratul's {@code
- * Ability.ForcesOpponentToDestroyMatchingUnit}) must never be pooled here too, since {@code
- * Command.UseHeroStartOfBattleAbility} already installs Raynor's grant onto {@code
- * Frame.BattleFrame.battleWideBonus} once for the whole battle — pooling it a second time from
- * his own presence would double it every skirmish he's in.
+ * hero's own whole-battle start-of-battle clause (Jim Raynor's {@code Ability.GrantsBattleWideBonus},
+ * Zeratul's {@code Ability.ForcesOpponentToDestroyMatchingUnit}) must never be pooled here too:
+ * Raynor's own grant installs automatically onto {@code Frame.BattleFrame.heroBattleWideBonus}
+ * once for the whole battle (gap-fix, {@code BattleDecider#battleInitEvents} — see {@code
+ * docs/plans/gap-fix-raynor-automatic-bonus-plan.md}), and Zeratul's forced-destroy clause still
+ * goes through {@code Command.UseHeroStartOfBattleAbility} — pooling either a second time from the
+ * hero's own presence would double it every skirmish he's in.
  */
 class SkirmishResolutionDeciderHeroTest {
 

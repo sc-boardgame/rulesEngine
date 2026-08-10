@@ -700,6 +700,29 @@ public sealed interface Frame extends Serializable {
      * field serves both roles (an accumulator through Steps 4–7, then a resolution queue at Step
      * 8) since it only grows before Step 8 and only shrinks from Step 8 on.
      *
+     * <p>{@code guardTokenHealthBonus} ({@code BTL-BW-035}/{@code DEF-BW-060}, BW6): the {@link
+     * BattleSide}s that have discarded a guard token for its +2 health grant — kept deliberately
+     * disjoint from {@code battleWideBonus} rather than folded into it, even though both are
+     * whole-battle health/attack grants: a guard token is not one of {@code BTL-BG-030}'s Step-2
+     * abilities (gap-fix, see {@code docs/plans/gap-fix-guard-token-health-bonus-collision-plan.md}),
+     * so it must be able to coexist with whatever that shared slot separately grants (e.g. an
+     * attack-only Raynor/Flawless Attack Plan bonus combines additively with a guard token's health
+     * bonus), while {@code DEF-BW-060}'s own "may not be combined with any other health-bonus
+     * ability" still needs a real check across both fields (a second guard token, or Flawless
+     * Defense Plan via {@code battleWideBonus}) now that the shared-slot cap no longer makes a
+     * second grant structurally unreachable on its own.
+     *
+     * <p>{@code heroBattleWideBonus} (`HERO-BW-030`, gap-fix — see {@code
+     * docs/plans/gap-fix-raynor-automatic-bonus-plan.md}): a hero's own automatic whole-battle
+     * attack/health grant (Jim Raynor's own printed "when it is present at the start of a battle,
+     * receive +1 attack" — unlike Zeratul's own "At the start of a battle:" clause, Raynor's prints
+     * no optionality at all, so it is neither a {@code BTL-BG-030} Step-2 ability nor a player
+     * decision; it's computed once, automatically, the instant the battle opens — {@link
+     * engine.reduce.decider.BattleDecider#battleInitEvents}). Kept disjoint from {@code
+     * battleWideBonus} for the identical reason {@code guardTokenHealthBonus} is: so it combines
+     * additively with whatever the shared {@code BTL-BG-030} slot separately grants the same side,
+     * rather than being silently overwritten by it.
+     *
      * <p>{@code defensiveModuleUsed} ({@code MOD-BW-120}/{@code BTL-BW-065}, BW7.1): whether the
      * defender has already spent this battle's one Defensive-module unit switch — the module has
      * only one physical copy ({@code ModuleDef.componentCount} == 1), so this is a plain boolean
@@ -718,6 +741,8 @@ public sealed interface Frame extends Serializable {
             PSet<BattleSide> battleWideDetector,
             PVector<TriggeredSplash> triggeredSplash,
             PMap<BattleSide, Ability.GrantsBattleWideBonus> battleWideBonus,
+            PSet<BattleSide> guardTokenHealthBonus,
+            PMap<BattleSide, Ability.GrantsBattleWideBonus> heroBattleWideBonus,
             Optional<BattleSide> mustPlayCardsFirstFaceUp,
             Optional<AdaptiveStrategyDraw> pendingAdaptiveDraw,
             boolean defensiveModuleUsed
@@ -735,55 +760,55 @@ public sealed interface Frame extends Serializable {
                 BattleStep step, OrderId order, PlanetId planet, int areaIndex, PlayerId attacker, PlayerId defender) {
             this(step, Optional.empty(), order, planet, areaIndex, attacker, defender, TreePVector.empty(),
                     Optional.empty(), HashTreePSet.empty(), TreePVector.empty(), HashTreePMap.empty(),
-                    Optional.empty(), Optional.empty(), false);
+                    HashTreePSet.empty(), HashTreePMap.empty(), Optional.empty(), Optional.empty(), false);
         }
 
         /** {@code this} with {@code step} replaced — every other field carried over verbatim. */
         public BattleFrame withStep(BattleStep step) {
             return new BattleFrame(
                     step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pending,
-                    battleWideDetector, triggeredSplash, battleWideBonus, mustPlayCardsFirstFaceUp, pendingAdaptiveDraw,
-                    defensiveModuleUsed);
+                    battleWideDetector, triggeredSplash, battleWideBonus, guardTokenHealthBonus,
+                    heroBattleWideBonus, mustPlayCardsFirstFaceUp, pendingAdaptiveDraw, defensiveModuleUsed);
         }
 
         /** {@code this} with {@code awaiting} replaced — every other field carried over verbatim. */
         public BattleFrame withAwaiting(Optional<BattleSide> awaiting) {
             return new BattleFrame(
                     step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pending,
-                    battleWideDetector, triggeredSplash, battleWideBonus, mustPlayCardsFirstFaceUp, pendingAdaptiveDraw,
-                    defensiveModuleUsed);
+                    battleWideDetector, triggeredSplash, battleWideBonus, guardTokenHealthBonus,
+                    heroBattleWideBonus, mustPlayCardsFirstFaceUp, pendingAdaptiveDraw, defensiveModuleUsed);
         }
 
         /** {@code this} with {@code skirmishes} replaced — every other field carried over verbatim. */
         public BattleFrame withSkirmishes(PVector<Skirmish> skirmishes) {
             return new BattleFrame(
                     step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pending,
-                    battleWideDetector, triggeredSplash, battleWideBonus, mustPlayCardsFirstFaceUp, pendingAdaptiveDraw,
-                    defensiveModuleUsed);
+                    battleWideDetector, triggeredSplash, battleWideBonus, guardTokenHealthBonus,
+                    heroBattleWideBonus, mustPlayCardsFirstFaceUp, pendingAdaptiveDraw, defensiveModuleUsed);
         }
 
         /** {@code this} with {@code pending} replaced — every other field carried over verbatim. */
         public BattleFrame withPending(Optional<PendingBattleDecision> pending) {
             return new BattleFrame(
                     step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pending,
-                    battleWideDetector, triggeredSplash, battleWideBonus, mustPlayCardsFirstFaceUp, pendingAdaptiveDraw,
-                    defensiveModuleUsed);
+                    battleWideDetector, triggeredSplash, battleWideBonus, guardTokenHealthBonus,
+                    heroBattleWideBonus, mustPlayCardsFirstFaceUp, pendingAdaptiveDraw, defensiveModuleUsed);
         }
 
         /** {@code this} with {@code battleWideDetector} replaced — every other field carried over verbatim. */
         public BattleFrame withBattleWideDetector(PSet<BattleSide> battleWideDetector) {
             return new BattleFrame(
                     step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pending,
-                    battleWideDetector, triggeredSplash, battleWideBonus, mustPlayCardsFirstFaceUp, pendingAdaptiveDraw,
-                    defensiveModuleUsed);
+                    battleWideDetector, triggeredSplash, battleWideBonus, guardTokenHealthBonus,
+                    heroBattleWideBonus, mustPlayCardsFirstFaceUp, pendingAdaptiveDraw, defensiveModuleUsed);
         }
 
         /** {@code this} with {@code triggeredSplash} replaced — every other field carried over verbatim. */
         public BattleFrame withTriggeredSplash(PVector<TriggeredSplash> triggeredSplash) {
             return new BattleFrame(
                     step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pending,
-                    battleWideDetector, triggeredSplash, battleWideBonus, mustPlayCardsFirstFaceUp, pendingAdaptiveDraw,
-                    defensiveModuleUsed);
+                    battleWideDetector, triggeredSplash, battleWideBonus, guardTokenHealthBonus,
+                    heroBattleWideBonus, mustPlayCardsFirstFaceUp, pendingAdaptiveDraw, defensiveModuleUsed);
         }
 
         /**
@@ -793,8 +818,30 @@ public sealed interface Frame extends Serializable {
         public BattleFrame withBattleWideBonus(PMap<BattleSide, Ability.GrantsBattleWideBonus> battleWideBonus) {
             return new BattleFrame(
                     step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pending,
-                    battleWideDetector, triggeredSplash, battleWideBonus, mustPlayCardsFirstFaceUp, pendingAdaptiveDraw,
-                    defensiveModuleUsed);
+                    battleWideDetector, triggeredSplash, battleWideBonus, guardTokenHealthBonus,
+                    heroBattleWideBonus, mustPlayCardsFirstFaceUp, pendingAdaptiveDraw, defensiveModuleUsed);
+        }
+
+        /**
+         * {@code this} with {@code guardTokenHealthBonus} replaced — every other field carried over
+         * verbatim ({@code BTL-BW-035}/{@code DEF-BW-060}, BW6).
+         */
+        public BattleFrame withGuardTokenHealthBonus(PSet<BattleSide> guardTokenHealthBonus) {
+            return new BattleFrame(
+                    step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pending,
+                    battleWideDetector, triggeredSplash, battleWideBonus, guardTokenHealthBonus,
+                    heroBattleWideBonus, mustPlayCardsFirstFaceUp, pendingAdaptiveDraw, defensiveModuleUsed);
+        }
+
+        /**
+         * {@code this} with {@code heroBattleWideBonus} replaced — every other field carried over
+         * verbatim ({@code HERO-BW-030}, gap-fix — Jim Raynor's own automatic bonus).
+         */
+        public BattleFrame withHeroBattleWideBonus(PMap<BattleSide, Ability.GrantsBattleWideBonus> heroBattleWideBonus) {
+            return new BattleFrame(
+                    step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pending,
+                    battleWideDetector, triggeredSplash, battleWideBonus, guardTokenHealthBonus,
+                    heroBattleWideBonus, mustPlayCardsFirstFaceUp, pendingAdaptiveDraw, defensiveModuleUsed);
         }
 
         /**
@@ -804,8 +851,8 @@ public sealed interface Frame extends Serializable {
         public BattleFrame withMustPlayCardsFirstFaceUp(Optional<BattleSide> mustPlayCardsFirstFaceUp) {
             return new BattleFrame(
                     step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pending,
-                    battleWideDetector, triggeredSplash, battleWideBonus, mustPlayCardsFirstFaceUp, pendingAdaptiveDraw,
-                    defensiveModuleUsed);
+                    battleWideDetector, triggeredSplash, battleWideBonus, guardTokenHealthBonus,
+                    heroBattleWideBonus, mustPlayCardsFirstFaceUp, pendingAdaptiveDraw, defensiveModuleUsed);
         }
 
         /**
@@ -815,8 +862,8 @@ public sealed interface Frame extends Serializable {
         public BattleFrame withPendingAdaptiveDraw(Optional<AdaptiveStrategyDraw> pendingAdaptiveDraw) {
             return new BattleFrame(
                     step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pending,
-                    battleWideDetector, triggeredSplash, battleWideBonus, mustPlayCardsFirstFaceUp, pendingAdaptiveDraw,
-                    defensiveModuleUsed);
+                    battleWideDetector, triggeredSplash, battleWideBonus, guardTokenHealthBonus,
+                    heroBattleWideBonus, mustPlayCardsFirstFaceUp, pendingAdaptiveDraw, defensiveModuleUsed);
         }
 
         /**
@@ -826,8 +873,8 @@ public sealed interface Frame extends Serializable {
         public BattleFrame withDefensiveModuleUsed(boolean defensiveModuleUsed) {
             return new BattleFrame(
                     step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pending,
-                    battleWideDetector, triggeredSplash, battleWideBonus, mustPlayCardsFirstFaceUp, pendingAdaptiveDraw,
-                    defensiveModuleUsed);
+                    battleWideDetector, triggeredSplash, battleWideBonus, guardTokenHealthBonus,
+                    heroBattleWideBonus, mustPlayCardsFirstFaceUp, pendingAdaptiveDraw, defensiveModuleUsed);
         }
 
         /**
@@ -873,7 +920,8 @@ public sealed interface Frame extends Serializable {
             return new SerialProxy(
                     step, awaiting.orElse(null), order, planet, areaIndex, attacker, defender, skirmishes,
                     pending.orElse(null), battleWideDetector, triggeredSplash, battleWideBonus,
-                    mustPlayCardsFirstFaceUp.orElse(null), pendingAdaptiveDraw.orElse(null), defensiveModuleUsed);
+                    guardTokenHealthBonus, heroBattleWideBonus, mustPlayCardsFirstFaceUp.orElse(null),
+                    pendingAdaptiveDraw.orElse(null), defensiveModuleUsed);
         }
 
         private record SerialProxy(
@@ -882,14 +930,17 @@ public sealed interface Frame extends Serializable {
                 PendingBattleDecision pending,
                 PSet<BattleSide> battleWideDetector, PVector<TriggeredSplash> triggeredSplash,
                 PMap<BattleSide, Ability.GrantsBattleWideBonus> battleWideBonus,
+                PSet<BattleSide> guardTokenHealthBonus,
+                PMap<BattleSide, Ability.GrantsBattleWideBonus> heroBattleWideBonus,
                 BattleSide mustPlayCardsFirstFaceUp, AdaptiveStrategyDraw pendingAdaptiveDraw,
                 boolean defensiveModuleUsed) implements Serializable {
             private Object readResolve() {
                 return new BattleFrame(
                         step, Optional.ofNullable(awaiting), order, planet, areaIndex, attacker, defender,
                         skirmishes, Optional.ofNullable(pending), battleWideDetector, triggeredSplash,
-                        battleWideBonus, Optional.ofNullable(mustPlayCardsFirstFaceUp),
-                        Optional.ofNullable(pendingAdaptiveDraw), defensiveModuleUsed);
+                        battleWideBonus, guardTokenHealthBonus, heroBattleWideBonus,
+                        Optional.ofNullable(mustPlayCardsFirstFaceUp), Optional.ofNullable(pendingAdaptiveDraw),
+                        defensiveModuleUsed);
             }
         }
     }

@@ -860,9 +860,11 @@ class BattleApplierTest {
     }
 
     /**
-     * {@code RuleId.BTL_BW_035}/{@code RuleId.DEF_BW_060} (BW6): removes the named guard token and installs its
-     * bonus onto the named side — mirrors {@link #battleWideBonusGrantedInstallsTheBonusForTheNamedSide}
-     * plus the token removal.
+     * {@code RuleId.BTL_BW_035}/{@code RuleId.DEF_BW_060} (BW6, gap-fix): removes the named guard
+     * token and marks the named side as having its guard-token health bonus — a set membership on
+     * {@code Frame.BattleFrame.guardTokenHealthBonus}, deliberately kept disjoint from {@code
+     * battleWideBonus} (see {@code Frame.BattleFrame}'s own javadoc), not a fold into the same map
+     * {@link #battleWideBonusGrantedInstallsTheBonusForTheNamedSide} installs into.
      */
     @Test
     void guardTokenDiscardedForHealthBonusRemovesTheTokenAndInstallsTheBonus() {
@@ -878,7 +880,8 @@ class BattleApplierTest {
 
         assertFalse(next.guardTokens().containsKey(token));
         Frame.BattleFrame battleFrame = assertInstanceOf(Frame.BattleFrame.class, next.flow().stack().get(0));
-        assertEquals(bonus, battleFrame.battleWideBonus().get(BattleSide.DEFENDER));
+        assertTrue(battleFrame.guardTokenHealthBonus().contains(BattleSide.DEFENDER));
+        assertFalse(battleFrame.battleWideBonus().containsKey(BattleSide.DEFENDER));
     }
 
     /** (M11.1, Advanced Reconnaissance): installs the constrained side onto the open {@code BattleFrame}. */

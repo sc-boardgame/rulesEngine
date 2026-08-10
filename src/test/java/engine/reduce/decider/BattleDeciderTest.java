@@ -818,9 +818,77 @@ class BattleDeciderTest {
                 .build();
         OrderId order = new OrderId(ATTACKER, OrderType.MOBILIZE, false, 0);
 
-        List<Event> events = BattleDecider.battleInitEvents(state, order, ATTACKER, PLANET);
+        List<Event> events = BattleDecider.battleInitEvents(state, CATALOG, order, ATTACKER, PLANET);
 
         assertEquals(List.of(), events);
+    }
+
+    /**
+     * Gap-fix (see {@code docs/plans/gap-fix-raynor-automatic-bonus-plan.md}): Jim Raynor's own
+     * printed clause carries no optionality ("when it is present at the start of a battle, receive
+     * +1 attack in each skirmish"), unlike Zeratul's "At the start of a battle:" — so it's granted
+     * automatically as part of the battle-init sequence rather than through a player command,
+     * proved directly against {@code battleInitEvents} here since Raynor is no longer reachable
+     * through {@code Command.UseHeroStartOfBattleAbility} at all ({@code
+     * BattleAbilityDeciderHeroTest} covers that refusal).
+     */
+    @Test
+    void battleInitEventsGrantsRaynorsAutomaticBonusForThePresentAttacker() {
+        UnitId raynor = new UnitId(ATTACKER, CatalogFixtures.TERRAN_VULTURE, 0);
+        LeadershipCardId jimRaynor = new LeadershipCardId(Faction.RAYNOR, Stage.II, 0);
+        OrderId order = new OrderId(ATTACKER, OrderType.MOBILIZE, false, 0);
+        GameState state = engagedState(Faction.RAYNOR, List.of(), List.of(), List.of())
+                .heroUnit(raynor, PLANET, 0, jimRaynor)
+                .build();
+
+        List<Event> events = BattleDecider.battleInitEvents(state, CATALOG, order, ATTACKER, PLANET);
+
+        assertInstanceOf(Event.OrderTokenPlacedInBattle.class, events.get(0));
+        assertEquals(
+                new Event.HeroBattleWideBonusGranted(order, BattleSide.ATTACKER, raynor, new Ability.GrantsBattleWideBonus(1, 0)),
+                events.get(1));
+        assertEquals(new Event.BattleStepAdvanced(BattleStep.START_OF_BATTLE_ABILITIES), events.get(2));
+        assertEquals(new Event.BattleSideAwaited(order, BattleSide.ATTACKER), events.get(3));
+    }
+
+    /** Symmetric to {@link #battleInitEventsGrantsRaynorsAutomaticBonusForThePresentAttacker} for the defender's own side. */
+    @Test
+    void battleInitEventsGrantsRaynorsAutomaticBonusForThePresentDefender() {
+        UnitId raynor = new UnitId(DEFENDER, CatalogFixtures.TERRAN_VULTURE, 0);
+        LeadershipCardId jimRaynor = new LeadershipCardId(Faction.RAYNOR, Stage.II, 0);
+        OrderId order = new OrderId(ATTACKER, OrderType.MOBILIZE, false, 0);
+        GameState state = engagedState(Faction.RAYNOR, List.of(), List.of(), List.of())
+                .heroUnit(raynor, PLANET, 0, jimRaynor)
+                .build();
+
+        List<Event> events = BattleDecider.battleInitEvents(state, CATALOG, order, ATTACKER, PLANET);
+
+        assertEquals(
+                new Event.HeroBattleWideBonusGranted(order, BattleSide.DEFENDER, raynor, new Ability.GrantsBattleWideBonus(1, 0)),
+                events.get(1));
+    }
+
+    /**
+     * Zeratul's own clause ({@code Ability.ForcesOpponentToDestroyMatchingUnit}) is not {@code
+     * Ability.GrantsBattleWideBonus} — his presence at battle-init grants nothing automatically; he
+     * still requires {@code Command.UseHeroStartOfBattleAbility} through the ordinary {@code
+     * BTL-BG-030} slot, unchanged by this gap-fix.
+     */
+    @Test
+    void battleInitEventsGrantsNoAutomaticBonusForAHeroWithNoGrantsBattleWideBonusClause() {
+        UnitId zeratul = new UnitId(DEFENDER, CatalogFixtures.PROTOSS_DARK_TEMPLAR, 0);
+        LeadershipCardId zeratulCard = new LeadershipCardId(Faction.TASSADAR, Stage.II, 0);
+        OrderId order = new OrderId(ATTACKER, OrderType.MOBILIZE, false, 0);
+        GameState state = engagedState(Faction.TASSADAR, List.of(), List.of(), List.of())
+                .heroUnit(zeratul, PLANET, 0, zeratulCard)
+                .build();
+
+        List<Event> events = BattleDecider.battleInitEvents(state, CATALOG, order, ATTACKER, PLANET);
+
+        assertEquals(3, events.size());
+        assertInstanceOf(Event.OrderTokenPlacedInBattle.class, events.get(0));
+        assertEquals(new Event.BattleStepAdvanced(BattleStep.START_OF_BATTLE_ABILITIES), events.get(1));
+        assertEquals(new Event.BattleSideAwaited(order, BattleSide.ATTACKER), events.get(2));
     }
 
     /**

@@ -1266,29 +1266,47 @@ public sealed interface Command {
     }
 
     /**
-     * {@code BTL-BW-035}/{@code DEF-BW-060} (BW6, Step 2): {@code player} — the open {@code
-     * Frame.BattleFrame}'s own defender, whom {@code Frame.BattleFrame.awaiting} currently names —
-     * discards {@code token}, one of his own {@code GuardToken}s sitting in the contested area, to
-     * gain +2 health in each skirmish of the battle. Mirrors {@code Command.
-     * UseEventCardStartOfBattleAbility}'s own turn-handoff and {@code BTL-BG-030}'s "one such
-     * ability per player per battle" cap; {@code DEF-BW-060}'s own "may not be combined with any
-     * other health-bonus ability" holds structurally from that same cap — {@code
-     * Frame.BattleFrame.battleWideBonus} carries at most one entry per side regardless of which one
-     * of these Step-2 commands installed it.
+     * {@code BTL-BW-035}/{@code DEF-BW-060} (BW6, Step 2; gap-fix, see {@code
+     * docs/plans/gap-fix-guard-token-health-bonus-collision-plan.md}): {@code player} — the open
+     * {@code Frame.BattleFrame}'s own defender — discards {@code token}, one of his own {@code
+     * GuardToken}s sitting in the contested area, to gain +2 health in each skirmish of the battle.
+     * Unlike {@code Command.UseEventCardStartOfBattleAbility}/{@code UseStartOfBattleAbility}/{@code
+     * UseHeroStartOfBattleAbility}, this is <em>not</em> one of {@code BTL-BG-030}'s shared-slot
+     * "start of battle" abilities: it doesn't consume the one-ability-per-player cap, doesn't
+     * require {@code Frame.BattleFrame.awaiting} to name this player's side, and doesn't advance
+     * the turn cursor — legal for the defender at any point while Step 2 is still open, in addition
+     * to their own ordinary shared-slot action. {@code DEF-BW-060}'s own "may not be combined with
+     * any other health-bonus ability" (a second guard token, or Flawless Defense Plan) is enforced
+     * by an explicit check ({@code Rejection.HealthBonusAlreadyGranted}), symmetric regardless of
+     * which source is used first — see {@code
+     * engine.reduce.decider.BattleAbilityDecider#hasActiveHealthBonus}. Because the guard-token
+     * window closes with Step 2 itself, a defender who wants both must discard the token before
+     * using/passing their own normal slot.
      */
     record UseGuardToken(PlayerId player, OrderId order, GuardTokenId token) implements Command {
     }
 
     /**
-     * {@code HERO-BW-030} (BW10.4, Step 2): {@code player} — whichever side {@code
+     * {@code HERO-BW-030} (Step 2): {@code player} — whichever side {@code
      * Frame.BattleFrame.awaiting} currently names — uses {@code hero}'s own printed start-of-battle
-     * clause (Jim Raynor's {@code Ability.GrantsBattleWideBonus}, Zeratul's {@code
-     * Ability.ForcesOpponentToDestroyMatchingUnit}), one of his own units currently in the contested
-     * area carrying a hero token from a Leadership card granting such a clause. Mirrors {@code
-     * Command.UseGuardToken}'s own shape — a non-card Step-2 action naming a {@code UnitId} instead
-     * of a {@code CardId} — and {@code BTL-BG-030}'s own "one such ability per player per battle"
-     * cap and turn-handoff; always free, like {@code UseGuardToken}, since neither hero clause
-     * prints a cost.
+     * clause, one of his own units currently in the contested area carrying a hero token from a
+     * Leadership card granting such a clause. Names a {@code UnitId} instead of a {@code CardId} the
+     * way {@code Command.UseGuardToken} names a {@code GuardTokenId}, and — unlike {@code
+     * UseGuardToken} since its own gap-fix — genuinely does share {@code BTL-BG-030}'s "one such
+     * ability per player per battle" cap and turn-handoff: Zeratul's own {@code
+     * Ability.ForcesOpponentToDestroyMatchingUnit} prints "At the start of a battle:", the same
+     * phrasing a Technology card's own {@code BTL-BG-030} ability uses, so it consumes the slot
+     * exactly like one. Always free, since it prints no cost.
+     *
+     * <p>Jim Raynor's own {@code Ability.GrantsBattleWideBonus} clause is <em>not</em> reachable
+     * through this command at all (gap-fix, see {@code
+     * docs/plans/gap-fix-raynor-automatic-bonus-plan.md}): unlike Zeratul, his printed text ("when
+     * it is present at the start of a battle, receive +1 attack in each skirmish") carries no
+     * optionality — no "At the start of a battle:" imperative, no "may" — so it isn't one of {@code
+     * BTL-BG-030}'s Step-2 abilities at all. It's granted automatically instead, the instant the
+     * battle opens ({@code BattleDecider#battleInitEvents}), with no player decision and no cost.
+     * Naming Raynor here is refused with {@code Rejection.NotAHeroStartOfBattleAbility}, the same
+     * rejection a hero with no Step-2 clause at all gets (Fenix, The Norad II, Gantrithor).
      */
     record UseHeroStartOfBattleAbility(PlayerId player, OrderId order, UnitId hero) implements Command {
     }

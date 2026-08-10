@@ -106,4 +106,34 @@ class DefendOrderLegalCommandsTest {
         assertFalse(engine.legalCommands(state, KERRIGAN).contains(
                 new Command.UseGuardToken(KERRIGAN, order, defenderToken)));
     }
+
+    /**
+     * {@code BTL-BW-035} (gap-fix — see {@code
+     * docs/plans/gap-fix-guard-token-health-bonus-collision-plan.md}): unlike every other Step-2
+     * command, {@code UseGuardToken} is offered to the defender even while {@code awaiting} still
+     * names the attacker — the direct {@code legalCommands} proof that it no longer shares {@code
+     * BTL-BG-030}'s turn cursor.
+     */
+    @Test
+    void legalCommandsOffersUseGuardTokenEvenWhileTheAttackersTurnIsStillAwaited() {
+        OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
+        GuardTokenId defenderToken = new GuardTokenId(RAYNOR, 0);
+        GameState state = new GameStateBuilder()
+                .broodWar(true)
+                .firstPlayer(KERRIGAN)
+                .turnOrder(KERRIGAN, RAYNOR)
+                .planet(PRIDEWATER, 3)
+                .player(PlaytestFixtures.minimalPlayer(KERRIGAN, Faction.KERRIGAN))
+                .player(PlaytestFixtures.minimalPlayer(RAYNOR, Faction.RAYNOR))
+                .guardToken(defenderToken, PRIDEWATER, 0)
+                .stack(
+                        new Frame.BattleFrame(BattleStep.START_OF_BATTLE_ABILITIES, order, PRIDEWATER, 0, KERRIGAN, RAYNOR)
+                                .withAwaiting(Optional.of(BattleSide.ATTACKER)),
+                        new Frame.ExecutionFrame(KERRIGAN, Optional.of(order)))
+                .build();
+
+        List<Command> offered = engine.legalCommands(state, RAYNOR);
+
+        assertTrue(offered.contains(new Command.UseGuardToken(RAYNOR, order, defenderToken)));
+    }
 }

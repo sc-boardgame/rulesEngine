@@ -304,6 +304,7 @@
     { "name": "GameOver", "fields": ["rule"] },
     { "name": "GuardTokenComponentLimitExceeded", "fields": ["limit", "rule"] },
     { "name": "GuardTokenNotInContestedArea", "fields": ["token", "rule"] },
+    { "name": "HealthBonusAlreadyGranted", "fields": ["rule"] },
     { "name": "IllegalCombatCardRecoverySelection", "fields": ["rule"] },
     { "name": "IllegalEventCardResolution", "fields": ["card", "rule"] },
     { "name": "IllegalEventCardSelection", "fields": ["rule"] },

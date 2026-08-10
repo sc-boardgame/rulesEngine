@@ -157,18 +157,20 @@ final class BattleAbilityDecider {
     }
 
     /**
-     * {@code HERO-BW-030} (BW10.4, Step 2): {@code use.player()} — named by the open {@code
+     * {@code HERO-BW-030} (Step 2): {@code use.player()} — named by the open {@code
      * Frame.BattleFrame.awaiting} — uses {@code use.hero()}'s own printed start-of-battle clause,
-     * one of his own units currently in the contested area carrying a hero token. Mirrors {@link
-     * #decideUseStartOfBattleAbility}'s own shape for the two ability kinds a hero can print: {@code
-     * Ability.GrantsBattleWideBonus} (Jim Raynor) installs the whole-battle bonus directly ({@link
-     * Event.HeroBattleWideBonusGranted}) and closes the turn; {@code
-     * Ability.ForcesOpponentToDestroyMatchingUnit} (Zeratul) shares {@link
-     * #forcedDestroyStartOfBattle} with the Technology-card path, naming {@code use.hero()} as the
-     * pending pause's own {@code heroSource} (D4) so a later {@code
-     * Command.ChooseStartOfBattleForcedDestroyTarget} recomputes the right ability even for a
-     * Tassadar player who also owns a matching Protoss Technology card. Always a free action — no
-     * hero start-of-battle clause prints a cost.
+     * one of his own units currently in the contested area carrying a hero token. Zeratul's own
+     * {@code Ability.ForcesOpponentToDestroyMatchingUnit} shares {@link #forcedDestroyStartOfBattle}
+     * with the Technology-card path, naming {@code use.hero()} as the pending pause's own {@code
+     * heroSource} (D4) so a later {@code Command.ChooseStartOfBattleForcedDestroyTarget} recomputes
+     * the right ability even for a Tassadar player who also owns a matching Protoss Technology
+     * card. Always a free action — no hero start-of-battle clause prints a cost. Jim Raynor's own
+     * {@code Ability.GrantsBattleWideBonus} clause is <em>not</em> reachable through this command
+     * (gap-fix, see {@code docs/plans/gap-fix-raynor-automatic-bonus-plan.md}): his printed text
+     * ("when it is present at the start of a battle, receive +1 attack") carries no optionality and
+     * is not one of {@code BTL-BG-030}'s Step-2 abilities, so it's granted automatically by {@link
+     * BattleDecider#battleInitEvents} instead — naming him here refuses with {@code
+     * NotAHeroStartOfBattleAbility}, the same rejection a hero with no Step-2 clause at all gets.
      */
     static Decider.DecideOutcome decideUseHeroStartOfBattleAbility(
             GameState state, Catalog catalog, Command.UseHeroStartOfBattleAbility use) {
@@ -184,21 +186,13 @@ final class BattleAbilityDecider {
             return new Decider.DecideOutcome.Refused(new Rejection.UnitNotInContestedArea(
                     use.hero(), frame.planet(), frame.areaIndex(), RuleId.HERO_BW_030));
         }
-        Optional<Ability> ability = heroStartOfBattleAbilityOf(catalog, hero);
-        if (ability.isEmpty()) {
+        Optional<Ability.ForcesOpponentToDestroyMatchingUnit> forcesDestroy = heroStartOfBattleAbilityOf(catalog, hero);
+        if (forcesDestroy.isEmpty()) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.NotAHeroStartOfBattleAbility(use.hero(), RuleId.HERO_BW_030));
         }
-
-        if (ability.get() instanceof Ability.GrantsBattleWideBonus bonus) {
-            List<Event> events = new ArrayList<>();
-            events.add(new Event.HeroBattleWideBonusGranted(use.order(), side, use.hero(), bonus));
-            events.addAll(closeStartOfBattleTurn(state, catalog, state.rng(), frame, side));
-            return new Decider.DecideOutcome.Decided(events);
-        }
-        Ability.ForcesOpponentToDestroyMatchingUnit forcesDestroy = (Ability.ForcesOpponentToDestroyMatchingUnit) ability.get();
         return forcedDestroyStartOfBattle(
-                state, catalog, frame, side, use.player(), use.order(), forcesDestroy, Optional.of(use.hero()));
+                state, catalog, frame, side, use.player(), use.order(), forcesDestroy.get(), Optional.of(use.hero()));
     }
 
     /**
@@ -237,18 +231,22 @@ final class BattleAbilityDecider {
     }
 
     /**
-     * {@code HERO-BW-030} (BW10.4): {@code hero}'s own {@code CombatValueRules#heroAbilities} entry
-     * that classifies as a Step-2 action — {@code Ability.GrantsBattleWideBonus} (Jim Raynor) or
-     * {@code Ability.ForcesOpponentToDestroyMatchingUnit} at {@code AbilityTiming#START_OF_BATTLE}
+     * {@code HERO-BW-030}: {@code hero}'s own {@code CombatValueRules#heroAbilities} entry that
+     * classifies as a genuine {@code BTL-BG-030} Step-2 action — {@code
+     * Ability.ForcesOpponentToDestroyMatchingUnit} at {@code AbilityTiming#START_OF_BATTLE}
      * (Zeratul) — mirroring {@link #startOfBattleAbilityOf}'s own tech-card lookup for a hero
-     * source instead. Empty for a hero with no such clause (Fenix, The Norad II, Gantrithor).
+     * source instead. Empty for a hero with no such clause (Fenix, The Norad II, Gantrithor) — and,
+     * since the gap-fix in {@code docs/plans/gap-fix-raynor-automatic-bonus-plan.md}, also empty for
+     * Jim Raynor: his own {@code Ability.GrantsBattleWideBonus} clause is no longer a player-chosen
+     * Step-2 command target, so it's deliberately excluded here (granted automatically instead, see
+     * {@link BattleDecider#battleInitEvents}).
      */
-    private static Optional<Ability> heroStartOfBattleAbilityOf(Catalog catalog, Unit hero) {
+    private static Optional<Ability.ForcesOpponentToDestroyMatchingUnit> heroStartOfBattleAbilityOf(
+            Catalog catalog, Unit hero) {
         for (Ability ability : CombatValueRules.heroAbilities(catalog, hero)) {
-            if (ability instanceof Ability.GrantsBattleWideBonus
-                    || (ability instanceof Ability.ForcesOpponentToDestroyMatchingUnit forcesDestroy
-                            && forcesDestroy.timing() == AbilityTiming.START_OF_BATTLE)) {
-                return Optional.of(ability);
+            if (ability instanceof Ability.ForcesOpponentToDestroyMatchingUnit forcesDestroy
+                    && forcesDestroy.timing() == AbilityTiming.START_OF_BATTLE) {
+                return Optional.of(forcesDestroy);
             }
         }
         return Optional.empty();
@@ -443,7 +441,11 @@ final class BattleAbilityDecider {
      * user's opponent ({@link Event.CardPlayConstraintImposed}). Either way, discarding the card
      * ({@link Event.EventCardDiscardedFromPlayArea}) counts as this player's own one start-of-battle
      * action for the battle ({@code BTL-BG-030}'s cap), so this closes Step 2's turn cycle exactly
-     * like {@code Command.UseStartOfBattleAbility}'s own tail.
+     * like {@code Command.UseStartOfBattleAbility}'s own tail. A nonzero-health grant (Flawless
+     * Defense Plan) is refused with {@code Rejection.HealthBonusAlreadyGranted} if {@code side}
+     * already carries an active health bonus — a guard token discarded earlier this battle
+     * ({@code DEF-BW-060}'s no-combine rule, gap-fix; see {@link #hasActiveHealthBonus}). Flawless
+     * Attack Plan's own {@code (2, 0)} never trips this, since it carries no health component.
      */
     static Decider.DecideOutcome decideUseEventCardStartOfBattleAbility(
             GameState state, Catalog catalog, Command.UseEventCardStartOfBattleAbility use) {
@@ -462,6 +464,10 @@ final class BattleAbilityDecider {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.NotAStartOfBattleEventCardAbility(use.card(), RuleId.BTL_BG_030));
         }
+        if (ability instanceof Ability.GrantsBattleWideBonus candidate && candidate.healthBonus() > 0
+                && hasActiveHealthBonus(frame, side)) {
+            return new Decider.DecideOutcome.Refused(new Rejection.HealthBonusAlreadyGranted(RuleId.DEF_BW_060));
+        }
 
         List<Event> events = new ArrayList<>();
         events.add(new Event.EventCardDiscardedFromPlayArea(use.player(), use.card()));
@@ -476,22 +482,49 @@ final class BattleAbilityDecider {
     }
 
     /**
-     * {@code RuleId.BTL_BW_035}/{@code RuleId.DEF_BW_060} (BW6, Step 2): {@code use.player()} — always the
-     * defender ({@code DEF-BW-060}'s own printed "the defender may discard") — discards {@code
+     * {@code BTL-BW-035}/{@code DEF-BW-060} (BW6, Step 2; gap-fix — see {@code
+     * docs/plans/gap-fix-guard-token-health-bonus-collision-plan.md}): a guard token is fixed at
+     * {@code +2} health, unlike a Combat card. Shared by {@link #decideUseGuardToken} and {@link
+     * #decideUseEventCardStartOfBattleAbility}.
+     */
+    static final Ability.GrantsBattleWideBonus GUARD_TOKEN_HEALTH_BONUS = new Ability.GrantsBattleWideBonus(0, 2);
+
+    /**
+     * {@code DEF-BW-060}: whether {@code side} already carries an active health-bonus grant this
+     * battle — a guard token discarded earlier ({@code Frame.BattleFrame.guardTokenHealthBonus}),
+     * or a nonzero-health {@code battleWideBonus} entry (today only Flawless Defense Plan; Flawless
+     * Attack Plan and Raynor's hero ability are attack-only and never set this). Shared by {@link
+     * #decideUseGuardToken} and {@link #decideUseEventCardStartOfBattleAbility}'s own
+     * Flawless-Defense-Plan branch, so the refusal is symmetric regardless of which source acts
+     * first. Not consulted by {@link #decideUseHeroStartOfBattleAbility}: no currently-printed hero
+     * ability grants a nonzero health bonus, so the check would be dead code today — revisit if a
+     * future hero prints one.
+     */
+    private static boolean hasActiveHealthBonus(Frame.BattleFrame frame, BattleSide side) {
+        Ability.GrantsBattleWideBonus existing = frame.battleWideBonus().get(side);
+        return frame.guardTokenHealthBonus().contains(side) || (existing != null && existing.healthBonus() > 0);
+    }
+
+    /**
+     * {@code BTL-BW-035}/{@code DEF-BW-060} (BW6, Step 2; gap-fix): {@code use.player()} — always
+     * the defender ({@code DEF-BW-060}'s own printed "the defender may discard") — discards {@code
      * use.token()}, one of his own {@code GuardToken}s currently sitting in the contested area, for
-     * a whole-battle {@code +2} health bonus. Mirrors {@code decideUseEventCardStartOfBattleAbility}
-     * 's own shape exactly, minus a catalog-card lookup: the bonus is always {@code new
-     * Ability.GrantsBattleWideBonus(0, 2)}, a fixed printed value, not read from any card. {@code
-     * DEF-BW-060}'s own "may not be combined with any other health-bonus ability" needs no explicit
-     * check here — {@code BTL-BG-030}'s single Step-2 action per side already makes it impossible
-     * for the same side to install a second {@code Frame.BattleFrame.battleWideBonus} entry this
-     * battle (F9).
+     * a whole-battle {@code +2} health bonus. Unlike {@code BTL-BG-030}'s shared-slot abilities, a
+     * guard token is <em>not</em> one of that cap's "start of battle" abilities: it's legal at any
+     * point while Step 2 is open — gated by {@link BattleDecider#openStep}, not {@code awaitedTurn}
+     * — and never calls {@link #closeStartOfBattleTurn}, so it never consumes the shared slot or
+     * advances the turn cursor. The defender must still separately use/pass their own ordinary
+     * Step-2 action to close Step 2; discarding the guard token after doing so is too late, since
+     * {@code openStep} refuses once {@code frame.step()} has moved on ({@code WrongBattleStep}).
+     * {@code DEF-BW-060}'s own "may not be combined with any other health-bonus ability" is
+     * enforced explicitly here via {@link #hasActiveHealthBonus} — no longer "free" from a shared
+     * slot the guard token no longer participates in.
      */
     static Decider.DecideOutcome decideUseGuardToken(GameState state, Catalog catalog, Command.UseGuardToken use) {
-        BattleDecider.AwaitedTurn turn = BattleDecider.awaitedTurn(
+        BattleDecider.OpenStepTurn turn = BattleDecider.openStep(
                 state, use.order(), use.player(), BattleStep.START_OF_BATTLE_ABILITIES, RuleId.BTL_BW_035);
-        if (!(turn instanceof BattleDecider.AwaitedTurn.Ready(Frame.BattleFrame frame, BattleSide side))) {
-            return ((BattleDecider.AwaitedTurn.Refused) turn).outcome();
+        if (!(turn instanceof BattleDecider.OpenStepTurn.Ready(Frame.BattleFrame frame, BattleSide side))) {
+            return ((BattleDecider.OpenStepTurn.Refused) turn).outcome();
         }
         if (side != BattleSide.DEFENDER) {
             return new Decider.DecideOutcome.Refused(
@@ -504,11 +537,13 @@ final class BattleAbilityDecider {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.GuardTokenNotInContestedArea(use.token(), RuleId.BTL_BW_035));
         }
+        if (hasActiveHealthBonus(frame, side)) {
+            return new Decider.DecideOutcome.Refused(new Rejection.HealthBonusAlreadyGranted(RuleId.DEF_BW_060));
+        }
 
-        Ability.GrantsBattleWideBonus bonus = new Ability.GrantsBattleWideBonus(0, 2);
         List<Event> events = new ArrayList<>();
-        events.add(new Event.GuardTokenDiscardedForHealthBonus(use.player(), side, use.token(), bonus));
-        events.addAll(closeStartOfBattleTurn(state, catalog, state.rng(), frame, side));
+        events.add(new Event.GuardTokenDiscardedForHealthBonus(
+                use.player(), side, use.token(), GUARD_TOKEN_HEALTH_BONUS));
         return new Decider.DecideOutcome.Decided(events);
     }
 

@@ -550,6 +550,29 @@ class GameStateSerializationTest {
         assertEquals(withStack, restored);
     }
 
+    /**
+     * {@code Frame.BattleFrame.guardTokenHealthBonus} (Brood War, {@code BTL-BW-035}/{@code
+     * DEF-BW-060}, gap-fix — see {@code docs/plans/gap-fix-guard-token-health-bonus-collision-plan.md}).
+     */
+    @Test
+    void battleFrameWithGuardTokenHealthBonusRoundTripsThroughSerialization() {
+        GameState original = GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen();
+        Frame.BattleFrame frame = (Frame.BattleFrame) original.flow().stack().get(0);
+        Frame.BattleFrame withGuardTokenHealthBonus =
+                frame.withGuardTokenHealthBonus(HashTreePSet.singleton(BattleSide.DEFENDER));
+        Flow flow = original.flow();
+        GameState withStack = new GameState(
+                new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), flow.stack().with(0, withGuardTokenHealthBonus)),
+                original.rng(), original.ruleset(), original.players(), original.planets(), original.routes(),
+                original.units(), original.orders(), original.orderStacks(), original.bases(), original.installations(), original.transports(),
+                original.resourceCards(), original.eventCards(), original.eventDeck(), original.guardTokens());
+
+        GameState restored = roundTrip(withStack);
+
+        assertNotSame(withStack, restored);
+        assertEquals(withStack, restored);
+    }
+
     /** {@code Frame.RegroupingFrame} (M5.2): every new state shape gets this treatment. */
     @Test
     void twoPlayerRegroupingPhaseRoundTripsThroughSerialization() {

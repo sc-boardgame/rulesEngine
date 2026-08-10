@@ -556,12 +556,17 @@ final class LegalCommandGenerator {
     }
 
     /**
-     * {@code BTL-BW-035}: every guard token {@code player} owns is tried — {@code decide} keeps
-     * only the one, if any, sitting in the open {@code Frame.BattleFrame}'s own contested area
-     * while Step 2 awaits him as defender.
+     * {@code BTL-BW-035} (gap-fix — see {@code
+     * docs/plans/gap-fix-guard-token-health-bonus-collision-plan.md}): every guard token {@code
+     * player} owns is tried — {@code decide} keeps only the one, if any, sitting in the open {@code
+     * Frame.BattleFrame}'s own contested area, with {@code player} as its defender. Gated on {@code
+     * Step 2 is still open} alone, via {@link #openBattleFrameAtStep} rather than {@link
+     * #openAwaitedBattleFrame}: unlike every other Step-2 generator below, a guard token isn't one
+     * of {@code BTL-BG-030}'s shared-slot abilities, so it's offered independent of whose turn
+     * {@code frame.awaiting()} currently names.
      */
     private List<Command> legalUseGuardToken(GameState state, PlayerId player) {
-        Optional<Frame.BattleFrame> frameOpt = openAwaitedBattleFrame(state, player, BattleStep.START_OF_BATTLE_ABILITIES);
+        Optional<Frame.BattleFrame> frameOpt = openBattleFrameAtStep(state, BattleStep.START_OF_BATTLE_ABILITIES);
         if (frameOpt.isEmpty()) {
             return List.of();
         }
@@ -2199,6 +2204,16 @@ final class LegalCommandGenerator {
         }
         PlayerId awaited = frame.awaiting().get() == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
         return awaited.equals(player) ? Optional.of(frame) : Optional.empty();
+    }
+
+    /**
+     * The open {@code Frame.BattleFrame}, if any, currently at {@code step} — independent of both
+     * {@code player} and {@code awaiting}, unlike {@link #openAwaitedBattleFrame}: {@code Command
+     * .UseGuardToken} (BTL-BW-035, gap-fix) is a genuinely independent Step-2 action, not gated to
+     * whichever side {@code awaiting} currently names.
+     */
+    private Optional<Frame.BattleFrame> openBattleFrameAtStep(GameState state, BattleStep step) {
+        return openBattleFrame(state).filter(frame -> frame.step() == step);
     }
 
     /** The open {@code Frame.BattleFrame}, if any — independent of {@code player}, since either combatant may act on it. */

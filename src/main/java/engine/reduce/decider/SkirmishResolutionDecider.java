@@ -386,27 +386,28 @@ final class SkirmishResolutionDecider {
     }
 
     /**
-     * {@code HERO-BW-030} (BW10.4): {@code instance}'s own hero-granted abilities ({@code
-     * CombatValueRules#heroAbilities}), minus whichever one is that hero's own Step-2 clause —
-     * Raynor's {@code Ability.GrantsBattleWideBonus} or Zeratul's {@code
-     * Ability.ForcesOpponentToDestroyMatchingUnit} at {@code AbilityTiming#START_OF_BATTLE} — since
-     * those take effect only through {@code Command.UseHeroStartOfBattleAbility} ({@code
-     * BattleAbilityDecider#heroStartOfBattleAbilityOf}, reading {@code
-     * CombatValueRules#heroAbilities} directly), not automatically whenever the hero is present.
-     * Filtered by identity, not by {@code engine.effect.HookRegistry#pointOf}: {@code
-     * GrantsBattleWideBonus} itself classifies at {@code HookPoint#COMPUTE_VALUES} (it's read
-     * additively once installed), so a {@code HookPoint}-based filter would miss it and pool it a
-     * second time here — {@link #playAreaAbilitiesFor} already appends the one battle-wide grant
-     * {@code Frame.BattleFrame.battleWideBonus} installed, every skirmish, regardless of this
-     * method's own front-line/support split.
+     * {@code HERO-BW-030}: {@code instance}'s own hero-granted abilities ({@code
+     * CombatValueRules#heroAbilities}), minus whichever one is that hero's own whole-battle
+     * start-of-battle clause — Raynor's {@code Ability.GrantsBattleWideBonus} (gap-fix: granted
+     * automatically by {@code BattleDecider#battleInitEvents}, see {@code
+     * docs/plans/gap-fix-raynor-automatic-bonus-plan.md}) or Zeratul's {@code
+     * Ability.ForcesOpponentToDestroyMatchingUnit} at {@code AbilityTiming#START_OF_BATTLE}
+     * (`Command.UseHeroStartOfBattleAbility`, {@code BattleAbilityDecider#heroStartOfBattleAbilityOf})
+     * — since both take effect once for the whole battle, not per skirmish this method's own
+     * front-line/support split iterates. Filtered by identity, not by {@code
+     * engine.effect.HookRegistry#pointOf}: {@code GrantsBattleWideBonus} itself classifies at {@code
+     * HookPoint#COMPUTE_VALUES} (it's read additively once installed), so a {@code HookPoint}-based
+     * filter would miss it and pool it a second time here — {@link #playAreaAbilitiesFor} already
+     * appends the whole-battle grants {@code Frame.BattleFrame.battleWideBonus}/{@code
+     * heroBattleWideBonus} installed, every skirmish, regardless of this method's own split.
      */
     private static PVector<Ability> heroInnateAbilities(Catalog catalog, Unit instance) {
         PVector<Ability> result = TreePVector.empty();
         for (Ability ability : CombatValueRules.heroAbilities(catalog, instance)) {
-            boolean stepTwoClause = ability instanceof Ability.GrantsBattleWideBonus
+            boolean wholeBattleClause = ability instanceof Ability.GrantsBattleWideBonus
                     || (ability instanceof Ability.ForcesOpponentToDestroyMatchingUnit forcesDestroy
                             && forcesDestroy.timing() == AbilityTiming.START_OF_BATTLE);
-            if (!stepTwoClause) {
+            if (!wholeBattleClause) {
                 result = result.plus(ability);
             }
         }
@@ -419,16 +420,33 @@ final class SkirmishResolutionDecider {
      * Metabolic Boost, Parasite) — unlike a Combat card's, these apply for as long as the
      * technology stays in {@code Player.playAreaTechnologies}, not just one skirmish, so they carry
      * no {@code BTL-BG-180} icon gate of their own ({@link ValuePipeline#activeAbilities} appends
-     * them ungated). {@code frame.battleWideBonus()} (Flawless Defense/Attack Plan) is folded
-     * in the same ungated way — a whole-battle Event-card grant is no less permanent, for the
-     * purposes of this one battle, than an owned Technology card.
+     * them ungated). {@code frame.battleWideBonus()} (Flawless Defense/Attack Plan, {@code
+     * BTL-BG-030}'s shared Step-2 slot), {@code frame.guardTokenHealthBonus()} ({@code
+     * BTL-BW-035}/{@code DEF-BW-060}), and {@code frame.heroBattleWideBonus()} ({@code
+     * HERO-BW-030}, Raynor's own automatic grant) are folded in the same ungated way — all three are
+     * whole-battle grants no less permanent, for the purposes of this one battle, than an owned
+     * Technology card. They are deliberately separate {@code Ability} instances rather than merged
+     * into one, so a side that has more than one of them (e.g. an attack-only shared-slot grant plus
+     * an independently-discarded guard token plus Raynor's own automatic bonus) gets all of them
+     * summed additively by {@link ValuePipeline#applyAdditiveBonuses}, which sums every {@code
+     * Ability.GrantsBattleWideBonus} instance it's handed rather than expecting exactly one.
      */
     static PVector<Ability> playAreaAbilitiesFor(
             GameState state, Catalog catalog, Frame.BattleFrame frame, BattleSide side) {
         PlayerId player = side == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
         PVector<Ability> abilities = BattleQuery.playAreaAbilitiesFor(state, catalog, player);
         Ability.GrantsBattleWideBonus bonus = frame.battleWideBonus().get(side);
-        return bonus == null ? abilities : abilities.plus(bonus);
+        if (bonus != null) {
+            abilities = abilities.plus(bonus);
+        }
+        if (frame.guardTokenHealthBonus().contains(side)) {
+            abilities = abilities.plus(BattleAbilityDecider.GUARD_TOKEN_HEALTH_BONUS);
+        }
+        Ability.GrantsBattleWideBonus heroBonus = frame.heroBattleWideBonus().get(side);
+        if (heroBonus != null) {
+            abilities = abilities.plus(heroBonus);
+        }
+        return abilities;
     }
 
     /**

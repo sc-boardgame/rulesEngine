@@ -2067,12 +2067,16 @@ public sealed interface Event {
     }
 
     /**
-     * {@code HERO-BW-030} (BW10.4, Step 2, Jim Raynor): {@code side}'s controller gains {@code
-     * bonus}'s own flat attack/health, in every skirmish for the rest of the battle, by using {@code
-     * hero}'s own printed start-of-battle clause — {@code Applier} folds this onto {@code
-     * Frame.BattleFrame.battleWideBonus}, the identical whole-battle-grant shape {@link
-     * BattleWideBonusGranted}/{@link GuardTokenDiscardedForHealthBonus} already give an Event card
-     * or a guard token. A distinct event rather than reusing either verbatim, the same reason {@link
+     * {@code HERO-BW-030} (Jim Raynor): {@code side}'s controller gains {@code bonus}'s own flat
+     * attack/health, in every skirmish for the rest of the battle, from {@code hero}'s own printed
+     * start-of-battle clause. Emitted automatically by {@code BattleDecider#battleInitEvents} the
+     * instant the battle opens, not by a player command (gap-fix, see {@code
+     * docs/plans/gap-fix-raynor-automatic-bonus-plan.md}) — Raynor's own printed text carries no
+     * optionality, unlike Zeratul's. {@code Applier} folds this onto {@code Frame.BattleFrame
+     * .heroBattleWideBonus}, kept deliberately disjoint from {@link BattleWideBonusGranted}'s own
+     * {@code battleWideBonus} (and from {@link GuardTokenDiscardedForHealthBonus}'s own {@code
+     * guardTokenHealthBonus}) so all three combine additively rather than overwriting one another. A
+     * distinct event rather than reusing either of those verbatim, the same reason {@link
      * GuardTokenDiscardedForHealthBonus}'s own Javadoc already gives for its own split from {@link
      * BattleWideBonusGranted}: neither existing event's own identity field ({@code EventCardId}/
      * {@code GuardTokenId}) has an analogue here (a hero is a unit, not a card or a board token).

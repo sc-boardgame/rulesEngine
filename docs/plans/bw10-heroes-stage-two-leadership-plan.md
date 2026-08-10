@@ -190,10 +190,31 @@ Consequences, all of them simplifications:
 - Invoking the ability is **optional** (the player chooses which of his available Step-2 abilities
   to spend); its *effect*, once invoked, is mandatory — Zeratul's opponent must destroy.
 
+> **Correction** (see `docs/plans/gap-fix-guard-token-health-bonus-collision-plan.md`): the
+> "Raynor and a discarded guard token are mutually exclusive" bullet above was wrong — a guard
+> token was never actually supposed to be one of `BTL-BG-030`'s shared-slot abilities in the first
+> place (that was BW6's own gap, not this milestone's), so the two are genuinely compatible and now
+> combine additively. This milestone's own conclusion about the *heroes* — that Raynor's and
+> Zeratul's clauses do consume `BTL-BG-030`'s slot — was correct and is unchanged.
+
+> **Second correction** (see `docs/plans/gap-fix-raynor-automatic-bonus-plan.md`): the previous
+> correction's own closing claim — that Raynor's clause consuming `BTL-BG-030`'s slot "was correct
+> and is unchanged" — was itself wrong, reported by the user directly against the shipped code.
+> This section's opening premise ("Raynor and Zeratul print exactly that trigger phrase") doesn't
+> hold up against the real printed text in `LeadershipCardFixtures.java`: Zeratul's clause reads "At
+> the start of a battle: If Zeratul is present, your opponent must destroy…", but Raynor's reads
+> "When it is present at the start of a battle, receive +1 attack…" — no "At the start of a
+> battle:" imperative, no "may," no optionality. Only Zeratul's clause is actually one of
+> `BTL-BG-030`'s Step-2 abilities. Raynor's own bonus is now granted automatically at battle-init
+> time, with no command, no cost, and no slot consumed — `Command.UseHeroStartOfBattleAbility` no
+> longer recognizes his clause at all (refuses with `NotAHeroStartOfBattleAbility`). Zeratul is
+> unaffected; everything else in this D5 section about him stands.
+
 `Command.UseStartOfBattleAbility` names a `CardId` and a hero is not a card, so BW10 adds a
-sibling command naming a `UnitId`. **BW6 already set that precedent** with `Command.UseGuardToken`
-— a non-card Step-2 action naming a `GuardTokenId`, routed through the same `awaitedTurn` /
-`closeStartOfBattleTurn` machinery.
+sibling command naming a `UnitId`. BW6 set a shape precedent with `Command.UseGuardToken` — a
+non-card Step-2 action naming a `GuardTokenId` — though, per the correction above, `UseGuardToken`
+no longer shares `awaitedTurn`/`closeStartOfBattleTurn` the way `UseHeroStartOfBattleAbility` still
+does.
 
 ### D6 — Torrasque's respawn is a full `HERO-BW-020` gain with a narrower area set
 
@@ -498,6 +519,15 @@ abilities.
 - `AbilityTiming.END_OF_DESTROY_UNITS`'s javadoc corrected (§2.3 item 1).
 - Explicit test: Raynor's +1 attack and a guard-token discard are mutually exclusive **for
   `BTL-BG-030`'s reason**, and the guard token remains combinable with everything BW6 said it was.
+  **Correction** (see `docs/plans/gap-fix-guard-token-health-bonus-collision-plan.md`): this test
+  was inverted post-hoc — Raynor and a guard token are genuinely compatible, since a guard token
+  was never actually one of `BTL-BG-030`'s shared-slot abilities. The rest of this bullet's own
+  claim (Raynor's clause itself consumes `BTL-BG-030`'s slot) is unchanged.
+  **Second correction** (see `docs/plans/gap-fix-raynor-automatic-bonus-plan.md`): that "unchanged"
+  claim was itself wrong — Raynor's clause never actually consumed `BTL-BG-030`'s slot correctly in
+  the first place; his own printed text carries no optionality, unlike Zeratul's. His bonus is now
+  granted automatically at battle-init, not through `Command.UseHeroStartOfBattleAbility` at all,
+  and this test was replaced accordingly.
 
 #### As implemented (BW10.4)
 

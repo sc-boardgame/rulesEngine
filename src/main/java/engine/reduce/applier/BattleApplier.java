@@ -585,9 +585,9 @@ final class BattleApplier {
     }
 
     /**
-     * Installs a battle-wide bonus onto the frame for a side — the one fold shared by every
-     * source of {@code Frame.BattleFrame.battleWideBonus} ({@link #applyBattleWideBonusGranted},
-     * {@link #applyGuardTokenDiscardedForHealthBonus}, {@link #applyHeroBattleWideBonusGranted}).
+     * Installs a battle-wide bonus onto the frame for a side — {@code Frame.BattleFrame
+     * .battleWideBonus}'s own one fold, for {@link #applyBattleWideBonusGranted} (Flawless
+     * Defense/Attack Plan, {@code BTL-BG-030}'s shared Step-2 slot).
      */
     private static GameState installBattleWideBonus(GameState state, BattleSide side, Ability.GrantsBattleWideBonus bonus) {
         return replaceBattleFrame(state, frame -> frame.withBattleWideBonus(frame.battleWideBonus().plus(side, bonus)));
@@ -601,24 +601,43 @@ final class BattleApplier {
     }
 
     /**
-     * {@code BTL-BW-035}/{@code DEF-BW-060}: removes {@code event.token()} from {@code
-     * GameState.guardTokens()} and installs its {@code bonus} onto the frame for {@code event.side()}
-     * — mirrors {@link #applyBattleWideBonusGranted} exactly, plus the token removal.
+     * {@code BTL-BW-035}/{@code DEF-BW-060} (gap-fix): marks {@code side} as having banked its one
+     * guard-token health grant — a set membership onto {@code Frame.BattleFrame.guardTokenHealthBonus},
+     * not a {@code battleWideBonus} map entry, since the value is always the fixed printed {@code
+     * +2} ({@code BattleAbilityDecider#GUARD_TOKEN_HEALTH_BONUS}) and this field is deliberately
+     * kept disjoint from the shared-slot grant map (see {@code Frame.BattleFrame}'s own javadoc).
+     */
+    private static GameState installGuardTokenHealthBonus(GameState state, BattleSide side) {
+        return replaceBattleFrame(
+                state, frame -> frame.withGuardTokenHealthBonus(frame.guardTokenHealthBonus().plus(side)));
+    }
+
+    /**
+     * {@code BTL-BW-035}/{@code DEF-BW-060} (gap-fix): removes {@code event.token()} from {@code
+     * GameState.guardTokens()} and marks {@code event.side()} as having its guard-token health
+     * bonus. {@code event.bonus()} is carried on the event for client expressiveness (which grant,
+     * exactly) but its magnitude is fixed and no longer read here — presence in {@code
+     * guardTokenHealthBonus} is the whole fact {@code apply} installs.
      */
     static GameState applyGuardTokenDiscardedForHealthBonus(
             GameState state, Event.GuardTokenDiscardedForHealthBonus event) {
         GameState withoutToken = Applier.withGuardTokens(state, state.guardTokens().minus(event.token()));
-        return installBattleWideBonus(withoutToken, event.side(), event.bonus());
+        return installGuardTokenHealthBonus(withoutToken, event.side());
     }
 
     /**
-     * {@code HERO-BW-030} (BW10.4, Jim Raynor): installs {@code bonus} onto the frame for {@code
-     * event.side()} — mirrors {@link #applyBattleWideBonusGranted} exactly; unlike {@link
-     * #applyGuardTokenDiscardedForHealthBonus}, nothing is removed, since the hero stays on the
-     * board.
+     * {@code HERO-BW-030} (gap-fix — see {@code docs/plans/gap-fix-raynor-automatic-bonus-plan.md}):
+     * installs {@code bonus} onto {@code event.side()}'s own {@code Frame.BattleFrame
+     * .heroBattleWideBonus}, not {@code battleWideBonus} — Jim Raynor's own automatic grant, decided
+     * by {@code BattleDecider#battleInitEvents} rather than a player command, so it's kept disjoint
+     * from the shared {@code BTL-BG-030} slot's own map for the identical reason {@code
+     * guardTokenHealthBonus} is (see {@code Frame.BattleFrame}'s own javadoc): it must combine
+     * additively with whatever that shared slot separately grants the same side, not be silently
+     * overwritten by it. Nothing is removed, since the hero stays on the board.
      */
     static GameState applyHeroBattleWideBonusGranted(GameState state, Event.HeroBattleWideBonusGranted event) {
-        return installBattleWideBonus(state, event.side(), event.bonus());
+        return replaceBattleFrame(
+                state, frame -> frame.withHeroBattleWideBonus(frame.heroBattleWideBonus().plus(event.side(), event.bonus())));
     }
 
     /**

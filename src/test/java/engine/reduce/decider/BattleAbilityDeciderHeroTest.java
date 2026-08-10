@@ -1,6 +1,7 @@
 package engine.reduce.decider;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -91,10 +92,19 @@ class BattleAbilityDeciderHeroTest {
         throw new IllegalStateException("no such tech card in " + faction + "'s pool: " + techName);
     }
 
-    // -- Jim Raynor: Ability.GrantsBattleWideBonus --
+    // -- Jim Raynor: Ability.GrantsBattleWideBonus is automatic, not a Command.UseHeroStartOfBattleAbility target --
 
+    /**
+     * Gap-fix (see {@code docs/plans/gap-fix-raynor-automatic-bonus-plan.md}): Raynor's own printed
+     * clause ("when it is present at the start of a battle, receive +1 attack in each skirmish")
+     * carries no optionality, unlike Zeratul's "At the start of a battle:" — so it is not one of
+     * {@code BTL-BG-030}'s Step-2 abilities at all, and this command refuses him exactly the way it
+     * already refuses Fenix/The Norad II/Gantrithor (no Step-2 clause). The automatic grant itself
+     * is proved at {@code BattleDecider#battleInitEvents}'s own level — see {@code
+     * BattleDeciderTest}'s Raynor-presence coverage.
+     */
     @Test
-    void useHeroStartOfBattleAbilityRaynorGrantsTheWholeBattleBonusAndHandsTheTurnToTheDefender() {
+    void useHeroStartOfBattleAbilityRefusesRaynorSinceHisClauseIsAutomaticNotACommand() {
         UnitId raynor = new UnitId(ATTACKER, CatalogFixtures.TERRAN_VULTURE, 0);
         GameState state = startOfBattleState(BattleSide.ATTACKER)
                 .heroUnit(raynor, PLANET, 0, JIM_RAYNOR)
@@ -103,35 +113,9 @@ class BattleAbilityDeciderHeroTest {
         DecideOutcome outcome =
                 Decider.decide(state, CATALOG, new Command.UseHeroStartOfBattleAbility(ATTACKER, ORDER, raynor));
 
-        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(
-                List.of(
-                        new Event.HeroBattleWideBonusGranted(ORDER, BattleSide.ATTACKER, raynor, new Ability.GrantsBattleWideBonus(1, 0)),
-                        new Event.BattleSideAwaited(ORDER, BattleSide.DEFENDER)),
-                decided.events());
-
-        GameState next = Applier.applyAll(state, decided.events());
-        Frame.BattleFrame frame = (Frame.BattleFrame) next.flow().stack().get(0);
-        assertEquals(new Ability.GrantsBattleWideBonus(1, 0), frame.battleWideBonus().get(BattleSide.ATTACKER));
-    }
-
-    @Test
-    void useHeroStartOfBattleAbilityRaynorAsDefenderClosesStepTwoIntoStepThree() {
-        UnitId raynor = new UnitId(DEFENDER, CatalogFixtures.TERRAN_VULTURE, 0);
-        GameState state = startOfBattleState(BattleSide.DEFENDER)
-                .player(player(ATTACKER, Faction.TASSADAR, HashTreePSet.empty()))
-                .player(player(DEFENDER, Faction.RAYNOR, HashTreePSet.empty()))
-                .heroUnit(raynor, PLANET, 0, JIM_RAYNOR)
-                .build();
-
-        DecideOutcome outcome =
-                Decider.decide(state, CATALOG, new Command.UseHeroStartOfBattleAbility(DEFENDER, ORDER, raynor));
-
-        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
-        assertEquals(
-                new Event.HeroBattleWideBonusGranted(ORDER, BattleSide.DEFENDER, raynor, new Ability.GrantsBattleWideBonus(1, 0)),
-                decided.events().get(0));
-        assertEquals(new Event.BattleStepAdvanced(BattleStep.DRAW_COMBAT_CARDS), decided.events().get(1));
+                new Rejection.NotAHeroStartOfBattleAbility(raynor, RuleId.HERO_BW_030), refused.rejection());
     }
 
     // -- Zeratul: Ability.ForcesOpponentToDestroyMatchingUnit --
@@ -224,8 +208,14 @@ class BattleAbilityDeciderHeroTest {
     // -- Applier fold tests (docs/architecture.md §3.1: independent of whether decide would ever
     // legally produce these exact events) --
 
+    /**
+     * Gap-fix (see {@code docs/plans/gap-fix-raynor-automatic-bonus-plan.md}): installs onto {@code
+     * Frame.BattleFrame.heroBattleWideBonus}, not {@code battleWideBonus} — kept disjoint so
+     * Raynor's own automatic grant combines additively with whatever {@code BTL-BG-030}'s shared
+     * Step-2 slot separately grants the same side, rather than being overwritten by it.
+     */
     @Test
-    void applyHeroBattleWideBonusGrantedInstallsTheBonusOntoTheFrame() {
+    void applyHeroBattleWideBonusGrantedInstallsTheBonusOntoItsOwnDedicatedField() {
         UnitId raynor = new UnitId(ATTACKER, CatalogFixtures.TERRAN_VULTURE, 0);
         GameState state = startOfBattleState(BattleSide.ATTACKER).heroUnit(raynor, PLANET, 0, JIM_RAYNOR).build();
 
@@ -233,7 +223,8 @@ class BattleAbilityDeciderHeroTest {
                 ORDER, BattleSide.ATTACKER, raynor, new Ability.GrantsBattleWideBonus(1, 0)));
 
         Frame.BattleFrame frame = (Frame.BattleFrame) folded.flow().stack().get(0);
-        assertEquals(new Ability.GrantsBattleWideBonus(1, 0), frame.battleWideBonus().get(BattleSide.ATTACKER));
+        assertEquals(new Ability.GrantsBattleWideBonus(1, 0), frame.heroBattleWideBonus().get(BattleSide.ATTACKER));
+        assertFalse(frame.battleWideBonus().containsKey(BattleSide.ATTACKER));
     }
 
     @Test
@@ -313,35 +304,8 @@ class BattleAbilityDeciderHeroTest {
         assertEquals(new Rejection.NotYourTurn(DEFENDER, ATTACKER, RuleId.HERO_BW_030), refused.rejection());
     }
 
-    /**
-     * D5: Raynor's own whole-battle Gain and a discarded guard token's own health bonus are
-     * mutually exclusive for {@code BTL-BG-030}'s own reason — one Step-2 action per side — not an
-     * invented restriction. The defender uses the guard token first, closing Step 2 into Step 3;
-     * the very same defender's later attempt to also use Raynor is refused because the step has
-     * already moved on, exactly the way a second Technology-card attempt already is (BW9.11).
-     */
-    @Test
-    void raynorAndAGuardTokenDiscardAreMutuallyExclusiveForBTLBG030sOwnReason() {
-        UnitId raynor = new UnitId(DEFENDER, CatalogFixtures.TERRAN_VULTURE, 0);
-        GuardTokenId token = new GuardTokenId(DEFENDER, 0);
-        GameState opened = startOfBattleState(BattleSide.DEFENDER)
-                .heroUnit(raynor, PLANET, 0, JIM_RAYNOR)
-                .guardToken(token, PLANET, 0)
-                .build();
-
-        DecideOutcome guardOutcome =
-                Decider.decide(opened, CATALOG, new Command.UseGuardToken(DEFENDER, ORDER, token));
-        DecideOutcome.Decided guardDecided = assertInstanceOf(DecideOutcome.Decided.class, guardOutcome);
-        GameState afterGuardToken = Applier.applyAll(opened, guardDecided.events());
-
-        DecideOutcome outcome = Decider.decide(
-                afterGuardToken, CATALOG, new Command.UseHeroStartOfBattleAbility(DEFENDER, ORDER, raynor));
-
-        // Decider's own auto-transition cascade (Decider.runAutoTransitions) carries Step 2's close
-        // straight through Step 3's draw and into Step 4 in the same call, since nothing here pauses
-        // it — the exact step reached is incidental; what matters is that it's no longer Step 2.
-        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
-        assertEquals(
-                new Rejection.WrongBattleStep(BattleStep.ESTABLISH_SKIRMISHES, RuleId.HERO_BW_030), refused.rejection());
-    }
+    // A guard token combining with Raynor's own bonus is covered at the battle-init level now that
+    // Raynor's clause is automatic, not a Command.UseHeroStartOfBattleAbility target — see
+    // BattleDeciderTest's Raynor-presence coverage and GuardTokenBattleDeciderTest's own
+    // guard-token-plus-automatic-Raynor-bonus test.
 }

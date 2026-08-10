@@ -1,5 +1,6 @@
 package engine.reduce.decider;
 
+import engine.catalog.Ability;
 import engine.catalog.Catalog;
 import engine.catalog.Race;
 import engine.command.Command;
@@ -10,6 +11,7 @@ import engine.query.CombatCardQuery;
 import engine.query.ConstructionQuery;
 import engine.query.EventCardTurnQuery;
 import engine.rng.Prng;
+import engine.rules.CombatValueRules;
 import engine.rules.RuleId;
 import engine.state.BattleSide;
 import engine.state.BattleStep;
@@ -62,7 +64,9 @@ final class BattleDecider {
      * definition): the bracketed battle-init event sequence for {@code attacker}'s Mobilize
      * {@code order} on {@code planet}, or an empty list if Move Units never left him coexisting
      * with another player anywhere on it. When a battle does begin: {@link
-     * Event.OrderTokenPlacedInBattle} (Step 1, {@code BTL-BG-020}) and an {@link
+     * Event.OrderTokenPlacedInBattle} (Step 1, {@code BTL-BG-020}), any automatic hero whole-battle
+     * grants ({@link #heroPresenceGrantEvents}, {@code HERO-BW-030} — Jim Raynor's own "when it is
+     * present at the start of a battle, receive +1 attack," gap-fix), and an {@link
      * Event.BattleStepAdvanced} into Step 2, left open there awaiting the attacker ({@code
      * Event.BattleSideAwaited}) for {@code Command.UseStartOfBattleAbility}/{@code UseConsume}/
      * {@code PassStartOfBattleAbilities}. Step 2 closing (either side's own turn there) is what
@@ -72,7 +76,7 @@ final class BattleDecider {
      * this list is non-empty: the order stays in progress until the battle itself concludes
      * ({@link #autoTransition}'s own tail).
      */
-    static List<Event> battleInitEvents(GameState state, OrderId order, PlayerId attacker, PlanetId planet) {
+    static List<Event> battleInitEvents(GameState state, Catalog catalog, OrderId order, PlayerId attacker, PlanetId planet) {
         Optional<Integer> engaged = ConstructionQuery.enemyEngagementArea(state, attacker, planet);
         if (engaged.isEmpty()) {
             return List.of();
@@ -82,8 +86,39 @@ final class BattleDecider {
 
         List<Event> events = new ArrayList<>();
         events.add(new Event.OrderTokenPlacedInBattle(order, planet, areaIndex, attacker, defender));
+        events.addAll(heroPresenceGrantEvents(state, catalog, order, attacker, defender, planet, areaIndex));
         events.add(new Event.BattleStepAdvanced(BattleStep.START_OF_BATTLE_ABILITIES));
         events.add(new Event.BattleSideAwaited(order, BattleSide.ATTACKER));
+        return events;
+    }
+
+    /**
+     * {@code HERO-BW-030} (gap-fix — see {@code docs/plans/gap-fix-raynor-automatic-bonus-plan.md}):
+     * one {@link Event.HeroBattleWideBonusGranted} for each side that has a hero present in {@code
+     * areaIndex} of {@code planet} whose own {@code CombatValueRules#heroAbilities} include an
+     * {@code Ability.GrantsBattleWideBonus} clause (Jim Raynor's own "when it is present at the
+     * start of a battle, receive +1 attack in each skirmish" — unlike Zeratul's "At the start of a
+     * battle:" clause, Raynor's prints no optionality, so it is not one of {@code BTL-BG-030}'s
+     * Step-2 abilities and needs no player command at all). Not registered as its own {@code
+     * DRIVER_METHODS} entry in {@code BattleDeciderDriverPurityTest} — it never itself advances
+     * {@code BattleStep} — but kept a separate method from {@link #battleInitEvents} specifically so
+     * that driver's own body stays free of any {@code engine.catalog.Ability} reference, per that
+     * test's "the driver must stay keyword-blind" check.
+     */
+    private static List<Event> heroPresenceGrantEvents(
+            GameState state, Catalog catalog, OrderId order, PlayerId attacker, PlayerId defender,
+            PlanetId planet, int areaIndex) {
+        List<Event> events = new ArrayList<>();
+        for (BattleSide side : BattleSide.values()) {
+            PlayerId player = side == BattleSide.ATTACKER ? attacker : defender;
+            for (UnitId unitId : BattleQuery.unitsInContestedArea(state, player, planet, areaIndex)) {
+                for (Ability ability : CombatValueRules.heroAbilities(catalog, state.units().get(unitId))) {
+                    if (ability instanceof Ability.GrantsBattleWideBonus bonus) {
+                        events.add(new Event.HeroBattleWideBonusGranted(order, side, unitId, bonus));
+                    }
+                }
+            }
+        }
         return events;
     }
 
@@ -350,6 +385,44 @@ final class BattleDecider {
         }
         AwaitedStepCheck.Ok ok = (AwaitedStepCheck.Ok) check;
         return new AwaitedTurn.Ready(ok.frame(), ok.side());
+    }
+
+    /**
+     * {@link #awaitedTurn}'s own frame/side resolution, minus the {@code awaiting}-cursor and
+     * pending-forced-destroy checks — for a Step-2 action that isn't one of {@code BTL-BG-030}'s
+     * shared-slot abilities and so doesn't participate in that slot's attacker→defender turn
+     * handoff at all: {@code Command.UseGuardToken} ({@code BTL-BW-035}/{@code DEF-BW-060}, gap-fix
+     * — see {@code docs/plans/gap-fix-guard-token-health-bonus-collision-plan.md}). Legal for
+     * either side to be a participant of ({@code Rejection.NotABattleParticipant} if not), at any
+     * point while {@code step} is still open, regardless of whose turn {@code frame.awaiting()}
+     * currently names and regardless of an open {@code
+     * PendingBattleDecision.StartOfBattleForcedDestroy} pause (orthogonal to a guard token, which
+     * touches neither field).
+     */
+    sealed interface OpenStepTurn {
+        record Ready(Frame.BattleFrame frame, BattleSide side) implements OpenStepTurn {
+        }
+
+        record Refused(Decider.DecideOutcome.Refused outcome) implements OpenStepTurn {
+        }
+    }
+
+    static OpenStepTurn openStep(GameState state, OrderId order, PlayerId player, BattleStep step, RuleId rule) {
+        BattleFrameCheck check = currentBattleFrame(state, order);
+        if (check instanceof BattleFrameCheck.Refused refused) {
+            return new OpenStepTurn.Refused(new Decider.DecideOutcome.Refused(refused.rejection()));
+        }
+        Frame.BattleFrame frame = ((BattleFrameCheck.Ok) check).frame();
+        if (frame.step() != step) {
+            return new OpenStepTurn.Refused(
+                    new Decider.DecideOutcome.Refused(new Rejection.WrongBattleStep(frame.step(), rule)));
+        }
+        Optional<BattleSide> side = sideOf(frame, player);
+        if (side.isEmpty()) {
+            return new OpenStepTurn.Refused(
+                    new Decider.DecideOutcome.Refused(new Rejection.NotABattleParticipant(player, rule)));
+        }
+        return new OpenStepTurn.Ready(frame, side.get());
     }
 
     /** Rule evaluation's result for {@code Command.PlaceStandardCard}/{@code PlaceCombatCardFromDeck}: the frame, acting side, and whether this is a Cancel replacement, or why it's refused. */

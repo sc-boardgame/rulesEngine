@@ -92,6 +92,16 @@ Step-2 action per side per battle" cap already makes a second grant for the same
 unreachable, the same way it already covered Flawless Defense Plan vs. a hypothetical second
 grant.
 
+> **Correction** (see `docs/plans/gap-fix-guard-token-health-bonus-collision-plan.md`): both claims
+> above were wrong, reported by the user against the shipped code. A guard token is not actually
+> one of `BTL-BG-030`'s shared-slot "start of battle" abilities at all — the defender is meant to be
+> able to discard it *in addition to* their own ordinary Step-2 action, not instead of it. Riding
+> `battleWideBonus`/the shared turn-slot for "free" `DEF-BW-060` enforcement, as done here, wrongly
+> made the guard token consume that slot too. Fixed post-hoc: the bonus now installs onto its own
+> `Frame.BattleFrame.guardTokenHealthBonus` field, kept disjoint from `battleWideBonus`, and
+> `DEF-BW-060`'s no-combine rule is enforced by an explicit check instead. See that doc for the
+> full fix.
+
 **`DEF-BW-070`'s "no longer controls its area" timing**, resolved by adopted interpretation
 (`docs/rules.md` gained the note): judged at Regrouping Step 1, the exact same moment and the same
 `RegroupingQuery.hasEnemyUnitInArea` trigger an unguarded base/installation is judged by

@@ -497,7 +497,7 @@ final class MobilizeDecider {
         for (TransportId transport : frame.offensiveModuleTransportsUsedThisOrder()) {
             events.add(new Event.TransportDestroyed(pass.player(), transport));
         }
-        List<Event> battleInit = BattleDecider.battleInitEvents(state, pass.order(), pass.player(), frame.planet());
+        List<Event> battleInit = BattleDecider.battleInitEvents(state, catalog, pass.order(), pass.player(), frame.planet());
         if (!battleInit.isEmpty()) {
             events.addAll(battleInit);
             return new Decider.DecideOutcome.Decided(events);

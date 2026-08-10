@@ -1262,11 +1262,14 @@ public sealed interface Rejection {
     }
 
     /**
-     * {@code Command.UseHeroStartOfBattleAbility} ({@code HERO-BW-030}, BW10.4) named {@code hero},
-     * but he carries no start-of-battle clause at all (Fenix, The Norad II, Gantrithor — their own
-     * front-line gains aren't Step-2 abilities) or {@code hero} isn't a hero of the acting player's
-     * own — mirrors {@link NotAStartOfBattleAbility}'s own shape for a hero source instead of a
-     * {@code CardId}.
+     * {@code Command.UseHeroStartOfBattleAbility} ({@code HERO-BW-030}) named {@code hero}, but he
+     * carries no <em>command-reachable</em> start-of-battle clause: no Step-2 clause at all (Fenix,
+     * The Norad II, Gantrithor — their own front-line gains aren't Step-2 abilities), or {@code
+     * hero} isn't a hero of the acting player's own, or — since the gap-fix in {@code
+     * docs/plans/gap-fix-raynor-automatic-bonus-plan.md} — {@code hero} is Jim Raynor, whose own
+     * {@code Ability.GrantsBattleWideBonus} clause is granted automatically rather than through this
+     * command at all. Mirrors {@link NotAStartOfBattleAbility}'s own shape for a hero source instead
+     * of a {@code CardId}.
      */
     record NotAHeroStartOfBattleAbility(UnitId hero, RuleId rule) implements Rejection {
     }
@@ -1568,6 +1571,17 @@ public sealed interface Rejection {
      * one switch is already spent.
      */
     record DefensiveModuleAlreadyUsed(RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code DEF-BW-060}: {@code Command.UseGuardToken}/{@code UseEventCardStartOfBattleAbility}
+     * (Flawless Defense Plan) would grant the acting side a second nonzero health bonus this
+     * battle — a guard token combined with a second guard token or with Flawless Defense Plan, in
+     * either order. Checked against both {@code Frame.BattleFrame.guardTokenHealthBonus} and
+     * {@code battleWideBonus}'s own {@code healthBonus} (see {@code
+     * engine.reduce.decider.BattleAbilityDecider#hasActiveHealthBonus}).
+     */
+    record HealthBonusAlreadyGranted(RuleId rule) implements Rejection {
     }
 
     /**

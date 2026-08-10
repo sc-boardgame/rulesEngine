@@ -42,6 +42,7 @@ import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.GameStateBuilder;
 import engine.state.GameStateFixtures;
+import engine.state.GuardTokenId;
 import engine.state.ModuleType;
 import engine.state.OrderId;
 import engine.state.OrderType;
@@ -1347,6 +1348,64 @@ class EngineTest {
         assertEquals(
                 new Ability.GrantsBattleWideBonus(0, 2), frameAfterDefender.battleWideBonus().get(BattleSide.DEFENDER));
         assertEquals(BattleStep.ESTABLISH_SKIRMISHES, frameAfterDefender.step());
+    }
+
+    /**
+     * Gap-fix regression (see {@code docs/plans/gap-fix-guard-token-health-bonus-collision-plan.md}),
+     * through the real {@link Engine} facade: the defender (Raynor) discards a guard token for its
+     * +2 health, which does not close Step 2 or consume the shared {@code BTL-BG-030} slot — proved
+     * by a second attempt, Flawless Defense Plan, being refused for {@code DEF-BW-060}'s own
+     * "may not be combined with any other health-bonus ability" rather than succeeding and silently
+     * stacking to +4.
+     */
+    @Test
+    void guardTokenThenFlawlessDefensePlanIsRefusedThroughTheEngineFacade() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0);
+        UnitId zergling = new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0);
+        UnitId marine = new UnitId(GameStateFixtures.RAYNOR, CatalogFixtures.TERRAN_MARINE, 0);
+        EventCardId flawlessDefensePlan = eventCardNamed("Flawless Defense Plan");
+        GuardTokenId guardToken = new GuardTokenId(GameStateFixtures.RAYNOR, 0);
+
+        Player kerriganPlayer = new Player(
+                GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
+                new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
+                TreePVector.empty(),
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePMap.empty());
+        Player raynorPlayer = new Player(
+                GameStateFixtures.RAYNOR, GameStateFixtures.factionOf(GameStateFixtures.RAYNOR), 0,
+                new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
+                TreePVector.empty(),
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePMap.empty());
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .player(kerriganPlayer)
+                .player(raynorPlayer)
+                .planet(GameStateFixtures.PRIDEWATER, 2)
+                .unit(zergling, GameStateFixtures.PRIDEWATER, 0)
+                .unit(marine, GameStateFixtures.PRIDEWATER, 0)
+                .eventCard(flawlessDefensePlan, new EventCardLocation.InPlayArea(GameStateFixtures.RAYNOR))
+                .guardToken(guardToken, GameStateFixtures.PRIDEWATER, 0)
+                .stack(
+                        new Frame.BattleFrame(
+                                BattleStep.START_OF_BATTLE_ABILITIES, order, GameStateFixtures.PRIDEWATER, 0,
+                                GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                                .withAwaiting(Optional.of(BattleSide.DEFENDER)),
+                        new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
+                .order(order, GameStateFixtures.PRIDEWATER)
+                .build();
+
+        GameState afterGuardToken = reduced(
+                engine.reduce(state, new Command.UseGuardToken(GameStateFixtures.RAYNOR, order, guardToken)));
+        Frame.BattleFrame frameAfterGuardToken = (Frame.BattleFrame) afterGuardToken.flow().stack().get(0);
+        assertEquals(BattleStep.START_OF_BATTLE_ABILITIES, frameAfterGuardToken.step());
+        assertEquals(Optional.of(BattleSide.DEFENDER), frameAfterGuardToken.awaiting());
+        assertTrue(frameAfterGuardToken.guardTokenHealthBonus().contains(BattleSide.DEFENDER));
+
+        ReduceResult refused = engine.reduce(afterGuardToken, new Command.UseEventCardStartOfBattleAbility(
+                GameStateFixtures.RAYNOR, order, flawlessDefensePlan));
+        ReduceResult.Refused refusedResult = assertInstanceOf(ReduceResult.Refused.class, refused);
+        assertEquals(new Rejection.HealthBonusAlreadyGranted(RuleId.DEF_BW_060), refusedResult.rejection());
     }
 
     /**
