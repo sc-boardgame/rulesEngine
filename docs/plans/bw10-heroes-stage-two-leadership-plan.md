@@ -597,6 +597,79 @@ The milestone's largest new seam. Per D12 the trigger fires wherever a unit dies
   a `PendingBattleDecision` facet, because destruction happens outside battles too.
 - `Ability.OnDestructionDestroyEnemyOnPlanet()`.
 
+#### As implemented (BW10.5)
+
+Shipped the three planned pieces (`Frame.HeroRetaliationFrame`, `Ability
+.OnDestructionDestroyEnemyOnPlanet`, the two new commands), but the "shared helper every
+unit-destruction site calls" bullet above shipped structurally differently from how it reads —
+found during implementation, not a corner cut:
+
+- **The helper is not threaded into each site; `Decider` calls it once, twice.** Manually wiring
+  the (roughly a dozen) `Event.UnitDestroyed`-authoring call sites this milestone's own text lists
+  turned out to have a real ordering hazard: several of them are followed, later in the very same
+  `decide` call, by more events that assume the flow stack's top frame hasn't changed underneath
+  them (`BattleApplier.replaceBattleFrame`, for one — `SkirmishResolutionDecider.destroyOrCloak`'s
+  own trailing `Event.SplashTriggerCredited` is exactly such a follower). Inserting `Event
+  .HeroRetaliationPending` (which pushes the new frame) any earlier than the very end of a batch
+  would pop that frame out from under a fold that still expects the old top frame. Instead,
+  `Decider` gained one private `appendHeroRetaliationTriggers(state, catalog, events)`, called from
+  exactly two places — its own cascade seams: `decide()`'s own dispatch-result handling, and
+  `runAutoTransitions`'s own per-`fireAutoTransition`-iteration `step` — each time scanning the
+  finished batch for `Event.UnitDestroyed` and appending any resulting `HeroRetaliationPending`/
+  `HeroRetaliationImpossible` strictly after everything else in that batch. This covers every real
+  site automatically, including ones this milestone's own planning text didn't enumerate (e.g.
+  `BattleOutcomeDecider`'s Retreat-destination-unavailable destroy, reached only through
+  `runAutoTransitions`), with no risk of the ordering bug a hand-wired version would have shipped —
+  proved directly by `BattleDeciderTest.useConsumeDestroyingGantrithorTriggersHisOwnRetaliation`,
+  which destroys Gantrithor via Consume (whose own trailing `Event.CombatCardsDrawn`/
+  `BattleSideAwaited` are exactly this hazard) and asserts the retaliation event lands last.
+  Termination: each `Event.UnitDestroyed` is scanned exactly once (a given `UnitId` is destroyed at
+  most once, ever), so — unlike `resolveEliminationAgainst`'s own before/after state diff — no
+  persistent "already fired" flag is needed to avoid re-triggering on a later cascade iteration.
+- **Two of the plan's own named sites turn out to be permanently unreachable for Gantrithor, not
+  merely unaudited.** Splash (`HERO-BW-060` already excludes heroes from
+  `BattleQuery.splashCasualtyCandidates`) and every `ForcesOpponentToDestroyMatchingUnit`/
+  `SpawnBroodling` candidate site — i.e. `Command.ChooseForcedDestroyTarget`, `Command
+  .ChooseStartOfBattleForcedDestroyTarget`, `Command.ChooseEndOfDestroyUnitsCasualty` — inherit
+  `HERO-BW-070`/Decision D3's own uniform hero-exclusion filter (`UnitPredicateQuery.matches`), so
+  none of them can ever destroy a hero at all, regardless of this milestone. The generic scan
+  handles this for free (it simply never finds a matching `Event.UnitDestroyed` there); no dead code
+  needed writing to "handle" these.
+- **`HERO-BW-050`'s own destroy-a-friendly fallback is a real, if narrow, gap.** `Event.HeroPlaced
+  .destroyedForFigure` bundles that destruction into a non-`UnitDestroyed` event, so the generic scan
+  doesn't see it. Left unwired deliberately: the only `LeadershipCardEffect.GrantsHero` card printing
+  a Carrier figure is Gantrithor's own, so this fallback can only ever be invoked while *placing*
+  Gantrithor himself — before he exists to be the fallback's own destroy target. Permanently
+  unreachable given the current 7-hero roster, not merely "unlikely" — recorded here rather than
+  silently dropped, per this project's own audit discipline.
+- **A second, narrower edge case, also left unclosed:** `HeroRetaliationQuery.candidates` is judged
+  against the batch's own pre-destruction `state` at trigger time, not re-checked at the moment
+  `Event.HeroRetaliationPending` vs `Impossible` is chosen. If the *only* enemy on Gantrithor's
+  planet dies in the very same batch that destroys Gantrithor (a mutual-kill skirmish, in
+  principle), the trigger fires `Pending` rather than `Impossible`. This self-heals rather than
+  breaking anything: `HeroRetaliationDecider` recomputes `candidates` fresh (against the real,
+  fully-folded state) the moment `ChooseHeroRetaliationTarget`/`DeclineHeroRetaliation` is actually
+  submitted, so the player simply finds no eligible target and declines. No test forces this exact
+  interleaving; flagged here rather than engineered around, since doing so would mean threading
+  "destroyed earlier in this same batch" context through the query for a case that never leaves the
+  player stuck.
+- `HeroRetaliationTarget` (`DestroyUnit`/`DestroyBase`/`DestroyInstallation`) lives in `engine.state`,
+  not `engine.command` — unlike `CollateralDamageChoice`'s own `Command`-only three-way choice, both
+  `Command.ChooseHeroRetaliationTarget` and `Event.HeroRetaliationTargetDestroyed` need it, and
+  `docs/architecture.md §9` keeps `command`/`event` from depending on each other.
+  `HeroRetaliationQuery.candidates` reads `UnitQuery.controllerOf` for units (Mind Control's own
+  controller-not-owner reading, `KEY-BW-260`) and plain ownership for bases/installations.
+- `CatalogExporter.CATALOG_SCHEMA_VERSION` bumped 60→61 (Gantrithor's own `GrantsHero.abilities`
+  gaining the new ability); `catalog.golden.json`/`docs/data/wire-manifest.json` regenerated.
+- `docs/api-reference.md` updated: a new BW10.5 paragraph in the intro "Scope / status" blockquote,
+  §3.13 (`ChooseHeroRetaliationTarget`/`DeclineHeroRetaliation`), §4 (`NoHeroRetaliationPending`/
+  `HeroRetaliationTargetNotEligible`), §5.10 (all four new events), §8.2 (`Frame
+  .HeroRetaliationFrame`), §9.2/§9.4 (`Ability.OnDestructionDestroyEnemyOnPlanet`,
+  `HookPoint.HERO_ON_DESTRUCTION`, schema-version history).
+- Deferred to later BW10 sub-milestones, unchanged from the plan: Kerrigan's suppression/major-
+  values/free-research (BW10.6), Torrasque's respawn (BW10.7), The Norad II's deck search (BW10.8),
+  and the five non-hero Stage II cards (BW10.9–BW10.13).
+
 ### BW10.6 — Sarah Kerrigan
 
 - Suppression: `GrantsHero` carries the printed traits this hero instance **lacks**, filtered at

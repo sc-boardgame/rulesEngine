@@ -6,6 +6,7 @@ import static engine.catalog.AbilityFixtures.forcesOpponentToDestroyMatchingUnit
 import static engine.catalog.AbilityFixtures.gain;
 import static engine.catalog.AbilityFixtures.grantsBattleWideBonus;
 import static engine.catalog.AbilityFixtures.matchingType;
+import static engine.catalog.AbilityFixtures.onDestructionDestroyEnemyOnPlanet;
 import static engine.catalog.AbilityFixtures.ownFrontLineIsHero;
 
 import engine.state.LeadershipCardId;
@@ -342,7 +343,8 @@ final class LeadershipCardFixtures {
                                     + "installation on the same planet.",
                             true, true,
                             new LeadershipCardEffect.GrantsHero(CARRIER, abilities(
-                                    gain(0, 1, ownFrontLineIsHero(GANTRITHOR))))));
+                                    gain(0, 1, ownFrontLineIsHero(GANTRITHOR)),
+                                    onDestructionDestroyEnemyOnPlanet()))));
         };
     }
 

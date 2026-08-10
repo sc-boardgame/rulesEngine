@@ -345,4 +345,9 @@ final class AbilityFixtures {
     static Ability.ExtendsCombatCardMatching extendsCombatCardMatching(UnitDefId... extra) {
         return new Ability.ExtendsCombatCardMatching(icons(extra));
     }
+
+    /** {@code HERO-BW-030} (BW10.5, Gantrithor): "When this hero is destroyed, you may destroy 1 enemy unit, base, or installation on the same planet." */
+    static Ability.OnDestructionDestroyEnemyOnPlanet onDestructionDestroyEnemyOnPlanet() {
+        return new Ability.OnDestructionDestroyEnemyOnPlanet();
+    }
 }

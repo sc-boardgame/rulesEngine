@@ -946,6 +946,24 @@ public sealed interface Frame extends Serializable {
     }
 
     /**
+     * {@code HERO-BW-030} (BW10.5, Gantrithor, Decision D12): {@code hero}, owned by {@code
+     * player}, was just destroyed on {@code planet} and his {@code Ability
+     * .OnDestructionDestroyEnemyOnPlanet} has at least one legal enemy target there ({@code
+     * engine.query.HeroRetaliationQuery#candidates}) — pushed directly above whatever frame was on
+     * top when the destruction happened ({@code Event.HeroRetaliationPending}, folded by whichever
+     * decider's own {@code decide} call happened to be running), and popped back to it by {@code
+     * Command.ChooseHeroRetaliationTarget}/{@code DeclineHeroRetaliation}. A frame rather than a
+     * {@code PendingBattleDecision} facet — unlike every other pending player decision in this file,
+     * this one's trigger is not scoped to any single frame type: a hero can die in battle, during
+     * Regrouping's base-loss cascade, to a Build order's tech-required destroy cost, or to an Event
+     * card, so "whatever's on top" is the only shape general enough to push above. {@code hero} is
+     * carried rather than re-derived because the unit is already gone from {@code GameState.units()}
+     * by the time this frame exists.
+     */
+    record HeroRetaliationFrame(PlayerId player, UnitId hero, PlanetId planet) implements Frame {
+    }
+
+    /**
      * The terminal frame ({@code WIN-BG-010}): pushed the instant any victory condition fires,
      * replacing whatever was on top of the stack. {@code winners} is a {@code PSet}, not a single
      * {@code PlayerId}, so it covers both {@code WIN-BG-030}'s "tied players share the victory"

@@ -6402,6 +6402,103 @@ class BattleDeciderTest {
     }
 
     /**
+     * {@code HERO-BW-030} (BW10.5, Gantrithor, Decision D12): a player may choose to Consume his
+     * own hero — the same "destroys one of the player's own units there" Consume already offers for
+     * anything else — and the retaliation still fires. Proves {@code
+     * Decider#appendHeroRetaliationTriggers}'s own ordering choice for real: {@code
+     * Event.HeroRetaliationPending} must land <em>after</em> the {@code Event.CombatCardsDrawn}/
+     * {@code Event.BattleSideAwaited} tail this same {@code decide} call also produces, not
+     * immediately after the {@code Event.UnitDestroyed} that triggered it — inserting it any earlier
+     * would push {@code Frame.HeroRetaliationFrame} out from under {@code
+     * BattleAbilityDecider#closeStartOfBattleTurn}'s own {@code replaceBattleFrame}-style folds.
+     */
+    @Test
+    void useConsumeDestroyingGantrithorTriggersHisOwnRetaliation() {
+        UnitId gantrithor = new UnitId(ATTACKER, CatalogFixtures.PROTOSS_CARRIER, 0);
+        UnitId defenderElsewhere = new UnitId(DEFENDER, CatalogFixtures.TERRAN_MARINE, 1);
+        List<CardId> attackerDraw = List.of(new CardId(9101), new CardId(9102), new CardId(9103), new CardId(9104));
+        List<CardId> defenderDraw = List.of(new CardId(9111), new CardId(9112), new CardId(9113), new CardId(9114));
+        Player attacker = new Player(
+                ATTACKER, Faction.TASSADAR, 0, new WorkerPool(1, 0, HashTreePMap.empty()),
+                HashTreePMap.<BuildingType, Integer>empty().plus(BuildingType.FIRST, 1), HashTreePMap.empty(),
+                TreePVector.from(attackerDraw), HashTreePSet.empty(), HashTreePSet.empty(),
+                HashTreePSet.empty(), HashTreePSet.singleton(CONSUME_CARD), false, HashTreePMap.empty(),
+                HashTreePSet.singleton(GANTRITHOR), HashTreePSet.empty(), HashTreePMap.empty());
+        GameState state = new GameStateBuilder()
+                .firstPlayer(ATTACKER)
+                .turnOrder(ATTACKER, DEFENDER)
+                .player(attacker)
+                .player(playerWithPlayAreaTech(DEFENDER, Faction.RAYNOR, defenderDraw, HashTreePSet.empty()))
+                .planet(PLANET, 2)
+                .stack(
+                        new Frame.BattleFrame(BattleStep.START_OF_BATTLE_ABILITIES, ORDER, PLANET, 0, ATTACKER, DEFENDER)
+                                .withAwaiting(Optional.of(BattleSide.ATTACKER)),
+                        new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)))
+                .heroUnit(gantrithor, PLANET, 0, GANTRITHOR)
+                .unit(DEFILER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
+                .unit(defenderElsewhere, PLANET, 1)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.UseConsume(ATTACKER, ORDER, CONSUME_CARD, Optional.of(gantrithor)));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(new Event.UnitDestroyed(ATTACKER, gantrithor), decided.events().get(0));
+        assertTrue(decided.events().contains(new Event.BattleSideAwaited(ORDER, BattleSide.DEFENDER)));
+        assertEquals(
+                new Event.HeroRetaliationPending(ATTACKER, gantrithor, PLANET),
+                decided.events().get(decided.events().size() - 1),
+                "appended last, after every other event this same decide() call produces");
+
+        GameState next = Applier.applyAll(state, decided.events());
+        assertInstanceOf(Frame.HeroRetaliationFrame.class, next.flow().stack().get(0));
+    }
+
+    /**
+     * Mirrors {@link #useConsumeDestroyingGantrithorTriggersHisOwnRetaliation}, but with no enemy
+     * unit/base/installation anywhere on {@code PLANET}: {@code Event.HeroRetaliationImpossible}
+     * instead, no frame pushed, {@code Frame.BattleFrame} still directly on top afterward.
+     */
+    @Test
+    void useConsumeDestroyingGantrithorWithNoEnemyOnThePlanetEmitsImpossibleInstead() {
+        UnitId gantrithor = new UnitId(ATTACKER, CatalogFixtures.PROTOSS_CARRIER, 0);
+        List<CardId> attackerDraw = List.of(new CardId(9101), new CardId(9102), new CardId(9103), new CardId(9104));
+        Player attacker = new Player(
+                ATTACKER, Faction.TASSADAR, 0, new WorkerPool(1, 0, HashTreePMap.empty()),
+                HashTreePMap.<BuildingType, Integer>empty().plus(BuildingType.FIRST, 1), HashTreePMap.empty(),
+                TreePVector.from(attackerDraw), HashTreePSet.empty(), HashTreePSet.empty(),
+                HashTreePSet.empty(), HashTreePSet.singleton(CONSUME_CARD), false, HashTreePMap.empty(),
+                HashTreePSet.singleton(GANTRITHOR), HashTreePSet.empty(), HashTreePMap.empty());
+        GameState state = new GameStateBuilder()
+                .firstPlayer(ATTACKER)
+                .turnOrder(ATTACKER, DEFENDER)
+                .player(attacker)
+                .player(playerWithPlayAreaTech(DEFENDER, Faction.RAYNOR, List.of(), HashTreePSet.empty()))
+                .planet(PLANET, 2)
+                .stack(
+                        new Frame.BattleFrame(BattleStep.START_OF_BATTLE_ABILITIES, ORDER, PLANET, 0, ATTACKER, DEFENDER)
+                                .withAwaiting(Optional.of(BattleSide.ATTACKER)),
+                        new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)))
+                .heroUnit(gantrithor, PLANET, 0, GANTRITHOR)
+                .unit(DEFILER_UNIT, PLANET, 0)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.UseConsume(ATTACKER, ORDER, CONSUME_CARD, Optional.of(gantrithor)));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                new Event.HeroRetaliationImpossible(ATTACKER, gantrithor, PLANET),
+                decided.events().get(decided.events().size() - 1));
+
+        GameState next = Applier.applyAll(state, decided.events());
+        assertInstanceOf(Frame.BattleFrame.class, next.flow().stack().get(0));
+    }
+
+    private static final LeadershipCardId GANTRITHOR = new LeadershipCardId(Faction.TASSADAR, Stage.II, 1);
+
+    /**
      * A regression for a real bug this milestone's own implementation caught: when Consume is the
      * side that closes Step 2 (always the defender, per {@code BTL-BG-030}'s attacker-then-defender
      * order), the immediately-following Step 3 draw must read the defender's own post-Consume-draw

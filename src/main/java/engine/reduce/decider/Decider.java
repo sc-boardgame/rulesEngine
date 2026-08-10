@@ -5,6 +5,7 @@ import engine.command.Command;
 import engine.command.Rejection;
 import engine.event.Event;
 import engine.query.ExecutionTurnQuery;
+import engine.query.HeroRetaliationQuery;
 import engine.query.LeadershipChoiceQuery;
 import engine.query.RoundQuery;
 import engine.query.UnitQuery;
@@ -87,10 +88,47 @@ public final class Decider {
         DecideOutcome outcome = dispatch(afterPrelude, catalog, command);
         if (outcome instanceof DecideOutcome.Decided decided) {
             List<Event> combined = new ArrayList<>(setupPrelude);
-            combined.addAll(decided.events());
+            combined.addAll(appendHeroRetaliationTriggers(afterPrelude, catalog, decided.events()));
             return new DecideOutcome.Decided(runAutoTransitions(state, catalog, combined));
         }
         return outcome;
+    }
+
+    /**
+     * {@code HERO-BW-030} (BW10.5, Gantrithor, Decision D12): the shared "did this destruction
+     * remove a hero with an on-destruction ability" check, run once against every batch of events a
+     * single {@code decide}/auto-transition step produces — {@link #decide} for {@code dispatch}'s
+     * own output, {@link #runAutoTransitions} for each {@link #fireAutoTransition} iteration's own
+     * {@code step} — rather than threaded individually into each of the many unit-destruction sites
+     * this project's deciders carry (combat destroy, Scourge, Sacrifice, Consume, a Retreat/
+     * Event-card unit-limit overflow, a voluntary destroy, a Build order's tech-required destroy
+     * cost). Scanning the finished batch, rather than editing every site, sidesteps a real ordering
+     * hazard: several of those sites are followed, later in the very same {@code decide} call, by
+     * more events that assume the flow stack's top frame hasn't changed underneath them ({@code
+     * BattleApplier}'s own {@code replaceBattleFrame}, for one) — inserting {@code
+     * Event.HeroRetaliationPending} (which pushes {@code Frame.HeroRetaliationFrame}) any earlier
+     * than the very end of the batch would push a new top frame out from under them. Appending here,
+     * once, after the whole batch is otherwise finished, is correct regardless of which site
+     * produced the {@link Event.UnitDestroyed}. {@code state} is the batch's own pre-destruction
+     * snapshot, so {@code engine.query.HeroRetaliationQuery#retaliationTriggerEvent} always resolves
+     * the unit that just died. Each {@code Event.UnitDestroyed} is scanned exactly once — a given
+     * {@code UnitId} is destroyed at most once, ever — so, unlike {@link #resolveEliminationAgainst}'s
+     * own before/after state diff, this needs no persistent "already fired" flag to avoid
+     * re-triggering on a later iteration.
+     */
+    private static List<Event> appendHeroRetaliationTriggers(GameState state, Catalog catalog, List<Event> events) {
+        List<Event> triggers = new ArrayList<>();
+        for (Event event : events) {
+            if (event instanceof Event.UnitDestroyed destroyed) {
+                HeroRetaliationQuery.retaliationTriggerEvent(state, catalog, destroyed.unit()).ifPresent(triggers::add);
+            }
+        }
+        if (triggers.isEmpty()) {
+            return events;
+        }
+        List<Event> combined = new ArrayList<>(events);
+        combined.addAll(triggers);
+        return combined;
     }
 
     /** Defensive fixpoint guard for {@link #runAutoTransitions} — see that method's own Javadoc. */
@@ -128,8 +166,9 @@ public final class Decider {
             if (step.isEmpty()) {
                 return result;
             }
-            result.addAll(step);
-            state = Applier.applyAll(state, step);
+            List<Event> withHeroRetaliation = appendHeroRetaliationTriggers(state, catalog, step);
+            result.addAll(withHeroRetaliation);
+            state = Applier.applyAll(state, withHeroRetaliation);
         }
     }
 
@@ -262,6 +301,10 @@ public final class Decider {
             case Command.DeclineWarpGateRelocation decline ->
                     LeadershipDecider.decideDeclineWarpGateRelocation(state, decline);
             case Command.PlaceHero placeHero -> LeadershipDecider.decidePlaceHero(state, catalog, placeHero);
+            case Command.ChooseHeroRetaliationTarget choose ->
+                    HeroRetaliationDecider.decideChooseHeroRetaliationTarget(state, choose);
+            case Command.DeclineHeroRetaliation decline ->
+                    HeroRetaliationDecider.decideDeclineHeroRetaliation(state, decline);
             case Command.PlacePlanet placePlanet -> SetupDecider.decidePlacePlanet(state, catalog, placePlanet);
             case Command.PlaceBase placeBase -> SetupDecider.decidePlaceBase(state, catalog, placeBase);
             case Command.PlaceInstallation placeInstallation ->

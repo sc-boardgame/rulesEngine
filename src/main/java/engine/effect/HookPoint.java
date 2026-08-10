@@ -76,5 +76,15 @@ public enum HookPoint {
      * even exists (matching decides what becomes active), the same "classified for exhaustiveness,
      * queried directly" treatment {@link #ORDER_REVEAL_REACTION} already gets.
      */
-    MODIFIES_COMBAT_CARD_MATCHING
+    MODIFIES_COMBAT_CARD_MATCHING,
+    /**
+     * {@code HERO-BW-030} (BW10.5): a hero's own on-destruction retaliation (Gantrithor's {@code
+     * Ability.OnDestructionDestroyEnemyOnPlanet}) — read directly by {@code
+     * engine.query.HeroRetaliationQuery}, not dispatched through {@link HookRegistry#at}, the same
+     * "classified for exhaustiveness, queried directly" treatment {@link
+     * #MODIFIES_COMBAT_CARD_MATCHING} already gets: the trigger fires wherever a unit dies, in and
+     * out of battle alike, so there is no active-ability-list context to dispatch through in the
+     * first place.
+     */
+    HERO_ON_DESTRUCTION
 }

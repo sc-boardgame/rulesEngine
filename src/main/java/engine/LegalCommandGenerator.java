@@ -33,6 +33,7 @@ import engine.query.ConstructionQuery;
 import engine.query.EventCardTurnQuery;
 import engine.query.FactionSheetQuery;
 import engine.query.GalaxyPlacementQuery;
+import engine.query.HeroRetaliationQuery;
 import engine.query.LeadershipChoiceQuery;
 import engine.query.ResourcePaymentQuery;
 import engine.query.ResourcePaymentQuery.PaymentOutcome;
@@ -59,6 +60,7 @@ import engine.state.EventCardLocation;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.GuardTokenId;
+import engine.state.HeroRetaliationTarget;
 import engine.state.NavigationRoute;
 import engine.state.Planet;
 import engine.state.Player;
@@ -200,6 +202,8 @@ final class LegalCommandGenerator {
         legal.addAll(legalUseWarpGateRelocation(state, player));
         legal.addAll(legalDeclineWarpGateRelocation(state, player));
         legal.addAll(legalPlaceHero(state, player));
+        legal.addAll(legalChooseHeroRetaliationTargets(state, player));
+        legal.addAll(legalDeclineHeroRetaliation(state, player));
         legal.addAll(legalMoveUnitsFromLeadershipCard(state, player));
         legal.addAll(legalUseConclaveFleetReaction(state, player));
         legal.addAll(legalBuildUnitOntoLeadershipCard(state, player));
@@ -3126,6 +3130,47 @@ final class LegalCommandGenerator {
             }
         }
         return legal;
+    }
+
+    /**
+     * {@code HERO-BW-030} (BW10.5, Gantrithor): every candidate {@code
+     * engine.query.HeroRetaliationQuery#candidates} finds for the open {@code
+     * Frame.HeroRetaliationFrame}, tried as a {@code Command.ChooseHeroRetaliationTarget}.
+     */
+    private List<Command> legalChooseHeroRetaliationTargets(GameState state, PlayerId player) {
+        Optional<Frame.HeroRetaliationFrame> frameOpt = openHeroRetaliationFrame(state, player);
+        if (frameOpt.isEmpty()) {
+            return List.of();
+        }
+        Frame.HeroRetaliationFrame frame = frameOpt.get();
+        List<Command> legal = new ArrayList<>();
+        for (HeroRetaliationTarget target : HeroRetaliationQuery.candidates(state, frame.player(), frame.planet())) {
+            Command candidate = new Command.ChooseHeroRetaliationTarget(player, target);
+            if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                legal.add(candidate);
+            }
+        }
+        return legal;
+    }
+
+    /** {@code HERO-BW-030} (BW10.5, Gantrithor): declining is always legal while {@code Frame.HeroRetaliationFrame} is open for {@code player}. */
+    private List<Command> legalDeclineHeroRetaliation(GameState state, PlayerId player) {
+        if (openHeroRetaliationFrame(state, player).isEmpty()) {
+            return List.of();
+        }
+        Command candidate = new Command.DeclineHeroRetaliation(player);
+        return Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided
+                ? List.of(candidate) : List.of();
+    }
+
+    /** {@code Frame.HeroRetaliationFrame} on top of the flow stack, if any, naming {@code player}. */
+    private Optional<Frame.HeroRetaliationFrame> openHeroRetaliationFrame(GameState state, PlayerId player) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.HeroRetaliationFrame frame)
+                || !frame.player().equals(player)) {
+            return Optional.empty();
+        }
+        return Optional.of(frame);
     }
 
     /**

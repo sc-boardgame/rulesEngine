@@ -16,6 +16,7 @@ import engine.state.CardId;
 import engine.state.CombatCardSlot;
 import engine.state.EventCardId;
 import engine.state.GuardTokenId;
+import engine.state.HeroRetaliationTarget;
 import engine.state.LeadershipCardId;
 import engine.state.ModuleType;
 import engine.state.OrderId;
@@ -591,6 +592,23 @@ public sealed interface Rejection {
      * open right now.
      */
     record NoHeroPlacementPending(PlayerId player, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.ChooseHeroRetaliationTarget}/{@code DeclineHeroRetaliation} ({@code
+     * HERO-BW-030}, BW10.5) was submitted by {@code player}, but {@code Frame.HeroRetaliationFrame}
+     * either isn't currently on top of the flow stack at all, or names a different player.
+     */
+    record NoHeroRetaliationPending(PlayerId player, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.ChooseHeroRetaliationTarget} ({@code HERO-BW-030}, BW10.5) named {@code
+     * target}, but it isn't among {@code engine.query.HeroRetaliationQuery#candidates}' own
+     * recomputed pool for the open {@code Frame.HeroRetaliationFrame} — not an enemy, not on the
+     * hero's own planet, or no longer there.
+     */
+    record HeroRetaliationTargetNotEligible(HeroRetaliationTarget target, RuleId rule) implements Rejection {
     }
 
     /**

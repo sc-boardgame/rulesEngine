@@ -349,6 +349,17 @@ class AbilityTest {
         assertEquals(original, restored);
     }
 
+    /** {@code HERO-BW-030} (BW10.5, Gantrithor): no fields — the hero unit and planet ride the destruction event, not this ability. */
+    @Test
+    void onDestructionDestroyEnemyOnPlanetRoundTripsThroughSerialization() throws IOException, ClassNotFoundException {
+        Ability original = new Ability.OnDestructionDestroyEnemyOnPlanet();
+
+        Ability restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+    }
+
     private static Ability roundTrip(Ability original) throws IOException, ClassNotFoundException {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try (ObjectOutputStream out = new ObjectOutputStream(bytes)) {

@@ -21,6 +21,7 @@ import engine.state.Depletion;
 import engine.state.EventCardId;
 import engine.state.EventCardLocation;
 import engine.state.GuardTokenId;
+import engine.state.HeroRetaliationTarget;
 import engine.state.InstallationId;
 import engine.state.LeadershipCardId;
 import engine.state.LeadershipCardResolution;
@@ -1413,6 +1414,52 @@ public sealed interface Event {
     record HeroPlaced(
             PlayerId player, UnitId unit, LeadershipCardId card, PlanetId planet, int areaIndex,
             Optional<UnitId> destroyedForFigure) implements Event {
+    }
+
+    /**
+     * {@code HERO-BW-030} (BW10.5, Gantrithor, Decision D12): {@code hero}, owned by {@code
+     * player}, was just destroyed on {@code planet}, and {@code decide} found at least one legal
+     * enemy target there ({@code engine.query.HeroRetaliationQuery#candidates}) — pushes {@code
+     * Frame.HeroRetaliationFrame}, drained by {@link HeroRetaliationTargetDestroyed}/{@link
+     * HeroRetaliationDeclined}. Emitted by every genuine unit-destruction site in {@code decide}
+     * that calls {@code engine.query.HeroRetaliationQuery#retaliationTriggerEvent} — combat destroy,
+     * Scourge, Sacrifice, Consume, a Retreat/Event-card unit-limit overflow, a voluntary destroy, a
+     * Build order's tech-required destroy cost — right after that site's own {@link UnitDestroyed}.
+     * Fully public — a hero being destroyed is always visible.
+     */
+    record HeroRetaliationPending(PlayerId player, UnitId hero, PlanetId planet) implements Event {
+    }
+
+    /**
+     * {@code HERO-BW-030} (BW10.5, Gantrithor, Decision D12): {@code hero}, owned by {@code
+     * player}, was just destroyed on {@code planet}, but {@code decide} found no legal enemy unit,
+     * base, or installation there — no frame opens, and the ability simply has nothing to destroy
+     * this time. Emitted so a client can render "no retaliation possible" without recomputing the
+     * legality itself (docs/architecture.md §3.1's event-expressiveness bar), the same treatment
+     * {@link HeroPlacementImpossible} already gets. {@code Applier} folds nothing.
+     */
+    record HeroRetaliationImpossible(PlayerId player, UnitId hero, PlanetId planet) implements Event {
+    }
+
+    /**
+     * {@code HERO-BW-030} (BW10.5, Gantrithor): {@code player} — {@code
+     * Frame.HeroRetaliationFrame.player} — destroys {@code target}, one of {@code
+     * engine.query.HeroRetaliationQuery#candidates}' own recomputed pool. {@code Applier} removes
+     * the named unit/base/installation from its own {@code GameState} map and pops {@code
+     * Frame.HeroRetaliationFrame} — the same "one rule, two co-produced facts" bundling {@link
+     * HeroPlaced} already uses for its own destroy-and-drain fold, rather than a separate {@link
+     * UnitDestroyed}/{@link BaseDestroyed}/{@link InstallationDestroyed}: nothing else ever consumes
+     * this destruction independent of the retaliation choice that produced it. Fully public.
+     */
+    record HeroRetaliationTargetDestroyed(PlayerId player, HeroRetaliationTarget target) implements Event {
+    }
+
+    /**
+     * {@code HERO-BW-030} (BW10.5, Gantrithor): {@code player} — {@code
+     * Frame.HeroRetaliationFrame.player} — declines the retaliation, "may destroy" not exercised.
+     * {@code Applier} pops {@code Frame.HeroRetaliationFrame}, nothing else. Fully public.
+     */
+    record HeroRetaliationDeclined(PlayerId player) implements Event {
     }
 
     /**

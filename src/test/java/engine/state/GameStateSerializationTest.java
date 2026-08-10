@@ -199,6 +199,72 @@ class GameStateSerializationTest {
     }
 
     /**
+     * {@code Frame.HeroRetaliationFrame} ({@code HERO-BW-030}, BW10.5, Decision D12): pushed above
+     * whatever frame was on top when a hero with an on-destruction ability died — here a {@code
+     * Frame.RegroupingFrame}, proving the "arbitrary frame below" shape survives the round trip too.
+     */
+    @Test
+    void heroRetaliationFrameRoundTripsThroughSerialization() {
+        PlayerId owner = new PlayerId("owner");
+        UnitId hero = new UnitId(owner, CatalogFixtures.PROTOSS_CARRIER, 0);
+        GameState original = new GameStateBuilder()
+                .firstPlayer(owner)
+                .turnOrder(owner, new PlayerId("other"))
+                .planet(new PlanetId("abaddon"), 2)
+                .stack(
+                        new Frame.HeroRetaliationFrame(owner, hero, new PlanetId("abaddon")),
+                        new Frame.RegroupingFrame(RegroupingStep.DISCARD_COMBAT_CARDS))
+                .build();
+
+        GameState restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+        Frame.HeroRetaliationFrame restoredFrame = (Frame.HeroRetaliationFrame) restored.flow().stack().get(0);
+        assertEquals(owner, restoredFrame.player());
+        assertEquals(hero, restoredFrame.hero());
+        assertEquals(new PlanetId("abaddon"), restoredFrame.planet());
+    }
+
+    /**
+     * {@code HeroRetaliationTarget} (BW10.5): every one of the three variants round-trips. Not a
+     * {@code GameState} field itself (it rides {@code Command.ChooseHeroRetaliationTarget}/{@code
+     * Event.HeroRetaliationTargetDestroyed} instead), so round-tripped directly rather than nested
+     * inside a {@code GameState}, mirroring how {@code AbilityTest}/{@code CollateralDamageChoiceTest}
+     * -shaped payload types are proven elsewhere in this project.
+     */
+    @Test
+    void heroRetaliationTargetVariantsRoundTripThroughSerialization() {
+        PlayerId enemy = new PlayerId("enemy");
+        UnitId targetUnit = new UnitId(enemy, CatalogFixtures.TERRAN_MARINE, 0);
+        BaseId targetBase = new BaseId(enemy, 0);
+        InstallationId targetInstallation = new InstallationId(enemy, CatalogFixtures.OVERMIND_TOKEN, 0);
+
+        for (HeroRetaliationTarget target : List.of(
+                new HeroRetaliationTarget.DestroyUnit(targetUnit),
+                new HeroRetaliationTarget.DestroyBase(targetBase),
+                new HeroRetaliationTarget.DestroyInstallation(targetInstallation))) {
+            HeroRetaliationTarget restoredTarget = roundTripTarget(target);
+            assertNotSame(target, restoredTarget);
+            assertEquals(target, restoredTarget);
+        }
+    }
+
+    private static HeroRetaliationTarget roundTripTarget(HeroRetaliationTarget target) {
+        try {
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            try (ObjectOutputStream out = new ObjectOutputStream(bytes)) {
+                out.writeObject(target);
+            }
+            try (ObjectInputStream in = new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {
+                return (HeroRetaliationTarget) in.readObject();
+            }
+        } catch (IOException | ClassNotFoundException e) {
+            throw new AssertionError("HeroRetaliationTarget failed to round-trip through serialization", e);
+        }
+    }
+
+    /**
      * {@code Player.resourceTokens} ({@code RuleId.RES_BW_105}, BW2): a player holding resource
      * tokens round-trips with their per-type counts intact — the new shape this milestone adds.
      */

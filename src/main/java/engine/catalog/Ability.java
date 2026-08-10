@@ -627,4 +627,19 @@ public sealed interface Ability extends Serializable {
      */
     record UsesMajorCombatCardValues() implements Ability {
     }
+
+    /**
+     * {@code HERO-BW-030} (BW10.5, Gantrithor): "When this hero is destroyed, you may destroy 1
+     * enemy unit, base, or installation on the same planet." No fields: the one printed carrier's
+     * own hero unit and destination planet are read off the destruction event itself (docs/plans/
+     * bw10-heroes-stage-two-leadership-plan.md §5 BW10.5, Decision D12) rather than stored here —
+     * classified at {@code engine.effect.HookPoint#HERO_ON_DESTRUCTION}, "classified for
+     * exhaustiveness, queried directly" exactly like {@link ExtendsCombatCardMatching}/{@link
+     * UsesMajorCombatCardValues}: {@code engine.query.HeroRetaliationQuery} reads it directly from
+     * every genuine unit-destruction site in {@code decide}, not dispatched through {@code
+     * engine.effect.HookRegistry#at} — the trigger fires wherever a unit dies, in and out of battle
+     * alike, which no existing battle-scoped hook point covers.
+     */
+    record OnDestructionDestroyEnemyOnPlanet() implements Ability {
+    }
 }

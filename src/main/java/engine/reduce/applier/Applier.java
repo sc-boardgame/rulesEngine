@@ -266,6 +266,14 @@ public final class Applier {
             case Event.HeroPlacementImpossible impossible ->
                     LeadershipApplier.applyHeroPlacementImpossible(state, impossible);
             case Event.HeroPlaced placed -> LeadershipApplier.applyHeroPlaced(state, placed);
+            case Event.HeroRetaliationPending pending ->
+                    HeroRetaliationApplier.applyHeroRetaliationPending(state, pending);
+            case Event.HeroRetaliationImpossible impossible ->
+                    HeroRetaliationApplier.applyHeroRetaliationImpossible(state, impossible);
+            case Event.HeroRetaliationTargetDestroyed destroyed ->
+                    HeroRetaliationApplier.applyHeroRetaliationTargetDestroyed(state, destroyed);
+            case Event.HeroRetaliationDeclined declined ->
+                    HeroRetaliationApplier.applyHeroRetaliationDeclined(state, declined);
             case Event.EventDeckAssembled assembled -> SetupApplier.applyEventDeckAssembled(state, assembled);
             case Event.PlanetsDrawn drawn -> SetupApplier.applyPlanetsDrawn(state, drawn);
             case Event.PlanetPlaced placed -> SetupApplier.applyPlanetPlaced(state, placed);

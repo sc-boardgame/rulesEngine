@@ -69,6 +69,7 @@ public final class HookRegistry {
             case Ability.OffersEndOfBattleInstallationSwap o -> HookPoint.INSTALLATION_SWAP_OFFER;
             case Ability.ExtendsCombatCardMatching e -> HookPoint.MODIFIES_COMBAT_CARD_MATCHING;
             case Ability.UsesMajorCombatCardValues u -> HookPoint.MODIFIES_COMBAT_CARD_MATCHING;
+            case Ability.OnDestructionDestroyEnemyOnPlanet o -> HookPoint.HERO_ON_DESTRUCTION;
         };
     }
 

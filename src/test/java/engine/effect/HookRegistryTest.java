@@ -130,6 +130,18 @@ class HookRegistryTest {
                 HookRegistry.pointOf(new Ability.UsesMajorCombatCardValues()));
     }
 
+    /**
+     * {@code HERO-BW-030} (BW10.5, Gantrithor): classified for exhaustiveness, but read directly by
+     * {@code engine.query.HeroRetaliationQuery} — the trigger fires wherever a unit dies, in and out
+     * of battle alike, so there is no active-ability list to dispatch through via {@link
+     * HookRegistry#at}.
+     */
+    @Test
+    void heroOnDestructionRetaliationIsClassifiedButQueriedDirectly() {
+        assertEquals(HookPoint.HERO_ON_DESTRUCTION,
+                HookRegistry.pointOf(new Ability.OnDestructionDestroyEnemyOnPlanet()));
+    }
+
     @Test
     void atPreservesOriginalOrder() {
         Ability first = new Ability.Gain(1, 0);

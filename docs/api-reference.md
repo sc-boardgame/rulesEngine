@@ -976,7 +976,44 @@
 > .golden.json` regenerated (`m1Stub()` embeds the real Leadership card library, so its own hero
 > entries changed too).
 >
-> The rest of the expansion (BW10.5…BW14) is not yet implemented — commands/fields for it are noted
+> **BW10.5 — Gantrithor's on-destruction trigger.** New `Ability.OnDestructionDestroyEnemyOnPlanet()`
+> (§9.2, Gantrithor's own `GrantsHero.abilities` entry — real `Catalog` content, bumping
+> `CatalogExporter.CATALOG_SCHEMA_VERSION` 60→61) and a new `HeroRetaliationTarget` sealed interface
+> (`engine.state`, not `engine.command` — needed by both `Command` and `Event`, which
+> `docs/architecture.md §9` keeps from depending on each other, unlike `CollateralDamageChoice`'s own
+> `Command`-only three-way choice). New `Frame.HeroRetaliationFrame` (§8.2) — genuinely unlike every
+> other frame this doc lists: it isn't scoped to one enclosing frame type, since the trigger ("when
+> this hero is destroyed") can fire from combat, Consume, a Retreat/Event-card unit-limit overflow, a
+> voluntary destroy, or a Build order's tech-required destroy cost — it's pushed directly above
+> whatever frame was on top at the moment of destruction. Two new commands (§3.13)
+> `ChooseHeroRetaliationTarget`/`DeclineHeroRetaliation`, two new rejections (§4)
+> `NoHeroRetaliationPending`/`HeroRetaliationTargetNotEligible`, four new events (§5.10)
+> `HeroRetaliationPending`/`HeroRetaliationImpossible`/`HeroRetaliationTargetDestroyed`/
+> `HeroRetaliationDeclined`. New `HookPoint.HERO_ON_DESTRUCTION` (§9.2), classified for
+> `HookRegistry` exhaustiveness only, read directly by the new `engine.query.HeroRetaliationQuery`.
+>
+> The trigger detection itself is **not** threaded into each individual unit-destruction site (there
+> are over a dozen across `BattleAbilityDecider`/`BattleOutcomeDecider`/`SkirmishResolutionDecider`/
+> `BuildDecider`/`EventCardDecider`/`Decider`) — instead, `Decider` gained one shared
+> `appendHeroRetaliationTriggers` post-processing step, run once against the finished event batch at
+> both of its own cascade seams (`decide`'s own dispatch result, and `runAutoTransitions`'s own each-
+> iteration `step`): it scans the batch for any `Event.UnitDestroyed` naming a hero carrying
+> `OnDestructionDestroyEnemyOnPlanet`, and appends the resulting `HeroRetaliationPending`/
+> `HeroRetaliationImpossible` at the very end, after every other event that batch produced. Appending
+> anywhere earlier would risk pushing `Frame.HeroRetaliationFrame` out from under a later event in
+> the same batch that still assumes the previous top frame (`BattleApplier.replaceBattleFrame`, for
+> one) — proved directly by `BattleDeciderTest
+> .useConsumeDestroyingGantrithorTriggersHisOwnRetaliation`. Two sites structurally can never trigger
+> it regardless: splash (`HERO-BW-060` already excludes heroes from `splashCasualtyCandidates`) and
+> every `ForcesOpponentToDestroyMatchingUnit`/`SpawnBroodling` candidate site (`HERO-BW-070`/D3's own
+> uniform hero-exclusion filter, `UnitPredicateQuery.matches`). `HERO-BW-050`'s own destroy-a-
+> friendly-figure fallback (`Event.HeroPlaced.destroyedForFigure`) bundles its destruction into a
+> non-`UnitDestroyed` event and so isn't scanned either — a real gap in principle, but Gantrithor (a
+> Carrier) can never be that fallback's own target: the only `GrantsHero` card printing a Carrier
+> figure is Gantrithor's own, so the fallback can only ever fire while placing Gantrithor himself,
+> before he exists to be destroyed for.
+>
+> The rest of the expansion (BW10.6…BW14) is not yet implemented — commands/fields for it are noted
 > where relevant. Rule IDs like `PLAN-BG-040` reference [`rules.md`](rules.md).
 >
 > **Keeping this current:** this document has no build-time check keeping it honest — nothing
@@ -1548,6 +1585,24 @@ a Step-2 clause; Fenix, The Norad II, and Gantrithor's own hero grants are front
 |---|---|---|---|
 | `UseHeroStartOfBattleAbility` | `(PlayerId player, OrderId order, UnitId hero)` | Step 2: the awaited side uses `hero`'s own printed start-of-battle clause — one of his own units, currently in the contested area, carrying a hero token whose granting card's `GrantsHero.abilities` include a `ForcesOpponentToDestroyMatchingUnit` at `AbilityTiming.START_OF_BATTLE` (Zeratul: shares `UseStartOfBattleAbility`'s own forced-destroy path — `requiredSide`/`requiredOwnUnitPresent` gates, `Event.StartOfBattleForcedDestroyChoiceAwaited` with `heroSource = Some(hero)`, §5.9). Always free — no hero clause reachable here prints a cost. **Jim Raynor's own `GrantsBattleWideBonus` clause is not reachable through this command** (gap-fix — see `docs/plans/gap-fix-raynor-automatic-bonus-plan.md`): unlike Zeratul's "At the start of a battle:" clause, Raynor's own printed text carries no optionality, so it's granted automatically instead (see the `HeroBattleWideBonusGranted` event row); naming him refuses with `NotAHeroStartOfBattleAbility`. | `WrongBattleStep`, `NotABattleParticipant`, `NotYourTurn`, `UnitNotInContestedArea`, `NotAHeroStartOfBattleAbility`, `ForcedDestroyAbilityWrongBattleSide`, `ForcedDestroyAbilityRequiredUnitAbsent`, `StartOfBattleForcedDestroyChoicePending` |
 
+### 3.13 Brood War — Gantrithor's own on-destruction retaliation (BW10.5)
+
+`HERO-BW-030`, Decision D12. Unlike every other Brood War command above, `Frame
+.HeroRetaliationFrame` isn't scoped to one phase or pushed above one particular frame type — it's
+pushed directly above whatever frame was on top the instant Gantrithor (the one hero carrying
+`Ability.OnDestructionDestroyEnemyOnPlanet`) died, wherever that happened: combat, Consume, a
+Retreat/Event-card unit-limit overflow, a voluntary destroy, a Build order's tech-required destroy
+cost. `engine.query.HeroRetaliationQuery.retaliationTriggerEvent` is the shared read every one of
+those sites' own `decide` call implicitly triggers through `Decider`'s own trailing cascade — see
+§5.10's `HeroRetaliationPending`/`HeroRetaliationImpossible` rows for exactly when each fires. Both
+commands below are legal only while `player` is `Frame.HeroRetaliationFrame.player` for the frame
+currently on top of the stack.
+
+| Command | Components | What it does | Key rejections |
+|---|---|---|---|
+| `ChooseHeroRetaliationTarget` | `(PlayerId player, HeroRetaliationTarget target)` | Destroys `target` — one of `HeroRetaliationQuery.candidates`' own recomputed pool: every enemy unit, base, or installation currently anywhere on the hero's own planet (not just the contested area). `HeroRetaliationTarget` is a 3-variant sealed interface (`DestroyUnit`/`DestroyBase`/`DestroyInstallation`), each naming the concrete id, since a planet can hold many of each at once (unlike `CollateralDamageChoice`'s own field-less 3-way choice, §3.7). Pops `Frame.HeroRetaliationFrame`. | `NoHeroRetaliationPending`, `HeroRetaliationTargetNotEligible` |
+| `DeclineHeroRetaliation` | `(PlayerId player)` | Declines the retaliation — the "may destroy" not exercised. Pops `Frame.HeroRetaliationFrame`, nothing else. | `NoHeroRetaliationPending` |
+
 ---
 
 ## 4. Rejections (why a command was refused)
@@ -1781,6 +1836,8 @@ for brevity). Group by theme:
 | `UnitNotHeldOnLeadershipCard` | `()` | A named `UnitId` isn't currently held on the relevant Leadership card, or the acting player has no card of the right kind in his own play area. |
 | `IllegalLeadershipCardBuildDestination` | `(LeadershipCardId card)` | `BuildUnitOntoLeadershipCard` named a `card` that isn't the player's own, isn't in his play area, or whose grant doesn't cover the unit type being built. |
 | `NoHeroPlacementPending` | `(PlayerId player, rule)` | _(Brood War, BW10.1)_ `PlaceHero` submitted by a player not currently on `Frame.RegroupingFrame.pendingHeroPlacements` — either he holds no Hero-trait card, its own reveal already found him no legal area, he already placed his hero, or the roster isn't open at all right now. |
+| `NoHeroRetaliationPending` | `(PlayerId player, rule)` | _(Brood War, BW10.5)_ `ChooseHeroRetaliationTarget`/`DeclineHeroRetaliation` submitted by a player who isn't `Frame.HeroRetaliationFrame.player` for the frame currently on top of the stack — either no such frame is open at all, or it names someone else. |
+| `HeroRetaliationTargetNotEligible` | `(HeroRetaliationTarget target, rule)` | _(Brood War, BW10.5)_ `ChooseHeroRetaliationTarget` named `target`, but it isn't among `HeroRetaliationQuery.candidates`' own recomputed pool — not an enemy, not on the hero's own planet, or no longer there. |
 
 **Brood War — the Defend order & guard tokens (BW6)**
 
@@ -2057,6 +2114,10 @@ Units) — is documented in [§5.5](#55-mobilize--voluntary-destruction) instead
 | `HeroPlacementPending` | `(PlayerId player, LeadershipCardId card)` | (BW10.1) `card`'s own reveal found `player` a legal area — opens `Frame.RegroupingFrame.pendingHeroPlacements` for him, drained by `HeroPlaced`. |
 | `HeroPlacementImpossible` | `(PlayerId player, LeadershipCardId card)` | (BW10.1) `card`'s own reveal found `player` no legal area — no roster entry opens; `player` gains no hero this game. Purely informational, `Applier` folds nothing. |
 | `HeroPlaced` | `(PlayerId player, UnitId unit, LeadershipCardId card, PlanetId planet, int areaIndex, Optional<UnitId> destroyedForFigure)` | (BW10.1) `player` places hero figure `unit` (`Unit.heroFrom` set to `card`) at `InArea(planet, areaIndex)`. `destroyedForFigure`, present only under `HERO-BW-050`'s fallback, names the already-in-play unit removed to free the figure — folded before the hero is minted. Drains `Frame.RegroupingFrame.pendingHeroPlacements`. |
+| `HeroRetaliationPending` | `(PlayerId player, UnitId hero, PlanetId planet)` | (BW10.5, `HERO-BW-030`) `hero`, owned by `player`, was just destroyed on `planet`, and `HeroRetaliationQuery.candidates` found at least one legal enemy target there — pushes `Frame.HeroRetaliationFrame`, drained by `HeroRetaliationTargetDestroyed`/`HeroRetaliationDeclined`. Appended by `Decider`'s own shared post-processing step after every `decide`/auto-transition batch containing a `UnitDestroyed` naming a hero with `Ability.OnDestructionDestroyEnemyOnPlanet` — not threaded into each individual unit-destruction site. |
+| `HeroRetaliationImpossible` | `(PlayerId player, UnitId hero, PlanetId planet)` | (BW10.5) `hero` died on `planet` with no legal enemy unit/base/installation anywhere there — no frame opens. Purely informational, `Applier` folds nothing, mirrors `HeroPlacementImpossible`. |
+| `HeroRetaliationTargetDestroyed` | `(PlayerId player, HeroRetaliationTarget target)` | (BW10.5) `player` destroys `target` — removes the named unit/base/installation from its own `GameState` map and pops `Frame.HeroRetaliationFrame` in one fold, the same "one rule, two co-produced facts" bundling `HeroPlaced` already uses. |
+| `HeroRetaliationDeclined` | `(PlayerId player)` | (BW10.5) `player` declines the retaliation — pops `Frame.HeroRetaliationFrame`, nothing else. |
 
 ---
 
@@ -2220,7 +2281,7 @@ eliminated seats, so it is stored, not recomputed.
 
 `sealed interface Frame extends Serializable` — permitted: `SetupFrame`, `PlanningFrame`,
 `ExecutionFrame`, `BuildFrame`, `RegroupingFrame`, `MobilizeFrame`, `DefendFrame`, `ResearchFrame`,
-`BattleFrame`, `GameOverFrame`. (The nested cursor records `PendingBaseDecision`/`PendingInstallationDecision` and
+`BattleFrame`, `HeroRetaliationFrame`, `GameOverFrame`. (The nested cursor records `PendingBaseDecision`/`PendingInstallationDecision` and
 `engine.state.PendingBattleDecision`'s own four variants below implement `Serializable`, **not**
 `Frame` — they are fields of other frames, never stack entries.)
 
@@ -2240,6 +2301,7 @@ eliminated seats, so it is stored, not recomputed.
 | `ResearchFrame` | `(OrderId order, PlanetId planet, ResearchStep step, PSet<CardId> purchasedCombatDeckCards)` | Research order's cursor (M10.2; M10.4 for special orders). `step` names which remaining sub-step is open (`COMBAT_CARDS`, `TECHNOLOGY`, or — special orders only — `SPECIAL_CAPABILITY`); Step 1's mandatory Event draw has already happened by the time this frame exists. `purchasedCombatDeckCards` (M10.4, `SPO-BG-110`): the `CardId`s a Combat-deck-bound technology purchase this order gained — populated only for a special order, read by `ChooseSpecialResearchCapability`'s own `TECH_CARD_TO_HAND` option. |
 | `BattleFrame` | `(BattleStep step, Optional<BattleSide> awaiting, OrderId order, PlanetId planet, int areaIndex, PlayerId attacker, PlayerId defender, PVector<Skirmish> skirmishes, Optional<PendingBattleDecision> pending, PSet<BattleSide> battleWideDetector, PVector<TriggeredSplash> triggeredSplash, PMap<BattleSide,Ability.GrantsBattleWideBonus> battleWideBonus, PSet<BattleSide> guardTokenHealthBonus, PMap<BattleSide,Ability.GrantsBattleWideBonus> heroBattleWideBonus, Optional<BattleSide> mustPlayCardsFirstFaceUp, Optional<AdaptiveStrategyDraw> pendingAdaptiveDraw, boolean defensiveModuleUsed)` | 9-step battle cursor. `awaiting` = whose input; `skirmishes` = the engagements; `pending` = the one player decision this battle is genuinely paused on, if any (M9's consolidated cursor — see below); `battleWideDetector` (M9.5) = sides that triggered Observers'/Scanner Sweep's whole-battle Detector grant; `triggeredSplash` (M9.7) = accumulated splash-damage casualty obligations, from trigger (Steps 4–7) through Step 8 resolution; `battleWideBonus` (M11.1, Flawless Defense/Attack Plan) = per-side whole-battle attack/health grants from `BTL-BG-030`'s shared Step-2 slot; `guardTokenHealthBonus` (`BTL-BW-035`/`DEF-BW-060`, gap-fix — see `docs/plans/gap-fix-guard-token-health-bonus-collision-plan.md`) = sides that discarded a guard token for its fixed `+2` health, kept deliberately disjoint from `battleWideBonus` since a guard token isn't one of `BTL-BG-030`'s shared-slot abilities (so it must combine additively with an attack-only shared-slot grant, while still being collision-checked against a second health-bonus source); `heroBattleWideBonus` (`HERO-BW-030`, gap-fix — see `docs/plans/gap-fix-raynor-automatic-bonus-plan.md`) = Jim Raynor's own automatic whole-battle grant per side, computed once at battle-init time (not a player command, unlike `battleWideBonus`'s own sources) and kept disjoint from it for the identical additive-combination reason `guardTokenHealthBonus` is; `mustPlayCardsFirstFaceUp` (M11.1, Advanced Reconnaissance) = which side, if any, must place Combat cards first and face-up in Step 6; `pendingAdaptiveDraw` (M11.2, Adaptive Strategy) = the two drawn candidates awaiting `ChooseAdaptiveStrategyCard`, if any; `defensiveModuleUsed` (Brood War, `MOD-BW-120`, BW7.1) = whether the defender has already spent this battle's own one Defensive-module unit switch. |
 | ↳ `AdaptiveStrategyDraw` | `(BattleSide side, int skirmishIndex, CardId candidateA, CardId candidateB)` | (M11.2) `Command.UseAdaptiveStrategy`'s own two candidates, awaiting `ChooseAdaptiveStrategyCard`. |
+| `HeroRetaliationFrame` | `(PlayerId player, UnitId hero, PlanetId planet)` | (BW10.5, `HERO-BW-030`, Decision D12) `hero`, owned by `player`, was just destroyed on `planet` and has a legal enemy retaliation target there — pushed directly above whatever frame was on top when the destruction happened (not scoped to any one frame type, unlike every other frame above), popped by `Command.ChooseHeroRetaliationTarget`/`DeclineHeroRetaliation` (§3.13). `hero` is carried rather than re-derived since the unit is already gone from `GameState.units()` by the time this frame exists. |
 | `GameOverFrame` | `(VictoryKind kind, PSet<PlayerId> winners)` | Terminal; every command refused with `Rejection.GameOver`. |
 
 `BattleFrame.pending` (`Optional<engine.state.PendingBattleDecision>`) consolidates what M8.5
@@ -2699,7 +2761,11 @@ card's major values, standard cards only per D4; no fields): both data-only unti
 wire them into `CombatValueRules`/`ValuePipeline`'s own `matchingUnits()`/`majorUsed` reads —
 classified at the new `HookPoint.MODIFIES_COMBAT_CARD_MATCHING` for `HookRegistry.pointOf`'s
 exhaustiveness only, the same "classified but queried directly" treatment as the two above, since
-both abilities must be known *before* a side's active-ability list even exists.
+both abilities must be known *before* a side's active-ability list even exists. `OnDestructionDestroyEnemyOnPlanet()`
+(BW10.5, `HERO-BW-030`, Gantrithor — no fields; "when this hero is destroyed, you may destroy 1
+enemy unit, base, or installation on the same planet"): fires wherever a unit dies, in and out of
+battle alike, so classified at the new `HookPoint.HERO_ON_DESTRUCTION` for `HookRegistry.pointOf`'s
+exhaustiveness only and read directly by `engine.query.HeroRetaliationQuery` — see §3.13/§5.10.
 `sealed interface GainCondition` (AND-combined, used by
 both `Gain` and `Splash`): `OwnFrontLineIs`, `OpposingFrontLineType`, `OwnSupportingUnitPresent`,
 `OwnBaseInBattleArea`, `OwnSupportingUnitIs`, `IsAttacker`, `OpposingFrontLineIs`,
@@ -2981,8 +3047,10 @@ TASSADAR (P) 8 · ALDARIS (P) 7 — every faction 1 transport; hand limit 6 (8 f
 ### 9.4 JSON export — `CatalogExporter`
 
 `public static String toJson(Catalog)` renders the catalog as pretty JSON; `CATALOG_SCHEMA_VERSION`
-is currently **60** (every bump from 42 onward is narrated inline in the "Scope / status" blockquote
-above, alongside the milestone that caused it, rather than continued here). 60 was BW10.4's own
+is currently **61** (every bump from 42 onward is narrated inline in the "Scope / status" blockquote
+above, alongside the milestone that caused it, rather than continued here). 61 was BW10.5's own
+jump from 60: the new `Ability.OnDestructionDestroyEnemyOnPlanet` variant plus real content —
+Gantrithor's own `GrantsHero.abilities` gaining it. 60 was BW10.4's own
 jump from 59: no new shape, but real content — five heroes' `GrantsHero.abilities` filled in (Jim
 Raynor, The Norad II, Fenix, Zeratul, Gantrithor), the same "new content, not just new shape"
 bump BW9.2/9.3's own card-content additions already established. 59 was BW10.3's own

@@ -21,6 +21,7 @@ import engine.state.Depletion;
 import engine.state.EventCardId;
 import engine.state.EventCardLocation;
 import engine.state.GuardTokenId;
+import engine.state.HeroRetaliationTarget;
 import engine.state.InstallationId;
 import engine.state.LeadershipCardId;
 import engine.state.LeadershipCardResolution;
@@ -330,6 +331,22 @@ public sealed interface RedactedEvent {
     record HeroPlaced(
             PlayerId player, UnitId unit, LeadershipCardId card, PlanetId planet, int areaIndex,
             Optional<UnitId> destroyedForFigure) implements RedactedEvent {
+    }
+
+    /** (BW10.5, {@code HERO-BW-030}) a hero being destroyed, and whose turn it is to retaliate, is always public. */
+    record HeroRetaliationPending(PlayerId player, UnitId hero, PlanetId planet) implements RedactedEvent {
+    }
+
+    /** (BW10.5, {@code HERO-BW-030}) a retaliation with no legal target is always public. */
+    record HeroRetaliationImpossible(PlayerId player, UnitId hero, PlanetId planet) implements RedactedEvent {
+    }
+
+    /** (BW10.5, {@code HERO-BW-030}) a hero's own retaliation destruction is always public. */
+    record HeroRetaliationTargetDestroyed(PlayerId player, HeroRetaliationTarget target) implements RedactedEvent {
+    }
+
+    /** (BW10.5, {@code HERO-BW-030}) declining a retaliation is always public. */
+    record HeroRetaliationDeclined(PlayerId player) implements RedactedEvent {
     }
 
     /** {@code REGR-BG-040}/{@code REGR-BG-050}: losing a Resource card is always public. */

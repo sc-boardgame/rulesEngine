@@ -108,6 +108,14 @@ public final class EventRedactor {
             case Event.HeroPlaced placed -> new RedactedEvent.HeroPlaced(
                     placed.player(), placed.unit(), placed.card(), placed.planet(), placed.areaIndex(),
                     placed.destroyedForFigure());
+            case Event.HeroRetaliationPending pending -> new RedactedEvent.HeroRetaliationPending(
+                    pending.player(), pending.hero(), pending.planet());
+            case Event.HeroRetaliationImpossible impossible -> new RedactedEvent.HeroRetaliationImpossible(
+                    impossible.player(), impossible.hero(), impossible.planet());
+            case Event.HeroRetaliationTargetDestroyed destroyed ->
+                    new RedactedEvent.HeroRetaliationTargetDestroyed(destroyed.player(), destroyed.target());
+            case Event.HeroRetaliationDeclined declined ->
+                    new RedactedEvent.HeroRetaliationDeclined(declined.player());
             case Event.ResourceCardLost lost -> new RedactedEvent.ResourceCardLost(lost.player(), lost.card());
             case Event.ResourceCardGained gained -> new RedactedEvent.ResourceCardGained(gained.player(), gained.card());
             case Event.WorkersRetrieved retrieved -> new RedactedEvent.WorkersRetrieved(retrieved.player());

@@ -10,6 +10,7 @@ import engine.state.CardId;
 import engine.state.CombatCardSlot;
 import engine.state.EventCardId;
 import engine.state.GuardTokenId;
+import engine.state.HeroRetaliationTarget;
 import engine.state.LeadershipCardId;
 import engine.state.LeadershipCardResolution;
 import engine.state.OrderId;
@@ -287,6 +288,23 @@ public sealed interface Command {
     record PlaceHero(
             PlayerId player, LeadershipCardId card, PlanetId planet, int areaIndex,
             Optional<UnitId> destroyedForFigure) implements Command {
+    }
+
+    /**
+     * {@code HERO-BW-030} (BW10.5, Gantrithor): {@code player} — {@code
+     * Frame.HeroRetaliationFrame.player} — destroys {@code target}, one of {@code
+     * engine.query.HeroRetaliationQuery#candidates}' own recomputed pool. The "use" counterpart to
+     * {@code Command.DeclineHeroRetaliation}.
+     */
+    record ChooseHeroRetaliationTarget(PlayerId player, HeroRetaliationTarget target) implements Command {
+    }
+
+    /**
+     * {@code HERO-BW-030} (BW10.5, Gantrithor): {@code player} — {@code
+     * Frame.HeroRetaliationFrame.player} — declines the retaliation. The "may" not exercised
+     * counterpart to {@link ChooseHeroRetaliationTarget}.
+     */
+    record DeclineHeroRetaliation(PlayerId player) implements Command {
     }
 
     /**
