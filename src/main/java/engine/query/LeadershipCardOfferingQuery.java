@@ -75,6 +75,12 @@ public final class LeadershipCardOfferingQuery {
             // order's own execution-time choices are Command.ExecuteOrder's own trailing fields,
             // resolved by ExecutionDecider, never through this switch.
             case LeadershipCardEffect.GrantsStarOrderToken ignored -> true;
+            // BW10.1 (the seven Hero-trait Stage II cards, HERO-BW-010/020/040/050): the shared
+            // gain procedure resolves at reveal (LeadershipDecider#resolveEffect opens
+            // Frame.RegroupingFrame.pendingHeroPlacements or emits Event.HeroPlacementImpossible);
+            // each hero's own bespoke trailing clauses arrive with the later sub-milestone that
+            // authors them, never widening this gate further.
+            case LeadershipCardEffect.GrantsHero ignored -> true;
             default -> false;
         };
     }

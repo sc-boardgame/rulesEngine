@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 57,
+  "schemaVersion": 58,
   "cards": [
     {
       "kind": "Standard",
@@ -16232,7 +16232,13 @@
       "specialVictoryTrait": false,
       "heroTrait": true,
       "keepInPlayArea": true,
-      "effects": []
+      "effects": [
+        {
+          "kind": "GrantsHero",
+          "figure": "protoss_dragoon",
+          "abilities": []
+        }
+      ]
     },
     {
       "id": {
@@ -16367,7 +16373,13 @@
       "specialVictoryTrait": false,
       "heroTrait": true,
       "keepInPlayArea": true,
-      "effects": []
+      "effects": [
+        {
+          "kind": "GrantsHero",
+          "figure": "zerg_infested_terran",
+          "abilities": []
+        }
+      ]
     },
     {
       "id": {
@@ -16517,7 +16529,13 @@
       "specialVictoryTrait": false,
       "heroTrait": true,
       "keepInPlayArea": true,
-      "effects": []
+      "effects": [
+        {
+          "kind": "GrantsHero",
+          "figure": "terran_battlecruiser",
+          "abilities": []
+        }
+      ]
     },
     {
       "id": {
@@ -16696,7 +16714,13 @@
       "specialVictoryTrait": false,
       "heroTrait": true,
       "keepInPlayArea": true,
-      "effects": []
+      "effects": [
+        {
+          "kind": "GrantsHero",
+          "figure": "zerg_ultralisk",
+          "abilities": []
+        }
+      ]
     },
     {
       "id": {
@@ -16832,7 +16856,13 @@
       "specialVictoryTrait": false,
       "heroTrait": true,
       "keepInPlayArea": true,
-      "effects": []
+      "effects": [
+        {
+          "kind": "GrantsHero",
+          "figure": "terran_vulture",
+          "abilities": []
+        }
+      ]
     },
     {
       "id": {
@@ -16984,7 +17014,13 @@
       "specialVictoryTrait": false,
       "heroTrait": true,
       "keepInPlayArea": true,
-      "effects": []
+      "effects": [
+        {
+          "kind": "GrantsHero",
+          "figure": "protoss_dark_templar",
+          "abilities": []
+        }
+      ]
     },
     {
       "id": {
@@ -17002,7 +17038,13 @@
       "specialVictoryTrait": false,
       "heroTrait": true,
       "keepInPlayArea": true,
-      "effects": []
+      "effects": [
+        {
+          "kind": "GrantsHero",
+          "figure": "protoss_carrier",
+          "abilities": []
+        }
+      ]
     },
     {
       "id": {

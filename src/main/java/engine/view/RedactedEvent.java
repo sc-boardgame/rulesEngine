@@ -318,6 +318,20 @@ public sealed interface RedactedEvent {
             implements RedactedEvent {
     }
 
+    /** (BW10.1, {@code HERO-BW-020}/{@code 040}) whose turn to place a hero is always public. */
+    record HeroPlacementPending(PlayerId player, LeadershipCardId card) implements RedactedEvent {
+    }
+
+    /** (BW10.1, {@code HERO-BW-040}) a player gaining no hero is always public. */
+    record HeroPlacementImpossible(PlayerId player, LeadershipCardId card) implements RedactedEvent {
+    }
+
+    /** (BW10.1, {@code HERO-BW-020}/{@code 050}) a hero taking the field is always public. */
+    record HeroPlaced(
+            PlayerId player, UnitId unit, LeadershipCardId card, PlanetId planet, int areaIndex,
+            Optional<UnitId> destroyedForFigure) implements RedactedEvent {
+    }
+
     /** {@code REGR-BG-040}/{@code REGR-BG-050}: losing a Resource card is always public. */
     record ResourceCardLost(PlayerId player, ResourceCardId.AreaResourceCardId card) implements RedactedEvent {
     }

@@ -417,6 +417,13 @@ public final class BattleQuery {
         PSet<UnitId> result = HashTreePSet.empty();
         // type/matches never differ under broodWarUnitOverlays() (SET-BW-008).
         for (UnitId unit : unitsInContestedArea(state, affectedPlayer(frame, entry), frame.planet(), frame.areaIndex())) {
+            // RuleId.HERO_BW_060: a hero is never chosen for splash — BattleDecider.autoTransitionSplash's
+            // own empty-pool auto-skip already resolves the entry with no destruction once every
+            // candidate is filtered out this way (HERO-BW-060's own "may not choose a hero unless
+            // no other unit is present" second clause).
+            if (UnitQuery.isHero(state.units().get(unit))) {
+                continue;
+            }
             UnitDef def = catalog.units().get(unit.type());
             if (restriction.matches(def.type()) && eligibleTargets.matches(def)) {
                 result = result.plus(unit);

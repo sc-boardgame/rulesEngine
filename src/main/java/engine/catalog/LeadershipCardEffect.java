@@ -157,4 +157,22 @@ public sealed interface LeadershipCardEffect extends Serializable {
      */
     record GrantsStarOrderToken() implements LeadershipCardEffect {
     }
+
+    /**
+     * ({@code RuleId.LEAD_BW_080}, docs/plans/bw10-heroes-stage-two-leadership-plan.md Decisions
+     * D1/D4) "Hero: Place a {@code figure} with a hero token underneath it in any friendly area" —
+     * {@code RuleId.HERO_BW_010}'s own "a hero is a normal unit of a particular type with a hero
+     * token underneath it" fact, and the shared shape all seven Stage II hero cards instantiate.
+     * {@code abilities} are the hero's own
+     * combat-time facts, pooled by {@code innateAbilitiesFor} whenever the hero is a player's
+     * front-line unit ({@code GainCondition.OwnFrontLineIs(UnitIconSet.Hero(card))}, BW10.4/BW10.6)
+     * — empty here until that sub-milestone wires them in. Each hero's own bespoke gain-time/
+     * out-of-combat clauses (Kerrigan's free research, The Norad II's deck search, Torrasque's
+     * respawn, Fenix's alternate Conclave-Fleet placement) ride as further fields added by the
+     * sub-milestone that authors them (BW10.4/BW10.6/BW10.7/BW10.8), not here — this milestone
+     * (BW10.1) only authors {@code HERO-BW-020}/{@code 040}/{@code 050}'s shared placement
+     * procedure, common to every hero regardless of its own trailing clauses.
+     */
+    record GrantsHero(UnitDefId figure, PVector<Ability> abilities) implements LeadershipCardEffect {
+    }
 }

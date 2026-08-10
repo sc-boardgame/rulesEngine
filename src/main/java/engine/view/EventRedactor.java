@@ -101,6 +101,13 @@ public final class EventRedactor {
             case Event.UnitBuiltOntoLeadershipCard built -> new RedactedEvent.UnitBuiltOntoLeadershipCard(
                     built.order().owner(), built.unit(), built.card(), built.unitsBuiltThisOrder(),
                     built.payments(), built.tokensSpent());
+            case Event.HeroPlacementPending pending ->
+                    new RedactedEvent.HeroPlacementPending(pending.player(), pending.card());
+            case Event.HeroPlacementImpossible impossible ->
+                    new RedactedEvent.HeroPlacementImpossible(impossible.player(), impossible.card());
+            case Event.HeroPlaced placed -> new RedactedEvent.HeroPlaced(
+                    placed.player(), placed.unit(), placed.card(), placed.planet(), placed.areaIndex(),
+                    placed.destroyedForFigure());
             case Event.ResourceCardLost lost -> new RedactedEvent.ResourceCardLost(lost.player(), lost.card());
             case Event.ResourceCardGained gained -> new RedactedEvent.ResourceCardGained(gained.player(), gained.card());
             case Event.WorkersRetrieved retrieved -> new RedactedEvent.WorkersRetrieved(retrieved.player());

@@ -278,7 +278,12 @@ final class RegroupingDecider {
                 && frameAtStep10.step() == RegroupingStep.DISCARD_COMBAT_CARDS
                 && frameAtStep10.owesDiscard().isEmpty()
                 && frameAtStep10.pendingUndepleteChoices().isEmpty()
-                && frameAtStep10.pendingWarpGateRelocationChoices().isEmpty()) {
+                && frameAtStep10.pendingWarpGateRelocationChoices().isEmpty()
+                // BW10.1 (HERO-BW-020/040): a hero placement opened at Step 5's own reveal (well
+                // before Step 9) must still drain before the round can close — Applier
+                // .applyPlanningPhaseBegan replaces this RegroupingFrame outright, which would
+                // silently lose an undrained roster otherwise.
+                && frameAtStep10.pendingHeroPlacements().isEmpty()) {
             events.addAll(resolveStep10(current, catalog));
         }
 

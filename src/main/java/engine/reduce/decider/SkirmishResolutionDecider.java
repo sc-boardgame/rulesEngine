@@ -1251,6 +1251,10 @@ final class SkirmishResolutionDecider {
             if (isDestroyed(state, destroyed, unit)) {
                 continue;
             }
+            // RuleId.HERO_BW_070 (D3): a hero is never a legal Spawn Broodling target.
+            if (UnitQuery.isHero(state.units().get(unit))) {
+                continue;
+            }
             // type/matches never differ under broodWarUnitOverlays() (SET-BW-008).
             UnitDef def = catalog.units().get(unit.type());
             if (def.type() != UnitType.GROUND || !ability.eligibleTargets().matches(def)) {

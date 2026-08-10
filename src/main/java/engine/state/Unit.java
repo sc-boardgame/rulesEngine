@@ -19,16 +19,30 @@ import java.util.Optional;
  * unchanged; the only sites that must instead go through {@link #withLocation} are the ones that
  * relocate an *existing* unit, so a mind-controlled unit doesn't silently lose its captor the next
  * time it moves.
+ *
+ * <p>{@code heroFrom} ({@code RuleId.HERO_BW_020}, docs/plans/bw10-heroes-stage-two-leadership-plan.md
+ * Decision D1): empty for every ordinary unit; set to the granting {@link LeadershipCardId} once
+ * {@code Command.PlaceHero} mints this unit as a hero — "the token stays under the unit and moves
+ * with it," so a hero's location changing carries its hero-ness along for free, with no separate
+ * entity to keep in sync. {@code engine.query.UnitQuery#isHero} is the one reading every hero-
+ * flavored rule uses. Mirrors {@code mindControlledBy}'s own compatibility treatment exactly: both
+ * legacy constructors below default it to empty, and only {@link #withLocation}/{@link
+ * #withMindControlledBy} (relocation/mind-control sites) need to carry it forward explicitly.
  */
-public record Unit(UnitId id, UnitLocation location, Optional<PlayerId> mindControlledBy)
-        implements Serializable {
+public record Unit(UnitId id, UnitLocation location, Optional<PlayerId> mindControlledBy,
+        Optional<LeadershipCardId> heroFrom) implements Serializable {
 
     public Unit(UnitId id, UnitLocation location) {
-        this(id, location, Optional.empty());
+        this(id, location, Optional.empty(), Optional.empty());
     }
 
     public Unit(UnitId id, PlanetId planet, int areaIndex) {
-        this(id, new UnitLocation.InArea(planet, areaIndex), Optional.empty());
+        this(id, new UnitLocation.InArea(planet, areaIndex), Optional.empty(), Optional.empty());
+    }
+
+    /** {@code heroFrom} starts empty — legacy constructor from before BW10.1 added it. */
+    public Unit(UnitId id, UnitLocation location, Optional<PlayerId> mindControlledBy) {
+        this(id, location, mindControlledBy, Optional.empty());
     }
 
     /**
@@ -41,24 +55,30 @@ public record Unit(UnitId id, UnitLocation location, Optional<PlayerId> mindCont
         return location instanceof UnitLocation.InArea area ? Optional.of(area) : Optional.empty();
     }
 
-    /** {@code this} with {@code location} replaced — {@code mindControlledBy} carried over verbatim. */
+    /** {@code this} with {@code location} replaced — every other field carried over verbatim. */
     public Unit withLocation(UnitLocation newLocation) {
-        return new Unit(id, newLocation, mindControlledBy);
+        return new Unit(id, newLocation, mindControlledBy, heroFrom);
     }
 
-    /** {@code this} with {@code mindControlledBy} replaced — {@code location} carried over verbatim. */
+    /** {@code this} with {@code mindControlledBy} replaced — every other field carried over verbatim. */
     public Unit withMindControlledBy(Optional<PlayerId> newMindControlledBy) {
-        return new Unit(id, location, newMindControlledBy);
+        return new Unit(id, location, newMindControlledBy, heroFrom);
+    }
+
+    /** {@code this} with {@code heroFrom} replaced — every other field carried over verbatim. */
+    public Unit withHeroFrom(Optional<LeadershipCardId> newHeroFrom) {
+        return new Unit(id, location, mindControlledBy, newHeroFrom);
     }
 
     private Object writeReplace() {
-        return new SerialProxy(id, location, mindControlledBy.orElse(null));
+        return new SerialProxy(id, location, mindControlledBy.orElse(null), heroFrom.orElse(null));
     }
 
-    private record SerialProxy(UnitId id, UnitLocation location, PlayerId mindControlledBy)
+    private record SerialProxy(
+            UnitId id, UnitLocation location, PlayerId mindControlledBy, LeadershipCardId heroFrom)
             implements Serializable {
         private Object readResolve() {
-            return new Unit(id, location, Optional.ofNullable(mindControlledBy));
+            return new Unit(id, location, Optional.ofNullable(mindControlledBy), Optional.ofNullable(heroFrom));
         }
     }
 }

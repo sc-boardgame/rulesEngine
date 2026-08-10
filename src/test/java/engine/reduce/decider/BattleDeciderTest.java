@@ -17,6 +17,7 @@ import engine.catalog.Cost;
 import engine.catalog.EventCardDef;
 import engine.catalog.Faction;
 import engine.catalog.SplashRestriction;
+import engine.catalog.Stage;
 import engine.catalog.TechnologyOutcome;
 import engine.catalog.UnitIconSet;
 import engine.catalog.UnitPredicate;
@@ -46,6 +47,7 @@ import engine.state.GameStateBuilder;
 import engine.state.GameStateFixtures;
 import engine.state.Installation;
 import engine.state.InstallationId;
+import engine.state.LeadershipCardId;
 import engine.state.ModuleType;
 import engine.state.OrderId;
 import engine.state.OrderType;
@@ -3318,6 +3320,40 @@ class BattleDeciderTest {
     }
 
     /**
+     * {@code RuleId.HERO_BW_070}: heroes are immune to Spawn Broodling's forced-casualty trigger.
+     * Same fixture as {@link #spawnBroodlingAwaitsAForcedCasualtyChoiceWhenAnEligibleTargetSurvives}
+     * except the one surviving, otherwise-eligible defender unit is a hero (minted via {@code
+     * .heroUnit(...)}) rather than an ordinary unit — with no other eligible candidate left, the
+     * trigger fizzles silently: no {@code Event.EndOfDestroyUnitsCasualtyAwaited} pause anywhere in
+     * the cascade (which, with no pause to stop it and no other open skirmish, runs on to the
+     * battle's own conclusion — beside the point of what this test checks, so asserted by absence
+     * rather than an exact list, mirroring {@code forcedDestroyDoesNotTriggerWhenTheOpponentHasNoUnitsInTheContestedArea}'s
+     * own "no eligible candidates" assertion shape).
+     */
+    @Test
+    void spawnBroodlingDoesNotTriggerWhenTheOnlyEligibleTargetIsAHero() {
+        Skirmish resolvingThis = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.singleton(DEFENDER_UNIT_2),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.of(SPAWN_BROODLING_TEST_CARD), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        Catalog testCatalog = withExtraCards(SPAWN_BROODLING_REINFORCEMENT);
+        GameState state = resolveSkirmishesState(TreePVector.singleton(resolvingThis), Optional.empty())
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
+                .heroUnit(DEFENDER_UNIT_2, PLANET, 0, new LeadershipCardId(Faction.RAYNOR, Stage.I, 0))
+                .base(new BaseId(ATTACKER, 0), PLANET, 1)
+                .base(new BaseId(DEFENDER, 0), PLANET, 1)
+                .order(ORDER, PLANET)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, testCatalog, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertInstanceOf(Event.SkirmishCardsRevealed.class, decided.events().get(0));
+        assertTrue(decided.events().stream().noneMatch(Event.EndOfDestroyUnitsCasualtyAwaited.class::isInstance));
+    }
+
+    /**
      * The paused skirmish's own card placement is still exactly what {@code Command.ResolveSkirmish}
      * revealed it to — {@code Event.SkirmishResolved} only ever clears it once every end-of-Destroy-
      * Units ability has finished, which hasn't happened yet — so {@code endOfDestroyUnitsAbilities}
@@ -4917,6 +4953,44 @@ class BattleDeciderTest {
                         new Event.SkirmishResolved(ORDER, 0)),
                 decided.events().subList(1, decided.events().size()),
                 "no Event.UnitMindControlled: the opposing front line didn't survive to be stolen");
+    }
+
+    /**
+     * {@code RuleId.HERO_BW_070}: heroes are immune to Mind Control. Same fixture as {@link
+     * #mindControlStealsTheOpposingFrontLineUnitAtEndOfDestroyUnits} except the opposing front-line
+     * unit ({@code WRAITH_UNIT}) is a hero (minted via {@code .heroUnit(...)}) rather than an
+     * ordinary unit — {@code Ability.MindControlsOpponentFrontLine}'s own eligibility gate refuses a
+     * hero target, so the trigger fizzles silently and resolution proceeds straight to {@code
+     * Event.SkirmishResolved} with no {@code Event.UnitMindControlled} theft.
+     */
+    @Test
+    void mindControlDoesNotTriggerWhenTheOpposingFrontLineIsAHero() {
+        Skirmish resolvingThis = new Skirmish(
+                SCOURGE_UNIT, WRAITH_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.of(GRANTS_MIND_CONTROL_CARD), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        Skirmish stillOpen = new Skirmish(
+                ATTACKER_UNIT_2, DEFENDER_UNIT_2, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        Catalog testCatalog = withExtraCards(GRANTS_MIND_CONTROL_REINFORCEMENT);
+        GameState state = resolveSkirmishesState(
+                        TreePVector.from(List.of(resolvingThis, stillOpen)), Optional.empty())
+                .unit(SCOURGE_UNIT, PLANET, 0)
+                .heroUnit(WRAITH_UNIT, PLANET, 0, new LeadershipCardId(Faction.RAYNOR, Stage.I, 0))
+                .unit(ATTACKER_UNIT_2, PLANET, 0)
+                .unit(DEFENDER_UNIT_2, PLANET, 0)
+                .order(ORDER, PLANET)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, testCatalog, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertInstanceOf(Event.SkirmishCardsRevealed.class, decided.events().get(0));
+        assertEquals(
+                List.of(new Event.SkirmishResolved(ORDER, 0)),
+                decided.events().subList(1, decided.events().size()),
+                "no Event.UnitMindControlled: the opposing front line is a hero");
     }
 
     /**
@@ -7416,6 +7490,43 @@ class BattleDeciderTest {
                 .planet(OTHER_PLANET, 1)
                 .unit(ATTACKER_UNIT, PLANET, 0)
                 .unit(DEFENDER_UNIT, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, OTHER_PLANET, 0)
+                .unit(DEFENDER_UNIT_2, OTHER_PLANET, 0)
+                .order(ORDER, PLANET)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, testCatalog, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertTrue(decided.events().stream().noneMatch(Event.ForcedDestroyChoiceAwaited.class::isInstance));
+    }
+
+    /**
+     * {@code RuleId.HERO_BW_070}: heroes are excluded from {@code
+     * Ability.ForcesOpponentToDestroyMatchingUnit}'s own candidate set, the same shared filter
+     * ({@code UnitPredicateQuery.matches}) proven directly in {@code UnitPredicateQueryTest}. Reuses
+     * {@link #forcedDestroyDoesNotTriggerWhenTheOpponentHasNoUnitsInTheContestedArea}'s own real
+     * ZERG_STANDARD_1/TERRAN_STANDARD_1 mutual-destruction fixture (rather than {@link
+     * #forcedDestroyAwaitsAChoiceScopedToTheWholeBattleNotJustTheSkirmish}'s zero-attack cards,
+     * which would leave the ordinary front line itself alive as a second, non-hero candidate and
+     * mask the exclusion) so the front lines destroy each other, leaving only a hero — minted via
+     * {@code .heroUnit(...)} — as the sole remaining unit in the contested area. With that one
+     * candidate filtered out, the trigger fizzles silently, mirroring that same test's own "no
+     * eligible candidates" assertion shape.
+     */
+    @Test
+    void forcedDestroyDoesNotTriggerWhenTheOnlyCandidateIsAHero() {
+        UnitId heroCandidate = new UnitId(DEFENDER, CatalogFixtures.TERRAN_MARINE, 90);
+        Skirmish resolvingThis = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.of(FORCES_DESTROY_CARD), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        Catalog testCatalog = withExtraCards(FORCES_DESTROY_REINFORCEMENT);
+        GameState state = resolveSkirmishesState(TreePVector.singleton(resolvingThis), Optional.empty())
+                .planet(OTHER_PLANET, 1)
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
+                .heroUnit(heroCandidate, PLANET, 0, new LeadershipCardId(Faction.RAYNOR, Stage.I, 0))
                 .unit(ATTACKER_UNIT_2, OTHER_PLANET, 0)
                 .unit(DEFENDER_UNIT_2, OTHER_PLANET, 0)
                 .order(ORDER, PLANET)

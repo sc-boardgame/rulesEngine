@@ -611,6 +611,59 @@ class GameStateSerializationTest {
         assertEquals(HashTreePSet.singleton(player1), frame.pendingWarpGateRelocationChoices());
     }
 
+    /**
+     * {@code Frame.RegroupingFrame.pendingHeroPlacements} (BW10.1, {@code HERO-BW-020}/{@code
+     * 040}): a genuinely non-empty roster round-trips too, mirroring {@link
+     * #regroupingFrameWithPendingWarpGateRelocationChoicesRoundTripsThroughSerialization}.
+     */
+    @Test
+    void regroupingFrameWithPendingHeroPlacementsRoundTripsThroughSerialization() {
+        PlayerId player1 = new PlayerId("player1");
+        PlayerId player2 = new PlayerId("player2");
+        GameState original = new GameStateBuilder()
+                .broodWar(true)
+                .firstPlayer(player1)
+                .turnOrder(player1, player2)
+                .stack(new Frame.RegroupingFrame(
+                        RegroupingStep.DISCARD_COMBAT_CARDS, HashTreePSet.empty(), HashTreePSet.empty(),
+                        java.util.Optional.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                        HashTreePSet.empty(), HashTreePSet.singleton(player1)))
+                .build();
+
+        GameState restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+        Frame.RegroupingFrame frame = (Frame.RegroupingFrame) restored.flow().stack().get(0);
+        assertEquals(HashTreePSet.singleton(player1), frame.pendingHeroPlacements());
+    }
+
+    /**
+     * {@code Unit.heroFrom} ({@code RuleId.HERO_BW_020}, BW10.1, docs/plans/bw10-heroes-stage-two-
+     * leadership-plan.md Decision D1): a hero's granting card round-trips too — mirrors {@link
+     * #mindControlledUnitRoundTripsThroughSerialization}'s identical treatment of {@code
+     * mindControlledBy}.
+     */
+    @Test
+    void heroUnitRoundTripsThroughSerialization() {
+        PlayerId owner = new PlayerId("owner");
+        LeadershipCardId card = new LeadershipCardId(engine.catalog.Faction.OVERMIND, engine.catalog.Stage.II, 1);
+        UnitId unitId = new UnitId(owner, new UnitDefId("zerg_ultralisk"), 0);
+        GameState original = new GameStateBuilder()
+                .firstPlayer(owner)
+                .turnOrder(owner)
+                .planet(new PlanetId("abaddon"), 2)
+                .heroUnit(unitId, new PlanetId("abaddon"), 0, card)
+                .build();
+
+        GameState restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+        assertEquals(java.util.Optional.of(card), restored.units().get(unitId).heroFrom());
+        assertEquals(java.util.Optional.empty(), restored.units().get(unitId).mindControlledBy());
+    }
+
     /** {@code Frame.GameOverFrame} (M5.2): every new state shape gets this treatment. */
     @Test
     void twoPlayerGameOverRoundTripsThroughSerialization() {

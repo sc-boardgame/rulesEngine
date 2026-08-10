@@ -28,13 +28,12 @@ public final class UnitQuery {
     }
 
     /**
-     * HERO-BW-070: whether {@code unit} is a hero — immune to Mind Control and to
-     * every destroy-ability. Unconditionally {@code false} until BW10 gives {@link Unit} a hero
-     * marker to read: no unit can be a hero yet, but this trigger site (docs/brood-war-plan.md §6
-     * BW8.4) needs a named place for the check to live now, so BW10 only has to change what this
-     * reads, not add a new call site to an ability that predates heroes.
+     * {@code RuleId.HERO_BW_070}: whether {@code unit} is a hero — immune to Mind Control and to
+     * every destroy-ability (splash, {@code Ability.ForcesOpponentToDestroyMatchingUnit}, {@code
+     * Ability.SpawnBroodling}), regardless of the ability's own source (docs/plans/bw10-heroes-
+     * stage-two-leadership-plan.md Decision D3). Reads {@link Unit#heroFrom} directly.
      */
     public static boolean isHero(Unit unit) {
-        return false;
+        return unit.heroFrom().isPresent();
     }
 }

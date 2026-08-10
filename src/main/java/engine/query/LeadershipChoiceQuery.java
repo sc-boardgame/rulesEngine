@@ -5,8 +5,12 @@ import engine.catalog.EventCardDef;
 import engine.catalog.InstallationDefId;
 import engine.catalog.LeadershipCardDef;
 import engine.catalog.LeadershipCardEffect;
+import engine.catalog.PlanetDef;
+import engine.catalog.PlanetDefId;
 import engine.catalog.ResourceCardDef;
 import engine.catalog.Stage;
+import engine.catalog.UnitDefId;
+import engine.catalog.UnitType;
 import engine.state.Depletion;
 import engine.state.EventCardId;
 import engine.state.Frame;
@@ -15,6 +19,7 @@ import engine.state.Installation;
 import engine.state.LeadershipCardId;
 import engine.state.Planet;
 import engine.state.PendingLeadershipChoice;
+import engine.state.PlanetId;
 import engine.state.Player;
 import engine.state.PlayerId;
 import engine.state.ResourceCard;
@@ -409,5 +414,53 @@ public final class LeadershipChoiceQuery {
                 UnitQuery.controllerOf(unit).equals(holder.get())
                         && UnitLocationQuery.isInArea(unit, installation.get().planet(), installation.get().areaIndex()));
         return anyUnitThere ? List.of(holder.get()) : List.of();
+    }
+
+    /**
+     * (BW10.1, {@code LEAD-BW-080}) the {@link LeadershipCardEffect.GrantsHero} effect object
+     * {@code player} chose, if any — at most one, since a player is dealt exactly one Stage II
+     * card.
+     */
+    public static Optional<LeadershipCardEffect.GrantsHero> heroGrantEffect(
+            GameState state, Catalog catalog, PlayerId player) {
+        return findEffect(state, catalog, player, LeadershipCardEffect.GrantsHero.class);
+    }
+
+    /**
+     * ({@code RuleId.HERO_BW_040}, docs/plans/bw10-heroes-stage-two-leadership-plan.md Decision D2)
+     * whether {@code player} has at least one legal area to place a figure of {@code figure} in
+     * right now: a friendly area ({@code CORE-BG-030}) obeying {@code UNIT-BW-015}'s ground/flying
+     * restriction and with room under {@code UNIT-BG-010}'s area unit limit for one more unit — and
+     * {@code player} can actually supply the figure, either an unbuilt one ({@code
+     * ComponentLimitQuery#unitsInPlay} below {@code ComponentLimitQuery#unitComponentLimit}) or,
+     * failing that, an already-in-play figure of the same type to destroy for it ({@code
+     * HERO-BW-050}'s fallback). Judged live, at the instant the granting card resolves ({@code
+     * LeadershipDecider#resolveEffect}) — {@code decide}'s own job, never re-derived by {@code
+     * Applier}.
+     */
+    public static boolean hasLegalHeroPlacement(GameState state, Catalog catalog, PlayerId player, UnitDefId figure) {
+        boolean hasUnbuilt = ComponentLimitQuery.unitsInPlay(state, player, figure)
+                < ComponentLimitQuery.unitComponentLimit(catalog, figure);
+        boolean hasFriendlyToDestroy = state.units().values().stream().anyMatch(unit ->
+                unit.id().owner().equals(player) && unit.id().type().equals(figure) && unit.inArea().isPresent());
+        if (!hasUnbuilt && !hasFriendlyToDestroy) {
+            return false;
+        }
+        UnitType type = catalog.units().get(figure).type();
+        for (PlanetId planet : GalaxyPlacementQuery.placedPlanets(state)) {
+            PlanetDef def = catalog.planets().get(new PlanetDefId(planet.name()));
+            for (int area = 0; area < def.areaCount(); area++) {
+                if (!ConstructionQuery.isFriendlyArea(state, player, planet, area)
+                        || !AreaRestrictionQuery.permitsUnit(def.areas().get(area), type)) {
+                    continue;
+                }
+                int limit = def.unitLimitPerArea().get(area);
+                int projected = ConstructionQuery.effectiveUnitCountInArea(state, catalog, player, planet, area) + 1;
+                if (projected <= limit) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 }

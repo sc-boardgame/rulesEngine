@@ -287,6 +287,12 @@ final class LeadershipDecider {
             // same reveal's own Event.LeadershipCardsRevealed fold, above), read directly by
             // PlanningDecider's own Star-order placement gate.
             case LeadershipCardEffect.GrantsStarOrderToken ignored -> List.of();
+            // BW10.1 (the seven Hero-trait Stage II cards, HERO-BW-020/040): opens Frame
+            // .RegroupingFrame.pendingHeroPlacements for player if he has a legal area to place the
+            // granted figure right now (LeadershipChoiceQuery.hasLegalHeroPlacement), else the hero
+            // is spent, not refused (D2) — Event.HeroPlacementImpossible, no roster entry. Command
+            // .PlaceHero (decidePlaceHero, below) resolves the roster entry once opened.
+            case LeadershipCardEffect.GrantsHero grant -> resolveGrantsHero(state, catalog, player, cardId, grant);
             default -> throw new IllegalStateException(
                     "LeadershipCardEffect resolution not yet authored (unreachable via LeadershipCardOfferingQuery): "
                             + effect);
@@ -531,6 +537,97 @@ final class LeadershipDecider {
                     new Rejection.NoWarpGateRelocationChoicePending(command.player(), RuleId.REGR_BG_190));
         }
         return new Decider.DecideOutcome.Decided(List.of(new Event.WarpGateRelocationDeclined(command.player())));
+    }
+
+    /**
+     * (BW10.1, {@code HERO-BW-020}/{@code 040}, Decision D2) {@code player}'s own {@code cardId}
+     * just resolved: opens {@code Frame.RegroupingFrame.pendingHeroPlacements} for him if {@link
+     * LeadershipChoiceQuery#hasLegalHeroPlacement} finds at least one legal area right now, else
+     * the hero is spent, not refused — {@code Event.HeroPlacementImpossible}, no roster entry.
+     */
+    private static List<Event> resolveGrantsHero(
+            GameState state, Catalog catalog, PlayerId player, LeadershipCardId cardId,
+            LeadershipCardEffect.GrantsHero grant) {
+        if (LeadershipChoiceQuery.hasLegalHeroPlacement(state, catalog, player, grant.figure())) {
+            return List.of(new Event.HeroPlacementPending(player, cardId));
+        }
+        return List.of(new Event.HeroPlacementImpossible(player, cardId));
+    }
+
+    /**
+     * ({@code HERO-BW-020}/{@code 040}/{@code 050}, Decision D1) {@code command.player()} — still
+     * on the open {@code Frame.RegroupingFrame.pendingHeroPlacements} roster — places a figure of
+     * {@code command.card()}'s own {@code LeadershipCardEffect.GrantsHero#figure} in {@code
+     * command.areaIndex()} of {@code command.planet()}, any friendly area, obeying {@code
+     * UNIT-BW-015}'s ground/flying restriction and the ordinary area unit limit. {@code
+     * command.destroyedForFigure()} must be present exactly when {@code player} has no unbuilt
+     * figure of that type left ({@code HERO-BW-050}), and must then name one of his own
+     * already-in-play units of that exact type.
+     */
+    static Decider.DecideOutcome decidePlaceHero(GameState state, Catalog catalog, Command.PlaceHero command) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.RegroupingFrame frame)
+                || !frame.pendingHeroPlacements().contains(command.player())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.NoHeroPlacementPending(command.player(), RuleId.HERO_BW_020));
+        }
+        Player player = state.players().get(command.player());
+        if (!player.chosenLeadershipCards().contains(command.card())) {
+            return new Decider.DecideOutcome.Refused(new Rejection.WrongLeadershipCardFactionOrStage(
+                    command.player(), command.card(), RuleId.HERO_BW_020));
+        }
+        LeadershipCardDef def = catalog.leadershipCards().get(command.card());
+        if (def == null || def.effects().isEmpty()
+                || !(def.effects().get(0) instanceof LeadershipCardEffect.GrantsHero grant)) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.IllegalLeadershipCardResolution(command.card(), RuleId.HERO_BW_020));
+        }
+
+        PlanetDef planetDef = catalog.planets().get(new PlanetDefId(command.planet().name()));
+        if (command.areaIndex() < 0 || command.areaIndex() >= planetDef.areaCount()) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.AreaIndexOutOfRange(command.planet(), command.areaIndex(), RuleId.HERO_BW_020));
+        }
+        if (!ConstructionQuery.isFriendlyArea(state, command.player(), command.planet(), command.areaIndex())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.AreaNotFriendly(command.planet(), command.areaIndex(), RuleId.HERO_BW_020));
+        }
+        // UnitType never differs under broodWarUnitOverlays() (SET-BW-008).
+        UnitType type = catalog.units().get(grant.figure()).type();
+        if (!AreaRestrictionQuery.permitsUnit(planetDef.areas().get(command.areaIndex()), type)) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.AreaRestrictsUnitType(command.planet(), command.areaIndex(), RuleId.UNIT_BW_015));
+        }
+        Optional<Rejection> limitRejection = areaUnitLimitRejection(
+                state, catalog, command.player(), command.planet(), command.areaIndex(), 1);
+        if (limitRejection.isPresent()) {
+            return new Decider.DecideOutcome.Refused(limitRejection.get());
+        }
+
+        int componentLimit = ComponentLimitQuery.unitComponentLimit(catalog, grant.figure());
+        boolean hasUnbuilt = ComponentLimitQuery.unitsInPlay(state, command.player(), grant.figure()) < componentLimit;
+        if (hasUnbuilt) {
+            if (command.destroyedForFigure().isPresent()) {
+                return new Decider.DecideOutcome.Refused(
+                        new Rejection.IllegalLeadershipCardResolution(command.card(), RuleId.HERO_BW_050));
+            }
+        } else if (command.destroyedForFigure().isEmpty()) {
+            return new Decider.DecideOutcome.Refused(new Rejection.UnitComponentLimitExceeded(
+                    grant.figure(), componentLimit, RuleId.HERO_BW_050));
+        } else {
+            Unit toDestroy = state.units().get(command.destroyedForFigure().get());
+            if (toDestroy == null || !toDestroy.id().owner().equals(command.player())
+                    || !toDestroy.id().type().equals(grant.figure()) || toDestroy.inArea().isEmpty()) {
+                return new Decider.DecideOutcome.Refused(
+                        new Rejection.IllegalLeadershipCardResolution(command.card(), RuleId.HERO_BW_050));
+            }
+        }
+
+        UnitId heroId = new UnitId(
+                command.player(), grant.figure(), BuildDecider.nextUnitIndex(state, command.player(), grant.figure()));
+        return new Decider.DecideOutcome.Decided(List.of(new Event.HeroPlaced(
+                command.player(), heroId, command.card(), command.planet(), command.areaIndex(),
+                command.destroyedForFigure())));
     }
 
     /**

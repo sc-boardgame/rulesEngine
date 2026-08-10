@@ -64,11 +64,22 @@ final class RegroupingApplier {
      * Replaces the open {@code Frame.RegroupingFrame}'s {@code step} with {@code event.step()}
      * ({@code RuleId.REGR_BG_010}) — mirrors {@code BuildApplier#applyBuildStepAdvanced}'s shape;
      * {@code decide} already computed the next step, so this is a mechanical install, never a
-     * re-derivation.
+     * re-derivation. Only {@code owesDiscard} resets to empty (it's Step 9-only and repopulated
+     * from scratch there, {@code RegroupingDecider#assessHandLimits}); every other pending-choice
+     * roster carries over verbatim — BW10.1's own fix (a hero placement opened at Step 5's reveal
+     * must survive the several step-advances between then and Step 9/10's own gate, the same way
+     * {@code pendingResourceTokenChoices}/{@code pendingLeadershipChoice} need to but, before this
+     * fix, silently didn't survive any step-advance either — this had gone uncaught only because
+     * every other pending-* roster so far happens to open and drain within a single step).
      */
     static GameState applyRegroupingStepAdvanced(GameState state, Event.RegroupingStepAdvanced event) {
         PVector<Frame> stack = state.flow().stack();
-        PVector<Frame> newStack = stack.with(0, new Frame.RegroupingFrame(event.step()));
+        Frame.RegroupingFrame current = (Frame.RegroupingFrame) stack.get(0);
+        Frame.RegroupingFrame advanced = new Frame.RegroupingFrame(
+                event.step(), HashTreePSet.empty(), current.pendingStrategyChoices(), current.pendingLeadershipChoice(),
+                current.pendingResourceTokenChoices(), current.pendingUndepleteChoices(),
+                current.pendingWarpGateRelocationChoices(), current.pendingHeroPlacements());
+        PVector<Frame> newStack = stack.with(0, advanced);
         Flow flow = state.flow();
         return Applier.withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
     }

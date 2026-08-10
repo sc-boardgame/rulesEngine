@@ -16,6 +16,12 @@ import engine.state.UnitId;
  * resolved via {@link UnitDefQuery#of} ({@code SET-BW-008}); {@code abilityOwner} is read only by
  * {@link UnitPredicate.CostBelowUnitCount}, whose printed comparison counts the ability owner's —
  * not the candidate's — own live units in {@code frame}'s contested area.
+ *
+ * <p>{@code RuleId.HERO_BW_070} (docs/plans/bw10-heroes-stage-two-leadership-plan.md Decision D3):
+ * a hero never matches, whatever the predicate — the one uniform filter every {@code
+ * ForcesOpponentToDestroyMatchingUnit} candidate set inherits automatically, regardless of the
+ * ability's own source (Technology card, Leadership card, or hero), with no provenance field on
+ * the ability record and no per-call-site source tracking.
  */
 public final class UnitPredicateQuery {
 
@@ -25,6 +31,9 @@ public final class UnitPredicateQuery {
     public static boolean matches(
             GameState state, Catalog catalog, Frame.BattleFrame frame, PlayerId abilityOwner,
             UnitId candidate, UnitPredicate predicate) {
+        if (UnitQuery.isHero(state.units().get(candidate))) {
+            return false;
+        }
         UnitDef def = UnitDefQuery.of(catalog, state.ruleset().broodWar(), candidate.type());
         return switch (predicate) {
             case UnitPredicate.OfType p -> def.type() == p.type();

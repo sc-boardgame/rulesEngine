@@ -216,6 +216,39 @@ final class LeadershipApplier {
         return Applier.withFlow(afterUnit, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
     }
 
+    /** (BW10.1) opens {@code Frame.RegroupingFrame.pendingHeroPlacements} for {@code event.player()}. */
+    static GameState applyHeroPlacementPending(GameState state, Event.HeroPlacementPending event) {
+        Frame.RegroupingFrame frame = (Frame.RegroupingFrame) state.flow().stack().get(0);
+        return withRegroupingFrame(
+                state, frame.withPendingHeroPlacements(frame.pendingHeroPlacements().plus(event.player())));
+    }
+
+    /** (BW10.1, Decision D2) purely informational — no roster entry ever opened, nothing to fold. */
+    static GameState applyHeroPlacementImpossible(GameState state, Event.HeroPlacementImpossible event) {
+        return state;
+    }
+
+    /**
+     * (BW10.1) removes {@code event.destroyedForFigure()} (if present, {@code HERO-BW-050}'s
+     * fallback), mints {@code event.unit()} at {@code InArea(event.planet(), event.areaIndex())}
+     * with {@code heroFrom} set to {@code event.card()}, then drains {@code event.player()} from
+     * {@code Frame.RegroupingFrame.pendingHeroPlacements}.
+     */
+    static GameState applyHeroPlaced(GameState state, Event.HeroPlaced event) {
+        var units = state.units();
+        if (event.destroyedForFigure().isPresent()) {
+            units = units.minus(event.destroyedForFigure().get());
+        }
+        Unit hero = new Unit(event.unit(), new UnitLocation.InArea(event.planet(), event.areaIndex()),
+                Optional.empty(), Optional.of(event.card()));
+        units = units.plus(event.unit(), hero);
+        GameState withUnits = Applier.withUnits(state, units);
+
+        Frame.RegroupingFrame frame = (Frame.RegroupingFrame) withUnits.flow().stack().get(0);
+        return withRegroupingFrame(withUnits, frame.withPendingHeroPlacements(
+                frame.pendingHeroPlacements().minus(event.player())));
+    }
+
     private static GameState withRegroupingFrame(GameState state, Frame.RegroupingFrame frame) {
         Flow flow = state.flow();
         PVector<Frame> newStack = flow.stack().with(0, frame);

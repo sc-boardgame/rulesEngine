@@ -546,7 +546,18 @@ class RuleCoverageReportTest {
             // definition (CORE-BG-020, alongside KEY-BW-260), and PlanningDecider's base-game-only
             // R&D-module gate (PLAN-BG-070, the struck-through rule SPO-BG-020 restates, alongside
             // SPO-BG-020 itself).
-            "CORE-BG-090", "CORE-BG-060", "CORE-BG-020", "PLAN-BG-070");
+            "CORE-BG-090", "CORE-BG-060", "CORE-BG-020", "PLAN-BG-070",
+            // BW10.1 (docs/plans/bw10-heroes-stage-two-leadership-plan.md): the shared hero-gain
+            // procedure every Hero-trait Stage II card instantiates — LeadershipCardEffect
+            // .GrantsHero (HERO-BW-010), Frame.RegroupingFrame.pendingHeroPlacements/Command
+            // .PlaceHero's placement legality (HERO-BW-020), LeadershipDecider#resolveGrantsHero's
+            // "spent, not refused" reveal-time legality check (HERO-BW-040), and the destroy-a-
+            // friendly-figure fallback (HERO-BW-050) — plus the Hero trait itself (LEAD-BW-080).
+            "HERO-BW-010", "HERO-BW-020", "HERO-BW-040", "HERO-BW-050", "LEAD-BW-080",
+            // BW10.2: the immunity sweep — a hero is never a splash casualty (HERO-BW-060) and
+            // never a legal target of any destroy-ability regardless of source, nor of Mind
+            // Control's own now-live gate (HERO-BW-070).
+            "HERO-BW-060", "HERO-BW-070");
 
     @Test
     void m3ThroughM104AreImplementedAndTestedAndNothingElseIsYet() {

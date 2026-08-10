@@ -136,6 +136,13 @@ public final class GameStateBuilder {
         return this;
     }
 
+    /** {@code RuleId.HERO_BW_020}: same as {@link #unit}, but already a hero granted by {@code card}. */
+    public GameStateBuilder heroUnit(UnitId id, PlanetId planet, int areaIndex, LeadershipCardId card) {
+        units.put(id, new Unit(
+                id, new UnitLocation.InArea(planet, areaIndex), Optional.empty(), Optional.of(card)));
+        return this;
+    }
+
     public GameStateBuilder base(BaseId id, PlanetId planet, int areaIndex) {
         bases.put(id, new Base(id, planet, areaIndex));
         return this;

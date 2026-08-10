@@ -16,6 +16,7 @@ import engine.catalog.ModuleDefId;
 import engine.catalog.PlanetDef;
 import engine.catalog.PlanetDefId;
 import engine.catalog.ResourceType;
+import engine.catalog.Stage;
 import engine.catalog.TechRequiredUnitUnlock;
 import engine.catalog.TechnologyOutcome;
 import engine.catalog.UnitDefId;
@@ -27,6 +28,7 @@ import engine.command.Payment;
 import engine.event.Event;
 import engine.query.BattleQuery;
 import engine.query.CombatCardQuery;
+import engine.query.ComponentLimitQuery;
 import engine.query.ConstructionQuery;
 import engine.query.EventCardTurnQuery;
 import engine.query.FactionSheetQuery;
@@ -196,6 +198,7 @@ final class LegalCommandGenerator {
         legal.addAll(legalUndepleteResourceCards(state, player));
         legal.addAll(legalUseWarpGateRelocation(state, player));
         legal.addAll(legalDeclineWarpGateRelocation(state, player));
+        legal.addAll(legalPlaceHero(state, player));
         legal.addAll(legalMoveUnitsFromLeadershipCard(state, player));
         legal.addAll(legalUseConclaveFleetReaction(state, player));
         legal.addAll(legalBuildUnitOntoLeadershipCard(state, player));
@@ -3030,6 +3033,55 @@ final class LegalCommandGenerator {
     private List<Command> legalDeclineWarpGateRelocation(GameState state, PlayerId player) {
         Command command = new Command.DeclineWarpGateRelocation(player);
         return Decider.decide(state, catalog, command) instanceof DecideOutcome.Decided ? List.of(command) : List.of();
+    }
+
+    /**
+     * (BW10.1, {@code HERO-BW-020}/{@code 040}/{@code 050}) for {@code player} still on the open
+     * {@code Frame.RegroupingFrame.pendingHeroPlacements} roster, tries placing his own granted
+     * figure in every area of every placed planet — with no destroy target if an unbuilt figure
+     * remains, else once per eligible already-in-play figure of the same type ({@code
+     * HERO-BW-050}'s fallback) — one canonical candidate per legal (area, fallback) combination,
+     * not every possible pairing.
+     */
+    private List<Command> legalPlaceHero(GameState state, PlayerId player) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.RegroupingFrame frame)
+                || !frame.pendingHeroPlacements().contains(player)) {
+            return List.of();
+        }
+        var grant = LeadershipChoiceQuery.heroGrantEffect(state, catalog, player);
+        if (grant.isEmpty()) {
+            return List.of();
+        }
+        LeadershipCardId card = state.players().get(player).chosenLeadershipCards().stream()
+                .filter(c -> c.stage() == Stage.II)
+                .findFirst().orElseThrow();
+        UnitDefId figure = grant.get().figure();
+        boolean hasUnbuilt = ComponentLimitQuery.unitsInPlay(state, player, figure)
+                < ComponentLimitQuery.unitComponentLimit(catalog, figure);
+        List<Optional<UnitId>> destroyOptions = new ArrayList<>();
+        if (hasUnbuilt) {
+            destroyOptions.add(Optional.empty());
+        } else {
+            for (Unit unit : state.units().values()) {
+                if (unit.id().owner().equals(player) && unit.id().type().equals(figure) && unit.inArea().isPresent()) {
+                    destroyOptions.add(Optional.of(unit.id()));
+                }
+            }
+        }
+        List<Command> legal = new ArrayList<>();
+        for (PlanetId planet : GalaxyPlacementQuery.placedPlanets(state)) {
+            PlanetDef def = catalog.planets().get(new PlanetDefId(planet.name()));
+            for (int area = 0; area < def.areaCount(); area++) {
+                for (Optional<UnitId> destroy : destroyOptions) {
+                    Command candidate = new Command.PlaceHero(player, card, planet, area, destroy);
+                    if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                        legal.add(candidate);
+                    }
+                }
+            }
+        }
+        return legal;
     }
 
     /**

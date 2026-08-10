@@ -47,11 +47,13 @@ class LeadershipDeciderTest {
     /** Raynor's own Special-Victory Stage I card ("Raynor's Raiders"). */
     private static final LeadershipCardId RAYNOR_SV = new LeadershipCardId(Faction.RAYNOR, Stage.I, 2);
     /**
-     * A Stage II card genuinely still deferred (BW10, Heroes) — "The Norad II" carries the hero
-     * trait but no effect at all. Every Stage I card is authored as of BW5.3 (The Sons Of Korhal),
-     * so this test moved off its own former Stage I fixture onto a Stage II one.
+     * A Stage II card genuinely still deferred (BW10.12) — "Tactical Mastery" carries no Hero
+     * trait and no effect at all yet (its own conquest-point-token mechanic is unauthored). Every
+     * Stage I card is authored as of BW5.3 (The Sons Of Korhal), and every Hero-trait Stage II card
+     * as of BW10.1, so this test moved onto one of the five still-unauthored non-hero Stage II
+     * cards.
      */
-    private static final LeadershipCardId NORAD_II_DEFERRED = new LeadershipCardId(Faction.MENGSK, Stage.II, 0);
+    private static final LeadershipCardId TACTICAL_MASTERY_DEFERRED = new LeadershipCardId(Faction.MENGSK, Stage.II, 1);
 
     private static GameState withSetupFrameChoiceOpen(PSet<PlayerId> awaiting) {
         return new GameStateBuilder()
@@ -137,11 +139,11 @@ class LeadershipDeciderTest {
                 .build();
 
         DecideOutcome outcome = Decider.decide(
-                state, CATALOG, new Command.ChooseLeadershipCard(new PlayerId("mengsk"), NORAD_II_DEFERRED));
+                state, CATALOG, new Command.ChooseLeadershipCard(new PlayerId("mengsk"), TACTICAL_MASTERY_DEFERRED));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(
-                new Rejection.LeadershipCardEffectNotYetAvailable(NORAD_II_DEFERRED, RuleId.LEAD_BW_020),
+                new Rejection.LeadershipCardEffectNotYetAvailable(TACTICAL_MASTERY_DEFERRED, RuleId.LEAD_BW_020),
                 refused.rejection());
     }
 

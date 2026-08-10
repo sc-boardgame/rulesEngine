@@ -584,6 +584,16 @@ public sealed interface Rejection {
     }
 
     /**
+     * ({@code HERO-BW-020}/{@code 040}/{@code 050}) {@code Command.PlaceHero} was submitted by a
+     * player who doesn't currently owe a hero placement — either he holds no Hero-trait card, its
+     * own reveal already found him no legal area ({@code Event.HeroPlacementImpossible}), he
+     * already placed his hero, or {@code Frame.RegroupingFrame.pendingHeroPlacements} isn't even
+     * open right now.
+     */
+    record NoHeroPlacementPending(PlayerId player, RuleId rule) implements Rejection {
+    }
+
+    /**
      * (Warp Gate, {@code RuleId.REGR_BG_190} — no dedicated rule ID) {@code Command
      * .UseWarpGateRelocation.units()} was empty, or named a unit not currently sharing the card
      * holder's own Warp Gate installation's area.

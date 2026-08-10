@@ -261,6 +261,7 @@ public final class Decider {
             case Command.UseWarpGateRelocation use -> LeadershipDecider.decideUseWarpGateRelocation(state, catalog, use);
             case Command.DeclineWarpGateRelocation decline ->
                     LeadershipDecider.decideDeclineWarpGateRelocation(state, decline);
+            case Command.PlaceHero placeHero -> LeadershipDecider.decidePlaceHero(state, catalog, placeHero);
             case Command.PlacePlanet placePlanet -> SetupDecider.decidePlacePlanet(state, catalog, placePlanet);
             case Command.PlaceBase placeBase -> SetupDecider.decidePlaceBase(state, catalog, placeBase);
             case Command.PlaceInstallation placeInstallation ->

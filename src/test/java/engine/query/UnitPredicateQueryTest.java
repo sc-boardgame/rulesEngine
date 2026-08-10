@@ -47,7 +47,10 @@ class UnitPredicateQueryTest {
     }
 
     private static GameStateBuilder baseState() {
-        return new GameStateBuilder().firstPlayer(ABILITY_OWNER).turnOrder(ABILITY_OWNER, OPPONENT).planet(PLANET, 1);
+        // Every UnitPredicateQuery.matches candidate must be a live unit (BW10.2: it looks up
+        // Unit.heroFrom off state.units()), so every synthetic candidate id above is minted here.
+        return new GameStateBuilder().firstPlayer(ABILITY_OWNER).turnOrder(ABILITY_OWNER, OPPONENT).planet(PLANET, 1)
+                .unit(ZEALOT, PLANET, 0).unit(DRAGOON, PLANET, 0).unit(HIGH_TEMPLAR, PLANET, 0).unit(SCOUT, PLANET, 0);
     }
 
     // -- UnitPredicate.OfType (Charon Boosters: "his participating flying units") --

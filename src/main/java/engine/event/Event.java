@@ -1375,6 +1375,47 @@ public sealed interface Event {
     }
 
     /**
+     * ({@code HERO-BW-020}/{@code 040}, docs/plans/bw10-heroes-stage-two-leadership-plan.md
+     * Decision D1/D2) {@code player}'s own Hero-trait {@code card} just resolved, and {@code decide}
+     * found him at least one legal area to place the granted figure in ({@code
+     * engine.query.LeadershipChoiceQuery#hasLegalHeroPlacement}) — opens {@code
+     * Frame.RegroupingFrame.pendingHeroPlacements} for him, drained by {@link HeroPlaced}. Folded
+     * as part of {@code LeadershipDecider}'s own reveal-and-resolve cascade, alongside every other
+     * card's trailing resolution events. Fully public — whose turn it is to place a hero is always
+     * visible, the same treatment {@link InstallationDecisionPending} gets.
+     */
+    record HeroPlacementPending(PlayerId player, LeadershipCardId card) implements Event {
+    }
+
+    /**
+     * ({@code HERO-BW-040}, Decision D2) {@code player}'s own Hero-trait {@code card} just
+     * resolved, and {@code decide} found him no legal area to place the granted figure in — no
+     * roster entry opens, and {@code player} gains no hero this game. Emitted so a client can
+     * render "no hero gained" without recomputing the legality itself
+     * (docs/architecture.md §3.1's event-expressiveness bar). {@code Applier} folds nothing.
+     */
+    record HeroPlacementImpossible(PlayerId player, LeadershipCardId card) implements Event {
+    }
+
+    /**
+     * ({@code HERO-BW-020}/{@code 050}, Decision D1) {@code player} places a hero figure — {@code
+     * unit}, of {@code card}'s own {@code LeadershipCardEffect.GrantsHero#figure} — in {@code
+     * areaIndex} of {@code planet}. {@code decide} mints {@code unit}'s id ({@code
+     * BuildDecider#nextUnitIndex}) and sets its {@code Unit#heroFrom} to {@code card}. {@code
+     * destroyedForFigure}, present only when {@code HERO-BW-050}'s fallback applied (no unbuilt
+     * figure of that type remained), names the already-in-play unit destroyed to free the figure —
+     * {@code Applier} removes it (if present) before minting the hero, the same "one rule, two
+     * co-produced facts" bundling {@link UnitBuilt}'s own payment fields already use, rather than a
+     * separate {@link UnitDestroyed}: nothing else ever consumes the destruction independent of the
+     * hero it frees. Drains {@code player} from {@code Frame.RegroupingFrame.pendingHeroPlacements}.
+     * Fully public — a hero taking the field is always visible.
+     */
+    record HeroPlaced(
+            PlayerId player, UnitId unit, LeadershipCardId card, PlanetId planet, int areaIndex,
+            Optional<UnitId> destroyedForFigure) implements Event {
+    }
+
+    /**
      * {@code RuleId.SET_BG_050}/{@code RuleId.SET_BG_060}/{@code RuleId.SET_BG_070}: the Event deck
      * is assembled — folded automatically the instant {@code Frame.SetupFrame} reaches {@code
      * SetupStep.ASSEMBLE_EVENT_DECK} (no player agency). {@code decide} partitions {@code

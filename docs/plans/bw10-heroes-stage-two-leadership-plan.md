@@ -354,6 +354,62 @@ least one printed card.
 
 **This sub-milestone alone satisfies the `docs/brood-war-plan.md` exit criterion's first half.**
 
+#### As implemented (BW10.1 + BW10.2)
+
+Landed together in one pass. Matched the plan above closely; the deviations and one real gap-fix:
+
+- **`GrantsHero`'s "…" stayed unfilled.** Shipped as `GrantsHero(UnitDefId figure, PVector<Ability>
+  abilities)` — two fields, not the wider shape §5's bullet gestured at. The bespoke gain-time
+  fields (free technologies, combat-deck search, respawn rule, extra placement destination) are
+  deliberately deferred to the sub-milestone that actually needs each one (BW10.4/BW10.6/BW10.7/
+  BW10.8) rather than added speculatively now — CLAUDE.md's "split only on evidence" convention,
+  and exactly the incremental-field-addition shape `RegroupingFrame`'s own `pendingWarpGateRelocationChoices`
+  already set precedent for. All seven hero cards' `abilities` are empty until BW10.4/BW10.6 land.
+- **`pendingHeroPlacements` is `PSet<PlayerId>`, not a `(player, card)` pair roster.** The granting
+  card is always derivable from `player.chosenLeadershipCards()` (`LeadershipChoiceQuery
+  .heroGrantEffect`, mirroring `undepleteEffect`/`warpGateRelocationEffect`'s own precedent) since a
+  player is dealt exactly one Stage II card — a roster of bare `PlayerId`s was enough, matching
+  every other BW10-predecessor roster's own shape.
+- **Real gap-fix found and closed in the same pass:
+  `RegroupingApplier.applyRegroupingStepAdvanced` was silently discarding every `Frame
+  .RegroupingFrame` pending-choice roster on *every* step transition** (`new Frame.RegroupingFrame(
+  event.step())`, the one-arg legacy constructor, defaults every trailing field to empty). This had
+  never been caught because every roster authored before BW10.1 — `pendingResourceTokenChoices`,
+  `pendingUndepleteChoices`, `pendingWarpGateRelocationChoices` — happens to open and drain within a
+  single step (mostly at Step 9, immediately before the Step 9→10 check, with no intervening
+  `RegroupingStepAdvanced` between opening and draining). A hero placement genuinely doesn't fit
+  that shape: it opens at Step 5 (a card's own reveal) and may not drain until well after Steps 6–9
+  have each fired their own step-advance event. Fixed by making `applyRegroupingStepAdvanced`
+  preserve every pending-* field except `owesDiscard` (Step 9-only, repopulated from scratch there)
+  across the step transition, instead of wiping the whole frame. Caught by
+  `LeadershipDeciderHeroTest`'s own reveal-then-cascade tests before it ever reached a golden replay
+  — first with a `ClassCastException` (the frame had already become a `PlanningFrame`, roster and
+  all, by the time the test tried to read it back), which is what surfaced the bug.
+- **Step 10 now also gates on `pendingHeroPlacements` draining**, alongside
+  `pendingUndepleteChoices`/`pendingWarpGateRelocationChoices` — a necessary consequence of the
+  gap-fix above, not called out as its own bullet in §5's plan text.
+- Splash's own empty-pool auto-skip needed zero code change, exactly as predicted — proved directly
+  at the query layer (`BattleQueryHeroTest`) rather than through the full decider cascade, since
+  `BattleDeciderTest`'s own splash fixtures are heavyweight and the query is the one place D3's
+  filter actually lives.
+- Mind Control's gate needed zero code change too, exactly as predicted (F1) — proved via a cloned
+  `BattleDeciderTest` fixture (`mindControlDoesNotTriggerWhenTheOpposingFrontLineIsAHero`).
+- `UnitPredicateQuery.matches`'s new hero-exclusion check required `UnitPredicateQueryTest`'s own
+  synthetic candidate `UnitId`s to become real minted units (`state.units().get(candidate)` is no
+  longer safe to call on a unit that was never placed in `GameState.units`) — a fixture-honesty
+  fix, not a design change; every real call site already passes a genuine live unit.
+- `CatalogExporter.CATALOG_SCHEMA_VERSION` bumped 57→58 (the seven `GrantsHero` catalog entries);
+  golden files (`catalog.golden.json`, `docs/data/wire-manifest.json`) regenerated; `RuleCoverageReportTest`'s
+  `IMPLEMENTED_RULES` gained `HERO-BW-010/020/040/050/060/070`, `LEAD-BW-080`.
+- `docs/api-reference.md` updated: §3.10 (`PlaceHero`), §4 (`NoHeroPlacementPending`), §5.10
+  (`HeroPlacementPending`/`HeroPlacementImpossible`/`HeroPlaced`), §8.2 (`RegroupingFrame`'s new
+  field plus the step-advance-preservation fix), §8.3 (`Unit.heroFrom`), §9.2/§9.4 (`GrantsHero`,
+  schema version), plus a new BW10.1/BW10.2 paragraph in the intro "Scope / status" blockquote.
+- Deferred to later BW10 sub-milestones, unchanged from the plan: every hero's own combat
+  profile/front-line gain (BW10.4), Kerrigan's suppression/major-values/free-research (BW10.6),
+  Torrasque's respawn (BW10.7), The Norad II's deck search (BW10.8), and the five non-hero Stage II
+  cards (BW10.9–BW10.13).
+
 ### BW10.3 — Hero-aware Combat-card matching, and BW9.16's backfill *(infrastructure)*
 
 - `UnitIconSet.matches` sweep to take the `Unit` instance (F10's four sites), plus the new

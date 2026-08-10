@@ -275,6 +275,21 @@ public sealed interface Command {
     }
 
     /**
+     * ({@code HERO-BW-020}/{@code 040}/{@code 050}, docs/plans/bw10-heroes-stage-two-leadership-plan.md
+     * Decision D1) {@code player} — named by the open {@code Frame.RegroupingFrame
+     * .pendingHeroPlacements} roster his own Hero-trait {@code card}'s reveal just opened — places
+     * a figure of {@code card}'s own {@code LeadershipCardEffect.GrantsHero#figure} in {@code
+     * areaIndex} of {@code planet}, any friendly area, obeying {@code UNIT-BW-015}'s ground/flying
+     * restriction and the ordinary area unit limit. {@code destroyedForFigure}, present only when
+     * {@code player} has no unbuilt figure of that type left ({@code HERO-BW-050}), names one of
+     * his own already-in-play units of that type to destroy to free the figure for the hero.
+     */
+    record PlaceHero(
+            PlayerId player, LeadershipCardId card, PlanetId planet, int areaIndex,
+            Optional<UnitId> destroyedForFigure) implements Command {
+    }
+
+    /**
      * {@code RuleId.MOB_BG_040}/{@code RuleId.MOB_BG_070}/{@code RuleId.MOB_BG_080}: {@code
      * player} transports his own {@code unit}, currently on some planet other than the open {@code
      * Frame.MobilizeFrame}'s active planet, directly onto {@code destAreaIndex} of that active

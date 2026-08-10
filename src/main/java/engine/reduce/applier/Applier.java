@@ -261,6 +261,10 @@ public final class Applier {
                     LeadershipApplier.applyUnitsMovedFromLeadershipCard(state, moved);
             case Event.UnitBuiltOntoLeadershipCard built ->
                     LeadershipApplier.applyUnitBuiltOntoLeadershipCard(state, built);
+            case Event.HeroPlacementPending pending -> LeadershipApplier.applyHeroPlacementPending(state, pending);
+            case Event.HeroPlacementImpossible impossible ->
+                    LeadershipApplier.applyHeroPlacementImpossible(state, impossible);
+            case Event.HeroPlaced placed -> LeadershipApplier.applyHeroPlaced(state, placed);
             case Event.EventDeckAssembled assembled -> SetupApplier.applyEventDeckAssembled(state, assembled);
             case Event.PlanetsDrawn drawn -> SetupApplier.applyPlanetsDrawn(state, drawn);
             case Event.PlanetPlaced placed -> SetupApplier.applyPlanetPlaced(state, placed);

@@ -881,7 +881,28 @@
 > and the stale claim that *Psionic Storm and Cloaking* needs a new per-faction `Catalog` field
 > (D6 resolved that with no schema change at all, BW9.16).
 >
-> The rest of the expansion (BW10…BW14) is not yet implemented — commands/fields for it are noted
+> **BW10.1/BW10.2 — Heroes: the shared gain procedure and the immunity sweep.** New
+> `LeadershipCardEffect.GrantsHero(UnitDefId figure, PVector<Ability> abilities)`, authored (empty
+> `abilities`, filled in by later BW10 sub-milestones) on all seven Hero-trait Stage II cards —
+> `LeadershipCardOfferingQuery`/`LeadershipDecider#resolveEffect` extended in lockstep, so every
+> hero card is now offered. `Unit` gains a trailing `Optional<LeadershipCardId> heroFrom` (see
+> §8.3); `UnitQuery.isHero` reads it for real. New `Frame.RegroupingFrame.pendingHeroPlacements`
+> roster (see §8.2), opened by a hero card's own reveal only when a legal area exists right then
+> (`Event.HeroPlacementPending`) — otherwise the hero is spent, not refused
+> (`Event.HeroPlacementImpossible`) — and drained by `Command.PlaceHero`/`Event.HeroPlaced` (§3.10/
+> §5.10). BW10.2's immunity sweep needed no new shapes at all: `BattleQuery
+> .splashCasualtyCandidates` and `SkirmishResolutionDecider.spawnBroodlingCandidates` each gained a
+> hero-exclusion filter in their own per-unit loop, `engine.query.UnitPredicateQuery.matches` gained
+> one uniform hero-exclusion check that both `Ability.ForcesOpponentToDestroyMatchingUnit` candidate
+> sites inherit automatically, and Mind Control's own `UnitQuery.isHero` gate (BW8.4) simply went
+> live. A standalone fix rides along: `RegroupingApplier.applyRegroupingStepAdvanced` previously
+> reset every `Frame.RegroupingFrame` pending-choice roster to empty on *every* step transition —
+> harmless so far only because every earlier roster happened to open and drain within a single
+> step; a hero placement opened at Step 5 and drained no earlier than Step 9/10 exposed it. Now
+> only `owesDiscard` resets; every other pending-* roster carries over.
+> `CatalogExporter.CATALOG_SCHEMA_VERSION` bumped 57→58.
+>
+> The rest of the expansion (BW10.3…BW14) is not yet implemented — commands/fields for it are noted
 > where relevant. Rule IDs like `PLAN-BG-040` reference [`rules.md`](rules.md).
 >
 > **Keeping this current:** this document has no build-time check keeping it honest — nothing
@@ -1416,6 +1437,7 @@ exempt from the pool entirely: it always returns straight to unused.
 | `PlaceInstallation` | `(PlayerId player, PlanetId planet, int areaIndex)` | (BW4.4) The Overmind's or Warp Gate's own post-starting-forces token placement: `areaIndex` of `planet` must be any friendly area (`ConstructionQuery.isFriendlyArea`), not `UNIT-BW-017`-flying-restricted, and not already holding any base/installation. Legal only while `player` is named by `Frame.SetupFrame.pendingInstallationDecision` — the installation type comes from that pending decision, not the command. Mandatory; no decline command exists. | `NoInstallationDecisionPending`, `AreaIndexOutOfRange`, `AreaRestrictsBaseOrInstallation`, `AreaAlreadyHasBaseOrInstallation`, `AreaNotFriendly`, `InstallationComponentLimitExceeded` |
 | `UseWarpGateRelocation` | `(PlayerId player, PSet<UnitId> units, PlanetId planet, int areaIndex)` | (BW4.4) Warp Gate's own end-of-Regrouping-Phase relocation: moves `units`, all currently sharing your Warp Gate installation's own area, into `areaIndex` of `planet`, any friendly or empty area (`UNIT-BW-015`/area-unit-limit obeyed). Legal only while `player` is on `Frame.RegroupingFrame.pendingWarpGateRelocationChoices`. | `NoWarpGateRelocationChoicePending`, `UnitsNotInWarpGateArea`, `AreaIndexOutOfRange`, `AreaRestrictsUnitType`, `AreaOccupiedByEnemy`, `AreaUnitLimitExceeded` |
 | `DeclineWarpGateRelocation` | `(PlayerId player)` | (BW4.4) Declines this Regrouping Phase's own relocation option — draining the roster is the only effect. Its own command, not an empty-`units` variant of `UseWarpGateRelocation`, since a genuine relocation always needs a real destination. | `NoWarpGateRelocationChoicePending` |
+| `PlaceHero` | `(PlayerId player, LeadershipCardId card, PlanetId planet, int areaIndex, Optional<UnitId> destroyedForFigure)` | (BW10.1, `HERO-BW-020`/`040`/`050`) Places `card`'s own granted hero figure (`LeadershipCardEffect.GrantsHero#figure`) in `areaIndex` of `planet`, any friendly area (`UNIT-BW-015`/area-unit-limit obeyed). `destroyedForFigure` must be present exactly when no unbuilt figure of that type remains (`HERO-BW-050`), naming one of your own already-in-play units of that exact type to destroy for it. Legal only while `player` is on `Frame.RegroupingFrame.pendingHeroPlacements` — opened by the card's own reveal (`LeadershipDecider#resolveGrantsHero`) only when a legal area exists at that moment; otherwise the hero is spent, not refused (`Event.HeroPlacementImpossible`, §5.10). | `NoHeroPlacementPending`, `WrongLeadershipCardFactionOrStage`, `IllegalLeadershipCardResolution`, `AreaIndexOutOfRange`, `AreaNotFriendly`, `AreaRestrictsUnitType`, `AreaUnitLimitExceeded`, `UnitComponentLimitExceeded` |
 
 ### 3.11 Brood War — the Defend order & guard tokens (BW6)
 
@@ -1658,7 +1680,7 @@ for brevity). Group by theme:
 | `NoLeadershipChoicePending` | `()` | `ChooseLeadershipCard` submitted with no `PendingLeadershipChoice` open at all. |
 | `NotAwaitingLeadershipChoice` | `(PlayerId player)` | `player` isn't (or is no longer) on the open roster's `awaiting` set. |
 | `WrongLeadershipCardFactionOrStage` | `(PlayerId player, LeadershipCardId card)` | `card` isn't one of `player`'s own faction's cards, or its stage doesn't match the roster currently resolving. |
-| `LeadershipCardEffectNotYetAvailable` | `(LeadershipCardId card)` | `card`'s own mechanic isn't authored yet (`LeadershipCardOfferingQuery.isOffered`) — every Stage I card returns `true` as of BW5.3; Stage II/III cards (BW10/BW11) don't yet. |
+| `LeadershipCardEffectNotYetAvailable` | `(LeadershipCardId card)` | `card`'s own mechanic isn't authored yet (`LeadershipCardOfferingQuery.isOffered`) — every Stage I card returns `true` as of BW5.3, every Hero-trait Stage II card as of BW10.1; the five non-hero Stage II cards (BW10.9–BW10.13) and every Stage III card (BW11) don't yet. |
 | `IllegalLeadershipCardResolution` | `(LeadershipCardId card)` | `resolution` was present for a card whose effect needs none, or didn't fit the one that does (wrong planet count/duplicate/unreachable planet, an unseated `newFirstPlayer`, a token total not summing to Storage Facilities' own `atGameStart`). |
 | `OrderRevealReactionPending` | `()` | `ExecuteOrder`/`TakeEventCardOption` while `Frame.ExecutionFrame.pendingOrderRevealReactions` is still nonempty. |
 | `NoOrderRevealReactionPending` | `(PlayerId player)` | `DeclineOrderRevealReaction`/`UseConclaveFleetReaction`/`UseMaelstromReaction` submitted by a player not currently on that roster. |
@@ -1671,6 +1693,7 @@ for brevity). Group by theme:
 | `ForwardPlanningBaseIsMandatory` | `()` | `DeclineBasePlacement` submitted by Forward Planning's own holder — his base decision is mandatory on every planet he places, in either round. |
 | `UnitNotHeldOnLeadershipCard` | `()` | A named `UnitId` isn't currently held on the relevant Leadership card, or the acting player has no card of the right kind in his own play area. |
 | `IllegalLeadershipCardBuildDestination` | `(LeadershipCardId card)` | `BuildUnitOntoLeadershipCard` named a `card` that isn't the player's own, isn't in his play area, or whose grant doesn't cover the unit type being built. |
+| `NoHeroPlacementPending` | `(PlayerId player, rule)` | _(Brood War, BW10.1)_ `PlaceHero` submitted by a player not currently on `Frame.RegroupingFrame.pendingHeroPlacements` — either he holds no Hero-trait card, its own reveal already found him no legal area, he already placed his hero, or the roster isn't open at all right now. |
 
 **Brood War — the Defend order & guard tokens (BW6)**
 
@@ -1942,6 +1965,9 @@ Units) — is documented in [§5.5](#55-mobilize--voluntary-destruction) instead
 | `WarpGateRelocationChoiceOpened` | `(PSet<PlayerId> pending)` | (BW4.4) Warp Gate: opens the end-of-Regrouping-Phase relocation roster the instant Step 9 opens — mirrors `UndepleteChoiceOpened`. |
 | `UnitsRelocatedByWarpGate` | `(PlayerId player, PSet<UnitId> units, PlanetId planet, int areaIndex)` | (BW4.4) Warp Gate: `units` — all previously sharing the holder's own installation's area — rewritten onto `InArea(planet, areaIndex)`, an ordinary on-board move (unlike `UnitsMovedFromLeadershipCard`, no unit is ever held on the card itself). |
 | `WarpGateRelocationDeclined` | `(PlayerId player)` | (BW4.4) Warp Gate: `player` declined this Regrouping Phase's own relocation option — folds only the roster drain. |
+| `HeroPlacementPending` | `(PlayerId player, LeadershipCardId card)` | (BW10.1) `card`'s own reveal found `player` a legal area — opens `Frame.RegroupingFrame.pendingHeroPlacements` for him, drained by `HeroPlaced`. |
+| `HeroPlacementImpossible` | `(PlayerId player, LeadershipCardId card)` | (BW10.1) `card`'s own reveal found `player` no legal area — no roster entry opens; `player` gains no hero this game. Purely informational, `Applier` folds nothing. |
+| `HeroPlaced` | `(PlayerId player, UnitId unit, LeadershipCardId card, PlanetId planet, int areaIndex, Optional<UnitId> destroyedForFigure)` | (BW10.1) `player` places hero figure `unit` (`Unit.heroFrom` set to `card`) at `InArea(planet, areaIndex)`. `destroyedForFigure`, present only under `HERO-BW-050`'s fallback, names the already-in-play unit removed to free the figure — folded before the hero is minted. Drains `Frame.RegroupingFrame.pendingHeroPlacements`. |
 
 ---
 
@@ -2117,7 +2143,7 @@ eliminated seats, so it is stored, not recomputed.
 | `PlanningFrame` | `(PVector<PlayerId> pending, PSet<PlayerId> pendingPreemptiveActionChoices, PSet<PlayerId> pendingUnexpectedActionChoices, PSet<PlayerId> usedDefendOrderThisPhase)` | Flat repeating cycle of whose turn to place an order. `pendingPreemptiveActionChoices` (M11.6, populated at phase-open): players still owing a Preemptive Action choice — ordinary `PlaceOrder` is paused until empty. `pendingUnexpectedActionChoices` (M11.6, populated the instant `pending` empties): players still owing an Unexpected Action choice — `ExecutionPhaseBegan` is paused until empty. `usedDefendOrderThisPhase` (Brood War, `DEF-BW-050`, BW6): players who have already resolved their one Defend order this Planning Phase — a Defend order never becomes a `state.orders()` entry, so this is its own per-phase tally, cleared implicitly every round (a fresh `PlanningFrame` is always constructed via the shorter constructors). All three empty in the common case. |
 | `ExecutionFrame` | `(PlayerId current, Optional<OrderId> revealed, PSet<PlayerId> pendingOrderRevealReactions, boolean starTreatedAsSpecial, PSet<CardId> rechargeDepletedThisPhase, PSet<PlayerId> maelstromBlockers)` | `current`'s turn; `revealed` = the order awaiting resolution (empty ⇒ must `RevealOrder`). `pendingOrderRevealReactions` (BW3, Decision D12): players with a live reaction to the just-revealed order (Conclave Fleet or, BW9.14, Maelstrom; Mobilize reveals only) — `ExecuteOrder`/`TakeEventCardOption` are paused until it drains. Empty in the common case. `starTreatedAsSpecial` (Decision D13, BW5.3): whether the Star order named by `revealed` was executed with `starTreatAsSpecial` — read by `SpecialOrderQuery.executesAsSpecial`'s third disjunct; always `false` except for the whole duration of such an execution. `rechargeDepletedThisPhase` (Brood War, BW8.5, `KEY-BW-270`): the play-area Technology cards whose `Ability.GrantsRecharge` has already returned a matching discarded card to hand once this Action (Execution) Phase. Unlike the two fields before it, this one spans the *whole* phase, not just the order currently mid-execution — every producer that reconstructs this frame for an unrelated reason (a fresh reveal, a turn advance) threads it through unchanged; it only starts empty when `ExecutionPhaseBegan` mints a fresh frame for the next round. `maelstromBlockers` (BW9.14, Decision D8): players who've played Maelstrom against the order named by `revealed` — `MobilizeDecider` refuses that order's own moves into any area holding a listed player's Dark Archon, recomputed live. Scoped to one order's resolution exactly like `pendingOrderRevealReactions`; empty in the common case. |
 | `BuildFrame` | `(BuildStep step, OrderId order, PlanetId planet, int unitsBuilt, boolean baseBuilt, boolean buildingPurchased, boolean modulePurchased, boolean specialDiscountUsed, PSet<UnitId> builtThisOrder)` | Build order sub-step cursor + per-order tallies. `specialDiscountUsed` (M10.4, `SPO-BG-060`): whether this special order's one-resource discount has already been claimed — always `false` for an ordinary order. `builtThisOrder` (`BLG-BG-090`, gap-fix): the `UnitId`s of every unit built so far this order — a tech-required unit's destroy-cost may only name a unit that predates the order, and `state.units()` alone can't tell a unit built earlier in this same order from one that was already there. Always empty for an ordinary build. |
-| `RegroupingFrame` | `(RegroupingStep step, PSet<PlayerId> owesDiscard, PSet<PlayerId> pendingStrategyChoices, Optional<PendingLeadershipChoice> pendingLeadershipChoice, PSet<PlayerId> pendingResourceTokenChoices, PSet<PlayerId> pendingUndepleteChoices, PSet<PlayerId> pendingWarpGateRelocationChoices)` | Regrouping's 11-step cursor (Brood War). `owesDiscard` (Step 9, `REGR-BG-180`): players still over their hand limit. `pendingStrategyChoices` (M11.2, pre-Step-1): players still owing an Industrial/Progressive/Specialized Strategy choice. `pendingLeadershipChoice` (BW3, `REGR-BW-107`, a new Step 5): the open "Choose Leadership Cards" roster for the current stage, if any — see below. `pendingResourceTokenChoices` (BW3, Storage Facilities, opened at phase-begin): the card's own holder, if he'd be granted at least one token this Regrouping Phase. `pendingUndepleteChoices` (BW3, Riches Of Aiur, opened the instant Step 9 opens): the card's own holder, if he owns an eligible `PARTIALLY_DEPLETED` card. `pendingWarpGateRelocationChoices` (BW4.4, Warp Gate, opened alongside `pendingUndepleteChoices`): the card's own holder, if his installation is still on the board with at least one unit sharing its area. All six empty outside their own step/reason. |
+| `RegroupingFrame` | `(RegroupingStep step, PSet<PlayerId> owesDiscard, PSet<PlayerId> pendingStrategyChoices, Optional<PendingLeadershipChoice> pendingLeadershipChoice, PSet<PlayerId> pendingResourceTokenChoices, PSet<PlayerId> pendingUndepleteChoices, PSet<PlayerId> pendingWarpGateRelocationChoices, PSet<PlayerId> pendingHeroPlacements)` | Regrouping's 11-step cursor (Brood War). `owesDiscard` (Step 9, `REGR-BG-180`): players still over their hand limit — the one field reset to empty on every `RegroupingStepAdvanced` (repopulated from scratch at Step 9); every other pending-* field below carries over verbatim across step transitions (BW10.1 fix). `pendingStrategyChoices` (M11.2, pre-Step-1): players still owing an Industrial/Progressive/Specialized Strategy choice. `pendingLeadershipChoice` (BW3, `REGR-BW-107`, a new Step 5): the open "Choose Leadership Cards" roster for the current stage, if any — see below. `pendingResourceTokenChoices` (BW3, Storage Facilities, opened at phase-begin): the card's own holder, if he'd be granted at least one token this Regrouping Phase. `pendingUndepleteChoices` (BW3, Riches Of Aiur, opened the instant Step 9 opens): the card's own holder, if he owns an eligible `PARTIALLY_DEPLETED` card. `pendingWarpGateRelocationChoices` (BW4.4, Warp Gate, opened alongside `pendingUndepleteChoices`): the card's own holder, if his installation is still on the board with at least one unit sharing its area. `pendingHeroPlacements` (BW10.1, `HERO-BW-020`/`040`, opened by a Hero-trait card's own reveal at Step 5, well before Step 9): every player whose hero-granting card's reveal found him at least one legal area — drained by `Command.PlaceHero` (§3.10); Step 10 gates on this roster draining exactly like `pendingUndepleteChoices`/`pendingWarpGateRelocationChoices` already do. All seven empty outside their own step/reason. |
 | ↳ `PendingLeadershipChoice` | `(Stage stage, PMap<PlayerId,LeadershipCardId> committed, PSet<PlayerId> awaiting, PSet<PlayerId> deferred, PMap<PlayerId,LeadershipCardResolution> resolutions)` | (BW3, Decision D3) The "Choose Leadership Cards" mechanism, shared verbatim between `SetupFrame`/`RegroupingFrame`. `committed`/`resolutions` are stored-and-redacted — see §7's own bullet. `deferred` is Subtle Planning's (BW11) own seam, built now, always empty until that Event card lands. |
 | ↳ `LeadershipCardResolution` | sealed: `SelectsStartingPlanetsAndReassignsFirstPlayer(Optional<PVector<PlanetDefId>> chosenPlanets, Optional<PlayerId> newFirstPlayer)` \| `GrantsResourceTokensChoice(Map<ResourceType,Integer> tokens)` | (BW3, `engine.state`, not `engine.command`) The extra choice `Command.ChooseLeadershipCard` needs for a card whose effect requires one — Emperor Arcturus I (both fields optional) or Storage Facilities' mandatory game-start grant. Lives in `engine.state` rather than alongside `EventCardResolution` because it must persist on `PendingLeadershipChoice` from commit until reveal, possibly a different player's later command. |
 | `MobilizeFrame` | `(OrderId order, PlanetId planet, boolean recallUsed, PSet<UnitId> movedThisOrder, boolean assistModuleUsedThisOrder, PSet<TransportId> offensiveModuleTransportsUsedThisOrder)` — 2-arg/3-arg convenience constructors default the trailing field(s) to `false`/empty | Mobilize order's Move Units step. `recallUsed` (M9.5, `KEY-BG-130`): whether `Command.UseRecall` has already fired this order — usable at most once. `movedThisOrder` (gap-fix): units already relocated (`MoveUnit`/`TransportUnit`/`UseRecall`) this order — each unit may be relocated at most once per order. `assistModuleUsedThisOrder` (Brood War, `MOD-BW-130`, BW7.2): whether `MOB-BG-090`'s attacker allowance has already exempted one arriving Assist unit from the destination's unit limit this order — usable at most once per order. `offensiveModuleTransportsUsedThisOrder` (Brood War, `MOD-BW-140`, BW7.3): the transports the Offensive module's override has spent so far this order — a set, not a count, so reusing the same physical transport twice still only destroys it once; `Command.PassMobilizeStep` destroys every member before closing the order. |
@@ -2178,7 +2204,7 @@ board state, the same treatment `resourceTokens` gets — and stays empty for ev
 and for a Brood War player who hasn't yet executed a special order off a non-strategic-area planet.
 
 ```java
-public record Unit(UnitId id, UnitLocation location, Optional<PlayerId> mindControlledBy)
+public record Unit(UnitId id, UnitLocation location, Optional<PlayerId> mindControlledBy, Optional<LeadershipCardId> heroFrom)
 public record Order(OrderId id, PlanetId planet)              // no type field — redacted structurally
 public record Base(BaseId id, PlanetId planet, int areaIndex)
 public record Installation(InstallationId id, PlanetId planet, int areaIndex)  // (BW4.1) mirrors Base's own shape
@@ -2214,6 +2240,18 @@ of which read `Unit.location` directly, since "present at all, even off-board" i
 they need. A face-down `Order` is omitted wholesale from a non-owner's view (its `OrderId` carries
 owner/type/special, so there is no type field to hide — it's hidden structurally). `Planet
 .inPlayerHand` is present only for a drawn-but-unplaced planet during Setup.
+
+`Unit.heroFrom` (Brood War, BW10.1, `HERO-BW-020`, Decision D1) mirrors `mindControlledBy`'s own
+compatibility treatment field-for-field: empty for every ordinary unit, set to the granting
+`LeadershipCardId` once `Command.PlaceHero` mints this unit as a hero — "the token stays under the
+unit and moves with it," so relocating a hero carries its hero-ness along for free. Every existing
+constructor (2-/3-arg `Unit(id, location[, mindControlledBy])`) keeps defaulting it to empty;
+`Unit.withHeroFrom` is the new wither. `engine.query.UnitQuery.isHero(Unit)` (`HERO-BW-070`) —
+`heroFrom.isPresent()` — is the one read every hero-flavored rule uses: immune to Mind Control
+(`KEY-BW-260`'s gate), to `Ability.ForcesOpponentToDestroyMatchingUnit`/`SpawnBroodling` (via the
+single shared `engine.query.UnitPredicateQuery.matches` and `SkirmishResolutionDecider
+.spawnBroodlingCandidates` filters — one uniform rule, not a table of per-source exceptions), and
+to `BattleQuery.splashCasualtyCandidates` (`HERO-BW-060`).
 
 `Installation` (Brood War, BW4.1) mirrors `Base`'s shape field-for-field — `INST-BW-020`'s "destroyed
 the same way as a base, but doesn't function as one" is expressed entirely in which queries read it
@@ -2808,10 +2846,17 @@ branch (throwing) is unreachable in practice, not a real runtime risk.
   `LeadershipChoiceQuery.hasStarOrderTokenGranted` at `PlanningDecider`'s own `OrderType.STAR`
   placement gate (Finding G1, §3.2); the execution-time type/special-treatment choice is
   `Command.ExecuteOrder`'s own trailing fields (§3.3), never resolved through this effect at all.
+- `GrantsHero(UnitDefId figure, PVector<Ability> abilities)` — (BW10.1, `LEAD-BW-080`) the shared
+  shape all seven Hero-trait Stage II cards instantiate: `HERO-BW-010`'s "a hero is a normal unit of
+  `figure`'s type with a hero token underneath it." `abilities` are the hero's own combat-time
+  facts, pooled by `innateAbilitiesFor` once the hero is a front-line unit — empty for now, filled
+  in by the later BW10 sub-milestone that authors each hero's own trailing clauses. Placement
+  itself (`HERO-BW-020`/`040`/`050`) is `Command.PlaceHero`'s job (§3.10), not this effect's.
 
-Every Stage I card now carries either a real `LeadershipCardEffect` or the `specialVictoryTrait`
-flag (BW5.3 closed the last one, The Sons Of Korhal) — only Stage II/III cards still carry real
-printed data but an empty `effects` list, awaiting BW10/BW11.
+Every Stage I card and every Hero-trait Stage II card now carries a real `LeadershipCardEffect`
+(BW5.3 closed the last Stage I gap, The Sons Of Korhal; BW10.1 closed all seven heroes) —
+only the five non-hero Stage II cards and all twelve Stage III cards still carry real printed data
+but an empty `effects` list, awaiting BW10.9–BW10.13/BW11.
 
 ### 9.3 Catalog enums
 
@@ -2833,8 +2878,10 @@ TASSADAR (P) 8 · ALDARIS (P) 7 — every faction 1 transport; hand limit 6 (8 f
 ### 9.4 JSON export — `CatalogExporter`
 
 `public static String toJson(Catalog)` renders the catalog as pretty JSON; `CATALOG_SCHEMA_VERSION`
-is currently **57** (every bump from 42 onward is narrated inline in the "Scope / status" blockquote
-above, alongside the milestone that caused it, rather than continued here). 41 was
+is currently **58** (every bump from 42 onward is narrated inline in the "Scope / status" blockquote
+above, alongside the milestone that caused it, rather than continued here). 58 was BW10.1's own
+jump from 57: the seven Hero-trait Stage II cards each gaining a real
+`LeadershipCardEffect.GrantsHero` entry. 41 was
 BW6's own jump from 40: the new 21st `Catalog` component, `guardTokenComponentLimit:
 int`, and `FactionSheetDef`'s new `defendOrderTokenCount: int` field — enforced by the same
 golden-file test. 40 was BW5.3's own jump from 39: the new `LeadershipCardEffect.GrantsStarOrderToken`
