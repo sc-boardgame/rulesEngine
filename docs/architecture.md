@@ -923,8 +923,23 @@ src/main/java/
       applier/     Applier (apply: the deterministic event fold -> state) + one per-phase sibling
                    mirroring decider/ (PlanningApplier, ExecutionApplier, BuildApplier), plus
                    ResourcePaymentApplier (a shared fold primitive, not tied to one phase)
-    rules/         pure predicates & value calculators (return typed results, cite rule IDs)
-    query/         pure reads: adjacency, control, legal targets, order-placement legality
+    rules/         RuleId traceability (the generated RuleId enum, RuleCoverageReport,
+                   RulesReference, RuleSource) plus pure predicates & value calculators that
+                   never traverse GameState — they operate only on already-resolved values (a
+                   Unit, a CardDef, a Catalog, a units map), cite rule IDs, and stay reachable
+                   from contexts that must not pull in query's GameState-scanning surface
+                   (CombatValueRules's combat-value arithmetic is the model case — see its own
+                   Javadoc for why it inlines a catalog lookup instead of calling
+                   engine.query.UnitDefQuery)
+    query/         pure reads over GameState: adjacency, control, legal targets, order-placement
+                   legality, win-condition evaluation — anything that has to scan the live board
+                   (units(), bases(), players(), ...), plus the small entity/catalog-scoped
+                   helper predicates (UnitQuery.controllerOf, UnitDefQuery, ...) kept alongside
+                   the GameState-scanning code that is their only real caller rather than split
+                   out by content-kind alone. This is deliberately the much larger package: most
+                   facts this engine needs (who controls this area, is this build legal, has
+                   anyone won) are inherently board-shaped, not context-free arithmetic — a small
+                   rules/ is the expected shape here, not a sign of drift
     effect/        hook points + card/keyword/module handler registry
     view/          the per-player view projector (redaction) — §6
     rng/           seeded PRNG
