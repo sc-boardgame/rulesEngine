@@ -291,6 +291,34 @@ public sealed interface Command {
     }
 
     /**
+     * ({@code HERO-BW-030}, BW10.7, Torrasque, docs/plans/bw10-heroes-stage-two-leadership-plan.md
+     * Decision D6) {@code player} — named by the open {@code Frame.RegroupingFrame
+     * .pendingHeroRespawn} roster {@code RegroupingDecider} opens the instant Step 9 begins — places
+     * a figure of his own hero's {@code LeadershipCardEffect.GrantsHero#figure} in {@code
+     * areaIndex} of {@code planet}, an area containing 1 of his own bases or Overmind installations
+     * (D6's own narrower area set, in place of {@code Command.PlaceHero}'s "any friendly area").
+     * {@code destroyedForFigure}, present only when {@code player} has no unbuilt figure of that
+     * type left ({@code HERO-BW-050}), names one of his own already-in-play units of that type to
+     * destroy to free the figure for the hero. The "use" counterpart to {@code
+     * Command.DeclineHeroRespawn}. Unlike {@link PlaceHero}, carries no {@code card} field — a
+     * player is dealt exactly one Stage II card, so it's derived from {@code
+     * Player.chosenLeadershipCards} the same way {@code Command.ResearchFreeHeroTechnology} already
+     * does.
+     */
+    record RespawnHero(PlayerId player, PlanetId planet, int areaIndex, Optional<UnitId> destroyedForFigure)
+            implements Command {
+    }
+
+    /**
+     * ({@code HERO-BW-030}, BW10.7, Torrasque) {@code player} declines his own end-of-Regrouping-
+     * Phase respawn option this round (the printed "may" declined) — the same "a genuine placement
+     * always needs a real destination, so declining is its own command" reasoning {@code
+     * Command.DeclineWarpGateRelocation} already gives.
+     */
+    record DeclineHeroRespawn(PlayerId player) implements Command {
+    }
+
+    /**
      * {@code HERO-BW-030} (BW10.5, Gantrithor): {@code player} — {@code
      * Frame.HeroRetaliationFrame.player} — destroys {@code target}, one of {@code
      * engine.query.HeroRetaliationQuery#candidates}' own recomputed pool. The "use" counterpart to

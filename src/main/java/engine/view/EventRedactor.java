@@ -94,6 +94,11 @@ public final class EventRedactor {
                     relocated.player(), relocated.units(), relocated.planet(), relocated.areaIndex());
             case Event.WarpGateRelocationDeclined declined ->
                     new RedactedEvent.WarpGateRelocationDeclined(declined.player());
+            case Event.HeroRespawnChoiceOpened opened -> new RedactedEvent.HeroRespawnChoiceOpened(opened.pending());
+            case Event.HeroRespawned respawned -> new RedactedEvent.HeroRespawned(
+                    respawned.player(), respawned.unit(), respawned.card(), respawned.planet(), respawned.areaIndex(),
+                    respawned.destroyedForFigure());
+            case Event.HeroRespawnDeclined declined -> new RedactedEvent.HeroRespawnDeclined(declined.player());
             case Event.UnitsMintedOnLeadershipCard minted -> new RedactedEvent.UnitsMintedOnLeadershipCard(
                     minted.player(), minted.card(), minted.units());
             case Event.UnitsMovedFromLeadershipCard moved -> new RedactedEvent.UnitsMovedFromLeadershipCard(

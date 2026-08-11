@@ -79,7 +79,7 @@ final class RegroupingApplier {
                 event.step(), HashTreePSet.empty(), current.pendingStrategyChoices(), current.pendingLeadershipChoice(),
                 current.pendingResourceTokenChoices(), current.pendingUndepleteChoices(),
                 current.pendingWarpGateRelocationChoices(), current.pendingHeroPlacements(),
-                current.pendingFreeHeroResearch());
+                current.pendingFreeHeroResearch(), current.pendingHeroRespawn());
         PVector<Frame> newStack = stack.with(0, advanced);
         Flow flow = state.flow();
         return Applier.withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));

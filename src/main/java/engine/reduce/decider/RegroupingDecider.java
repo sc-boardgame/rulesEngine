@@ -270,6 +270,13 @@ final class RegroupingDecider {
                 events.add(opened);
                 current = Applier.apply(current, opened);
             }
+
+            List<PlayerId> heroRespawnRoster = LeadershipChoiceQuery.pendingHeroRespawnRoster(current, catalog);
+            if (!heroRespawnRoster.isEmpty()) {
+                Event opened = new Event.HeroRespawnChoiceOpened(HashTreePSet.from(heroRespawnRoster));
+                events.add(opened);
+                current = Applier.apply(current, opened);
+            }
         }
 
         PVector<Frame> stackAfterStep9 = current.flow().stack();
@@ -286,7 +293,10 @@ final class RegroupingDecider {
                 && frameAtStep10.pendingHeroPlacements().isEmpty()
                 // BW10.6 (HERO-BW-030, Sarah Kerrigan): her own free-research offer opens the
                 // instant she's placed — same reasoning as pendingHeroPlacements above.
-                && frameAtStep10.pendingFreeHeroResearch().isEmpty()) {
+                && frameAtStep10.pendingFreeHeroResearch().isEmpty()
+                // BW10.7 (HERO-BW-030, Torrasque): his respawn roster opens at the same juncture as
+                // pendingWarpGateRelocationChoices, right above.
+                && frameAtStep10.pendingHeroRespawn().isEmpty()) {
             events.addAll(resolveStep10(current, catalog));
         }
 

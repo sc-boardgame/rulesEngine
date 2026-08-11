@@ -202,6 +202,8 @@ final class LegalCommandGenerator {
         legal.addAll(legalUseWarpGateRelocation(state, player));
         legal.addAll(legalDeclineWarpGateRelocation(state, player));
         legal.addAll(legalPlaceHero(state, player));
+        legal.addAll(legalRespawnHero(state, player));
+        legal.addAll(legalDeclineHeroRespawn(state, player));
         legal.addAll(legalResearchFreeHeroTechnology(state, player));
         legal.addAll(legalDeclineFreeHeroTechnology(state, player));
         legal.addAll(legalChooseHeroRetaliationTargets(state, player));
@@ -3132,6 +3134,56 @@ final class LegalCommandGenerator {
             }
         }
         return legal;
+    }
+
+    /**
+     * (BW10.7, Torrasque) for {@code player} still on the open {@code Frame.RegroupingFrame
+     * .pendingHeroRespawn} roster, tries respawning his own hero in every area of every placed
+     * planet — the same "one candidate per legal (area, fallback) combination" shape {@link
+     * #legalPlaceHero} uses.
+     */
+    private List<Command> legalRespawnHero(GameState state, PlayerId player) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.RegroupingFrame frame)
+                || !frame.pendingHeroRespawn().contains(player)) {
+            return List.of();
+        }
+        var grant = LeadershipChoiceQuery.heroGrantEffect(state, catalog, player);
+        if (grant.isEmpty()) {
+            return List.of();
+        }
+        UnitDefId figure = grant.get().figure();
+        boolean hasUnbuilt = ComponentLimitQuery.unitsInPlay(state, player, figure)
+                < ComponentLimitQuery.unitComponentLimit(catalog, figure);
+        List<Optional<UnitId>> destroyOptions = new ArrayList<>();
+        if (hasUnbuilt) {
+            destroyOptions.add(Optional.empty());
+        } else {
+            for (Unit unit : state.units().values()) {
+                if (unit.id().owner().equals(player) && unit.id().type().equals(figure) && unit.inArea().isPresent()) {
+                    destroyOptions.add(Optional.of(unit.id()));
+                }
+            }
+        }
+        List<Command> legal = new ArrayList<>();
+        for (PlanetId planet : GalaxyPlacementQuery.placedPlanets(state)) {
+            PlanetDef def = catalog.planets().get(new PlanetDefId(planet.name()));
+            for (int area = 0; area < def.areaCount(); area++) {
+                for (Optional<UnitId> destroy : destroyOptions) {
+                    Command candidate = new Command.RespawnHero(player, planet, area, destroy);
+                    if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                        legal.add(candidate);
+                    }
+                }
+            }
+        }
+        return legal;
+    }
+
+    /** (BW10.7, Torrasque) tried unconditionally for every player on the open roster; {@code decide} refuses it otherwise. */
+    private List<Command> legalDeclineHeroRespawn(GameState state, PlayerId player) {
+        Command command = new Command.DeclineHeroRespawn(player);
+        return Decider.decide(state, catalog, command) instanceof DecideOutcome.Decided ? List.of(command) : List.of();
     }
 
     /**

@@ -168,9 +168,9 @@ public sealed interface LeadershipCardEffect extends Serializable {
      * combat-time facts, pooled by {@code innateAbilitiesFor} whenever the hero is a player's
      * front-line unit ({@code GainCondition.OwnFrontLineIs(UnitIconSet.Hero(card))}, BW10.4/BW10.6)
      * — empty for a hero not yet authored. Each hero's own bespoke gain-time/
-     * out-of-combat clauses (The Norad II's deck search, Torrasque's
-     * respawn, Fenix's alternate Conclave-Fleet placement) ride as further fields added by the
-     * sub-milestone that authors them (BW10.7/BW10.8), not here.
+     * out-of-combat clauses (The Norad II's deck search, Fenix's alternate Conclave-Fleet
+     * placement) ride as further fields added by the sub-milestone that authors them (BW10.8),
+     * not here.
      *
      * <p>{@code suppressedTraits} ({@code HERO-BW-030}, BW10.6, Sarah Kerrigan): the printed traits
      * of {@code figure}'s own ordinary {@code UnitDef.abilities} this particular hero instance
@@ -184,10 +184,17 @@ public sealed interface LeadershipCardEffect extends Serializable {
      * research the [named] Technology cards for free" — the printed technology design name to offer
      * {@code Command.ResearchFreeHeroTechnology} for, the instant the hero is actually placed
      * ({@code Event.HeroPlaced}); empty for every hero with no such clause.
+     *
+     * <p>{@code respawnsAtEndOfRegrouping} ({@code HERO-BW-030}, BW10.7, Torrasque): "At the end of
+     * each Regrouping Phase, if [this hero] is not in play, you may place him" — read by {@code
+     * engine.query.LeadershipChoiceQuery#pendingHeroRespawnRoster} the instant Step 9 opens,
+     * alongside {@code pendingWarpGateRelocationChoices}
+     * (docs/plans/bw10-heroes-stage-two-leadership-plan.md Decision D6, Finding F5). {@code false}
+     * for every hero without this clause — Torrasque is the only one printed with it.
      */
     record GrantsHero(
             UnitDefId figure, PVector<Ability> abilities, PVector<Ability> suppressedTraits,
-            Optional<String> freeResearchTechName)
+            Optional<String> freeResearchTechName, boolean respawnsAtEndOfRegrouping)
             implements LeadershipCardEffect {
     }
 }

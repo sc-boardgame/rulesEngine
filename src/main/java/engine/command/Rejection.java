@@ -595,6 +595,26 @@ public sealed interface Rejection {
     }
 
     /**
+     * ({@code HERO-BW-030}, BW10.7, Torrasque) {@code Command.RespawnHero}/{@code
+     * DeclineHeroRespawn} was submitted by a player who doesn't currently owe a hero respawn choice
+     * — either his hero grants no respawn clause, his hero is still in play, {@code
+     * engine.query.LeadershipChoiceQuery#hasLegalHeroRespawnArea} finds him no legal area, he
+     * already resolved it this Regrouping Phase, or {@code Frame.RegroupingFrame.pendingHeroRespawn}
+     * isn't even open right now.
+     */
+    record NoHeroRespawnPending(PlayerId player, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * ({@code HERO-BW-030}, BW10.7, Torrasque, Decision D6) {@code Command.RespawnHero} named an
+     * area containing neither one of {@code player}'s own bases nor his own Overmind installation —
+     * the narrower area set Torrasque's own respawn clause names, in place of {@code
+     * Command.PlaceHero}'s ordinary "any friendly area."
+     */
+    record AreaLacksBaseOrOvermindInstallation(PlanetId planet, int areaIndex, RuleId rule) implements Rejection {
+    }
+
+    /**
      * {@code Command.ChooseHeroRetaliationTarget}/{@code DeclineHeroRetaliation} ({@code
      * HERO-BW-030}, BW10.5) was submitted by {@code player}, but {@code Frame.HeroRetaliationFrame}
      * either isn't currently on top of the flow stack at all, or names a different player.

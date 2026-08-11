@@ -463,4 +463,95 @@ public final class LeadershipChoiceQuery {
         }
         return false;
     }
+
+    /**
+     * (BW10.7, Torrasque, docs/plans/bw10-heroes-stage-two-leadership-plan.md Decision D6) whether
+     * {@code planet}/{@code areaIndex} contains one of {@code player}'s own bases, or his own
+     * Overmind installation ({@code
+     * LeadershipCardEffect.PlacesInstallationAfterStartingUnitsAndGrantsConquestPointWhileInPlay}) —
+     * the narrower area set Torrasque's own respawn clause names, in place of {@code
+     * HERO-BW-020}'s ordinary "any friendly area."
+     */
+    public static boolean isBaseOrOvermindInstallationArea(
+            GameState state, Catalog catalog, PlayerId player, PlanetId planet, int areaIndex) {
+        boolean hasBase = state.bases().values().stream().anyMatch(base ->
+                base.id().owner().equals(player) && base.planet().equals(planet) && base.areaIndex() == areaIndex);
+        if (hasBase) {
+            return true;
+        }
+        Optional<LeadershipCardEffect.PlacesInstallationAfterStartingUnitsAndGrantsConquestPointWhileInPlay>
+                overmindEffect = findEffect(state, catalog, player,
+                        LeadershipCardEffect.PlacesInstallationAfterStartingUnitsAndGrantsConquestPointWhileInPlay.class);
+        if (overmindEffect.isEmpty()) {
+            return false;
+        }
+        return installationOf(state, player, overmindEffect.get().installation())
+                .filter(installation -> installation.planet().equals(planet) && installation.areaIndex() == areaIndex)
+                .isPresent();
+    }
+
+    /**
+     * (BW10.7, Torrasque, Decision D6) whether {@code player} has at least one legal area to
+     * respawn a figure of {@code figure} in right now: {@link #isBaseOrOvermindInstallationArea}
+     * obeying {@code UNIT-BW-015}'s ground/flying restriction and {@code UNIT-BG-010}'s area unit
+     * limit, and a figure to place there (unbuilt, or {@code HERO-BW-050}'s destroy-a-friendly
+     * fallback) — the same shape {@link #hasLegalHeroPlacement} uses for the original gain, with a
+     * narrower area predicate.
+     */
+    public static boolean hasLegalHeroRespawnArea(GameState state, Catalog catalog, PlayerId player, UnitDefId figure) {
+        boolean hasUnbuilt = ComponentLimitQuery.unitsInPlay(state, player, figure)
+                < ComponentLimitQuery.unitComponentLimit(catalog, figure);
+        boolean hasFriendlyToDestroy = state.units().values().stream().anyMatch(unit ->
+                unit.id().owner().equals(player) && unit.id().type().equals(figure) && unit.inArea().isPresent());
+        if (!hasUnbuilt && !hasFriendlyToDestroy) {
+            return false;
+        }
+        UnitType type = catalog.units().get(figure).type();
+        for (PlanetId planet : GalaxyPlacementQuery.placedPlanets(state)) {
+            PlanetDef def = catalog.planets().get(new PlanetDefId(planet.name()));
+            for (int area = 0; area < def.areaCount(); area++) {
+                if (!isBaseOrOvermindInstallationArea(state, catalog, player, planet, area)
+                        || !AreaRestrictionQuery.permitsUnit(def.areas().get(area), type)) {
+                    continue;
+                }
+                int limit = def.unitLimitPerArea().get(area);
+                int projected = ConstructionQuery.effectiveUnitCountInArea(state, catalog, player, planet, area) + 1;
+                if (projected <= limit) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * (BW10.7, Torrasque, Decisions D6, Finding F5) the roster {@code RegroupingDecider} installs
+     * onto {@code Frame.RegroupingFrame.pendingHeroRespawn} the instant Step 9 opens, alongside
+     * {@code pendingWarpGateRelocationChoices}: every seated player whose chosen Stage II card
+     * grants a respawning hero ({@code LeadershipCardEffect.GrantsHero#respawnsAtEndOfRegrouping}),
+     * that hero currently absent from {@code state.units()} ({@code Unit#heroFrom} names his own
+     * card), and {@link #hasLegalHeroRespawnArea} finds a legal area right now — a holder whose
+     * hero is still alive, or with nothing eligible, is never asked a meaningless choice.
+     */
+    public static List<PlayerId> pendingHeroRespawnRoster(GameState state, Catalog catalog) {
+        List<PlayerId> roster = new ArrayList<>();
+        for (Player player : state.players().values()) {
+            Optional<LeadershipCardEffect.GrantsHero> grant = heroGrantEffect(state, catalog, player.id());
+            if (grant.isEmpty() || !grant.get().respawnsAtEndOfRegrouping()) {
+                continue;
+            }
+            LeadershipCardId card = player.chosenLeadershipCards().stream()
+                    .filter(c -> c.stage() == Stage.II)
+                    .findFirst().orElseThrow();
+            boolean inPlay = state.units().values().stream()
+                    .anyMatch(unit -> unit.heroFrom().isPresent() && unit.heroFrom().get().equals(card));
+            if (inPlay) {
+                continue;
+            }
+            if (hasLegalHeroRespawnArea(state, catalog, player.id(), grant.get().figure())) {
+                roster.add(player.id());
+            }
+        }
+        return roster;
+    }
 }

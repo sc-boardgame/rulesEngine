@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 62,
+  "schemaVersion": 63,
   "cards": [
     {
       "kind": "Standard",
@@ -16296,7 +16296,8 @@
             }
           ],
           "suppressedTraits": [],
-          "freeResearchTechName": null
+          "freeResearchTechName": null,
+          "respawnsAtEndOfRegrouping": false
         }
       ]
     },
@@ -16447,7 +16448,8 @@
               "kind": "Sacrifice"
             }
           ],
-          "freeResearchTechName": "Psionic Storm and Cloaking"
+          "freeResearchTechName": "Psionic Storm and Cloaking",
+          "respawnsAtEndOfRegrouping": false
         }
       ]
     },
@@ -16624,7 +16626,8 @@
             }
           ],
           "suppressedTraits": [],
-          "freeResearchTechName": null
+          "freeResearchTechName": null,
+          "respawnsAtEndOfRegrouping": false
         }
       ]
     },
@@ -16811,7 +16814,8 @@
           "figure": "zerg_ultralisk",
           "abilities": [],
           "suppressedTraits": [],
-          "freeResearchTechName": null
+          "freeResearchTechName": null,
+          "respawnsAtEndOfRegrouping": true
         }
       ]
     },
@@ -16979,7 +16983,8 @@
             }
           ],
           "suppressedTraits": [],
-          "freeResearchTechName": null
+          "freeResearchTechName": null,
+          "respawnsAtEndOfRegrouping": false
         }
       ]
     },
@@ -17176,7 +17181,8 @@
             }
           ],
           "suppressedTraits": [],
-          "freeResearchTechName": null
+          "freeResearchTechName": null,
+          "respawnsAtEndOfRegrouping": false
         }
       ]
     },
@@ -17224,7 +17230,8 @@
             }
           ],
           "suppressedTraits": [],
-          "freeResearchTechName": null
+          "freeResearchTechName": null,
+          "respawnsAtEndOfRegrouping": false
         }
       ]
     },

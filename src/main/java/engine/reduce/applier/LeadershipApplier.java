@@ -124,6 +124,16 @@ final class LeadershipApplier {
     }
 
     /**
+     * (BW10.7, Torrasque) opens {@code Frame.RegroupingFrame.pendingHeroRespawn} — folded alongside
+     * {@link #applyUndepleteChoiceOpened}/{@link #applyWarpGateRelocationChoiceOpened} at the same
+     * juncture.
+     */
+    static GameState applyHeroRespawnChoiceOpened(GameState state, Event.HeroRespawnChoiceOpened event) {
+        Frame.RegroupingFrame frame = (Frame.RegroupingFrame) state.flow().stack().get(0);
+        return withRegroupingFrame(state, frame.withPendingHeroRespawn(event.pending()));
+    }
+
+    /**
      * (Warp Gate) rewrites each of {@code event.units()} onto {@code InArea(event.planet(),
      * event.areaIndex())} — an ordinary on-board relocation, unlike {@link
      * #applyUnitsMovedFromLeadershipCard}'s own off-board card holding — then drains {@code
@@ -247,6 +257,34 @@ final class LeadershipApplier {
         Frame.RegroupingFrame frame = (Frame.RegroupingFrame) withUnits.flow().stack().get(0);
         return withRegroupingFrame(withUnits, frame.withPendingHeroPlacements(
                 frame.pendingHeroPlacements().minus(event.player())));
+    }
+
+    /**
+     * (BW10.7, Torrasque) the same fold {@link #applyHeroPlaced} performs — mint the figure
+     * (removing {@code event.destroyedForFigure()} first, if present), set {@code heroFrom} —
+     * except draining {@code event.player()} from {@code Frame.RegroupingFrame.pendingHeroRespawn}
+     * instead of {@code pendingHeroPlacements}.
+     */
+    static GameState applyHeroRespawned(GameState state, Event.HeroRespawned event) {
+        var units = state.units();
+        if (event.destroyedForFigure().isPresent()) {
+            units = units.minus(event.destroyedForFigure().get());
+        }
+        Unit hero = new Unit(event.unit(), new UnitLocation.InArea(event.planet(), event.areaIndex()),
+                Optional.empty(), Optional.of(event.card()));
+        units = units.plus(event.unit(), hero);
+        GameState withUnits = Applier.withUnits(state, units);
+
+        Frame.RegroupingFrame frame = (Frame.RegroupingFrame) withUnits.flow().stack().get(0);
+        return withRegroupingFrame(withUnits, frame.withPendingHeroRespawn(
+                frame.pendingHeroRespawn().minus(event.player())));
+    }
+
+    /** (BW10.7, Torrasque) drains {@code event.player()} from {@code pendingHeroRespawn} — no other state change. */
+    static GameState applyHeroRespawnDeclined(GameState state, Event.HeroRespawnDeclined event) {
+        Frame.RegroupingFrame frame = (Frame.RegroupingFrame) state.flow().stack().get(0);
+        return withRegroupingFrame(state, frame.withPendingHeroRespawn(
+                frame.pendingHeroRespawn().minus(event.player())));
     }
 
     /** {@code HERO-BW-030} (BW10.6, Sarah Kerrigan) opens {@code pendingFreeHeroResearch} for {@code event.player()}. */

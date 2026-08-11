@@ -252,6 +252,9 @@ public final class Applier {
                     RegroupingApplier.applyResourceCardsUndepletedByLeadershipCard(state, undepleted);
             case Event.WarpGateRelocationChoiceOpened opened ->
                     LeadershipApplier.applyWarpGateRelocationChoiceOpened(state, opened);
+            case Event.HeroRespawnChoiceOpened opened -> LeadershipApplier.applyHeroRespawnChoiceOpened(state, opened);
+            case Event.HeroRespawned respawned -> LeadershipApplier.applyHeroRespawned(state, respawned);
+            case Event.HeroRespawnDeclined declined -> LeadershipApplier.applyHeroRespawnDeclined(state, declined);
             case Event.UnitsRelocatedByWarpGate relocated ->
                     LeadershipApplier.applyUnitsRelocatedByWarpGate(state, relocated);
             case Event.WarpGateRelocationDeclined declined ->

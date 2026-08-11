@@ -748,6 +748,72 @@ all three a home"):
 End-of-Regrouping roster alongside the Warp Gate (F5); `Command.RespawnHero`; D6's full gain
 procedure with the narrower base-or-Overmind area set.
 
+#### As implemented (BW10.7)
+
+Shipped as planned, with two shape choices the plan text didn't spell out and one real bug caught
+by the layered tests:
+
+- **`GrantsHero` grew a fifth field, `respawnsAtEndOfRegrouping: boolean`** — not a `PVector<Ability>`
+  or an `Optional`, since the clause is a bare "does this hero respawn" fact with no further data
+  (unlike `freeResearchTechName`'s design name or `suppressedTraits`' ability list). `true` only on
+  Torrasque's own entry; all six other hero cards pass `false`, the same "independently-empty
+  trailing field" shape BW10.6 already established for `suppressedTraits`/`freeResearchTechName`.
+- **A new roster, not a reuse of `pendingHeroPlacements`.** `Frame.RegroupingFrame` gained a tenth
+  field, `pendingHeroRespawn: PSet<PlayerId>` (the same "legacy constructor defaults it to empty"
+  compatibility shape every earlier roster established, including a fresh 9-arg legacy
+  constructor for the shape canonical before this milestone), opened by
+  `RegroupingDecider.resolveStepConclusions` at the same juncture as
+  `pendingWarpGateRelocationChoices`/`pendingUndepleteChoices` (the instant Step 9 begins) and
+  preserved across step transitions by `RegroupingApplier.applyRegroupingStepAdvanced` — the same
+  fix BW10.1 already made generic for every pending-* field, so no repeat of that gap-fix was
+  needed here.
+- **`LeadershipChoiceQuery.pendingHeroRespawnRoster`** scans every seated player for a chosen
+  Stage II card whose `GrantsHero.respawnsAtEndOfRegrouping` is `true`, that hero's own figure
+  currently absent from `state.units()` (`Unit.heroFrom` names his card), and
+  `hasLegalHeroRespawnArea` finding at least one legal area right now — mirroring
+  `pendingWarpGateRelocationChoiceRoster`'s own "a holder with nothing eligible is never asked a
+  meaningless choice" shape. No `Event.HeroRespawnImpossible` sibling was added: an ineligible
+  holder is simply never added to the roster, the same silent-exclusion treatment Warp Gate's own
+  roster already uses (unlike `HeroPlacementImpossible`, which exists because the *initial* gain
+  is a one-time, mandatory-on-reveal effect that needs an explicit "you got nothing" event; a
+  declined-or-ineligible respawn recurs every Regrouping Phase, so there's nothing terminal to
+  announce).
+- **`LeadershipChoiceQuery.isBaseOrOvermindInstallationArea`** — D6's narrower area predicate,
+  public (not `hasLegalHeroRespawnArea`'s own private helper) since `LeadershipDecider
+  .decideRespawnHero` needed it directly for `Command.RespawnHero`'s own area-legality rejection,
+  the same "query owns the predicate, decider calls it twice — once for 'does an area exist',
+  once for 'is *this* area legal'" shape `hasLegalHeroPlacement`/`decidePlaceHero` already use for
+  `ConstructionQuery.isFriendlyArea`. Reads the player's own bases directly, plus (if he chose it)
+  the Overmind's own Stage I installation card's `installation()` field via the existing
+  `installationOf` helper — not a hardcoded `CatalogFixtures.OVERMIND_TOKEN` reference, keeping the
+  query data-driven like every other `LeadershipChoiceQuery` method.
+- **`Command.RespawnHero` carries no `card` field**, unlike `Command.PlaceHero` — derived from
+  `Player.chosenLeadershipCards` the same way `Command.ResearchFreeHeroTechnology` already does
+  (BW10.1's own D1 reasoning: "a player is dealt exactly one Stage II card"). `Command
+  .DeclineHeroRespawn` mirrors `Command.DeclineWarpGateRelocation`'s own "a genuine placement
+  always needs a real destination, so declining is its own command" reasoning.
+- **`Event.HeroRespawned`, not a reused `Event.HeroPlaced`** — the fold is identical (mint the
+  figure, set `heroFrom`) but the roster it drains differs (`pendingHeroRespawn`, not
+  `pendingHeroPlacements`), a genuine fold-behavior difference and the same reasoning BW10.4's
+  `HeroBattleWideBonusGranted` already gave for its own split from `BattleWideBonusGranted`.
+  `LeadershipApplier.applyHeroRespawned` is `applyHeroPlaced` verbatim with the roster swapped.
+- **`decideRespawnHero` reuses `decidePlaceHero`'s own rejection ordering and citations** (area
+  index range, area-type legality, `UNIT-BW-015` ground/flying, area unit limit, then
+  `HERO-BW-050`'s component-limit/destroy-fallback), citing `RuleId.HERO_BW_020`/`HERO_BW_050`
+  throughout — matching `NoHeroPlacementPending`'s own choice of `HERO_BW_020` (the base gain
+  rule) over `HERO_BW_030` (the "bespoke additional ability" rule `NoFreeHeroResearchPending`/
+  `NoHeroRetaliationPending` use), since D6 frames the respawn as "a full HERO-BW-020 gain," not a
+  separate ability.
+- `CatalogExporter.CATALOG_SCHEMA_VERSION` bumped 62→63 (the new field, plus real content — `true`
+  — on Torrasque's own entry); `catalog.golden.json`/`docs/data/wire-manifest.json` regenerated.
+- `docs/api-reference.md` updated: a new BW10.7 paragraph in the intro "Scope / status" blockquote,
+  §3.10's `RespawnHero`/`DeclineHeroRespawn` rows, §4's `NoHeroRespawnPending`/
+  `AreaLacksBaseOrOvermindInstallation` rows, §5.10's three new event rows, §8.2's `RegroupingFrame`
+  row (the new field plus the Step-10-gate note), §9.2's `GrantsHero` entry, and §9.4's
+  schema-version history.
+- Deferred to later BW10 sub-milestones, unchanged from the plan: The Norad II's deck search
+  (BW10.8), and the five non-hero Stage II cards (BW10.9–BW10.13).
+
 ### BW10.8 — The Norad II's Combat-deck search
 
 `PendingCombatDeckSearch` on `RegroupingFrame`; `Command.SearchCombatDeck(player, card)`; reshuffle

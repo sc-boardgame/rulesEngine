@@ -292,6 +292,10 @@ public sealed interface RedactedEvent {
     record WarpGateRelocationChoiceOpened(PSet<PlayerId> pending) implements RedactedEvent {
     }
 
+    /** (BW10.7, Torrasque) whose turn to respawn a hero at end of Regrouping is always public. */
+    record HeroRespawnChoiceOpened(PSet<PlayerId> pending) implements RedactedEvent {
+    }
+
     /** (Warp Gate) a unit's own board position changing is always public. */
     record UnitsRelocatedByWarpGate(PlayerId player, PSet<UnitId> units, PlanetId planet, int areaIndex)
             implements RedactedEvent {
@@ -331,6 +335,16 @@ public sealed interface RedactedEvent {
     record HeroPlaced(
             PlayerId player, UnitId unit, LeadershipCardId card, PlanetId planet, int areaIndex,
             Optional<UnitId> destroyedForFigure) implements RedactedEvent {
+    }
+
+    /** (BW10.7, Torrasque) a hero respawning at end of Regrouping is always public. */
+    record HeroRespawned(
+            PlayerId player, UnitId unit, LeadershipCardId card, PlanetId planet, int areaIndex,
+            Optional<UnitId> destroyedForFigure) implements RedactedEvent {
+    }
+
+    /** (BW10.7, Torrasque) declining the end-of-Regrouping respawn option is always public. */
+    record HeroRespawnDeclined(PlayerId player) implements RedactedEvent {
     }
 
     /** (BW10.6, {@code HERO-BW-030}) whose turn it is to accept/decline a hero's own free-research offer is always public. */

@@ -301,6 +301,8 @@ public final class Decider {
             case Command.DeclineWarpGateRelocation decline ->
                     LeadershipDecider.decideDeclineWarpGateRelocation(state, decline);
             case Command.PlaceHero placeHero -> LeadershipDecider.decidePlaceHero(state, catalog, placeHero);
+            case Command.RespawnHero respawn -> LeadershipDecider.decideRespawnHero(state, catalog, respawn);
+            case Command.DeclineHeroRespawn decline -> LeadershipDecider.decideDeclineHeroRespawn(state, decline);
             case Command.ChooseHeroRetaliationTarget choose ->
                     HeroRetaliationDecider.decideChooseHeroRetaliationTarget(state, choose);
             case Command.DeclineHeroRetaliation decline ->

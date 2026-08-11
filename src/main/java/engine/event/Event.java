@@ -1356,6 +1356,17 @@ public sealed interface Event {
     }
 
     /**
+     * ({@code HERO-BW-030}, BW10.7, Torrasque) opens {@code Frame.RegroupingFrame
+     * .pendingHeroRespawn} — at most one entry, Torrasque's own owner, and only when {@code
+     * RegroupingDecider} finds him a legal respawn area right now ({@code
+     * LeadershipChoiceQuery.pendingHeroRespawnRoster}). Folded alongside {@link
+     * UndepleteChoiceOpened}/{@link WarpGateRelocationChoiceOpened} at the same juncture (Decision
+     * D6, Finding F5). Gates Step 10 the same way those two already do.
+     */
+    record HeroRespawnChoiceOpened(PSet<PlayerId> pending) implements Event {
+    }
+
+    /**
      * (Warp Gate, cites {@code RuleId.REGR_BG_190} — no dedicated rule ID) {@code player} moved
      * {@code units} — all previously sharing his Warp Gate installation's own area — onto {@code
      * InArea(planet, areaIndex)}, an ordinary on-board relocation (unlike {@link
@@ -1414,6 +1425,32 @@ public sealed interface Event {
     record HeroPlaced(
             PlayerId player, UnitId unit, LeadershipCardId card, PlanetId planet, int areaIndex,
             Optional<UnitId> destroyedForFigure) implements Event {
+    }
+
+    /**
+     * ({@code HERO-BW-030}, BW10.7, Torrasque, Decision D6) {@code player} respawns his own hero
+     * figure — {@code unit}, of {@code card}'s own {@code LeadershipCardEffect.GrantsHero#figure}
+     * — in {@code areaIndex} of {@code planet}, an area containing 1 of his own bases or Overmind
+     * installations. {@code decide} mints {@code unit}'s id ({@code BuildDecider#nextUnitIndex})
+     * and sets its {@code Unit#heroFrom} to {@code card}, the same fold {@link HeroPlaced} performs
+     * — a separate event rather than a reused {@link HeroPlaced}, since the roster it drains
+     * differs ({@code pendingHeroRespawn}, not {@code pendingHeroPlacements}), the same reasoning
+     * {@link HeroBattleWideBonusGranted}'s own split from {@link BattleWideBonusGranted} already
+     * gives for a fold-behavior difference. {@code destroyedForFigure}, present only when {@code
+     * HERO-BW-050}'s fallback applied, names the already-in-play unit destroyed to free the figure.
+     * Fully public — a hero taking the field is always visible.
+     */
+    record HeroRespawned(
+            PlayerId player, UnitId unit, LeadershipCardId card, PlanetId planet, int areaIndex,
+            Optional<UnitId> destroyedForFigure) implements Event {
+    }
+
+    /**
+     * ({@code HERO-BW-030}, BW10.7, Torrasque) {@code player} declines his own end-of-Regrouping-
+     * Phase respawn option this round (the printed "may" declined) — folds only the roster drain,
+     * the same treatment {@link WarpGateRelocationDeclined} gives its own declined "may" option.
+     */
+    record HeroRespawnDeclined(PlayerId player) implements Event {
     }
 
     /**
