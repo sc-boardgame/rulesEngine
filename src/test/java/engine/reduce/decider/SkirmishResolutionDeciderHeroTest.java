@@ -39,6 +39,7 @@ class SkirmishResolutionDeciderHeroTest {
     private static final LeadershipCardId JIM_RAYNOR = new LeadershipCardId(Faction.RAYNOR, Stage.II, 0);
     private static final LeadershipCardId ZERATUL = new LeadershipCardId(Faction.TASSADAR, Stage.II, 0);
     private static final LeadershipCardId GANTRITHOR = new LeadershipCardId(Faction.TASSADAR, Stage.II, 1);
+    private static final LeadershipCardId SARAH_KERRIGAN = new LeadershipCardId(Faction.KERRIGAN, Stage.II, 0);
 
     private static GameState oneHero(UnitId hero, LeadershipCardId card) {
         return new GameStateBuilder()
@@ -98,5 +99,39 @@ class SkirmishResolutionDeciderHeroTest {
 
         assertTrue(abilities.stream().anyMatch(a -> a instanceof Ability.Gain));
         assertTrue(abilities.stream().noneMatch(a -> a instanceof Ability.ForcesOpponentToDestroyMatchingUnit));
+    }
+
+    /**
+     * {@code HERO-BW-030} (BW10.6, Sarah Kerrigan, {@code docs/plans/bw10-heroes-stage-two-leadership-plan.md}
+     * §2.3): her own Infested Terran figure's printed {@code Ability.Sacrifice} ({@code
+     * ZERG_INFESTED_TERRAN}'s own {@code UnitDef.abilities}) is filtered out for her instance
+     * specifically ({@code CombatValueRules#heroSuppressedTraits}) — proved directly at this same
+     * seam, mirroring the class javadoc's own house style for the immunity sweep.
+     */
+    @Test
+    void kerrigansOwnInfestedTerranLacksSacrifice() {
+        UnitId kerrigan = new UnitId(PLAYER, CatalogFixtures.ZERG_INFESTED_TERRAN, 0);
+        GameState state = oneHero(kerrigan, SARAH_KERRIGAN);
+
+        PVector<Ability> abilities = SkirmishResolutionDecider.innateAbilitiesFor(state, CATALOG, kerrigan, Set.of());
+
+        assertTrue(abilities.stream().noneMatch(a -> a instanceof Ability.Sacrifice),
+                "HERO-BW-030: Kerrigan's own granting card lists Sacrifice as a trait she lacks");
+        assertTrue(abilities.stream().anyMatch(a -> a instanceof Ability.UsesMajorCombatCardValues),
+                "her own granted UsesMajorCombatCardValues still pools ungated, same as any other hero clause");
+    }
+
+    /** An ordinary (non-hero) Infested Terran keeps its own printed Sacrifice — the suppression is instance-specific. */
+    @Test
+    void anOrdinaryInfestedTerranStillHasSacrifice() {
+        UnitId ordinary = new UnitId(PLAYER, CatalogFixtures.ZERG_INFESTED_TERRAN, 1);
+        GameState state = new GameStateBuilder()
+                .broodWar(true).firstPlayer(PLAYER).turnOrder(PLAYER).planet(PLANET, 1)
+                .unit(ordinary, PLANET, 0)
+                .build();
+
+        PVector<Ability> abilities = SkirmishResolutionDecider.innateAbilitiesFor(state, CATALOG, ordinary, Set.of());
+
+        assertTrue(abilities.stream().anyMatch(a -> a instanceof Ability.Sacrifice));
     }
 }

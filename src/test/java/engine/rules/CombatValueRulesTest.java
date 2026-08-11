@@ -232,6 +232,39 @@ class CombatValueRulesTest {
         assertTrue(CombatValueRules.heroAbilities(CATALOG, null).isEmpty());
     }
 
+    // -- HERO-BW-030 (BW10.6, D4): Sarah Kerrigan's own always-major clause --
+
+    private static final LeadershipCardId SARAH_KERRIGAN = new LeadershipCardId(Faction.KERRIGAN, Stage.II, 0);
+
+    /**
+     * D4: Kerrigan's own Infested Terran figure doesn't match {@code ZERG_STANDARD_1}'s printed
+     * Zergling-only icon, so an ordinary Infested Terran would use minor values here — her own
+     * {@code Ability.UsesMajorCombatCardValues} grant overrides that unconditionally.
+     */
+    @Test
+    void majorValuesApplyForKerriganRegardlessOfTheStandardCardsIconMatch() {
+        UnitId kerrigan = new UnitId(PLAYER, CatalogFixtures.ZERG_INFESTED_TERRAN, 0);
+        PMap<UnitId, Unit> units = HashTreePMap.<UnitId, Unit>empty().plus(kerrigan, heroUnit(kerrigan, SARAH_KERRIGAN));
+
+        CombatValueRules.SideValues values =
+                CombatValueRules.finalValues(CATALOG, units, true, ZERG_STANDARD_1, kerrigan, Set.of(), UnitType.GROUND);
+
+        assertTrue(values.majorUsed(),
+                "HERO-BW-030 (D4): Kerrigan's own UsesMajorCombatCardValues applies regardless of icon match");
+        assertEquals(4, values.finalAttack());
+        assertEquals(5, values.finalHealth());
+    }
+
+    @Test
+    void minorValuesStillApplyForAnOrdinaryInfestedTerranWithNoMatchingIcon() {
+        UnitId ordinary = new UnitId(PLAYER, CatalogFixtures.ZERG_INFESTED_TERRAN, 1);
+
+        CombatValueRules.SideValues values =
+                CombatValueRules.finalValues(CATALOG, NO_UNITS, true, ZERG_STANDARD_1, ordinary, Set.of(), UnitType.GROUND);
+
+        assertFalse(values.majorUsed(), "an ordinary Infested Terran has no UsesMajorCombatCardValues grant");
+    }
+
     // -- GVF-BG-030/040/050: targeting --
 
     @Test

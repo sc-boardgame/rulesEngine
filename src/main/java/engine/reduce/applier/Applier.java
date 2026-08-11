@@ -266,6 +266,12 @@ public final class Applier {
             case Event.HeroPlacementImpossible impossible ->
                     LeadershipApplier.applyHeroPlacementImpossible(state, impossible);
             case Event.HeroPlaced placed -> LeadershipApplier.applyHeroPlaced(state, placed);
+            case Event.FreeHeroResearchPending pending ->
+                    LeadershipApplier.applyFreeHeroResearchPending(state, pending);
+            case Event.TechnologyGrantedByHeroGain granted ->
+                    LeadershipApplier.applyTechnologyGrantedByHeroGain(state, granted);
+            case Event.FreeHeroResearchDeclined declined ->
+                    LeadershipApplier.applyFreeHeroResearchDeclined(state, declined);
             case Event.HeroRetaliationPending pending ->
                     HeroRetaliationApplier.applyHeroRetaliationPending(state, pending);
             case Event.HeroRetaliationImpossible impossible ->

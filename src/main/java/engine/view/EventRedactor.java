@@ -108,6 +108,14 @@ public final class EventRedactor {
             case Event.HeroPlaced placed -> new RedactedEvent.HeroPlaced(
                     placed.player(), placed.unit(), placed.card(), placed.planet(), placed.areaIndex(),
                     placed.destroyedForFigure());
+            case Event.FreeHeroResearchPending pending ->
+                    new RedactedEvent.FreeHeroResearchPending(pending.player(), pending.card());
+            case Event.TechnologyGrantedByHeroGain granted -> new RedactedEvent.TechnologyGrantedByHeroGain(
+                    granted.player(), granted.card(), granted.techName(), granted.cardsGained(),
+                    granted.destination(), granted.technologyDeck(), granted.combatCardDrawPile().size(),
+                    granted.discardPile(), granted.playAreaTechnologies());
+            case Event.FreeHeroResearchDeclined declined ->
+                    new RedactedEvent.FreeHeroResearchDeclined(declined.player());
             case Event.HeroRetaliationPending pending -> new RedactedEvent.HeroRetaliationPending(
                     pending.player(), pending.hero(), pending.planet());
             case Event.HeroRetaliationImpossible impossible -> new RedactedEvent.HeroRetaliationImpossible(

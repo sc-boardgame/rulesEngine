@@ -249,6 +249,41 @@ final class LeadershipApplier {
                 frame.pendingHeroPlacements().minus(event.player())));
     }
 
+    /** {@code HERO-BW-030} (BW10.6, Sarah Kerrigan) opens {@code pendingFreeHeroResearch} for {@code event.player()}. */
+    static GameState applyFreeHeroResearchPending(GameState state, Event.FreeHeroResearchPending event) {
+        Frame.RegroupingFrame frame = (Frame.RegroupingFrame) state.flow().stack().get(0);
+        return withRegroupingFrame(
+                state, frame.withPendingFreeHeroResearch(frame.pendingFreeHeroResearch().plus(event.player())));
+    }
+
+    /**
+     * {@code HERO-BW-030} (BW10.6, Sarah Kerrigan): installs {@code event}'s own {@code
+     * RCH-BG-060}-routed technology grant onto {@code event.player()} — no payment to fold, unlike
+     * {@code ResearchApplier#applyTechnologyPurchased}/{@code
+     * RegroupingApplier#applyTechnologyGrantedByEventCard} — then drains him from {@code
+     * pendingFreeHeroResearch}.
+     */
+    static GameState applyTechnologyGrantedByHeroGain(GameState state, Event.TechnologyGrantedByHeroGain event) {
+        Player player = state.players().get(event.player());
+        Player updated = switch (event.destination()) {
+            case COMBAT_DECK -> Applier.withTechnologyDeckCombatCardDrawPileAndDiscardPile(
+                    player, event.technologyDeck(), event.combatCardDrawPile(), event.discardPile());
+            case PLAY_AREA -> Applier.withPlayAreaTechnologiesAndTechnologyDeck(
+                    player, event.playAreaTechnologies(), event.technologyDeck());
+        };
+        GameState withPlayer = Applier.withPlayers(state, state.players().plus(event.player(), updated));
+        Frame.RegroupingFrame frame = (Frame.RegroupingFrame) withPlayer.flow().stack().get(0);
+        return withRegroupingFrame(withPlayer, frame.withPendingFreeHeroResearch(
+                frame.pendingFreeHeroResearch().minus(event.player())));
+    }
+
+    /** {@code HERO-BW-030} (BW10.6, Sarah Kerrigan) drains {@code event.player()} from {@code pendingFreeHeroResearch} — no other state change. */
+    static GameState applyFreeHeroResearchDeclined(GameState state, Event.FreeHeroResearchDeclined event) {
+        Frame.RegroupingFrame frame = (Frame.RegroupingFrame) state.flow().stack().get(0);
+        return withRegroupingFrame(state, frame.withPendingFreeHeroResearch(
+                frame.pendingFreeHeroResearch().minus(event.player())));
+    }
+
     private static GameState withRegroupingFrame(GameState state, Frame.RegroupingFrame frame) {
         Flow flow = state.flow();
         PVector<Frame> newStack = flow.stack().with(0, frame);

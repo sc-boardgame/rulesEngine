@@ -7,6 +7,7 @@ import engine.catalog.LeadershipCardEffect;
 import engine.catalog.PlanetDef;
 import engine.catalog.PlanetDefId;
 import engine.catalog.Stage;
+import engine.catalog.TechnologyOutcome;
 import engine.catalog.UnitDefId;
 import engine.catalog.UnitType;
 import engine.command.Command;
@@ -28,6 +29,7 @@ import engine.reduce.applier.Applier;
 import engine.rules.RuleId;
 import engine.state.Base;
 import engine.state.BuildStep;
+import engine.state.CardId;
 import engine.state.Depletion;
 import engine.state.Frame;
 import engine.state.GameState;
@@ -40,6 +42,7 @@ import engine.state.Player;
 import engine.state.PlayerId;
 import engine.state.ResourceCard;
 import engine.state.ResourceCardId;
+import engine.state.TechnologyDestination;
 import engine.state.Unit;
 import engine.state.UnitId;
 import java.util.ArrayList;
@@ -53,6 +56,7 @@ import org.pcollections.HashTreePSet;
 import org.pcollections.PMap;
 import org.pcollections.PSet;
 import org.pcollections.PVector;
+import org.pcollections.TreePVector;
 
 /**
  * The "Choose Leadership Cards" mechanism ({@code LEAD-BW-020}, BW3, docs/brood-war-plan.md §3
@@ -625,9 +629,94 @@ final class LeadershipDecider {
 
         UnitId heroId = new UnitId(
                 command.player(), grant.figure(), BuildDecider.nextUnitIndex(state, command.player(), grant.figure()));
-        return new Decider.DecideOutcome.Decided(List.of(new Event.HeroPlaced(
+        List<Event> events = new ArrayList<>();
+        events.add(new Event.HeroPlaced(
                 command.player(), heroId, command.card(), command.planet(), command.areaIndex(),
-                command.destroyedForFigure())));
+                command.destroyedForFigure()));
+        // HERO-BW-030 (BW10.6, Sarah Kerrigan): "You may then research ... for free" only ever
+        // offers something once the hero himself actually took the field — never on the D2
+        // "spent, not refused" path, since decidePlaceHero is unreachable there — and only when at
+        // least one copy of the named design still remains, mirroring D2's own "nothing to offer,
+        // nothing opens" reasoning.
+        if (grant.freeResearchTechName().isPresent()
+                && ResearchDecider.classifyTechnologyPurchase(catalog, player, grant.freeResearchTechName().get())
+                        instanceof ResearchDecider.TechnologyPurchaseLegality.Ok) {
+            events.add(new Event.FreeHeroResearchPending(command.player(), command.card()));
+        }
+        return new Decider.DecideOutcome.Decided(events);
+    }
+
+    /**
+     * {@code HERO-BW-030} (BW10.6, Sarah Kerrigan): {@code command.player()} — still on the open
+     * {@code Frame.RegroupingFrame.pendingFreeHeroResearch} roster — gains every remaining copy of
+     * his own hero's {@code LeadershipCardEffect.GrantsHero#freeResearchTechName} design for free,
+     * reusing {@code ResearchDecider}'s own {@code RCH-BG-060} routing ({@link
+     * #buildFreeResearchEvent}) with no payment.
+     */
+    static Decider.DecideOutcome decideResearchFreeHeroTechnology(
+            GameState state, Catalog catalog, Command.ResearchFreeHeroTechnology command) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.RegroupingFrame frame)
+                || !frame.pendingFreeHeroResearch().contains(command.player())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.NoFreeHeroResearchPending(command.player(), RuleId.HERO_BW_030));
+        }
+        Optional<LeadershipCardEffect.GrantsHero> grant =
+                LeadershipChoiceQuery.heroGrantEffect(state, catalog, command.player());
+        if (grant.isEmpty() || grant.get().freeResearchTechName().isEmpty()) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.NoFreeHeroResearchPending(command.player(), RuleId.HERO_BW_030));
+        }
+        LeadershipCardId card = state.players().get(command.player()).chosenLeadershipCards().stream()
+                .filter(c -> c.stage() == Stage.II)
+                .findFirst().orElseThrow();
+        String techName = grant.get().freeResearchTechName().get();
+        Player player = state.players().get(command.player());
+        ResearchDecider.TechnologyPurchaseLegality legality =
+                ResearchDecider.classifyTechnologyPurchase(catalog, player, techName);
+        if (legality instanceof ResearchDecider.TechnologyPurchaseLegality.Failed failed) {
+            return new Decider.DecideOutcome.Refused(failed.rejection());
+        }
+        ResearchDecider.TechnologyPurchaseLegality.Ok ok = (ResearchDecider.TechnologyPurchaseLegality.Ok) legality;
+        PSet<CardId> gained = HashTreePSet.from(ok.matching());
+        PSet<CardId> newTechnologyDeck = player.technologyDeck().minusAll(ok.matching());
+        return new Decider.DecideOutcome.Decided(List.of(buildFreeResearchEvent(
+                state, player, command.player(), card, techName, gained, newTechnologyDeck, ok.outcome())));
+    }
+
+    /**
+     * {@code HERO-BW-030} (BW10.6, Sarah Kerrigan): {@code command.player()} — still on the open
+     * roster — declines the free-research offer.
+     */
+    static Decider.DecideOutcome decideDeclineFreeHeroTechnology(
+            GameState state, Command.DeclineFreeHeroTechnology command) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.RegroupingFrame frame)
+                || !frame.pendingFreeHeroResearch().contains(command.player())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.NoFreeHeroResearchPending(command.player(), RuleId.HERO_BW_030));
+        }
+        return new Decider.DecideOutcome.Decided(List.of(new Event.FreeHeroResearchDeclined(command.player())));
+    }
+
+    /** See {@code ResearchDecider#buildPurchaseEvent}/{@code EventCardDecider#buildTechnologyGrantedEvent} — identical routing, minus any payment (this grant is never anything but free). */
+    private static Event.TechnologyGrantedByHeroGain buildFreeResearchEvent(
+            GameState state, Player player, PlayerId playerId, LeadershipCardId card, String techName,
+            PSet<CardId> gained, PSet<CardId> newTechnologyDeck, TechnologyOutcome outcome) {
+        if (outcome instanceof TechnologyOutcome.PermanentPlayAreaEffect) {
+            PSet<CardId> newPlayArea = player.playAreaTechnologies().plusAll(gained);
+            return new Event.TechnologyGrantedByHeroGain(
+                    playerId, card, techName, gained, TechnologyDestination.PLAY_AREA, newTechnologyDeck,
+                    player.combatCardDrawPile(), player.discardPile(), newPlayArea, state.rng());
+        }
+        List<CardId> combined = new ArrayList<>(player.combatCardDrawPile());
+        combined.addAll(player.discardPile());
+        combined.addAll(gained);
+        BattleDecider.Shuffled<CardId> shuffled = BattleDecider.shuffle(state.rng(), combined);
+        return new Event.TechnologyGrantedByHeroGain(
+                playerId, card, techName, gained, TechnologyDestination.COMBAT_DECK, newTechnologyDeck,
+                TreePVector.from(shuffled.items()), HashTreePSet.empty(), player.playAreaTechnologies(),
+                shuffled.next());
     }
 
     /**

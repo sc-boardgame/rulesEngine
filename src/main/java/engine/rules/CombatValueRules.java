@@ -89,11 +89,18 @@ public final class CombatValueRules {
      * itself, threaded straight through rather than resolved via {@code engine.query}, the same
      * "{@code rules} depends only on {@code state}/{@code catalog}" reasoning as {@code broodWar}
      * above.
+     *
+     * <p>{@code majorUsed} (BW10.6, D4, Sarah Kerrigan): also {@code true} whenever {@code
+     * frontLine}'s own hero abilities carry {@code Ability.UsesMajorCombatCardValues} — "this hero
+     * always uses a standard Combat card's major values" — regardless of {@code
+     * standard.matchingUnits()}'s own icon match. Standard-cards-only by construction: this method
+     * is never called for a Reinforcement card.
      */
     public static SideValues finalValues(
             Catalog catalog, PMap<UnitId, Unit> units, boolean broodWar, CardDef.CombatCard.Standard standard,
             UnitId frontLine, Set<UnitId> ownSupportingUnits, UnitType opposingFrontLineType) {
-        boolean majorUsed = standard.matchingUnits().matches(catalog.units().get(frontLine.type()), units.get(frontLine));
+        boolean majorUsed = standard.matchingUnits().matches(catalog.units().get(frontLine.type()), units.get(frontLine))
+                || usesMajorCombatCardValues(catalog, units.get(frontLine));
         int attack = majorUsed ? standard.majorAttack() : standard.minorAttack();
         int health = majorUsed ? standard.majorHealth() : standard.minorHealth();
         int supportTotal = 0;
@@ -191,6 +198,40 @@ public final class CombatValueRules {
             return TreePVector.empty();
         }
         return grant.abilities();
+    }
+
+    /**
+     * {@code HERO-BW-030} (BW10.6, D4, Sarah Kerrigan): {@code true} iff {@code instance}'s own
+     * {@link #heroAbilities} carries {@code Ability.UsesMajorCombatCardValues}.
+     */
+    private static boolean usesMajorCombatCardValues(Catalog catalog, Unit instance) {
+        for (Ability ability : heroAbilities(catalog, instance)) {
+            if (ability instanceof Ability.UsesMajorCombatCardValues) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * {@code HERO-BW-030} (BW10.6, Sarah Kerrigan): the printed traits of {@code instance}'s own
+     * figure type this particular hero instance lacks — {@code LeadershipCardEffect.GrantsHero
+     * #suppressedTraits} for whichever Leadership card granted {@code instance.heroFrom()}, empty
+     * for a non-hero instance (including {@code null}) — mirrors {@link #heroAbilities} exactly,
+     * one field over. {@code engine.reduce.decider.SkirmishResolutionDecider#innateAbilitiesFor}
+     * is the one consumer: it filters a unit's own printed {@code UnitDef.abilities} through this
+     * before pooling them.
+     */
+    public static PVector<Ability> heroSuppressedTraits(Catalog catalog, Unit instance) {
+        if (instance == null || instance.heroFrom().isEmpty()) {
+            return TreePVector.empty();
+        }
+        LeadershipCardDef def = catalog.leadershipCards().get(instance.heroFrom().get());
+        if (def == null || def.effects().isEmpty()
+                || !(def.effects().get(0) instanceof LeadershipCardEffect.GrantsHero grant)) {
+            return TreePVector.empty();
+        }
+        return grant.suppressedTraits();
     }
 
     /**

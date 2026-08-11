@@ -1,6 +1,7 @@
 package engine.catalog;
 
 import java.io.Serializable;
+import java.util.Optional;
 import org.pcollections.PVector;
 
 /**
@@ -166,13 +167,27 @@ public sealed interface LeadershipCardEffect extends Serializable {
      * {@code abilities} are the hero's own
      * combat-time facts, pooled by {@code innateAbilitiesFor} whenever the hero is a player's
      * front-line unit ({@code GainCondition.OwnFrontLineIs(UnitIconSet.Hero(card))}, BW10.4/BW10.6)
-     * — empty here until that sub-milestone wires them in. Each hero's own bespoke gain-time/
-     * out-of-combat clauses (Kerrigan's free research, The Norad II's deck search, Torrasque's
+     * — empty for a hero not yet authored. Each hero's own bespoke gain-time/
+     * out-of-combat clauses (The Norad II's deck search, Torrasque's
      * respawn, Fenix's alternate Conclave-Fleet placement) ride as further fields added by the
-     * sub-milestone that authors them (BW10.4/BW10.6/BW10.7/BW10.8), not here — this milestone
-     * (BW10.1) only authors {@code HERO-BW-020}/{@code 040}/{@code 050}'s shared placement
-     * procedure, common to every hero regardless of its own trailing clauses.
+     * sub-milestone that authors them (BW10.7/BW10.8), not here.
+     *
+     * <p>{@code suppressedTraits} ({@code HERO-BW-030}, BW10.6, Sarah Kerrigan): the printed traits
+     * of {@code figure}'s own ordinary {@code UnitDef.abilities} this particular hero instance
+     * <em>lacks</em> — "does not have the Sacrifice ability" — filtered out at {@code
+     * innateAbilitiesFor}'s own unconditional pooling of a unit's printed abilities (the seam
+     * {@code Ability.Sacrifice} being an {@code Ability.Innate} was built for, per {@code
+     * Ability.Sacrifice}'s own javadoc). Empty for every hero whose figure carries no trait he
+     * needs to lack.
+     *
+     * <p>{@code freeResearchTechName} ({@code HERO-BW-030}, BW10.6, Sarah Kerrigan): "You may then
+     * research the [named] Technology cards for free" — the printed technology design name to offer
+     * {@code Command.ResearchFreeHeroTechnology} for, the instant the hero is actually placed
+     * ({@code Event.HeroPlaced}); empty for every hero with no such clause.
      */
-    record GrantsHero(UnitDefId figure, PVector<Ability> abilities) implements LeadershipCardEffect {
+    record GrantsHero(
+            UnitDefId figure, PVector<Ability> abilities, PVector<Ability> suppressedTraits,
+            Optional<String> freeResearchTechName)
+            implements LeadershipCardEffect {
     }
 }

@@ -679,6 +679,70 @@ found during implementation, not a corner cut:
 - On gain: optionally research both *Psionic Storm and Cloaking* copies free, reusing
   `ResearchDecider`'s existing `RCH-BG-060` gain/routing path with no payment.
 
+#### As implemented (BW10.6)
+
+Shipped as planned, with the free-research offer landing as a genuinely new gain-time pending
+decision rather than folded into `Command.PlaceHero`'s own resolution — the shape D1 already called
+for ("Kerrigan's free research... [is a] separate choice that happens at gain time; a roster gives
+all three a home"):
+
+- **`GrantsHero` grew two trailing fields, not one shared "bespoke facts" bag**:
+  `suppressedTraits: PVector<Ability>` (the printed traits this hero instance lacks) and
+  `freeResearchTechName: Optional<String>` (the Technology design her own clause offers) — two
+  independently-empty fields rather than a combined structure, since Torrasque/Jim Raynor/The Norad
+  II/Fenix/Zeratul/Gantrithor all pass `TreePVector.empty()`/`Optional.empty()` for both and gain no
+  shared meaning from bundling them. `AbilityFixtures` gained two matching one-line helpers
+  (`sacrifice()`, `usesMajorCombatCardValues()`) purely so `LeadershipCardFixtures` reads the same
+  as every other hero's own fixture entry.
+- **Suppression is filtered at `innateAbilitiesFor`'s own printed-ability read, not `heroInnateAbilities`.**
+  A new private `printedAbilitiesFor(catalog, broodWar, unitId, instance)` wraps the existing
+  `UnitDefQuery.of(...).abilities()` read and removes anything found in `CombatValueRules
+  .heroSuppressedTraits(catalog, instance)` (a new public method, mirroring `heroAbilities` field for
+  field) — `Ability.Sacrifice`'s own no-argument shape makes set membership by `equals` exactly
+  right, no identity/provenance tracking needed. Proved directly at the seam
+  (`SkirmishResolutionDeciderHeroTest`, mirroring BW10.4/BW10.5's own house style) rather than
+  through a full `BTL-BW-205` skirmish resolution — cheaper and just as conclusive, since the
+  self-destruct branch reads `endOfDestroyUnitsAbilities`, which is `activeAbilitiesFor`, which is
+  `innateAbilitiesFor` — the one seam this milestone touches.
+- **`majorUsed` wiring landed exactly as planned**: `CombatValueRules.finalValues` ORs in a new
+  private `usesMajorCombatCardValues(catalog, instance)` scan of `heroAbilities` alongside the
+  existing icon-match read — standard-cards-only by construction, since `finalValues` is never
+  called for a Reinforcement card.
+- **The free-research offer is genuinely new machinery**, not a reuse of `pendingHeroPlacements`:
+  `Frame.RegroupingFrame` gained a ninth `pendingFreeHeroResearch: PSet<PlayerId>` roster (the same
+  "legacy constructor defaults the new field to empty" compatibility shape every earlier roster
+  already established, including a fresh 8-arg legacy constructor for the shape that was canonical
+  before this milestone), preserved across step transitions by `RegroupingApplier
+  .applyRegroupingStepAdvanced` and gating Step 10 exactly like `pendingHeroPlacements` (same
+  reasoning: the offer opens well before Step 9, at `Command.PlaceHero`'s own tail). Two new
+  commands (`ResearchFreeHeroTechnology`/`DeclineFreeHeroTechnology`), one new rejection
+  (`NoFreeHeroResearchPending`), three new events (`FreeHeroResearchPending`/
+  `TechnologyGrantedByHeroGain`/`FreeHeroResearchDeclined`).
+- **The offer opens only once the hero is actually placed, and only when a copy remains** — read
+  directly off `ResearchDecider.classifyTechnologyPurchase` (package-visible, reused verbatim) at
+  the end of `decidePlaceHero`, mirroring D2's own "nothing to offer, nothing opens" reasoning for
+  an impossible placement. Never offered on the `Event.HeroPlacementImpossible` path, since
+  `decidePlaceHero` is unreachable there — the "you may **then** research" clause reads as
+  conditioned on the placement actually happening.
+- **`Event.TechnologyGrantedByHeroGain` is its own event, not a reused `TechnologyPurchased`/
+  `TechnologyGrantedByEventCard`** — same reasoning `HeroBattleWideBonusGranted` (BW10.4) already
+  gave for its own split from `BattleWideBonusGranted`: the natural "owner" field here is a
+  `LeadershipCardId`, not an `OrderId` or `EventCardId`, and unlike either sibling this grant is
+  *never* anything but free, so it carries no payment fields at all rather than always-empty ones.
+  `LeadershipDecider` gained a `buildFreeResearchEvent` helper mirroring `ResearchDecider
+  .buildPurchaseEvent`/`EventCardDecider.buildTechnologyGrantedEvent`'s own `COMBAT_DECK`-reshuffle-
+  vs-`PLAY_AREA` routing verbatim, one field narrower.
+- `CatalogExporter.CATALOG_SCHEMA_VERSION` bumped 61→62 (`GrantsHero`'s two new fields, plus real
+  content on Kerrigan's own entry); `catalog.golden.json`/`docs/data/wire-manifest.json`
+  regenerated.
+- `docs/api-reference.md` updated: a new BW10.6 paragraph in the intro "Scope / status" blockquote,
+  a new §3.14 (`ResearchFreeHeroTechnology`/`DeclineFreeHeroTechnology`), §4's
+  `NoFreeHeroResearchPending` row, §5.10's three new event rows, §8.2's `RegroupingFrame` row (the
+  new field plus the Step-10-gate note), §9.2's `GrantsHero` entry, and §9.4's schema-version
+  history.
+- Deferred to later BW10 sub-milestones, unchanged from the plan: Torrasque's respawn (BW10.7), The
+  Norad II's deck search (BW10.8), and the five non-hero Stage II cards (BW10.9–BW10.13).
+
 ### BW10.7 — Torrasque's respawn
 
 End-of-Regrouping roster alongside the Warp Gate (F5); `Command.RespawnHero`; D6's full gain

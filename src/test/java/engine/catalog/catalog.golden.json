@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 61,
+  "schemaVersion": 62,
   "cards": [
     {
       "kind": "Standard",
@@ -16294,7 +16294,9 @@
                 ]
               }
             }
-          ]
+          ],
+          "suppressedTraits": [],
+          "freeResearchTechName": null
         }
       ]
     },
@@ -16435,7 +16437,17 @@
         {
           "kind": "GrantsHero",
           "figure": "zerg_infested_terran",
-          "abilities": []
+          "abilities": [
+            {
+              "kind": "UsesMajorCombatCardValues"
+            }
+          ],
+          "suppressedTraits": [
+            {
+              "kind": "Sacrifice"
+            }
+          ],
+          "freeResearchTechName": "Psionic Storm and Cloaking"
         }
       ]
     },
@@ -16610,7 +16622,9 @@
                 }
               ]
             }
-          ]
+          ],
+          "suppressedTraits": [],
+          "freeResearchTechName": null
         }
       ]
     },
@@ -16795,7 +16809,9 @@
         {
           "kind": "GrantsHero",
           "figure": "zerg_ultralisk",
-          "abilities": []
+          "abilities": [],
+          "suppressedTraits": [],
+          "freeResearchTechName": null
         }
       ]
     },
@@ -16961,7 +16977,9 @@
               "attackBonus": 1,
               "healthBonus": 0
             }
-          ]
+          ],
+          "suppressedTraits": [],
+          "freeResearchTechName": null
         }
       ]
     },
@@ -17156,7 +17174,9 @@
                 }
               }
             }
-          ]
+          ],
+          "suppressedTraits": [],
+          "freeResearchTechName": null
         }
       ]
     },
@@ -17202,7 +17222,9 @@
             {
               "kind": "OnDestructionDestroyEnemyOnPlanet"
             }
-          ]
+          ],
+          "suppressedTraits": [],
+          "freeResearchTechName": null
         }
       ]
     },

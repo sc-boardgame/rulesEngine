@@ -333,6 +333,32 @@ public sealed interface RedactedEvent {
             Optional<UnitId> destroyedForFigure) implements RedactedEvent {
     }
 
+    /** (BW10.6, {@code HERO-BW-030}) whose turn it is to accept/decline a hero's own free-research offer is always public. */
+    record FreeHeroResearchPending(PlayerId player, LeadershipCardId card) implements RedactedEvent {
+    }
+
+    /**
+     * (BW10.6, {@code HERO-BW-030}) a hero-gained technology purchase is fully public (announcement
+     * rule), the same {@link TechnologyGrantedByEventCard} treatment — no payment fields, since this
+     * grant is never anything but free.
+     */
+    record TechnologyGrantedByHeroGain(
+            PlayerId player,
+            LeadershipCardId card,
+            String techName,
+            PSet<CardId> cardsGained,
+            TechnologyDestination destination,
+            PSet<CardId> technologyDeck,
+            int combatCardDrawPileSize,
+            PSet<CardId> discardPile,
+            PSet<CardId> playAreaTechnologies)
+            implements RedactedEvent {
+    }
+
+    /** (BW10.6, {@code HERO-BW-030}) declining a hero's own free-research offer is always public. */
+    record FreeHeroResearchDeclined(PlayerId player) implements RedactedEvent {
+    }
+
     /** (BW10.5, {@code HERO-BW-030}) a hero being destroyed, and whose turn it is to retaliate, is always public. */
     record HeroRetaliationPending(PlayerId player, UnitId hero, PlanetId planet) implements RedactedEvent {
     }

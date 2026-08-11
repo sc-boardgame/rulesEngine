@@ -603,6 +603,16 @@ public sealed interface Rejection {
     }
 
     /**
+     * {@code Command.ResearchFreeHeroTechnology}/{@code DeclineFreeHeroTechnology} ({@code
+     * HERO-BW-030}, BW10.6) was submitted by a player who doesn't currently owe a free-research
+     * choice — either his hero grants no such clause, no copy of the design remained in his {@code
+     * Player.technologyDeck} when he was placed, he already resolved it, or {@code
+     * Frame.RegroupingFrame.pendingFreeHeroResearch} isn't even open right now.
+     */
+    record NoFreeHeroResearchPending(PlayerId player, RuleId rule) implements Rejection {
+    }
+
+    /**
      * {@code Command.ChooseHeroRetaliationTarget} ({@code HERO-BW-030}, BW10.5) named {@code
      * target}, but it isn't among {@code engine.query.HeroRetaliationQuery#candidates}' own
      * recomputed pool for the open {@code Frame.HeroRetaliationFrame} — not an enemy, not on the

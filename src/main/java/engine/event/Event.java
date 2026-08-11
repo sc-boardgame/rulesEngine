@@ -1417,6 +1417,57 @@ public sealed interface Event {
     }
 
     /**
+     * {@code HERO-BW-030} (BW10.6, Sarah Kerrigan): {@code player}'s hero {@code card} was just
+     * placed ({@link HeroPlaced}) and {@code decide} found at least one copy of its own {@code
+     * LeadershipCardEffect.GrantsHero#freeResearchTechName} design still in {@code
+     * Player.technologyDeck} — opens {@code Frame.RegroupingFrame.pendingFreeHeroResearch}, drained
+     * by {@link TechnologyGrantedByHeroGain}/{@link FreeHeroResearchDeclined}. Never emitted when no
+     * copy remains (the offer would be vacuous), mirroring {@link HeroPlacementImpossible}'s own
+     * "nothing to offer, nothing opens" treatment. Fully public — a Leadership card's own resolution
+     * always is.
+     */
+    record FreeHeroResearchPending(PlayerId player, LeadershipCardId card) implements Event {
+    }
+
+    /**
+     * {@code RuleId.RCH_BG_060} routing ({@code HERO-BW-030}, BW10.6, Sarah Kerrigan): {@code
+     * player} gains {@code cardsGained} — every remaining copy of {@code techName} in his {@code
+     * Player.technologyDeck} — for free, routed by {@code outcome}'s own shape exactly like {@link
+     * TechnologyPurchased}/{@link TechnologyGrantedByEventCard}: {@code
+     * TechnologyDestination.COMBAT_DECK} triggers a whole-deck reshuffle ({@code RuleId.RCH_BG_070}),
+     * {@code PLAY_AREA} joins {@code Player.playAreaTechnologies} untouched. No payment fields —
+     * unlike either sibling event, this is never anything but free, so there is nothing to carry.
+     * Drains {@code player} from {@code Frame.RegroupingFrame.pendingFreeHeroResearch}. Fully public
+     * — a technology purchase always is (announcement rule).
+     */
+    record TechnologyGrantedByHeroGain(
+            PlayerId player,
+            LeadershipCardId card,
+            String techName,
+            PSet<CardId> cardsGained,
+            TechnologyDestination destination,
+            PSet<CardId> technologyDeck,
+            PVector<CardId> combatCardDrawPile,
+            PSet<CardId> discardPile,
+            PSet<CardId> playAreaTechnologies,
+            Rng rng)
+            implements Event {
+        @Override
+        public Optional<Rng> rngAfter() {
+            return Optional.of(rng);
+        }
+    }
+
+    /**
+     * {@code HERO-BW-030} (BW10.6, Sarah Kerrigan): {@code player} declines the free-research
+     * offer. Drains {@code player} from {@code Frame.RegroupingFrame.pendingFreeHeroResearch} — no
+     * other state change. Fully public, the same treatment {@link WarpGateRelocationDeclined} gives
+     * its own declined "may" option.
+     */
+    record FreeHeroResearchDeclined(PlayerId player) implements Event {
+    }
+
+    /**
      * {@code HERO-BW-030} (BW10.5, Gantrithor, Decision D12): {@code hero}, owned by {@code
      * player}, was just destroyed on {@code planet}, and {@code decide} found at least one legal
      * enemy target there ({@code engine.query.HeroRetaliationQuery#candidates}) — pushes {@code

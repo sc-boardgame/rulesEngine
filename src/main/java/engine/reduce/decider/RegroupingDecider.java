@@ -283,7 +283,10 @@ final class RegroupingDecider {
                 // before Step 9) must still drain before the round can close — Applier
                 // .applyPlanningPhaseBegan replaces this RegroupingFrame outright, which would
                 // silently lose an undrained roster otherwise.
-                && frameAtStep10.pendingHeroPlacements().isEmpty()) {
+                && frameAtStep10.pendingHeroPlacements().isEmpty()
+                // BW10.6 (HERO-BW-030, Sarah Kerrigan): her own free-research offer opens the
+                // instant she's placed — same reasoning as pendingHeroPlacements above.
+                && frameAtStep10.pendingFreeHeroResearch().isEmpty()) {
             events.addAll(resolveStep10(current, catalog));
         }
 

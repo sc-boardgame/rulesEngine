@@ -1013,7 +1013,33 @@
 > figure is Gantrithor's own, so the fallback can only ever fire while placing Gantrithor himself,
 > before he exists to be destroyed for.
 >
-> The rest of the expansion (BW10.6…BW14) is not yet implemented — commands/fields for it are noted
+> **BW10.6 — Sarah Kerrigan.** `LeadershipCardEffect.GrantsHero` (§9.2) grows two trailing fields:
+> `suppressedTraits` (a `PVector<Ability>` of printed traits this hero instance lacks — Kerrigan's
+> own Infested Terran figure prints `Ability.Sacrifice`, but her granting card lists it as absent,
+> filtered out at `SkirmishResolutionDecider#innateAbilitiesFor` alongside the ordinary printed-
+> ability pool, F3's seam) and `freeResearchTechName` (an `Optional<String>` naming the Technology
+> design her own "you may then research ... for free" clause offers). `Ability
+> .UsesMajorCombatCardValues` (data-only since BW10.3) is wired into `CombatValueRules
+> .finalValues`'s own `majorUsed` computation — standard cards only, per D4, since a Reinforcement
+> card's own eligibility already comes from `UnitIconSet.Hero` matching. `CatalogExporter
+> .CATALOG_SCHEMA_VERSION` 61→62 (Kerrigan's own `GrantsHero` entry gaining real content in all
+> three new fields).
+>
+> The free-research offer is a genuinely new gain-time pending decision, opened only once the hero
+> actually takes the field (`Command.PlaceHero`'s own tail, never on the D2 "spent, not refused"
+> path) and only when at least one copy of the named design still remains in `Player
+> .technologyDeck` (mirroring D2's own "nothing to offer, nothing opens" reasoning): new
+> `Frame.RegroupingFrame.pendingFreeHeroResearch` (§8.2, a ninth pending-choice roster, the same
+> "legacy constructor defaults it to empty" compatibility shape every earlier one already
+> established), two new commands (§3.14) `ResearchFreeHeroTechnology`/`DeclineFreeHeroTechnology`,
+> one new rejection (§4) `NoFreeHeroResearchPending`, three new events (§5.10)
+> `FreeHeroResearchPending`/`TechnologyGrantedByHeroGain`/`FreeHeroResearchDeclined` —
+> `TechnologyGrantedByHeroGain` reuses `ResearchDecider`'s own `RCH-BG-060` routing (`Technology
+> Purchased`/`TechnologyGrantedByEventCard`'s shared shape) but carries no payment fields at all,
+> since this grant is never anything but free. Gates Step 10 the same way `pendingHeroPlacements`
+> already does, for the same reason (the offer opens well before Step 9).
+>
+> The rest of the expansion (BW10.7…BW14) is not yet implemented — commands/fields for it are noted
 > where relevant. Rule IDs like `PLAN-BG-040` reference [`rules.md`](rules.md).
 >
 > **Keeping this current:** this document has no build-time check keeping it honest — nothing
@@ -1603,6 +1629,19 @@ currently on top of the stack.
 | `ChooseHeroRetaliationTarget` | `(PlayerId player, HeroRetaliationTarget target)` | Destroys `target` — one of `HeroRetaliationQuery.candidates`' own recomputed pool: every enemy unit, base, or installation currently anywhere on the hero's own planet (not just the contested area). `HeroRetaliationTarget` is a 3-variant sealed interface (`DestroyUnit`/`DestroyBase`/`DestroyInstallation`), each naming the concrete id, since a planet can hold many of each at once (unlike `CollateralDamageChoice`'s own field-less 3-way choice, §3.7). Pops `Frame.HeroRetaliationFrame`. | `NoHeroRetaliationPending`, `HeroRetaliationTargetNotEligible` |
 | `DeclineHeroRetaliation` | `(PlayerId player)` | Declines the retaliation — the "may destroy" not exercised. Pops `Frame.HeroRetaliationFrame`, nothing else. | `NoHeroRetaliationPending` |
 
+### 3.14 Brood War — Sarah Kerrigan's own free-research offer (BW10.6)
+
+`HERO-BW-030`. Opened by `Command.PlaceHero` itself, the instant her own hero actually takes the
+field (never on the D2 "spent, not refused" path) and only when at least one copy of her granting
+card's own `GrantsHero.freeResearchTechName` design ("Psionic Storm and Cloaking") still remains in
+`Player.technologyDeck`. Both commands below are legal only while `player` is still on the open
+`Frame.RegroupingFrame.pendingFreeHeroResearch` roster.
+
+| Command | Components | What it does | Key rejections |
+|---|---|---|---|
+| `ResearchFreeHeroTechnology` | `(PlayerId player)` | Gains every remaining copy of the named design for free — `ResearchDecider`'s own `RCH-BG-050`/`RCH-BG-060` legality/routing (`ResearchDecider.classifyTechnologyPurchase`), with no payment at all. Drains `player` from `pendingFreeHeroResearch`. | `NoFreeHeroResearchPending`, `TechnologyNotInDeck` |
+| `DeclineFreeHeroTechnology` | `(PlayerId player)` | Declines the offer — the "may then research" not exercised. Drains `player` from `pendingFreeHeroResearch`, nothing else. | `NoFreeHeroResearchPending` |
+
 ---
 
 ## 4. Rejections (why a command was refused)
@@ -1838,6 +1877,7 @@ for brevity). Group by theme:
 | `NoHeroPlacementPending` | `(PlayerId player, rule)` | _(Brood War, BW10.1)_ `PlaceHero` submitted by a player not currently on `Frame.RegroupingFrame.pendingHeroPlacements` — either he holds no Hero-trait card, its own reveal already found him no legal area, he already placed his hero, or the roster isn't open at all right now. |
 | `NoHeroRetaliationPending` | `(PlayerId player, rule)` | _(Brood War, BW10.5)_ `ChooseHeroRetaliationTarget`/`DeclineHeroRetaliation` submitted by a player who isn't `Frame.HeroRetaliationFrame.player` for the frame currently on top of the stack — either no such frame is open at all, or it names someone else. |
 | `HeroRetaliationTargetNotEligible` | `(HeroRetaliationTarget target, rule)` | _(Brood War, BW10.5)_ `ChooseHeroRetaliationTarget` named `target`, but it isn't among `HeroRetaliationQuery.candidates`' own recomputed pool — not an enemy, not on the hero's own planet, or no longer there. |
+| `NoFreeHeroResearchPending` | `(PlayerId player, rule)` | _(Brood War, BW10.6)_ `ResearchFreeHeroTechnology`/`DeclineFreeHeroTechnology` submitted by a player not currently on `Frame.RegroupingFrame.pendingFreeHeroResearch` — either his hero grants no such clause, no copy remained in his `Player.technologyDeck` when he was placed, he already resolved it, or the roster isn't open at all right now. |
 
 **Brood War — the Defend order & guard tokens (BW6)**
 
@@ -2114,6 +2154,9 @@ Units) — is documented in [§5.5](#55-mobilize--voluntary-destruction) instead
 | `HeroPlacementPending` | `(PlayerId player, LeadershipCardId card)` | (BW10.1) `card`'s own reveal found `player` a legal area — opens `Frame.RegroupingFrame.pendingHeroPlacements` for him, drained by `HeroPlaced`. |
 | `HeroPlacementImpossible` | `(PlayerId player, LeadershipCardId card)` | (BW10.1) `card`'s own reveal found `player` no legal area — no roster entry opens; `player` gains no hero this game. Purely informational, `Applier` folds nothing. |
 | `HeroPlaced` | `(PlayerId player, UnitId unit, LeadershipCardId card, PlanetId planet, int areaIndex, Optional<UnitId> destroyedForFigure)` | (BW10.1) `player` places hero figure `unit` (`Unit.heroFrom` set to `card`) at `InArea(planet, areaIndex)`. `destroyedForFigure`, present only under `HERO-BW-050`'s fallback, names the already-in-play unit removed to free the figure — folded before the hero is minted. Drains `Frame.RegroupingFrame.pendingHeroPlacements`. |
+| `FreeHeroResearchPending` | `(PlayerId player, LeadershipCardId card)` | (BW10.6, Sarah Kerrigan) `player`'s hero `card` was just placed (`HeroPlaced`) and at least one copy of its own `GrantsHero.freeResearchTechName` design still remained in `Player.technologyDeck` — opens `Frame.RegroupingFrame.pendingFreeHeroResearch`, drained by `TechnologyGrantedByHeroGain`/`FreeHeroResearchDeclined`. Never emitted when no copy remains. |
+| `TechnologyGrantedByHeroGain` | `(PlayerId player, LeadershipCardId card, String techName, PSet<CardId> cardsGained, TechnologyDestination destination, PSet<CardId> technologyDeck, PVector<CardId> combatCardDrawPile, PSet<CardId> discardPile, PSet<CardId> playAreaTechnologies, Rng rng)` | (BW10.6) `RCH-BG-060` routing for `player`'s own free research — the same `TechnologyPurchased`/`TechnologyGrantedByEventCard` shape, minus any payment field (never anything but free). `COMBAT_DECK` triggers a whole-deck reshuffle (`RCH-BG-070`); `PLAY_AREA` joins `playAreaTechnologies` untouched. Drains `pendingFreeHeroResearch`. |
+| `FreeHeroResearchDeclined` | `(PlayerId player)` | (BW10.6) `player` declines the free-research offer. Drains `pendingFreeHeroResearch`, nothing else. |
 | `HeroRetaliationPending` | `(PlayerId player, UnitId hero, PlanetId planet)` | (BW10.5, `HERO-BW-030`) `hero`, owned by `player`, was just destroyed on `planet`, and `HeroRetaliationQuery.candidates` found at least one legal enemy target there — pushes `Frame.HeroRetaliationFrame`, drained by `HeroRetaliationTargetDestroyed`/`HeroRetaliationDeclined`. Appended by `Decider`'s own shared post-processing step after every `decide`/auto-transition batch containing a `UnitDestroyed` naming a hero with `Ability.OnDestructionDestroyEnemyOnPlanet` — not threaded into each individual unit-destruction site. |
 | `HeroRetaliationImpossible` | `(PlayerId player, UnitId hero, PlanetId planet)` | (BW10.5) `hero` died on `planet` with no legal enemy unit/base/installation anywhere there — no frame opens. Purely informational, `Applier` folds nothing, mirrors `HeroPlacementImpossible`. |
 | `HeroRetaliationTargetDestroyed` | `(PlayerId player, HeroRetaliationTarget target)` | (BW10.5) `player` destroys `target` — removes the named unit/base/installation from its own `GameState` map and pops `Frame.HeroRetaliationFrame` in one fold, the same "one rule, two co-produced facts" bundling `HeroPlaced` already uses. |
@@ -2293,7 +2336,7 @@ eliminated seats, so it is stored, not recomputed.
 | `PlanningFrame` | `(PVector<PlayerId> pending, PSet<PlayerId> pendingPreemptiveActionChoices, PSet<PlayerId> pendingUnexpectedActionChoices, PSet<PlayerId> usedDefendOrderThisPhase)` | Flat repeating cycle of whose turn to place an order. `pendingPreemptiveActionChoices` (M11.6, populated at phase-open): players still owing a Preemptive Action choice — ordinary `PlaceOrder` is paused until empty. `pendingUnexpectedActionChoices` (M11.6, populated the instant `pending` empties): players still owing an Unexpected Action choice — `ExecutionPhaseBegan` is paused until empty. `usedDefendOrderThisPhase` (Brood War, `DEF-BW-050`, BW6): players who have already resolved their one Defend order this Planning Phase — a Defend order never becomes a `state.orders()` entry, so this is its own per-phase tally, cleared implicitly every round (a fresh `PlanningFrame` is always constructed via the shorter constructors). All three empty in the common case. |
 | `ExecutionFrame` | `(PlayerId current, Optional<OrderId> revealed, PSet<PlayerId> pendingOrderRevealReactions, boolean starTreatedAsSpecial, PSet<CardId> rechargeDepletedThisPhase, PSet<PlayerId> maelstromBlockers)` | `current`'s turn; `revealed` = the order awaiting resolution (empty ⇒ must `RevealOrder`). `pendingOrderRevealReactions` (BW3, Decision D12): players with a live reaction to the just-revealed order (Conclave Fleet or, BW9.14, Maelstrom; Mobilize reveals only) — `ExecuteOrder`/`TakeEventCardOption` are paused until it drains. Empty in the common case. `starTreatedAsSpecial` (Decision D13, BW5.3): whether the Star order named by `revealed` was executed with `starTreatAsSpecial` — read by `SpecialOrderQuery.executesAsSpecial`'s third disjunct; always `false` except for the whole duration of such an execution. `rechargeDepletedThisPhase` (Brood War, BW8.5, `KEY-BW-270`): the play-area Technology cards whose `Ability.GrantsRecharge` has already returned a matching discarded card to hand once this Action (Execution) Phase. Unlike the two fields before it, this one spans the *whole* phase, not just the order currently mid-execution — every producer that reconstructs this frame for an unrelated reason (a fresh reveal, a turn advance) threads it through unchanged; it only starts empty when `ExecutionPhaseBegan` mints a fresh frame for the next round. `maelstromBlockers` (BW9.14, Decision D8): players who've played Maelstrom against the order named by `revealed` — `MobilizeDecider` refuses that order's own moves into any area holding a listed player's Dark Archon, recomputed live. Scoped to one order's resolution exactly like `pendingOrderRevealReactions`; empty in the common case. |
 | `BuildFrame` | `(BuildStep step, OrderId order, PlanetId planet, int unitsBuilt, boolean baseBuilt, boolean buildingPurchased, boolean modulePurchased, boolean specialDiscountUsed, PSet<UnitId> builtThisOrder)` | Build order sub-step cursor + per-order tallies. `specialDiscountUsed` (M10.4, `SPO-BG-060`): whether this special order's one-resource discount has already been claimed — always `false` for an ordinary order. `builtThisOrder` (`BLG-BG-090`, gap-fix): the `UnitId`s of every unit built so far this order — a tech-required unit's destroy-cost may only name a unit that predates the order, and `state.units()` alone can't tell a unit built earlier in this same order from one that was already there. Always empty for an ordinary build. |
-| `RegroupingFrame` | `(RegroupingStep step, PSet<PlayerId> owesDiscard, PSet<PlayerId> pendingStrategyChoices, Optional<PendingLeadershipChoice> pendingLeadershipChoice, PSet<PlayerId> pendingResourceTokenChoices, PSet<PlayerId> pendingUndepleteChoices, PSet<PlayerId> pendingWarpGateRelocationChoices, PSet<PlayerId> pendingHeroPlacements)` | Regrouping's 11-step cursor (Brood War). `owesDiscard` (Step 9, `REGR-BG-180`): players still over their hand limit — the one field reset to empty on every `RegroupingStepAdvanced` (repopulated from scratch at Step 9); every other pending-* field below carries over verbatim across step transitions (BW10.1 fix). `pendingStrategyChoices` (M11.2, pre-Step-1): players still owing an Industrial/Progressive/Specialized Strategy choice. `pendingLeadershipChoice` (BW3, `REGR-BW-107`, a new Step 5): the open "Choose Leadership Cards" roster for the current stage, if any — see below. `pendingResourceTokenChoices` (BW3, Storage Facilities, opened at phase-begin): the card's own holder, if he'd be granted at least one token this Regrouping Phase. `pendingUndepleteChoices` (BW3, Riches Of Aiur, opened the instant Step 9 opens): the card's own holder, if he owns an eligible `PARTIALLY_DEPLETED` card. `pendingWarpGateRelocationChoices` (BW4.4, Warp Gate, opened alongside `pendingUndepleteChoices`): the card's own holder, if his installation is still on the board with at least one unit sharing its area. `pendingHeroPlacements` (BW10.1, `HERO-BW-020`/`040`, opened by a Hero-trait card's own reveal at Step 5, well before Step 9): every player whose hero-granting card's reveal found him at least one legal area — drained by `Command.PlaceHero` (§3.10); Step 10 gates on this roster draining exactly like `pendingUndepleteChoices`/`pendingWarpGateRelocationChoices` already do. All seven empty outside their own step/reason. |
+| `RegroupingFrame` | `(RegroupingStep step, PSet<PlayerId> owesDiscard, PSet<PlayerId> pendingStrategyChoices, Optional<PendingLeadershipChoice> pendingLeadershipChoice, PSet<PlayerId> pendingResourceTokenChoices, PSet<PlayerId> pendingUndepleteChoices, PSet<PlayerId> pendingWarpGateRelocationChoices, PSet<PlayerId> pendingHeroPlacements, PSet<PlayerId> pendingFreeHeroResearch)` | Regrouping's 11-step cursor (Brood War). `owesDiscard` (Step 9, `REGR-BG-180`): players still over their hand limit — the one field reset to empty on every `RegroupingStepAdvanced` (repopulated from scratch at Step 9); every other pending-* field below carries over verbatim across step transitions (BW10.1 fix). `pendingStrategyChoices` (M11.2, pre-Step-1): players still owing an Industrial/Progressive/Specialized Strategy choice. `pendingLeadershipChoice` (BW3, `REGR-BW-107`, a new Step 5): the open "Choose Leadership Cards" roster for the current stage, if any — see below. `pendingResourceTokenChoices` (BW3, Storage Facilities, opened at phase-begin): the card's own holder, if he'd be granted at least one token this Regrouping Phase. `pendingUndepleteChoices` (BW3, Riches Of Aiur, opened the instant Step 9 opens): the card's own holder, if he owns an eligible `PARTIALLY_DEPLETED` card. `pendingWarpGateRelocationChoices` (BW4.4, Warp Gate, opened alongside `pendingUndepleteChoices`): the card's own holder, if his installation is still on the board with at least one unit sharing its area. `pendingHeroPlacements` (BW10.1, `HERO-BW-020`/`040`, opened by a Hero-trait card's own reveal at Step 5, well before Step 9): every player whose hero-granting card's reveal found him at least one legal area — drained by `Command.PlaceHero` (§3.10). `pendingFreeHeroResearch` (BW10.6, `HERO-BW-030`, Sarah Kerrigan, opened by `Command.PlaceHero`'s own tail the instant her hero actually takes the field): drained by `Command.ResearchFreeHeroTechnology`/`DeclineFreeHeroTechnology` (§3.14). Step 10 gates on both `pendingHeroPlacements` and `pendingFreeHeroResearch` draining, exactly like `pendingUndepleteChoices`/`pendingWarpGateRelocationChoices` already do. All eight empty outside their own step/reason. |
 | ↳ `PendingLeadershipChoice` | `(Stage stage, PMap<PlayerId,LeadershipCardId> committed, PSet<PlayerId> awaiting, PSet<PlayerId> deferred, PMap<PlayerId,LeadershipCardResolution> resolutions)` | (BW3, Decision D3) The "Choose Leadership Cards" mechanism, shared verbatim between `SetupFrame`/`RegroupingFrame`. `committed`/`resolutions` are stored-and-redacted — see §7's own bullet. `deferred` is Subtle Planning's (BW11) own seam, built now, always empty until that Event card lands. |
 | ↳ `LeadershipCardResolution` | sealed: `SelectsStartingPlanetsAndReassignsFirstPlayer(Optional<PVector<PlanetDefId>> chosenPlanets, Optional<PlayerId> newFirstPlayer)` \| `GrantsResourceTokensChoice(Map<ResourceType,Integer> tokens)` | (BW3, `engine.state`, not `engine.command`) The extra choice `Command.ChooseLeadershipCard` needs for a card whose effect requires one — Emperor Arcturus I (both fields optional) or Storage Facilities' mandatory game-start grant. Lives in `engine.state` rather than alongside `EventCardResolution` because it must persist on `PendingLeadershipChoice` from commit until reveal, possibly a different player's later command. |
 | `MobilizeFrame` | `(OrderId order, PlanetId planet, boolean recallUsed, PSet<UnitId> movedThisOrder, boolean assistModuleUsedThisOrder, PSet<TransportId> offensiveModuleTransportsUsedThisOrder)` — 2-arg/3-arg convenience constructors default the trailing field(s) to `false`/empty | Mobilize order's Move Units step. `recallUsed` (M9.5, `KEY-BG-130`): whether `Command.UseRecall` has already fired this order — usable at most once. `movedThisOrder` (gap-fix): units already relocated (`MoveUnit`/`TransportUnit`/`UseRecall`) this order — each unit may be relocated at most once per order. `assistModuleUsedThisOrder` (Brood War, `MOD-BW-130`, BW7.2): whether `MOB-BG-090`'s attacker allowance has already exempted one arriving Assist unit from the destination's unit limit this order — usable at most once per order. `offensiveModuleTransportsUsedThisOrder` (Brood War, `MOD-BW-140`, BW7.3): the transports the Offensive module's override has spent so far this order — a set, not a count, so reusing the same physical transport twice still only destroys it once; `Command.PassMobilizeStep` destroys every member before closing the order. |
@@ -3015,12 +3058,17 @@ branch (throwing) is unreachable in practice, not a real runtime risk.
   `LeadershipChoiceQuery.hasStarOrderTokenGranted` at `PlanningDecider`'s own `OrderType.STAR`
   placement gate (Finding G1, §3.2); the execution-time type/special-treatment choice is
   `Command.ExecuteOrder`'s own trailing fields (§3.3), never resolved through this effect at all.
-- `GrantsHero(UnitDefId figure, PVector<Ability> abilities)` — (BW10.1, `LEAD-BW-080`) the shared
-  shape all seven Hero-trait Stage II cards instantiate: `HERO-BW-010`'s "a hero is a normal unit of
-  `figure`'s type with a hero token underneath it." `abilities` are the hero's own combat-time
-  facts, pooled by `innateAbilitiesFor` once the hero is a front-line unit — empty for now, filled
-  in by the later BW10 sub-milestone that authors each hero's own trailing clauses. Placement
-  itself (`HERO-BW-020`/`040`/`050`) is `Command.PlaceHero`'s job (§3.10), not this effect's.
+- `GrantsHero(UnitDefId figure, PVector<Ability> abilities, PVector<Ability> suppressedTraits,
+  Optional<String> freeResearchTechName)` — (BW10.1, `LEAD-BW-080`) the shared shape all seven
+  Hero-trait Stage II cards instantiate: `HERO-BW-010`'s "a hero is a normal unit of `figure`'s
+  type with a hero token underneath it." `abilities` are the hero's own combat-time facts, pooled
+  by `innateAbilitiesFor` once the hero is a front-line unit. `suppressedTraits` (BW10.6, Sarah
+  Kerrigan) names the printed traits of `figure`'s own `UnitDef.abilities` this particular hero
+  instance lacks ("does not have the Sacrifice ability") — filtered out at that same
+  `innateAbilitiesFor` pooling site (`CombatValueRules.heroSuppressedTraits`). `freeResearchTechName`
+  (BW10.6) names the Technology design a "you may then research ... for free" clause offers, opened
+  by `Command.PlaceHero`'s own tail (§3.14) — empty for every hero without one. Placement itself
+  (`HERO-BW-020`/`040`/`050`) is `Command.PlaceHero`'s job (§3.10), not this effect's.
 
 Every Stage I card and every Hero-trait Stage II card now carries a real `LeadershipCardEffect`
 (BW5.3 closed the last Stage I gap, The Sons Of Korhal; BW10.1 closed all seven heroes) —
@@ -3047,8 +3095,12 @@ TASSADAR (P) 8 · ALDARIS (P) 7 — every faction 1 transport; hand limit 6 (8 f
 ### 9.4 JSON export — `CatalogExporter`
 
 `public static String toJson(Catalog)` renders the catalog as pretty JSON; `CATALOG_SCHEMA_VERSION`
-is currently **61** (every bump from 42 onward is narrated inline in the "Scope / status" blockquote
-above, alongside the milestone that caused it, rather than continued here). 61 was BW10.5's own
+is currently **62** (every bump from 42 onward is narrated inline in the "Scope / status" blockquote
+above, alongside the milestone that caused it, rather than continued here). 62 was BW10.6's own
+jump from 61: `LeadershipCardEffect.GrantsHero`'s two new trailing fields (`suppressedTraits`,
+`freeResearchTechName`) plus real content — Sarah Kerrigan's own entry populating all three of her
+new/changed fields (`abilities` gaining `UsesMajorCombatCardValues`, `suppressedTraits` naming
+`Sacrifice`, `freeResearchTechName` naming "Psionic Storm and Cloaking"). 61 was BW10.5's own
 jump from 60: the new `Ability.OnDestructionDestroyEnemyOnPlanet` variant plus real content —
 Gantrithor's own `GrantsHero.abilities` gaining it. 60 was BW10.4's own
 jump from 59: no new shape, but real content — five heroes' `GrantsHero.abilities` filled in (Jim

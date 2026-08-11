@@ -202,6 +202,8 @@ final class LegalCommandGenerator {
         legal.addAll(legalUseWarpGateRelocation(state, player));
         legal.addAll(legalDeclineWarpGateRelocation(state, player));
         legal.addAll(legalPlaceHero(state, player));
+        legal.addAll(legalResearchFreeHeroTechnology(state, player));
+        legal.addAll(legalDeclineFreeHeroTechnology(state, player));
         legal.addAll(legalChooseHeroRetaliationTargets(state, player));
         legal.addAll(legalDeclineHeroRetaliation(state, player));
         legal.addAll(legalMoveUnitsFromLeadershipCard(state, player));
@@ -3130,6 +3132,27 @@ final class LegalCommandGenerator {
             }
         }
         return legal;
+    }
+
+    /**
+     * {@code HERO-BW-030} (BW10.6, Sarah Kerrigan): tried unconditionally for {@code player} while
+     * he's on the open {@code Frame.RegroupingFrame.pendingFreeHeroResearch} roster; {@code decide}
+     * refuses it otherwise (no copy of the design actually remained, etc.).
+     */
+    private List<Command> legalResearchFreeHeroTechnology(GameState state, PlayerId player) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.RegroupingFrame frame)
+                || !frame.pendingFreeHeroResearch().contains(player)) {
+            return List.of();
+        }
+        Command command = new Command.ResearchFreeHeroTechnology(player);
+        return Decider.decide(state, catalog, command) instanceof DecideOutcome.Decided ? List.of(command) : List.of();
+    }
+
+    /** {@code HERO-BW-030} (BW10.6, Sarah Kerrigan): tried unconditionally for every player on the open roster; {@code decide} refuses it otherwise. */
+    private List<Command> legalDeclineFreeHeroTechnology(GameState state, PlayerId player) {
+        Command command = new Command.DeclineFreeHeroTechnology(player);
+        return Decider.decide(state, catalog, command) instanceof DecideOutcome.Decided ? List.of(command) : List.of();
     }
 
     /**

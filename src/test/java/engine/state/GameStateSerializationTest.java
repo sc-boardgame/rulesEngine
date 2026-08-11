@@ -730,6 +730,33 @@ class GameStateSerializationTest {
     }
 
     /**
+     * {@code Frame.RegroupingFrame.pendingFreeHeroResearch} ({@code HERO-BW-030}, BW10.6, Sarah
+     * Kerrigan): a genuinely non-empty roster round-trips too, mirroring {@link
+     * #regroupingFrameWithPendingHeroPlacementsRoundTripsThroughSerialization}.
+     */
+    @Test
+    void regroupingFrameWithPendingFreeHeroResearchRoundTripsThroughSerialization() {
+        PlayerId player1 = new PlayerId("player1");
+        PlayerId player2 = new PlayerId("player2");
+        GameState original = new GameStateBuilder()
+                .broodWar(true)
+                .firstPlayer(player1)
+                .turnOrder(player1, player2)
+                .stack(new Frame.RegroupingFrame(
+                        RegroupingStep.DISCARD_COMBAT_CARDS, HashTreePSet.empty(), HashTreePSet.empty(),
+                        java.util.Optional.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                        HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.singleton(player1)))
+                .build();
+
+        GameState restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+        Frame.RegroupingFrame frame = (Frame.RegroupingFrame) restored.flow().stack().get(0);
+        assertEquals(HashTreePSet.singleton(player1), frame.pendingFreeHeroResearch());
+    }
+
+    /**
      * {@code Unit.heroFrom} ({@code RuleId.HERO_BW_020}, BW10.1, docs/plans/bw10-heroes-stage-two-
      * leadership-plan.md Decision D1): a hero's granting card round-trips too — mirrors {@link
      * #mindControlledUnitRoundTripsThroughSerialization}'s identical treatment of {@code

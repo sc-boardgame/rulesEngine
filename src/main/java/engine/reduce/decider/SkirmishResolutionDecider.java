@@ -371,18 +371,44 @@ final class SkirmishResolutionDecider {
      * #conditionsHold} evaluates that condition against the skirmish's real front line, not against
      * whichever unit contributed the ability, so a supporting hero's own "when this hero is a
      * front-line unit" clause correctly evaluates false.
+     *
+     * <p>{@code HERO-BW-030} (BW10.6, Sarah Kerrigan): each unit's own printed {@code
+     * UnitDef.abilities} are filtered through {@link CombatValueRules#heroSuppressedTraits} first
+     * (F3 — the seam BW8.2 built for exactly this) — Kerrigan's own Infested Terran figure prints
+     * {@code Ability.Sacrifice} same as any other, but her granting card lists it as a trait she
+     * lacks, so it never reaches the pool for her instance while an ordinary Infested Terran's
+     * still does.
      */
     static PVector<Ability> innateAbilitiesFor(
             GameState state, Catalog catalog, UnitId frontLine, Set<UnitId> support) {
         boolean broodWar = state.ruleset().broodWar();
-        PVector<Ability> result =
-                TreePVector.<Ability>from(UnitDefQuery.of(catalog, broodWar, frontLine.type()).abilities())
-                        .plusAll(heroInnateAbilities(catalog, state.units().get(frontLine)));
+        PVector<Ability> result = printedAbilitiesFor(catalog, broodWar, frontLine, state.units().get(frontLine))
+                .plusAll(heroInnateAbilities(catalog, state.units().get(frontLine)));
         for (UnitId unit : support) {
-            result = result.plusAll(TreePVector.<Ability>from(UnitDefQuery.of(catalog, broodWar, unit.type()).abilities()))
+            result = result.plusAll(printedAbilitiesFor(catalog, broodWar, unit, state.units().get(unit)))
                     .plusAll(heroInnateAbilities(catalog, state.units().get(unit)));
         }
         return result;
+    }
+
+    /**
+     * {@code unitId}'s own printed {@code UnitDef.abilities}, minus whichever ones {@code
+     * CombatValueRules#heroSuppressedTraits} names for {@code instance} (BW10.6, Sarah Kerrigan) —
+     * a no-op pass-through for any non-hero instance, since that always returns empty.
+     */
+    private static PVector<Ability> printedAbilitiesFor(Catalog catalog, boolean broodWar, UnitId unitId, Unit instance) {
+        PVector<Ability> printed = TreePVector.from(UnitDefQuery.of(catalog, broodWar, unitId.type()).abilities());
+        PVector<Ability> suppressed = CombatValueRules.heroSuppressedTraits(catalog, instance);
+        if (suppressed.isEmpty()) {
+            return printed;
+        }
+        PVector<Ability> filtered = TreePVector.empty();
+        for (Ability ability : printed) {
+            if (!suppressed.contains(ability)) {
+                filtered = filtered.plus(ability);
+            }
+        }
+        return filtered;
     }
 
     /**

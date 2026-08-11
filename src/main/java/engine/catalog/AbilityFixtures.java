@@ -350,4 +350,19 @@ final class AbilityFixtures {
     static Ability.OnDestructionDestroyEnemyOnPlanet onDestructionDestroyEnemyOnPlanet() {
         return new Ability.OnDestructionDestroyEnemyOnPlanet();
     }
+
+    /**
+     * {@code RuleId.KEY_BW_280} Sacrifice — named here only so {@code
+     * LeadershipCardEffect.GrantsHero#suppressedTraits} can name it (BW10.6, Sarah Kerrigan "does
+     * not have the Sacrifice ability"); every printed carrier of the trait itself still constructs
+     * {@code new Ability.Sacrifice()} inline (see {@code CatalogFixtures}).
+     */
+    static Ability.Sacrifice sacrifice() {
+        return new Ability.Sacrifice();
+    }
+
+    /** {@code HERO-BW-030} (BW10.6, Sarah Kerrigan): always uses a standard Combat card's major values. */
+    static Ability.UsesMajorCombatCardValues usesMajorCombatCardValues() {
+        return new Ability.UsesMajorCombatCardValues();
+    }
 }

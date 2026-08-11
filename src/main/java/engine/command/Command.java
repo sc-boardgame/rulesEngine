@@ -308,6 +308,25 @@ public sealed interface Command {
     }
 
     /**
+     * {@code HERO-BW-030} (BW10.6, Sarah Kerrigan): {@code player} — still on the open {@code
+     * Frame.RegroupingFrame.pendingFreeHeroResearch} roster {@code Event.HeroPlaced} opened for him
+     * — researches his own hero's {@code LeadershipCardEffect.GrantsHero#freeResearchTechName}
+     * design for free, gaining every copy still in {@code Player.technologyDeck}
+     * ({@code RuleId.RCH_BG_060} routing, no payment). The "use" counterpart to {@code
+     * Command.DeclineFreeHeroTechnology}.
+     */
+    record ResearchFreeHeroTechnology(PlayerId player) implements Command {
+    }
+
+    /**
+     * {@code HERO-BW-030} (BW10.6, Sarah Kerrigan): {@code player} — still on the open roster —
+     * declines the free-research offer. The "may" not exercised counterpart to {@link
+     * ResearchFreeHeroTechnology}.
+     */
+    record DeclineFreeHeroTechnology(PlayerId player) implements Command {
+    }
+
+    /**
      * {@code RuleId.MOB_BG_040}/{@code RuleId.MOB_BG_070}/{@code RuleId.MOB_BG_080}: {@code
      * player} transports his own {@code unit}, currently on some planet other than the open {@code
      * Frame.MobilizeFrame}'s active planet, directly onto {@code destAreaIndex} of that active

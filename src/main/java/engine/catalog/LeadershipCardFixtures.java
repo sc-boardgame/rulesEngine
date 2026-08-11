@@ -8,12 +8,15 @@ import static engine.catalog.AbilityFixtures.grantsBattleWideBonus;
 import static engine.catalog.AbilityFixtures.matchingType;
 import static engine.catalog.AbilityFixtures.onDestructionDestroyEnemyOnPlanet;
 import static engine.catalog.AbilityFixtures.ownFrontLineIsHero;
+import static engine.catalog.AbilityFixtures.sacrifice;
+import static engine.catalog.AbilityFixtures.usesMajorCombatCardValues;
 
 import engine.state.LeadershipCardId;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.pcollections.TreePVector;
 
 /**
@@ -267,7 +270,8 @@ final class LeadershipCardFixtures {
                                     + "At the end of each Regrouping Phase, if Torrasque is not in play, you "
                                     + "may place him in an area containing 1 of your bases or Overmind tokens.",
                             true, true,
-                            new LeadershipCardEffect.GrantsHero(ULTRALISK, TreePVector.empty())));
+                            new LeadershipCardEffect.GrantsHero(
+                                    ULTRALISK, TreePVector.empty(), TreePVector.empty(), Optional.empty())));
             case KERRIGAN -> List.of(
                     laterStageCard(faction, Stage.II, "Sarah Kerrigan",
                             "Hero: Place an Infested Terran with a hero token underneath it in any friendly "
@@ -275,7 +279,9 @@ final class LeadershipCardFixtures {
                                     + "Technology cards for free. During combat, this hero uses the major "
                                     + "values of all Combat cards and does not have the Sacrifice ability.",
                             true, true,
-                            new LeadershipCardEffect.GrantsHero(INFESTED_TERRAN, TreePVector.empty())),
+                            new LeadershipCardEffect.GrantsHero(
+                                    INFESTED_TERRAN, abilities(usesMajorCombatCardValues()), abilities(sacrifice()),
+                                    Optional.of("Psionic Storm and Cloaking"))),
                     laterStageCard(faction, Stage.II, "Hasten The End",
                             "Draw the top 4 cards from the Event deck.", false, false));
             case RAYNOR -> List.of(
@@ -287,7 +293,7 @@ final class LeadershipCardFixtures {
                             true, true,
                             new LeadershipCardEffect.GrantsHero(VULTURE, abilities(
                                     gain(0, 2, ownFrontLineIsHero(JIM_RAYNOR)),
-                                    grantsBattleWideBonus(1, 0)))),
+                                    grantsBattleWideBonus(1, 0)), TreePVector.empty(), Optional.empty())),
                     laterStageCard(faction, Stage.II, "Make Do With Little",
                             "Place in your play area. Each time you execute a Build order, you may build 1 "
                                     + "free worker or transport. Each of your “Research and "
@@ -302,7 +308,7 @@ final class LeadershipCardFixtures {
                                     + "unit, gain +1 health in the skirmish.",
                             true, true,
                             new LeadershipCardEffect.GrantsHero(BATTLECRUISER, abilities(
-                                    gain(0, 1, ownFrontLineIsHero(THE_NORAD_II))))),
+                                    gain(0, 1, ownFrontLineIsHero(THE_NORAD_II))), TreePVector.empty(), Optional.empty())),
                     laterStageCard(faction, Stage.II, "Tactical Mastery",
                             "Place in your play area. Take the 2 special conquest point tokens and place "
                                     + "them in any 2 areas not already containing conquest points. An area "
@@ -323,7 +329,7 @@ final class LeadershipCardFixtures {
                             true, true,
                             new LeadershipCardEffect.GrantsHero(DRAGOON, abilities(
                                     gain(0, 2, ownFrontLineIsHero(FENIX)),
-                                    extendsCombatCardMatching(HIGH_TEMPLAR)))));
+                                    extendsCombatCardMatching(HIGH_TEMPLAR)), TreePVector.empty(), Optional.empty())));
             case TASSADAR -> List.of(
                     laterStageCard(faction, Stage.II, "Zeratul",
                             "Hero: Place a Dark Templar with a hero token underneath it in any friendly "
@@ -335,7 +341,7 @@ final class LeadershipCardFixtures {
                                     gain(1, 1, ownFrontLineIsHero(ZERATUL)),
                                     forcesOpponentToDestroyMatchingUnit(
                                             matchingType(UnitType.GROUND), AbilityTiming.START_OF_BATTLE,
-                                            CandidateScope.BATTLE, ZERATUL)))),
+                                            CandidateScope.BATTLE, ZERATUL)), TreePVector.empty(), Optional.empty())),
                     laterStageCard(faction, Stage.II, "Gantrithor",
                             "Hero: Place a Carrier with a hero token underneath it in any friendly area. "
                                     + "When this hero is a front-line unit, gain +1 health in the skirmish. "
@@ -344,7 +350,7 @@ final class LeadershipCardFixtures {
                             true, true,
                             new LeadershipCardEffect.GrantsHero(CARRIER, abilities(
                                     gain(0, 1, ownFrontLineIsHero(GANTRITHOR)),
-                                    onDestructionDestroyEnemyOnPlanet()))));
+                                    onDestructionDestroyEnemyOnPlanet()), TreePVector.empty(), Optional.empty())));
         };
     }
 
