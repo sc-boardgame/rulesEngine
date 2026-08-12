@@ -49,134 +49,145 @@ public sealed interface PendingBattleDecision extends Serializable {
      * DeclineCloakWithdrawal} — a map because both sides' own front lines can destroy each other
      * while both cloaked, so both can owe one at once.
      *
-     * <p>{@code awaitingEndOfDestroyChoice} ({@code BTL-BG-210}): the side whose Spawn
-     * Broodling-style ability triggered a forced casualty the opposing side still owes via {@code
-     * Command.ChooseEndOfDestroyUnitsCasualty}.
-     *
-     * <p>{@code awaitingCollateralDamageChoice} ({@code RuleId.KEY_BW_240}): the side whose own
-     * surviving front-line unit granted Collateral Damage still owes {@code
-     * Command.ChooseCollateralDamageTarget} — kept as its own facet rather than folded into {@code
-     * awaitingEndOfDestroyChoice}, since the two name genuinely different candidate sets and
-     * different deciding players (Spawn Broodling's opposing side chooses; Collateral Damage's own
-     * side chooses) and each currently has only the one instance evidencing it.
+     * <p>{@code awaitingAbilityChoice} ({@code BTL-BG-210}, {@code BTL-BW-205}, F13): the one
+     * ability-triggered pause a skirmish can be parked on — see {@link AbilityPause}. This is a
+     * single slot, not one facet per keyword, because the pipeline resolves abilities strictly one
+     * at a time: {@code SkirmishPipeline} runs the attacker's own end-of-Destroy-Units abilities in
+     * order, then the defender's, pausing on the first that needs an answer, so two of them can
+     * never be outstanding at once. Splitting them into three {@code Optional<BattleSide>} facets
+     * (as this record did through BW9) let a discharged one linger while the next was set, and
+     * {@code engine.LegalCommandGenerator} gates purely on facet presence — so a stale facet
+     * offered an already-answered command. One slot makes that unrepresentable.
      *
      * <p>{@code awaitingRechargeChoice} ({@code RuleId.KEY_BW_270}, BW8.5): the side whose own
      * about-to-be-discarded card matches an active Recharge grant and whose controller still owes
      * {@code Command.UseRecharge}/{@code DeclineRecharge} — checked strictly after every {@code
-     * awaitingEndOfDestroyChoice}/{@code awaitingCollateralDamageChoice} facet has settled, one side
-     * at a time (attacker then defender), the same sequential shape those two already use rather
-     * than a per-side map: at most one Recharge grant exists per player, so at most one card per
-     * side can ever be a candidate.
-     *
-     * <p>{@code awaitingForcedDestroyChoice} (F13, BW8.6): the side whose {@code
-     * Ability.ForcesOpponentToDestroyMatchingUnit} grant triggered, whose opposing side still owes
-     * {@code Command.ChooseForcedDestroyTarget} — kept as its own facet rather than folded into
-     * {@code awaitingEndOfDestroyChoice}, since its own candidate set spans the whole battle (every
-     * one of the opposing side's own units in the contested area, not just this skirmish's own
-     * front-line/supporting pool), the same "genuinely different candidate set" reasoning that kept
-     * {@code awaitingCollateralDamageChoice} separate.
+     * awaitingAbilityChoice} has settled, one side at a time (attacker then defender): at most one
+     * Recharge grant exists per player, so at most one card per side can ever be a candidate. Kept
+     * separate from {@code awaitingAbilityChoice} because it is a card choice, not an ability
+     * trigger, and carries no ability index; {@code engine.reduce.applier.BattleApplier} keeps the
+     * two mutually exclusive, since the pipeline can only ever be parked on one of them.
      */
     record SkirmishResolution(
             int skirmishIndex,
             PSet<BattleSide> awaitingCancelReplacement,
             PSet<BattleSide> awaitingTargetChoice,
             PMap<BattleSide, UnitId> awaitingCloakWithdrawal,
-            Optional<BattleSide> awaitingEndOfDestroyChoice,
-            Optional<BattleSide> awaitingCollateralDamageChoice,
-            Optional<BattleSide> awaitingRechargeChoice,
-            Optional<BattleSide> awaitingForcedDestroyChoice
+            Optional<AbilityPause> awaitingAbilityChoice,
+            Optional<BattleSide> awaitingRechargeChoice
     ) implements PendingBattleDecision {
 
         /** Every facet empty — the shape a skirmish's resolution opens with before anything is known. */
         public static SkirmishResolution beginning(int skirmishIndex) {
             return new SkirmishResolution(
                     skirmishIndex, HashTreePSet.empty(), HashTreePSet.empty(), HashTreePMap.empty(),
-                    Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
+                    Optional.empty(), Optional.empty());
         }
 
         /** Whether any facet still owes a player decision — {@code false} means this skirmish is done. */
         public boolean hasOutstanding() {
             return !awaitingCancelReplacement.isEmpty() || !awaitingTargetChoice.isEmpty()
-                    || !awaitingCloakWithdrawal.isEmpty() || awaitingEndOfDestroyChoice.isPresent()
-                    || awaitingCollateralDamageChoice.isPresent() || awaitingRechargeChoice.isPresent()
-                    || awaitingForcedDestroyChoice.isPresent();
+                    || !awaitingCloakWithdrawal.isEmpty() || awaitingAbilityChoice.isPresent()
+                    || awaitingRechargeChoice.isPresent();
         }
 
         /** {@code this} with {@code awaitingCancelReplacement} replaced — every other field carried over verbatim. */
         public SkirmishResolution withAwaitingCancelReplacement(PSet<BattleSide> awaitingCancelReplacement) {
             return new SkirmishResolution(
                     skirmishIndex, awaitingCancelReplacement, awaitingTargetChoice, awaitingCloakWithdrawal,
-                    awaitingEndOfDestroyChoice, awaitingCollateralDamageChoice, awaitingRechargeChoice,
-                    awaitingForcedDestroyChoice);
+                    awaitingAbilityChoice, awaitingRechargeChoice);
         }
 
         /** {@code this} with {@code awaitingTargetChoice} replaced — every other field carried over verbatim. */
         public SkirmishResolution withAwaitingTargetChoice(PSet<BattleSide> awaitingTargetChoice) {
             return new SkirmishResolution(
                     skirmishIndex, awaitingCancelReplacement, awaitingTargetChoice, awaitingCloakWithdrawal,
-                    awaitingEndOfDestroyChoice, awaitingCollateralDamageChoice, awaitingRechargeChoice,
-                    awaitingForcedDestroyChoice);
+                    awaitingAbilityChoice, awaitingRechargeChoice);
         }
 
         /** {@code this} with {@code awaitingCloakWithdrawal} replaced — every other field carried over verbatim. */
         public SkirmishResolution withAwaitingCloakWithdrawal(PMap<BattleSide, UnitId> awaitingCloakWithdrawal) {
             return new SkirmishResolution(
                     skirmishIndex, awaitingCancelReplacement, awaitingTargetChoice, awaitingCloakWithdrawal,
-                    awaitingEndOfDestroyChoice, awaitingCollateralDamageChoice, awaitingRechargeChoice,
-                    awaitingForcedDestroyChoice);
+                    awaitingAbilityChoice, awaitingRechargeChoice);
         }
 
-        /** {@code this} with {@code awaitingEndOfDestroyChoice} replaced — every other field carried over verbatim. */
-        public SkirmishResolution withAwaitingEndOfDestroyChoice(Optional<BattleSide> awaitingEndOfDestroyChoice) {
+        /**
+         * {@code this} parked on {@code awaitingAbilityChoice} — every other field carried over
+         * verbatim except {@code awaitingRechargeChoice}, which is cleared: the pipeline is parked
+         * on exactly one thing at a time, and these two are the mutually exclusive single-pause
+         * slots.
+         */
+        public SkirmishResolution withAwaitingAbilityChoice(Optional<AbilityPause> awaitingAbilityChoice) {
             return new SkirmishResolution(
                     skirmishIndex, awaitingCancelReplacement, awaitingTargetChoice, awaitingCloakWithdrawal,
-                    awaitingEndOfDestroyChoice, awaitingCollateralDamageChoice, awaitingRechargeChoice,
-                    awaitingForcedDestroyChoice);
+                    awaitingAbilityChoice, Optional.empty());
         }
 
-        /** {@code this} with {@code awaitingCollateralDamageChoice} replaced — every other field carried over verbatim. */
-        public SkirmishResolution withAwaitingCollateralDamageChoice(Optional<BattleSide> awaitingCollateralDamageChoice) {
-            return new SkirmishResolution(
-                    skirmishIndex, awaitingCancelReplacement, awaitingTargetChoice, awaitingCloakWithdrawal,
-                    awaitingEndOfDestroyChoice, awaitingCollateralDamageChoice, awaitingRechargeChoice,
-                    awaitingForcedDestroyChoice);
-        }
-
-        /** {@code this} with {@code awaitingRechargeChoice} replaced — every other field carried over verbatim. */
+        /** {@code this} parked on {@code awaitingRechargeChoice} — clears {@code awaitingAbilityChoice}, see {@link #withAwaitingAbilityChoice}. */
         public SkirmishResolution withAwaitingRechargeChoice(Optional<BattleSide> awaitingRechargeChoice) {
             return new SkirmishResolution(
                     skirmishIndex, awaitingCancelReplacement, awaitingTargetChoice, awaitingCloakWithdrawal,
-                    awaitingEndOfDestroyChoice, awaitingCollateralDamageChoice, awaitingRechargeChoice,
-                    awaitingForcedDestroyChoice);
-        }
-
-        /** {@code this} with {@code awaitingForcedDestroyChoice} replaced — every other field carried over verbatim. */
-        public SkirmishResolution withAwaitingForcedDestroyChoice(Optional<BattleSide> awaitingForcedDestroyChoice) {
-            return new SkirmishResolution(
-                    skirmishIndex, awaitingCancelReplacement, awaitingTargetChoice, awaitingCloakWithdrawal,
-                    awaitingEndOfDestroyChoice, awaitingCollateralDamageChoice, awaitingRechargeChoice,
-                    awaitingForcedDestroyChoice);
+                    Optional.empty(), awaitingRechargeChoice);
         }
 
         private Object writeReplace() {
             return new SerialProxy(
                     skirmishIndex, awaitingCancelReplacement, awaitingTargetChoice, awaitingCloakWithdrawal,
-                    awaitingEndOfDestroyChoice.orElse(null), awaitingCollateralDamageChoice.orElse(null),
-                    awaitingRechargeChoice.orElse(null), awaitingForcedDestroyChoice.orElse(null));
+                    awaitingAbilityChoice.orElse(null), awaitingRechargeChoice.orElse(null));
         }
 
         private record SerialProxy(
                 int skirmishIndex, PSet<BattleSide> awaitingCancelReplacement, PSet<BattleSide> awaitingTargetChoice,
-                PMap<BattleSide, UnitId> awaitingCloakWithdrawal, BattleSide awaitingEndOfDestroyChoice,
-                BattleSide awaitingCollateralDamageChoice, BattleSide awaitingRechargeChoice,
-                BattleSide awaitingForcedDestroyChoice)
+                PMap<BattleSide, UnitId> awaitingCloakWithdrawal, AbilityPause awaitingAbilityChoice,
+                BattleSide awaitingRechargeChoice)
                 implements Serializable {
             private Object readResolve() {
                 return new SkirmishResolution(
                         skirmishIndex, awaitingCancelReplacement, awaitingTargetChoice, awaitingCloakWithdrawal,
-                        Optional.ofNullable(awaitingEndOfDestroyChoice), Optional.ofNullable(awaitingCollateralDamageChoice),
-                        Optional.ofNullable(awaitingRechargeChoice), Optional.ofNullable(awaitingForcedDestroyChoice));
+                        Optional.ofNullable(awaitingAbilityChoice), Optional.ofNullable(awaitingRechargeChoice));
             }
+        }
+    }
+
+    /**
+     * The single ability-triggered pause {@link SkirmishResolution#awaitingAbilityChoice} holds.
+     *
+     * <p>{@code kind} names which keyword parked the skirmish, and so which {@code Command} settles
+     * it and which player owes it. It also disambiguates the two Step-7 timings {@code
+     * Ability.ForcesOpponentToDestroyMatchingUnit} can trigger at ({@code
+     * AbilityTiming#ON_CARDS_REVEALED} before values are computed, versus the ordinary
+     * end-of-Destroy-Units timing): before this record existed both wrote one shared {@code
+     * awaitingForcedDestroyChoice} facet, and the decider told them apart by re-deriving the
+     * ability and reading its own {@code timing()} — which takes the <em>first</em> such ability in
+     * the side's active list regardless of timing, and so resumed at the wrong stage for a side
+     * holding one of each.
+     *
+     * <p>{@code side} is the ability's own owner (not necessarily the player who chooses — Spawn
+     * Broodling and the forced destroys are answered by the <em>opposing</em> side, Collateral
+     * Damage by the owner himself).
+     *
+     * <p>{@code abilityIndex} is the position, within {@code side}'s own currently-active ability
+     * list for the relevant hook point, of the ability that paused. The pipeline resumes at {@code
+     * abilityIndex + 1} for that same side, so a side holding two pausing abilities resolves both:
+     * resuming by side alone silently skipped every ability after the one that paused. It indexes a
+     * list recomputed fresh on the far side of the pause — sound for the same reason every other
+     * Step-7 candidate pool is recomputed rather than threaded ({@code
+     * SkirmishResolutionDecider#decideChooseSkirmishTarget}'s own Javadoc): nothing between the
+     * pause and its answering command touches the skirmish's cards or supporting units.
+     */
+    record AbilityPause(Kind kind, BattleSide side, int abilityIndex) implements Serializable {
+
+        /** Which keyword parked the skirmish — see {@link AbilityPause}. */
+        public enum Kind {
+            /** {@code BTL-BG-210} (D4/BW9.9, Feedback): a forced destroy timed {@code ON_CARDS_REVEALED}, before values are computed. */
+            PRE_VALUE_FORCED_DESTROY,
+            /** {@code BTL-BG-210}: Spawn Broodling — the opposing side chooses the casualty. */
+            SPAWN_BROODLING,
+            /** {@code RuleId.KEY_BW_240} (BW8.3): Collateral Damage — the ability's own owner chooses. */
+            COLLATERAL_DAMAGE,
+            /** F13 (BW8.6): an end-of-Destroy-Units forced destroy — the opposing side chooses, battle-wide pool. */
+            FORCED_DESTROY
         }
     }
 
@@ -185,7 +196,7 @@ public sealed interface PendingBattleDecision extends Serializable {
      * Zeratul): {@code abilityOwner}'s just-used {@code Ability.ForcesOpponentToDestroyMatchingUnit}
      * start-of-battle activation still owes its opponent {@code
      * Command.ChooseStartOfBattleForcedDestroyTarget} before Step 2's turn cycle can continue — the
-     * same opponent-chooses mechanism {@link SkirmishResolution#awaitingForcedDestroyChoice} uses
+     * same opponent-chooses mechanism {@link AbilityPause.Kind#FORCED_DESTROY} uses
      * inside a skirmish, but with no skirmish to scope it to, so it needs no {@code skirmishIndex}.
      * {@code heroSource} mirrors {@code Event.StartOfBattleForcedDestroyChoiceAwaited}'s own field —
      * see that event's Javadoc for why a bare {@code abilityOwner} can't disambiguate the trigger on

@@ -141,6 +141,8 @@ public final class Applier {
                     BattleApplier.applyCollateralDamageChoiceAwaited(state, awaited);
             case Event.ForcedDestroyChoiceAwaited awaited ->
                     BattleApplier.applyForcedDestroyChoiceAwaited(state, awaited);
+            case Event.PreValueForcedDestroyChoiceAwaited awaited ->
+                    BattleApplier.applyPreValueForcedDestroyChoiceAwaited(state, awaited);
             case Event.StartOfBattleForcedDestroyChoiceAwaited awaited ->
                     BattleApplier.applyStartOfBattleForcedDestroyChoiceAwaited(state, awaited);
             case Event.StartOfBattleForcedDestroyResolved resolved ->

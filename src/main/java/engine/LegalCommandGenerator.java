@@ -1746,11 +1746,13 @@ final class LegalCommandGenerator {
             return List.of();
         }
         Frame.BattleFrame frame = frameOpt.get();
-        if (frame.resolvingSkirmish().isEmpty() || frame.resolvingSkirmish().get().awaitingEndOfDestroyChoice().isEmpty()) {
+        Optional<PendingBattleDecision.AbilityPause> pauseOpt =
+                abilityPause(frame, PendingBattleDecision.AbilityPause.Kind.SPAWN_BROODLING);
+        if (pauseOpt.isEmpty()) {
             return List.of();
         }
         PendingBattleDecision.SkirmishResolution pending = frame.resolvingSkirmish().get();
-        BattleSide abilityOwner = pending.awaitingEndOfDestroyChoice().get();
+        BattleSide abilityOwner = pauseOpt.get().side();
         BattleSide opponentSide = abilityOwner == BattleSide.ATTACKER ? BattleSide.DEFENDER : BattleSide.ATTACKER;
         PlayerId expected = opponentSide == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
         if (!player.equals(expected)) {
@@ -1789,11 +1791,13 @@ final class LegalCommandGenerator {
             return List.of();
         }
         Frame.BattleFrame frame = frameOpt.get();
-        if (frame.resolvingSkirmish().isEmpty() || frame.resolvingSkirmish().get().awaitingCollateralDamageChoice().isEmpty()) {
+        Optional<PendingBattleDecision.AbilityPause> pauseOpt =
+                abilityPause(frame, PendingBattleDecision.AbilityPause.Kind.COLLATERAL_DAMAGE);
+        if (pauseOpt.isEmpty()) {
             return List.of();
         }
         PendingBattleDecision.SkirmishResolution pending = frame.resolvingSkirmish().get();
-        BattleSide side = pending.awaitingCollateralDamageChoice().get();
+        BattleSide side = pauseOpt.get().side();
         PlayerId expected = side == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
         if (!player.equals(expected)) {
             return List.of();
@@ -1824,11 +1828,15 @@ final class LegalCommandGenerator {
             return List.of();
         }
         Frame.BattleFrame frame = frameOpt.get();
-        if (frame.resolvingSkirmish().isEmpty() || frame.resolvingSkirmish().get().awaitingForcedDestroyChoice().isEmpty()) {
+        Optional<PendingBattleDecision.AbilityPause> pauseOpt =
+                abilityPause(frame, PendingBattleDecision.AbilityPause.Kind.FORCED_DESTROY)
+                        .or(() -> abilityPause(
+                                frame, PendingBattleDecision.AbilityPause.Kind.PRE_VALUE_FORCED_DESTROY));
+        if (pauseOpt.isEmpty()) {
             return List.of();
         }
         PendingBattleDecision.SkirmishResolution pending = frame.resolvingSkirmish().get();
-        BattleSide abilityOwner = pending.awaitingForcedDestroyChoice().get();
+        BattleSide abilityOwner = pauseOpt.get().side();
         BattleSide opponentSide = abilityOwner == BattleSide.ATTACKER ? BattleSide.DEFENDER : BattleSide.ATTACKER;
         PlayerId expected = opponentSide == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
         if (!player.equals(expected)) {
@@ -2232,6 +2240,25 @@ final class LegalCommandGenerator {
             return Optional.empty();
         }
         return Optional.of(battleFrame);
+    }
+
+    /**
+     * {@code frame}'s own open skirmish resolution's {@link PendingBattleDecision.AbilityPause}, if
+     * it was opened by {@code kind} — the gate the three ability-settling commands below share.
+     *
+     * <p>Matching on {@code kind}, not merely on a facet being non-empty, is what keeps an
+     * already-answered ability off the offer list. {@code PendingBattleDecision.SkirmishResolution}
+     * used to carry one {@code Optional<BattleSide>} per keyword and no applier branch ever cleared
+     * one, so a discharged Spawn Broodling stayed "pending" while the next ability's own facet was
+     * set alongside it, and this generator offered a {@code Command.ChooseEndOfDestroyUnitsCasualty}
+     * that {@code Decider.decide} would then refuse — breaking the "every offered command is
+     * accepted" property test. One slot, matched by kind, makes that unrepresentable.
+     */
+    private Optional<PendingBattleDecision.AbilityPause> abilityPause(
+            Frame.BattleFrame frame, PendingBattleDecision.AbilityPause.Kind kind) {
+        return frame.resolvingSkirmish()
+                .flatMap(PendingBattleDecision.SkirmishResolution::awaitingAbilityChoice)
+                .filter(pause -> pause.kind() == kind);
     }
 
     /** The open {@code Frame.MobilizeFrame} belonging to {@code player}, if any. */

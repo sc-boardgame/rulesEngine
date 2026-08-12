@@ -1,7 +1,8 @@
 # Refactor: Step 7 skirmish resolution as an explicit stage machine
 
-Standalone refactor between BW10.9 and BW11, in two parts: an already-landed structural pass, and a
-still-open state pass whose design was **revised against evidence the first pass produced**. Not a
+Standalone refactor between BW10.9 and BW11, in two parts: a structural pass, and a state pass whose
+design was **revised against evidence the first pass produced**. Both landed — see "As implemented"
+for the shape that actually shipped, which collapsed the revised design further still. Not a
 milestone — no `CLAUDE.md` status bullet; find it via `git log --grep="Step 7"`.
 
 ## Why
@@ -172,27 +173,15 @@ extra components.
   behaviour-preserving, golden replays untouched; 1772 tests green.
 - `bf6cf41` — Part 1b. Cloak barrier gap-fix, two failing-first tests; 1774 tests green.
 - `9ac2d2d` — this document.
-- Part 2 — **started, then paused mid-change. See the handoff below.**
+- Part 2 — landed. Shape, defects closed and reachability findings below; 1783 tests green.
 
-Rule coverage unchanged through `9ac2d2d` at 303/351 implemented, 303 tested.
+Rule coverage unchanged throughout at 303/351 implemented, 303 tested.
 
----
+### Part 2 — the shape that landed
 
-# HANDOFF — Part 2 is paused mid-change
-
-**Last good commit: `9ac2d2d`.** Everything through it is committed, green, and self-consistent.
-
-> ⚠️ **The working tree on top of `9ac2d2d` does not compile.** Two files are modified and
-> uncommitted; the ~19 call sites that consume them have not been updated yet. Either finish the
-> list below, or `git checkout -- src/main/java/engine/state/PendingBattleDecision.java
-> src/main/java/engine/event/Event.java` to get back to green and restart. **Do not commit the tree
-> as it stands.**
-
-## Design settled during the paused work
-
-The revised Part 2 above proposed *two* new facets (`awaitingPreValueForcedDestroy` +
-`awaitingEndOfDestroyPause`). Implementation collapsed that further, and **that is the shape now
-half-built**: all four ability pauses are mutually exclusive in time, so they share **one** slot.
+The revised design above proposed *two* new facets (`awaitingPreValueForcedDestroy` +
+`awaitingEndOfDestroyPause`). Implementation collapsed that further: all four ability pauses are
+mutually exclusive in time, so they share **one** slot.
 
 ```java
 // PendingBattleDecision.SkirmishResolution — 8 components → 6
@@ -210,90 +199,58 @@ record AbilityPause(Kind kind, BattleSide side, int abilityIndex) {
 }
 ```
 
-`kind` fixes **D4** (the two forced-destroy timings stop sharing a facet, so the decider no longer
-re-derives timing by grabbing the first matching ability). One slot fixes **D2** (staleness
-unrepresentable). `abilityIndex` fixes **D3** (resume at the ability *after* the one that paused).
 `withAwaitingAbilityChoice`/`withAwaitingRechargeChoice` each clear the other — the pipeline is
-parked on exactly one thing at a time.
+parked on exactly one thing at a time. `Cursor` gained a third component and a
+`Cursor.afterAbility(stage, side, index)` → `(stage, side, index + 1)`; the two ability-iterating
+stages start their loop at that index and reset to 0 when they hand to the other side.
+`Cursor.after` keeps its meaning for whole-side handoffs and for `RECHARGE`.
 
-## Done (uncommitted, in the working tree)
+No new state-carrying event: the existing `*Awaited` events each gained a trailing `abilityIndex`,
+and `ForcedDestroyChoiceAwaited`'s `ON_CARDS_REVEALED` half split into a new
+`Event.PreValueForcedDestroyChoiceAwaited`. `SkirmishResolutionDecider
+.forcesOpponentToDestroyMatchingUnitAbility` and its `timing()` re-derivation are gone — `kind` says
+which stage to resume into — and `spawnBroodlingAbility` likewise, replaced by indexing the
+recomputed list.
 
-1. **`engine/state/PendingBattleDecision.java`** — `SkirmishResolution` reshaped as above; new
-   nested `AbilityPause` record + `Kind` enum; `beginning`/`hasOutstanding`/`withX`/`SerialProxy`
-   all updated; Javadoc rewritten to explain the one-slot rationale.
-2. **`engine/event/Event.java`** — `EndOfDestroyUnitsCasualtyAwaited`, `CollateralDamageChoiceAwaited`
-   and `ForcedDestroyChoiceAwaited` each gained a trailing `int abilityIndex`; new
-   `PreValueForcedDestroyChoiceAwaited(order, skirmishIndex, abilityOwner, abilityIndex)` split out
-   of `ForcedDestroyChoiceAwaited`, which is now end-of-Destroy-Units only.
+### Defects closed
 
-## Remaining — main sources (the 19 current compile errors)
+- **D2 — stale facets.** Closed twice over: one slot makes a lingering ability pause
+  unrepresentable, and `BattleApplier.applyRechargeChoiceResolved` (a deliberate no-op before)
+  now clears `awaitingRechargeChoice`. `LegalCommandGenerator` gates on the pause's `kind`, not on
+  bare facet presence — the offering end of the same defect.
+- **D3 — skipped abilities. Reachable with printed cards; a live bug, now fixed.** A Zerg side with
+  a Guardian front line and a supporting Queen can hold Improved Flyer attack (standard, Brood War
+  — Collateral Damage gated on exactly that front line) *and* Spawn Broodling (reinforcement, base
+  game — eligible via the Queen). Settling the first used to hand straight to the other side, so
+  the second never ran and a supporting Marine survived a Spawn Broodling that should have killed
+  it. `BattleDeciderTest#bothOfOneSidesPausingEndOfDestroyAbilitiesResolve` (plus its
+  `aSideCanOweTwoPausingEndOfDestroyUnitsAbilitiesAtOnce` anchor) was written against `9ac2d2d`
+  first and observed failing there.
+- **D4 — forced-destroy timing ambiguity. NOT reachable with printed cards; hardening, not a live
+  bug fixed.** No printed design carries an end-of-Destroy-Units forced destroy at all — Feedback is
+  `ON_CARDS_REVEALED`, and Charon Boosters / Leg Enhancements / Zeratul are all `START_OF_BATTLE` —
+  and Feedback, the only skirmish-pausing copy, is a Reinforcement, which
+  `SkirmishResolutionDecider.activeAbilitiesFor` always orders ahead of the play-area and hero
+  grants. So the old "first ability of this type" scan always happened to find the one that paused.
+  `BattleDeciderTest#forcedDestroyResumesAtTheTimingThatActuallyPaused` uses synthetic cards
+  (`FORCES_DESTROY_ON_REVEAL_STANDARD` + `FORCES_DESTROY_REINFORCEMENT`) to put the two timings in
+  the order that exposes the re-derivation; it too was watched failing against `9ac2d2d`, where the
+  command is refused outright because it is validated against the wrong ability's candidate pool.
 
-3. **`engine/reduce/applier/BattleApplier.java`** (`:477`, `:485`, `:493`) — the three `apply*Awaited`
-   folds build `new AbilityPause(Kind.X, event.side(), event.abilityIndex())` and call
-   `withAwaitingAbilityChoice`. `Kind` is a literal per branch, exactly as mechanical as today's
-   `withAwaitingCollateralDamageChoice(Optional.of(event.side()))` — no rule evaluation enters
-   `apply`. Add a fourth fold for `PreValueForcedDestroyChoiceAwaited`. Make
-   `applyRechargeChoiceResolved` (`:366`, currently a deliberate no-op) actually clear
-   `awaitingRechargeChoice` — that is D2's recharge half.
-4. **`engine/reduce/applier/Applier.java`** (`:138`–`:145`) — dispatch the new event.
-5. **`engine/reduce/decider/SkirmishPipeline.java`** (`:447`, `:774`, `:796`, `:811`) — emit the
-   ability index. `resolveEndOfDestroyUnitsAbilitiesFor` and `resolvePreValueForcedDestroyFor` must
-   iterate with an index and emit it. `Cursor` needs a third component (`int abilityIndex`, default
-   0) and a `Cursor.afterAbility(stage, side, index)` → `(stage, side, index + 1)`; the per-side
-   stages start their loop at that index and reset to 0 for the other side. `Cursor.after` keeps its
-   current meaning for `RECHARGE`.
-6. **`engine/reduce/decider/SkirmishResolutionDecider.java`** (`:697`, `:700`, `:809`, `:812`,
-   `:913`, `:916`) — the three `decideChoose*` validators read `awaitingAbilityChoice`, check
-   `kind` matches the command, and resume via `Cursor.afterAbility`. **Delete
-   `forcesOpponentToDestroyMatchingUnitAbility` (`:955`) and its `timing()` re-derivation entirely**
-   — that is the D4 fix; `kind` now says which stage to resume into. `spawnBroodlingAbility` can
-   likewise be replaced by indexing `endOfDestroyUnitsAbilities` at `abilityIndex`.
-7. **`engine/LegalCommandGenerator.java`** (`:1749`, `:1753`, `:1792`, `:1796`, `:1827`, `:1831`) —
-   gate on `awaitingAbilityChoice` **plus its `kind`**, not on bare facet presence. This is the
-   line that actually closes D2 at the offering end.
+### Redaction decision
 
-## Remaining — tests
+`abilityIndex` is **dropped** in the redacted wire form rather than passed through. It hides
+nothing — it is a position in a `HookRegistry`-filtered ability list, revealing no card, unit or
+choice — but it also means nothing off-engine: the client never receives that list, and the event's
+own type already says which keyword paused. It exists only as the pipeline's resume position, so
+putting it on the wire would oblige every client to carry a field it can only ignore.
+`Event.PreValueForcedDestroyChoiceAwaited` *does* get its own `RedactedEvent` variant, because a
+client animating a skirmish has to tell a pre-reveal pause from a post-destruction one.
 
-8. **`GameStateSerializationTest`** (`:1003`–`:1162`) — the per-facet round-trips reference the
-   removed facets. Replace with `awaitingAbilityChoice` coverage across all four `Kind`s and a
-   non-zero `abilityIndex`, keeping the all-facets-together case.
-9. **`BattleApplierTest`** — fold tests for the three changed events plus the new one; add one
-   asserting a second `*Awaited` **replaces** the first (the D2 property), and one asserting
-   `RechargeChoiceResolved` now clears its facet.
-10. **`BattleDeciderTest`** — mechanical updates to the ~22 constructor call sites for the three
-    changed events. `cloakWithdrawalResolvedFirstDoesNotFinalizeAnOutstandingTargetChoice` and its
-    anchor must stay green untouched.
-11. **New — D3 reachability fixture.** A side holding **two** pausing end-of-Destroy-Units abilities
-    (e.g. Spawn Broodling + Collateral Damage on one side). Assert both resolve. **Write it against
-    `9ac2d2d` first and watch it fail** — D3 is structurally certain but has not yet been shown
-    reachable with printed cards. If no printed combination reaches it, say so in the commit message
-    and keep the fix as hardening rather than claiming a live bug fixed.
-12. **New — D4 reachability fixture.** A side holding a `ON_CARDS_REVEALED` forced destroy *and* an
-    end-of-Destroy-Units one, proving the old code resumed at the wrong stage. Same "fail first"
-    discipline; same honesty caveat if unreachable with printed cards.
+## Still open
 
-## Remaining — docs
-
-13. **`docs/api-reference.md`** — the `Event` tables for the three changed events + the new one, and
-    the `GameState`/`PendingBattleDecision` section. Same commit as the change, per `CLAUDE.md`.
-14. **`docs/data/wire-manifest.json`** — `:131`, `:145`, `:163` gain `abilityIndex`; add
-    `PreValueForcedDestroyChoiceAwaited`. `WireManifestTest` fails until this matches.
-15. **`engine/view/RedactedEvent.java`** (`:1104`, `:1108`) **+ `EventRedactor.java`** (`:362`,
-    `:364`) — mirror the new components and add the new event. Check whether `abilityIndex` should
-    be redacted: it is a position in a list the client cannot see, so it leaks nothing, but state
-    that reasoning explicitly rather than passing it through by default.
-
-## Still open after this, untouched
-
-- **D5 — redaction under-reveal.** `PlayerView.withoutHiddenBattleCards:230-237` infers
-  "cards are public" from `awaitingTargetChoice` being non-empty, so a skirmish that reveals and then
-  parks on a *cloak withdrawal* keeps its cards hidden, against `BTL-BG-150`. Fix is a `cardsRevealed`
-  flag set by folding `SkirmishCardsRevealed`/`CombatCardsFlipped` (both currently no-op folds).
-  Fully independent of the above — can be done first if a smaller change is wanted.
-
-## Verification
-
-`./gradlew verify` after each commit. Rule coverage must stay at 303/351 implemented / 303 tested
-(`./gradlew ruleCoverage`, diff `build/reports/rule-coverage/coverage.md`). Unlike Parts 1 and 1b,
-golden replays are **not** an exact gate here — the event stream changes shape — so the per-rule
-`BattleDeciderTest` cases and the `legalCommands` accept/offer property tests carry the weight.
+- **D5 — redaction under-reveal.** `PlayerView.withoutHiddenBattleCards` infers "cards are public"
+  from `awaitingTargetChoice` being non-empty, so a skirmish that reveals and then parks on a *cloak
+  withdrawal* keeps its cards hidden, against `BTL-BG-150`. Fix is a `cardsRevealed` flag set by
+  folding `SkirmishCardsRevealed`/`CombatCardsFlipped` (both currently no-op folds). Fully
+  independent of everything above; own commit.

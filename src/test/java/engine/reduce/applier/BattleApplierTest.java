@@ -656,19 +656,105 @@ class BattleApplierTest {
         assertEquals(HashTreePSet.empty(), afterBothFrame.resolvingSkirmish().orElseThrow().awaitingCancelReplacement());
     }
 
-    /** {@code BTL-BG-210}: installs {@code awaitingEndOfDestroyChoice} on a fresh {@code PendingBattleDecision.SkirmishResolution} as the open {@code Frame.BattleFrame.pending}. */
+    /** {@code BTL-BG-210}: installs {@code awaitingAbilityChoice} on a fresh {@code PendingBattleDecision.SkirmishResolution} as the open {@code Frame.BattleFrame.pending}. */
     @Test
     void endOfDestroyUnitsCasualtyAwaitedInstallsThePendingChoice() {
         GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen();
         OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 3);
 
         GameState next = Applier.apply(
-                state, new Event.EndOfDestroyUnitsCasualtyAwaited(order, 0, BattleSide.ATTACKER));
+                state, new Event.EndOfDestroyUnitsCasualtyAwaited(order, 0, BattleSide.ATTACKER, 2));
 
         Frame.BattleFrame battleFrame = assertInstanceOf(Frame.BattleFrame.class, next.flow().stack().get(0));
-        assertEquals(Optional.of(BattleSide.ATTACKER),
-                battleFrame.resolvingSkirmish().orElseThrow().awaitingEndOfDestroyChoice());
+        assertEquals(
+                Optional.of(new PendingBattleDecision.AbilityPause(
+                        PendingBattleDecision.AbilityPause.Kind.SPAWN_BROODLING, BattleSide.ATTACKER, 2)),
+                battleFrame.resolvingSkirmish().orElseThrow().awaitingAbilityChoice(),
+                "the event's own abilityIndex is installed verbatim — the resume position, not a re-derived 0");
         assertEquals(0, battleFrame.resolvingSkirmish().orElseThrow().skirmishIndex());
+    }
+
+    /**
+     * {@code RuleId.KEY_BW_240}/F13: the other three ability pauses fold into the same single slot,
+     * each tagged with its own {@code Kind} — the fact {@code
+     * engine.reduce.decider.SkirmishResolutionDecider} reads to know which command settles the pause
+     * and which stage to resume at, and {@code engine.LegalCommandGenerator} reads to know which
+     * command to offer.
+     */
+    @Test
+    void eachAbilityPauseEventInstallsItsOwnKind() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen();
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 3);
+
+        assertEquals(
+                Optional.of(new PendingBattleDecision.AbilityPause(
+                        PendingBattleDecision.AbilityPause.Kind.COLLATERAL_DAMAGE, BattleSide.DEFENDER, 1)),
+                pendingAbilityPause(Applier.apply(
+                        state, new Event.CollateralDamageChoiceAwaited(order, 0, BattleSide.DEFENDER, 1))));
+        assertEquals(
+                Optional.of(new PendingBattleDecision.AbilityPause(
+                        PendingBattleDecision.AbilityPause.Kind.FORCED_DESTROY, BattleSide.ATTACKER, 0)),
+                pendingAbilityPause(Applier.apply(
+                        state, new Event.ForcedDestroyChoiceAwaited(order, 0, BattleSide.ATTACKER, 0))));
+        assertEquals(
+                Optional.of(new PendingBattleDecision.AbilityPause(
+                        PendingBattleDecision.AbilityPause.Kind.PRE_VALUE_FORCED_DESTROY, BattleSide.ATTACKER, 3)),
+                pendingAbilityPause(Applier.apply(
+                        state, new Event.PreValueForcedDestroyChoiceAwaited(order, 0, BattleSide.ATTACKER, 3))));
+    }
+
+    /**
+     * D2: a second ability pause <em>replaces</em> the first rather than sitting alongside it. The
+     * three per-keyword {@code Optional<BattleSide>} facets this slot replaced were only ever
+     * written, never cleared, so a discharged Spawn Broodling stayed "pending" while the next
+     * ability's own facet was set — and {@code engine.LegalCommandGenerator}, gating on bare facet
+     * presence, went on offering the answered command. One slot makes that state unrepresentable.
+     */
+    @Test
+    void asecondAbilityPauseReplacesTheFirst() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen();
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 3);
+        GameState afterSpawnBroodling = Applier.apply(
+                state, new Event.EndOfDestroyUnitsCasualtyAwaited(order, 0, BattleSide.ATTACKER, 0));
+
+        GameState afterCollateralDamage = Applier.apply(
+                afterSpawnBroodling, new Event.CollateralDamageChoiceAwaited(order, 0, BattleSide.ATTACKER, 1));
+
+        assertEquals(
+                Optional.of(new PendingBattleDecision.AbilityPause(
+                        PendingBattleDecision.AbilityPause.Kind.COLLATERAL_DAMAGE, BattleSide.ATTACKER, 1)),
+                pendingAbilityPause(afterCollateralDamage),
+                "the Spawn Broodling pause is gone, not carried alongside");
+    }
+
+    /**
+     * D2's Recharge half: {@code Event.RechargeChoiceResolved}'s own fold clears {@code
+     * awaitingRechargeChoice}. It used to be a deliberate no-op, on the reasoning that a later event
+     * in the same {@code decide} call always overwrites the facet — true of the call's end state,
+     * but not of the state between the two folds, which {@code engine.LegalCommandGenerator} is free
+     * to read.
+     */
+    @Test
+    void rechargeChoiceResolvedClearsTheAwaitingRechargeFacet() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen();
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 3);
+        GameState awaiting = Applier.apply(state, new Event.RechargeChoiceAwaited(
+                order, 0, BattleSide.ATTACKER, CombatCardSlot.STANDARD, new CardId(9601), new CardId(9602)));
+        Frame.BattleFrame awaitingFrame = assertInstanceOf(Frame.BattleFrame.class, awaiting.flow().stack().get(0));
+        assertEquals(Optional.of(BattleSide.ATTACKER),
+                awaitingFrame.resolvingSkirmish().orElseThrow().awaitingRechargeChoice(),
+                "fixture sanity: the facet is populated before the choice resolves");
+
+        GameState next = Applier.apply(awaiting, new Event.RechargeChoiceResolved(order, 0, BattleSide.ATTACKER));
+
+        Frame.BattleFrame frame = assertInstanceOf(Frame.BattleFrame.class, next.flow().stack().get(0));
+        assertEquals(Optional.empty(), frame.resolvingSkirmish().orElseThrow().awaitingRechargeChoice());
+    }
+
+    /** The open skirmish resolution's {@code awaitingAbilityChoice} — the four ability-pause fold tests' shared read. */
+    private static Optional<PendingBattleDecision.AbilityPause> pendingAbilityPause(GameState state) {
+        Frame.BattleFrame frame = assertInstanceOf(Frame.BattleFrame.class, state.flow().stack().get(0));
+        return frame.resolvingSkirmish().orElseThrow().awaitingAbilityChoice();
     }
 
     /**
@@ -970,7 +1056,7 @@ class BattleApplierTest {
      * pendingEndOfDestroyUnitsChoice} (Spawn Broodling's own facet) was never cleared by any
      * applier at all, so it would silently survive into the next skirmish's own resolution and
      * incorrectly block it. Under the grouped model {@code Event.SkirmishResolved} clears the whole
-     * {@code pending} cursor at once, so a populated {@code awaitingEndOfDestroyChoice} — deliberately
+     * {@code pending} cursor at once, so a populated {@code awaitingAbilityChoice} — deliberately
      * left non-empty here, unlike a real end-to-end fold where it would already be resolved — must
      * come back empty afterward.
      */
@@ -984,9 +1070,9 @@ class BattleApplierTest {
         GameState withSkirmish = replaceBattleFrameSkirmishes(base, TreePVector.singleton(skirmish));
         OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 3);
         GameState state = Applier.apply(
-                withSkirmish, new Event.EndOfDestroyUnitsCasualtyAwaited(order, 0, BattleSide.ATTACKER));
+                withSkirmish, new Event.EndOfDestroyUnitsCasualtyAwaited(order, 0, BattleSide.ATTACKER, 0));
         Frame.BattleFrame beforeResolve = assertInstanceOf(Frame.BattleFrame.class, state.flow().stack().get(0));
-        assertTrue(beforeResolve.resolvingSkirmish().orElseThrow().awaitingEndOfDestroyChoice().isPresent(),
+        assertTrue(beforeResolve.resolvingSkirmish().orElseThrow().awaitingAbilityChoice().isPresent(),
                 "fixture sanity: the facet is populated before SkirmishResolved fires");
 
         GameState next = Applier.apply(state, new Event.SkirmishResolved(order, 0, HashTreePSet.empty()));

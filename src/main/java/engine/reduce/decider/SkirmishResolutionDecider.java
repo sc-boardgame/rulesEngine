@@ -679,12 +679,50 @@ final class SkirmishResolutionDecider {
     }
 
     /**
+     * The open {@code Frame.BattleFrame.pending}'s own {@link PendingBattleDecision.AbilityPause} —
+     * present only if it names {@code skirmishIndex} and was opened by {@code kind}. Every {@code
+     * decideChoose*} validator below starts here: one slot holds whichever ability parked the
+     * skirmish, so "is this command's own pause the one outstanding?" is a single {@code kind}
+     * comparison rather than a per-keyword facet lookup that a stale sibling could also answer.
+     */
+    private static Optional<PendingBattleDecision.AbilityPause> abilityPause(
+            Frame.BattleFrame frame, int skirmishIndex, PendingBattleDecision.AbilityPause.Kind kind) {
+        return frame.resolvingSkirmish()
+                .filter(resolution -> resolution.skirmishIndex() == skirmishIndex)
+                .flatMap(PendingBattleDecision.SkirmishResolution::awaitingAbilityChoice)
+                .filter(pause -> pause.kind() == kind);
+    }
+
+    /**
+     * {@code abilityOwnerSide}'s own end-of-Destroy-Units ability at {@code abilityIndex}, as
+     * {@code type} — the ability that opened this pause, addressed by the index {@link
+     * PendingBattleDecision.AbilityPause} recorded rather than by scanning for the first of its own
+     * kind, which mis-answered for a side holding two (D3/D4). The list is recomputed here and
+     * indexed on the same reasoning every Step-7 candidate pool is recomputed rather than threaded
+     * (see {@link PendingBattleDecision.AbilityPause}'s own Javadoc): nothing between the pause and
+     * its answering command touches the skirmish's cards or supporting units, so it comes back
+     * identical. A mismatch is an engine bug, not a bad command — the pause could only have been
+     * installed by this pipeline emitting the index — so it throws rather than rejecting.
+     */
+    private static <A extends Ability> A pausingAbility(
+            GameState state, Catalog catalog, Frame.BattleFrame frame, Skirmish skirmish, BattleSide abilityOwnerSide,
+            int abilityIndex, Class<A> type) {
+        PVector<Ability> abilities = endOfDestroyUnitsAbilities(state, catalog, frame, skirmish, abilityOwnerSide);
+        if (abilityIndex < abilities.size() && type.isInstance(abilities.get(abilityIndex))) {
+            return type.cast(abilities.get(abilityIndex));
+        }
+        throw new IllegalStateException(
+                "AbilityPause at index " + abilityIndex + " names no " + type.getSimpleName() + " in "
+                        + abilityOwnerSide + "'s end-of-Destroy-Units abilities: " + abilities);
+    }
+
+    /**
      * {@code BTL-BG-210} (Spawn Broodling): {@code choose.player()} must control the side
-     * opposing the open {@code Frame.BattleFrame.pending}'s own {@code
-     * awaitingEndOfDestroyChoice}; {@code choose.target()} must be one of {@link
-     * #spawnBroodlingCandidates}'s own recomputed candidates (pure given nothing else touches the
-     * skirmish between the trigger and this command). Destroys {@code choose.target()}, then hands
-     * back to the pipeline at the side after the ability's own owner.
+     * opposing the open {@code Frame.BattleFrame.pending}'s own {@link
+     * PendingBattleDecision.AbilityPause.Kind#SPAWN_BROODLING} pause; {@code choose.target()} must
+     * be one of {@link #spawnBroodlingCandidates}'s own recomputed candidates (pure given nothing
+     * else touches the skirmish between the trigger and this command). Destroys {@code
+     * choose.target()}, then hands back to the pipeline at the ability after the one that paused.
      */
     static Decider.DecideOutcome decideChooseEndOfDestroyUnitsCasualty(
             GameState state, Catalog catalog, Command.ChooseEndOfDestroyUnitsCasualty choose) {
@@ -692,12 +730,13 @@ final class SkirmishResolutionDecider {
         if (!(turn instanceof BattleDecider.FrameTurn.Ready(Frame.BattleFrame frame))) {
             return ((BattleDecider.FrameTurn.Refused) turn).outcome();
         }
-        if (frame.resolvingSkirmish().isEmpty()
-                || frame.resolvingSkirmish().get().skirmishIndex() != choose.skirmishIndex()
-                || frame.resolvingSkirmish().get().awaitingEndOfDestroyChoice().isEmpty()) {
+        Optional<PendingBattleDecision.AbilityPause> pauseOpt = abilityPause(
+                frame, choose.skirmishIndex(), PendingBattleDecision.AbilityPause.Kind.SPAWN_BROODLING);
+        if (pauseOpt.isEmpty()) {
             return new Decider.DecideOutcome.Refused(new Rejection.NoEndOfDestroyUnitsChoicePending(RuleId.BTL_BG_210));
         }
-        BattleSide abilityOwner = frame.resolvingSkirmish().get().awaitingEndOfDestroyChoice().get();
+        PendingBattleDecision.AbilityPause pause = pauseOpt.get();
+        BattleSide abilityOwner = pause.side();
         BattleSide opponentSide = abilityOwner == BattleSide.ATTACKER ? BattleSide.DEFENDER : BattleSide.ATTACKER;
         PlayerId expected = opponentSide == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
         if (!choose.player().equals(expected)) {
@@ -706,7 +745,8 @@ final class SkirmishResolutionDecider {
         }
 
         Skirmish skirmish = frame.skirmishes().get(choose.skirmishIndex());
-        Ability.SpawnBroodling ability = spawnBroodlingAbility(state, catalog, frame, skirmish, abilityOwner);
+        Ability.SpawnBroodling ability = pausingAbility(
+                state, catalog, frame, skirmish, abilityOwner, pause.abilityIndex(), Ability.SpawnBroodling.class);
         PSet<UnitId> candidates = spawnBroodlingCandidates(
                 state, catalog, frame, skirmish, abilityOwner, ability, new HashSet<>());
         if (!candidates.contains(choose.target())) {
@@ -718,19 +758,8 @@ final class SkirmishResolutionDecider {
                 state, catalog, frame, choose.order(), choose.skirmishIndex(), skirmish, new ArrayList<>());
         ctx.events.add(new Event.UnitDestroyed(expected, choose.target()));
         ctx.events.add(new Event.SplashTriggerCredited(choose.order(), choose.skirmishIndex(), abilityOwner));
-        return new Decider.DecideOutcome.Decided(SkirmishPipeline.resolveFrom(
-                ctx, SkirmishPipeline.Cursor.after(SkirmishPipeline.Stage.END_OF_DESTROY_UNITS, abilityOwner)));
-    }
-
-    /** The single {@code Ability.SpawnBroodling} among {@code abilityOwnerSide}'s own currently-active end-of-Destroy-Units abilities. */
-    private static Ability.SpawnBroodling spawnBroodlingAbility(
-            GameState state, Catalog catalog, Frame.BattleFrame frame, Skirmish skirmish, BattleSide abilityOwnerSide) {
-        for (Ability ability : endOfDestroyUnitsAbilities(state, catalog, frame, skirmish, abilityOwnerSide)) {
-            if (ability instanceof Ability.SpawnBroodling spawnBroodling) {
-                return spawnBroodling;
-            }
-        }
-        throw new IllegalStateException("awaitingEndOfDestroyChoice with no matching Ability.SpawnBroodling");
+        return new Decider.DecideOutcome.Decided(SkirmishPipeline.resolveFrom(ctx, SkirmishPipeline.Cursor.afterAbility(
+                SkirmishPipeline.Stage.END_OF_DESTROY_UNITS, abilityOwner, pause.abilityIndex())));
     }
 
     /**
@@ -792,7 +821,8 @@ final class SkirmishResolutionDecider {
     /**
      * {@code RuleId.KEY_BW_240} (Collateral Damage): {@code choose.player()} must be {@code side}'s
      * own controller — the ability's own owner, named by the open {@code
-     * Frame.BattleFrame.pending}'s own {@code awaitingCollateralDamageChoice} — unlike {@code
+     * Frame.BattleFrame.pending}'s own {@link
+     * PendingBattleDecision.AbilityPause.Kind#COLLATERAL_DAMAGE} pause — unlike {@code
      * Command.ChooseEndOfDestroyUnitsCasualty}'s opponent-chooses shape. {@code choose.choice()}
      * must be one of {@link #collateralDamageCandidates}'s own freshly recomputed set. Destroys the
      * named base/installation/worker set, then hands back to the pipeline exactly as {@link
@@ -804,12 +834,13 @@ final class SkirmishResolutionDecider {
         if (!(turn instanceof BattleDecider.FrameTurn.Ready(Frame.BattleFrame frame))) {
             return ((BattleDecider.FrameTurn.Refused) turn).outcome();
         }
-        if (frame.resolvingSkirmish().isEmpty()
-                || frame.resolvingSkirmish().get().skirmishIndex() != choose.skirmishIndex()
-                || frame.resolvingSkirmish().get().awaitingCollateralDamageChoice().isEmpty()) {
+        Optional<PendingBattleDecision.AbilityPause> pauseOpt = abilityPause(
+                frame, choose.skirmishIndex(), PendingBattleDecision.AbilityPause.Kind.COLLATERAL_DAMAGE);
+        if (pauseOpt.isEmpty()) {
             return new Decider.DecideOutcome.Refused(new Rejection.NoCollateralDamageChoicePending(RuleId.KEY_BW_240));
         }
-        BattleSide side = frame.resolvingSkirmish().get().awaitingCollateralDamageChoice().get();
+        PendingBattleDecision.AbilityPause pause = pauseOpt.get();
+        BattleSide side = pause.side();
         PlayerId expected = side == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
         if (!choose.player().equals(expected)) {
             return new Decider.DecideOutcome.Refused(
@@ -843,8 +874,8 @@ final class SkirmishResolutionDecider {
                 ctx.events.add(new Event.WorkersDestroyedOnResourceCard(opposingController, card));
             }
         }
-        return new Decider.DecideOutcome.Decided(SkirmishPipeline.resolveFrom(
-                ctx, SkirmishPipeline.Cursor.after(SkirmishPipeline.Stage.END_OF_DESTROY_UNITS, side)));
+        return new Decider.DecideOutcome.Decided(SkirmishPipeline.resolveFrom(ctx, SkirmishPipeline.Cursor.afterAbility(
+                SkirmishPipeline.Stage.END_OF_DESTROY_UNITS, side, pause.abilityIndex())));
     }
 
     /**
@@ -888,19 +919,26 @@ final class SkirmishResolutionDecider {
 
     /**
      * F13 (BW8.6)/D4 (BW9.9): {@code choose.player()} must be the side opposing whichever side the
-     * open {@code Frame.BattleFrame.pending}'s own {@code awaitingForcedDestroyChoice} names — the
-     * ability owner's opponent, the same opponent-chooses shape {@link
-     * #decideChooseEndOfDestroyUnitsCasualty} uses. {@code choose.target()} must be one of {@link
-     * #forcedDestroyCandidates}'s own recomputed candidates. Destroys {@code choose.target()}, then
-     * hands back to the pipeline at whichever of the two Step-7 timings opened this pause — the
-     * pending facet's own {@code BattleSide} doesn't distinguish them, so the triggering ability's
-     * own {@code timing()} does.
+     * open {@code Frame.BattleFrame.pending}'s own forced-destroy {@link
+     * PendingBattleDecision.AbilityPause} names — the ability owner's opponent, the same
+     * opponent-chooses shape {@link #decideChooseEndOfDestroyUnitsCasualty} uses. {@code
+     * choose.target()} must be one of {@link #forcedDestroyCandidates}'s own recomputed candidates.
+     * Destroys {@code choose.target()}, then hands back to the pipeline at whichever of the two
+     * Step-7 timings opened this pause.
      *
-     * <p>For {@code AbilityTiming#ON_CARDS_REVEALED}, {@code choose.target()}'s own destruction is
-     * folded into a local {@code state} first ({@code Applier.applyAll}) so the resumption
-     * recomputes candidate pools/reinforcement eligibility against a state that already reflects it
-     * (D5: an opponent's reinforcement whose last matching unit just died goes inert on its own, the
-     * same live-recomputation {@link #decideChooseSkirmishTarget} already relies on).
+     * <p>Which one that is comes from the pause's own {@link
+     * PendingBattleDecision.AbilityPause#kind}, recorded when the pipeline parked. It used to be
+     * re-derived instead, by scanning the side's active abilities for the first of this type and
+     * reading its {@code timing()} — which answers for the wrong ability whenever a side holds one
+     * of each timing, validating the command against the wrong candidate pool and resuming at the
+     * wrong stage. See {@code BattleDeciderTest#forcedDestroyResumesAtTheTimingThatActuallyPaused}.
+     *
+     * <p>For {@link PendingBattleDecision.AbilityPause.Kind#PRE_VALUE_FORCED_DESTROY}, {@code
+     * choose.target()}'s own destruction is folded into a local {@code state} first ({@code
+     * Applier.applyAll}) so the resumption recomputes candidate pools/reinforcement eligibility
+     * against a state that already reflects it (D5: an opponent's reinforcement whose last matching
+     * unit just died goes inert on its own, the same live-recomputation {@link
+     * #decideChooseSkirmishTarget} already relies on).
      */
     static Decider.DecideOutcome decideChooseForcedDestroyTarget(
             GameState state, Catalog catalog, Command.ChooseForcedDestroyTarget choose) {
@@ -908,12 +946,16 @@ final class SkirmishResolutionDecider {
         if (!(turn instanceof BattleDecider.FrameTurn.Ready(Frame.BattleFrame frame))) {
             return ((BattleDecider.FrameTurn.Refused) turn).outcome();
         }
-        if (frame.resolvingSkirmish().isEmpty()
-                || frame.resolvingSkirmish().get().skirmishIndex() != choose.skirmishIndex()
-                || frame.resolvingSkirmish().get().awaitingForcedDestroyChoice().isEmpty()) {
+        Optional<PendingBattleDecision.AbilityPause> pauseOpt = abilityPause(
+                        frame, choose.skirmishIndex(), PendingBattleDecision.AbilityPause.Kind.FORCED_DESTROY)
+                .or(() -> abilityPause(frame, choose.skirmishIndex(),
+                        PendingBattleDecision.AbilityPause.Kind.PRE_VALUE_FORCED_DESTROY));
+        if (pauseOpt.isEmpty()) {
             return new Decider.DecideOutcome.Refused(new Rejection.NoForcedDestroyChoicePending(RuleId.BTL_BG_210));
         }
-        BattleSide abilityOwner = frame.resolvingSkirmish().get().awaitingForcedDestroyChoice().get();
+        PendingBattleDecision.AbilityPause pause = pauseOpt.get();
+        boolean preValue = pause.kind() == PendingBattleDecision.AbilityPause.Kind.PRE_VALUE_FORCED_DESTROY;
+        BattleSide abilityOwner = pause.side();
         BattleSide opponentSide = abilityOwner == BattleSide.ATTACKER ? BattleSide.DEFENDER : BattleSide.ATTACKER;
         PlayerId abilityOwnerController = abilityOwner == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
         PlayerId expected = opponentSide == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
@@ -923,8 +965,12 @@ final class SkirmishResolutionDecider {
         }
 
         Skirmish skirmish = frame.skirmishes().get(choose.skirmishIndex());
-        Ability.ForcesOpponentToDestroyMatchingUnit ability =
-                forcesOpponentToDestroyMatchingUnitAbility(state, catalog, frame, skirmish, abilityOwner);
+        // The pre-value pause iterates the unfiltered active list, the end-of-Destroy-Units one the
+        // HookPoint-filtered list, so each kind's own abilityIndex addresses its own list.
+        Ability.ForcesOpponentToDestroyMatchingUnit ability = preValue
+                ? pausingPreValueAbility(state, catalog, frame, skirmish, abilityOwner, pause.abilityIndex())
+                : pausingAbility(state, catalog, frame, skirmish, abilityOwner, pause.abilityIndex(),
+                        Ability.ForcesOpponentToDestroyMatchingUnit.class);
         PSet<UnitId> candidates = forcedDestroyCandidates(
                 state, catalog, frame, skirmish, opponentSide, abilityOwnerController, expected, ability,
                 new HashSet<>());
@@ -935,31 +981,32 @@ final class SkirmishResolutionDecider {
 
         List<Event> events = new ArrayList<>();
         events.add(new Event.UnitDestroyed(expected, choose.target()));
-        boolean preValue = ability.timing() == AbilityTiming.ON_CARDS_REVEALED;
         GameState resumeState = preValue ? Applier.applyAll(state, events) : state;
-        SkirmishPipeline.Cursor cursor = preValue
-                ? SkirmishPipeline.Cursor.after(SkirmishPipeline.Stage.PRE_VALUE_FORCED_DESTROY, abilityOwner)
-                : SkirmishPipeline.Cursor.after(SkirmishPipeline.Stage.END_OF_DESTROY_UNITS, abilityOwner);
+        SkirmishPipeline.Stage stage = preValue
+                ? SkirmishPipeline.Stage.PRE_VALUE_FORCED_DESTROY
+                : SkirmishPipeline.Stage.END_OF_DESTROY_UNITS;
         SkirmishPipeline.Ctx ctx =
                 contextFor(resumeState, catalog, frame, choose.order(), choose.skirmishIndex(), skirmish, events);
-        return new Decider.DecideOutcome.Decided(SkirmishPipeline.resolveFrom(ctx, cursor));
+        return new Decider.DecideOutcome.Decided(SkirmishPipeline.resolveFrom(
+                ctx, SkirmishPipeline.Cursor.afterAbility(stage, abilityOwner, pause.abilityIndex())));
     }
 
     /**
-     * The single {@code Ability.ForcesOpponentToDestroyMatchingUnit} among {@code abilityOwnerSide}'s
-     * own currently-active abilities — unfiltered by {@code HookPoint}/{@code AbilityTiming}, since
-     * this resumes a pause that could have been opened at either Step-7 timing (D4, BW9.9); reading
-     * the found ability's own {@code timing()} is exactly how {@link #decideChooseForcedDestroyTarget}
-     * tells the two apart.
+     * {@link #pausingAbility}'s pre-value counterpart: {@code SkirmishPipeline}'s own {@code
+     * PRE_VALUE_FORCED_DESTROY} stage iterates the whole active list rather than the {@code
+     * HookPoint.END_OF_DESTROY_UNITS} subsequence, so its published index addresses that list. Same
+     * recompute-and-index reasoning, same "a mismatch is an engine bug" throw.
      */
-    private static Ability.ForcesOpponentToDestroyMatchingUnit forcesOpponentToDestroyMatchingUnitAbility(
-            GameState state, Catalog catalog, Frame.BattleFrame frame, Skirmish skirmish, BattleSide abilityOwnerSide) {
-        for (Ability ability : activeAbilitiesFor(state, catalog, frame, skirmish, abilityOwnerSide)) {
-            if (ability instanceof Ability.ForcesOpponentToDestroyMatchingUnit forcesDestroy) {
-                return forcesDestroy;
-            }
+    private static Ability.ForcesOpponentToDestroyMatchingUnit pausingPreValueAbility(
+            GameState state, Catalog catalog, Frame.BattleFrame frame, Skirmish skirmish, BattleSide abilityOwnerSide,
+            int abilityIndex) {
+        PVector<Ability> abilities = activeAbilitiesFor(state, catalog, frame, skirmish, abilityOwnerSide);
+        if (abilityIndex < abilities.size()
+                && abilities.get(abilityIndex) instanceof Ability.ForcesOpponentToDestroyMatchingUnit forcesDestroy) {
+            return forcesDestroy;
         }
         throw new IllegalStateException(
-                "awaitingForcedDestroyChoice with no matching Ability.ForcesOpponentToDestroyMatchingUnit");
+                "AbilityPause at index " + abilityIndex + " names no ForcesOpponentToDestroyMatchingUnit in "
+                        + abilityOwnerSide + "'s active abilities: " + abilities);
     }
 }

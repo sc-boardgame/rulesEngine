@@ -2621,9 +2621,14 @@ public sealed interface Event {
      * (Spawn Broodling) owned by {@code abilityOwner}'s own placed card — the opposing side owes
      * {@code Command.ChooseEndOfDestroyUnitsCasualty}. Mirrors {@link SkirmishTargetChoiceAwaited}'s
      * own shape, for a later, separate trigger than {@code GVF-BG-040}'s.
+     *
+     * <p>{@code abilityIndex} is the position of the triggering ability within {@code
+     * abilityOwner}'s own currently-active end-of-Destroy-Units list, so resolution resumes at the
+     * ability <em>after</em> it rather than skipping the rest of that side's — see {@code
+     * engine.state.PendingBattleDecision.AbilityPause}.
      */
-    record EndOfDestroyUnitsCasualtyAwaited(OrderId order, int skirmishIndex, BattleSide abilityOwner)
-            implements Event {
+    record EndOfDestroyUnitsCasualtyAwaited(
+            OrderId order, int skirmishIndex, BattleSide abilityOwner, int abilityIndex) implements Event {
     }
 
     /**
@@ -2631,9 +2636,11 @@ public sealed interface Event {
      * Frame.BattleFrame}'s skirmish at {@code skirmishIndex} has a surviving front-line unit whose
      * card grants Collateral Damage — {@code side}'s own controller owes {@code
      * Command.ChooseCollateralDamageTarget}. Mirrors {@link EndOfDestroyUnitsCasualtyAwaited}'s
-     * own shape, but {@code side}, not its opponent, is the one who chooses.
+     * own shape — including its {@code abilityIndex} — but {@code side}, not its opponent, is the
+     * one who chooses.
      */
-    record CollateralDamageChoiceAwaited(OrderId order, int skirmishIndex, BattleSide side) implements Event {
+    record CollateralDamageChoiceAwaited(OrderId order, int skirmishIndex, BattleSide side, int abilityIndex)
+            implements Event {
     }
 
     /**
@@ -2654,10 +2661,30 @@ public sealed interface Event {
      * Frame.BattleFrame}'s skirmish at {@code skirmishIndex} has triggered {@code
      * abilityOwner}'s own {@code Ability.ForcesOpponentToDestroyMatchingUnit} grant — the opposing
      * side owes {@code Command.ChooseForcedDestroyTarget}. Mirrors {@link
-     * EndOfDestroyUnitsCasualtyAwaited}'s own shape, but its own candidate set spans every one of
-     * the opposing side's own units in the contested area, not just this skirmish.
+     * EndOfDestroyUnitsCasualtyAwaited}'s own shape — including its {@code abilityIndex} — but its
+     * own candidate set spans every one of the opposing side's own units in the contested area, not
+     * just this skirmish.
+     *
+     * <p>This is the <em>end-of-Destroy-Units</em> timing only. The same keyword's {@code
+     * AbilityTiming#ON_CARDS_REVEALED} trigger (Feedback) has its own {@link
+     * PreValueForcedDestroyChoiceAwaited}, because the two park the pipeline at different stages and
+     * resume differently — sharing one event forced the decider to re-derive which timing it was
+     * looking at, and it got that wrong for a side holding one of each.
      */
-    record ForcedDestroyChoiceAwaited(OrderId order, int skirmishIndex, BattleSide abilityOwner) implements Event {
+    record ForcedDestroyChoiceAwaited(OrderId order, int skirmishIndex, BattleSide abilityOwner, int abilityIndex)
+            implements Event {
+    }
+
+    /**
+     * D4/F4 (BW9.9, {@code RuleId.BTL_BG_210} — Feedback): as {@link ForcedDestroyChoiceAwaited},
+     * but for the {@code AbilityTiming#ON_CARDS_REVEALED} timing that resolves <em>before</em>
+     * sub-step (b) computes final values, so resolution resumes into the still-unrevealed skirmish
+     * rather than into the end-of-Destroy-Units step. Preceded by {@link CombatCardsFlipped} on the
+     * first such pause in a skirmish, so the client sees what was played before being asked to
+     * destroy a unit.
+     */
+    record PreValueForcedDestroyChoiceAwaited(
+            OrderId order, int skirmishIndex, BattleSide abilityOwner, int abilityIndex) implements Event {
     }
 
     /**

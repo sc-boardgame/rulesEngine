@@ -1100,16 +1100,39 @@ public sealed interface RedactedEvent {
     record CancelReplacementFulfilled(int skirmishIndex, BattleSide side) implements RedactedEvent {
     }
 
-    /** {@code BTL-BG-210}: whose ability triggered a forced casualty is public. */
+    /**
+     * {@code BTL-BG-210}: whose ability triggered a forced casualty is public.
+     *
+     * <p>The source event's own {@code abilityIndex} is deliberately <em>dropped</em> rather than
+     * redacted or passed through. It hides nothing — it is a position in {@code
+     * engine.effect.HookRegistry}'s own filtered ability list, which reveals no card, unit or
+     * choice — but it also means nothing off-engine: the client never sees that list, and the
+     * event's own type already tells it which keyword paused. It exists solely as {@code
+     * engine.reduce.decider.SkirmishPipeline.Cursor}'s resume position, so putting it on the wire
+     * would oblige every client to carry a field it can only ignore. The same reasoning applies to
+     * {@link CollateralDamageChoiceAwaited}, {@link ForcedDestroyChoiceAwaited} and {@link
+     * PreValueForcedDestroyChoiceAwaited}.
+     */
     record EndOfDestroyUnitsCasualtyAwaited(int skirmishIndex, BattleSide abilityOwner) implements RedactedEvent {
     }
 
-    /** {@code RuleId.KEY_BW_240}: whose Collateral Damage grant triggered a choice is public. */
+    /** {@code RuleId.KEY_BW_240}: whose Collateral Damage grant triggered a choice is public; {@code abilityIndex} is dropped, see {@link EndOfDestroyUnitsCasualtyAwaited}. */
     record CollateralDamageChoiceAwaited(int skirmishIndex, BattleSide side) implements RedactedEvent {
     }
 
-    /** F13 (BW8.6): whose forced-destroy grant triggered a choice is public. */
+    /** F13 (BW8.6): whose end-of-Destroy-Units forced-destroy grant triggered a choice is public; {@code abilityIndex} is dropped, see {@link EndOfDestroyUnitsCasualtyAwaited}. */
     record ForcedDestroyChoiceAwaited(int skirmishIndex, BattleSide abilityOwner) implements RedactedEvent {
+    }
+
+    /**
+     * D4 (Step 7 refactor, Part 2): whose pre-value forced-destroy grant triggered a choice is
+     * public. A distinct wire variant from {@link ForcedDestroyChoiceAwaited} because the two arrive
+     * at different points in a skirmish — this one right after {@link CombatCardsFlipped} and before
+     * {@link SkirmishCardsRevealed}, that one after the destruction sub-step — which a client
+     * animating the skirmish has to tell apart. {@code abilityIndex} is dropped, see {@link
+     * EndOfDestroyUnitsCasualtyAwaited}.
+     */
+    record PreValueForcedDestroyChoiceAwaited(int skirmishIndex, BattleSide abilityOwner) implements RedactedEvent {
     }
 
     /** D4 (BW9.9; BW10.4's {@code heroSource}): whose Step-2 forced-destroy grant triggered a choice, and which hero granted it (if any), are both public. */

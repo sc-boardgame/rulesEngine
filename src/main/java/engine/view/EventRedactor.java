@@ -365,6 +365,9 @@ public final class EventRedactor {
                     awaited.skirmishIndex(), awaited.side());
             case Event.ForcedDestroyChoiceAwaited awaited -> new RedactedEvent.ForcedDestroyChoiceAwaited(
                     awaited.skirmishIndex(), awaited.abilityOwner());
+            case Event.PreValueForcedDestroyChoiceAwaited awaited ->
+                    new RedactedEvent.PreValueForcedDestroyChoiceAwaited(
+                            awaited.skirmishIndex(), awaited.abilityOwner());
             case Event.StartOfBattleForcedDestroyChoiceAwaited awaited ->
                     new RedactedEvent.StartOfBattleForcedDestroyChoiceAwaited(awaited.abilityOwner(), awaited.heroSource());
             case Event.StartOfBattleForcedDestroyResolved resolved ->

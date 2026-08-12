@@ -1036,12 +1036,16 @@ class GameStateSerializationTest {
     }
 
     /**
-     * {@code Frame.BattleFrame.pending} (M9.3, {@code BTL-BG-210}): a present {@code
-     * PendingBattleDecision.SkirmishResolution} with its {@code awaitingEndOfDestroyChoice} facet
-     * populated round-trips too.
+     * {@code Frame.BattleFrame.pending} (M9.3, {@code BTL-BG-210}; {@code RuleId.KEY_BW_240}; F13):
+     * a present {@code PendingBattleDecision.SkirmishResolution} parked on a {@code
+     * PendingBattleDecision.AbilityPause} round-trips, for every {@code Kind} — the one slot that
+     * replaced the three per-keyword {@code Optional<BattleSide>} facets each of which used to need
+     * its own round-trip test. {@code abilityIndex} is deliberately non-zero: it is the component
+     * the resume cursor actually reads, so a proxy that dropped or defaulted it would still pass a
+     * zero-valued case.
      */
     @Test
-    void battleFrameWithAPendingEndOfDestroyUnitsChoiceRoundTripsThroughSerialization() {
+    void battleFrameWithAPendingAbilityChoiceRoundTripsThroughSerializationForEveryKind() {
         PlayerId attacker = new PlayerId("attacker");
         PlayerId defender = new PlayerId("defender");
         UnitId attackerUnit = new UnitId(attacker, new UnitDefId("zerg_zergling"), 0);
@@ -1051,23 +1055,30 @@ class GameStateSerializationTest {
                 attackerUnit, defenderUnit, HashTreePSet.empty(),
                 new Skirmish.CardPlacement(java.util.Optional.of(new CardId(301)), java.util.Optional.empty(), false),
                 new Skirmish.CardPlacement(java.util.Optional.of(new CardId(302)), java.util.Optional.empty(), false));
-        PendingBattleDecision.SkirmishResolution pending = PendingBattleDecision.SkirmishResolution.beginning(0)
-                .withAwaitingEndOfDestroyChoice(java.util.Optional.of(BattleSide.ATTACKER));
-        GameState original = new GameStateBuilder()
-                .firstPlayer(attacker)
-                .turnOrder(attacker, defender)
-                .planet(new PlanetId("abaddon"), 2)
-                .stack(new Frame.BattleFrame(BattleStep.RESOLVE_SKIRMISHES, order, new PlanetId("abaddon"), 0, attacker, defender)
-                        .withSkirmishes(TreePVector.singleton(skirmish))
-                        .withPending(java.util.Optional.of(pending)))
-                .build();
 
-        GameState restored = roundTrip(original);
+        for (PendingBattleDecision.AbilityPause.Kind kind : PendingBattleDecision.AbilityPause.Kind.values()) {
+            PendingBattleDecision.AbilityPause pause =
+                    new PendingBattleDecision.AbilityPause(kind, BattleSide.DEFENDER, 2);
+            PendingBattleDecision.SkirmishResolution pending = PendingBattleDecision.SkirmishResolution.beginning(0)
+                    .withAwaitingAbilityChoice(java.util.Optional.of(pause));
+            GameState original = new GameStateBuilder()
+                    .firstPlayer(attacker)
+                    .turnOrder(attacker, defender)
+                    .planet(new PlanetId("abaddon"), 2)
+                    .stack(new Frame.BattleFrame(BattleStep.RESOLVE_SKIRMISHES, order, new PlanetId("abaddon"), 0, attacker, defender)
+                            .withSkirmishes(TreePVector.singleton(skirmish))
+                            .withPending(java.util.Optional.of(pending)))
+                    .build();
 
-        assertNotSame(original, restored);
-        assertEquals(original, restored);
-        Frame.BattleFrame frame = (Frame.BattleFrame) restored.flow().stack().get(0);
-        assertEquals(java.util.Optional.of(pending), frame.resolvingSkirmish());
+            GameState restored = roundTrip(original);
+
+            assertNotSame(original, restored);
+            assertEquals(original, restored, kind.name());
+            Frame.BattleFrame frame = (Frame.BattleFrame) restored.flow().stack().get(0);
+            assertEquals(java.util.Optional.of(pending), frame.resolvingSkirmish(), kind.name());
+            assertEquals(java.util.Optional.of(pause),
+                    frame.resolvingSkirmish().orElseThrow().awaitingAbilityChoice(), kind.name());
+        }
     }
 
     /**
@@ -1111,9 +1122,13 @@ class GameStateSerializationTest {
     /**
      * The standalone consolidation that replaced {@code BattleFrame}'s five dedicated {@code
      * Optional<...>} cursor fields with one {@code Optional<PendingBattleDecision>}: proves every
-     * one of {@code PendingBattleDecision.SkirmishResolution}'s four facets round-trips together
-     * (they genuinely coexist within one skirmish's own resolution — see the type's own Javadoc),
-     * not just one at a time as the tests above each prove in isolation.
+     * one of {@code PendingBattleDecision.SkirmishResolution}'s coexisting facets round-trips
+     * together (they genuinely coexist within one skirmish's own resolution — see the type's own
+     * Javadoc), not just one at a time as the tests above each prove in isolation.
+     *
+     * <p>{@code awaitingRechargeChoice} is the one facet absent here, and deliberately so: it and
+     * {@code awaitingAbilityChoice} are the two mutually exclusive single-pause slots, and each
+     * {@code with...} setter clears the other, so "every facet at once" cannot include both.
      */
     @Test
     void battleFrameWithASkirmishResolutionHavingEveryFacetPopulatedRoundTripsThroughSerialization() {
@@ -1131,7 +1146,8 @@ class GameStateSerializationTest {
                 .withAwaitingTargetChoice(HashTreePSet.singleton(BattleSide.ATTACKER))
                 .withAwaitingCloakWithdrawal(
                         org.pcollections.HashTreePMap.singleton(BattleSide.DEFENDER, defenderUnit))
-                .withAwaitingEndOfDestroyChoice(java.util.Optional.of(BattleSide.ATTACKER));
+                .withAwaitingAbilityChoice(java.util.Optional.of(new PendingBattleDecision.AbilityPause(
+                        PendingBattleDecision.AbilityPause.Kind.SPAWN_BROODLING, BattleSide.ATTACKER, 1)));
         GameState original = new GameStateBuilder()
                 .firstPlayer(attacker)
                 .turnOrder(attacker, defender)
@@ -1153,45 +1169,10 @@ class GameStateSerializationTest {
                 frame.resolvingSkirmish().orElseThrow().awaitingTargetChoice());
         assertEquals(org.pcollections.HashTreePMap.singleton(BattleSide.DEFENDER, defenderUnit),
                 frame.resolvingSkirmish().orElseThrow().awaitingCloakWithdrawal());
-        assertEquals(java.util.Optional.of(BattleSide.ATTACKER),
-                frame.resolvingSkirmish().orElseThrow().awaitingEndOfDestroyChoice());
-    }
-
-    /**
-     * {@code Frame.BattleFrame.pending} (F13, BW8.6): a present {@code
-     * PendingBattleDecision.SkirmishResolution} with its {@code awaitingForcedDestroyChoice} facet
-     * populated round-trips too.
-     */
-    @Test
-    void battleFrameWithAPendingForcedDestroyChoiceRoundTripsThroughSerialization() {
-        PlayerId attacker = new PlayerId("attacker");
-        PlayerId defender = new PlayerId("defender");
-        UnitId attackerUnit = new UnitId(attacker, new UnitDefId("zerg_zergling"), 0);
-        UnitId defenderUnit = new UnitId(defender, new UnitDefId("terran_marine"), 0);
-        OrderId order = new OrderId(attacker, OrderType.MOBILIZE, false, 0);
-        Skirmish skirmish = new Skirmish(
-                attackerUnit, defenderUnit, HashTreePSet.empty(),
-                new Skirmish.CardPlacement(java.util.Optional.of(new CardId(301)), java.util.Optional.empty(), false),
-                new Skirmish.CardPlacement(java.util.Optional.of(new CardId(302)), java.util.Optional.empty(), false));
-        PendingBattleDecision.SkirmishResolution pending = PendingBattleDecision.SkirmishResolution.beginning(0)
-                .withAwaitingForcedDestroyChoice(java.util.Optional.of(BattleSide.ATTACKER));
-        GameState original = new GameStateBuilder()
-                .firstPlayer(attacker)
-                .turnOrder(attacker, defender)
-                .planet(new PlanetId("abaddon"), 2)
-                .stack(new Frame.BattleFrame(BattleStep.RESOLVE_SKIRMISHES, order, new PlanetId("abaddon"), 0, attacker, defender)
-                        .withSkirmishes(TreePVector.singleton(skirmish))
-                        .withPending(java.util.Optional.of(pending)))
-                .build();
-
-        GameState restored = roundTrip(original);
-
-        assertNotSame(original, restored);
-        assertEquals(original, restored);
-        Frame.BattleFrame frame = (Frame.BattleFrame) restored.flow().stack().get(0);
-        assertEquals(java.util.Optional.of(pending), frame.resolvingSkirmish());
-        assertEquals(java.util.Optional.of(BattleSide.ATTACKER),
-                frame.resolvingSkirmish().orElseThrow().awaitingForcedDestroyChoice());
+        assertEquals(
+                java.util.Optional.of(new PendingBattleDecision.AbilityPause(
+                        PendingBattleDecision.AbilityPause.Kind.SPAWN_BROODLING, BattleSide.ATTACKER, 1)),
+                frame.resolvingSkirmish().orElseThrow().awaitingAbilityChoice());
     }
 
     /**

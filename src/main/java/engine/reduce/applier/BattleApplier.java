@@ -111,8 +111,9 @@ final class BattleApplier {
 
     /**
      * {@code RuleId.INST_BW_050} (BW9.15): clears the frame's own installation-swap offer decision
-     * back to empty — this event's own Javadoc explains why the fold must do this itself, unlike
-     * {@link #applyRechargeChoiceResolved}'s no-op sibling.
+     * back to empty — this event's own Javadoc explains why the fold must do this itself. It clears
+     * the whole of {@code pending} rather than one facet of it, unlike {@link
+     * #applyRechargeChoiceResolved}'s own narrower sibling, since no skirmish is open here to keep.
      */
     static GameState applyInstallationSwapOfferResolved(GameState state, Event.InstallationSwapOfferResolved event) {
         return replaceBattleFrame(state, frame -> frame.withPending(Optional.empty()));
@@ -355,16 +356,21 @@ final class BattleApplier {
     }
 
     /**
-     * {@code RuleId.KEY_BW_270} (BW8.5): a no-op fold — {@code Event.CardRecharged} (fired
-     * alongside this one when accepted) carries the actual effect. A bare {@code
-     * RechargeChoiceResolved} (declined) closes the loop with no state change of its own, the same
-     * shape {@code Event.CloakWithdrawalResolved}'s own decline case already uses — a fresh {@code
-     * Event.RechargeChoiceAwaited} for the other side (if any) or {@code Event.SkirmishResolved}
-     * (if not) follows in the very same {@code decide} call either way, so nothing here needs to
-     * clear {@code awaitingRechargeChoice} itself.
+     * {@code RuleId.KEY_BW_270} (BW8.5): discharges the Recharge choice — {@code
+     * Event.CardRecharged} (fired alongside this one when accepted) carries the actual effect, so
+     * clearing {@code awaitingRechargeChoice} is all this fold does.
+     *
+     * <p>It used to do nothing at all, on the reasoning that a fresh {@code
+     * Event.RechargeChoiceAwaited} for the other side or an {@code Event.SkirmishResolved} always
+     * follows in the same {@code decide} call and overwrites the facet anyway. That holds for the
+     * state the reducer hands back, but not for the state <em>between</em> the two folds: {@code
+     * engine.LegalCommandGenerator} gates purely on facet presence, so an already-answered Recharge
+     * stayed on offer in any window where only this event had been applied. Clearing here makes the
+     * facet mean what its name says at every point in the fold, not just at the end of a call.
      */
     static GameState applyRechargeChoiceResolved(GameState state, Event.RechargeChoiceResolved event) {
-        return state;
+        return replaceBattleFrame(state, frame -> frame.withPending(Optional.of(
+                skirmishResolution(frame, event.skirmishIndex()).withAwaitingRechargeChoice(Optional.empty()))));
     }
 
     /**
@@ -475,24 +481,58 @@ final class BattleApplier {
      * {@code RuleId.BTL_BG_210}: installs the ability owner awaiting an end-of-destroy casualty choice.
      */
     static GameState applyEndOfDestroyUnitsCasualtyAwaited(GameState state, Event.EndOfDestroyUnitsCasualtyAwaited event) {
-        return replaceBattleFrame(state, frame -> frame.withPending(Optional.of(skirmishResolution(
-                frame, event.skirmishIndex()).withAwaitingEndOfDestroyChoice(Optional.of(event.abilityOwner())))));
+        return applyAbilityPause(
+                state, event.skirmishIndex(), PendingBattleDecision.AbilityPause.Kind.SPAWN_BROODLING,
+                event.abilityOwner(), event.abilityIndex());
     }
 
     /**
      * {@code RuleId.KEY_BW_240}: installs the side awaiting a Collateral Damage choice.
      */
     static GameState applyCollateralDamageChoiceAwaited(GameState state, Event.CollateralDamageChoiceAwaited event) {
-        return replaceBattleFrame(state, frame -> frame.withPending(Optional.of(skirmishResolution(
-                frame, event.skirmishIndex()).withAwaitingCollateralDamageChoice(Optional.of(event.side())))));
+        return applyAbilityPause(
+                state, event.skirmishIndex(), PendingBattleDecision.AbilityPause.Kind.COLLATERAL_DAMAGE,
+                event.side(), event.abilityIndex());
     }
 
     /**
-     * F13 (BW8.6): installs the ability owner awaiting a forced-destroy choice.
+     * F13 (BW8.6): installs the ability owner awaiting an end-of-Destroy-Units forced-destroy choice.
      */
     static GameState applyForcedDestroyChoiceAwaited(GameState state, Event.ForcedDestroyChoiceAwaited event) {
-        return replaceBattleFrame(state, frame -> frame.withPending(Optional.of(skirmishResolution(
-                frame, event.skirmishIndex()).withAwaitingForcedDestroyChoice(Optional.of(event.abilityOwner())))));
+        return applyAbilityPause(
+                state, event.skirmishIndex(), PendingBattleDecision.AbilityPause.Kind.FORCED_DESTROY,
+                event.abilityOwner(), event.abilityIndex());
+    }
+
+    /**
+     * D4 (Step 7 refactor, Part 2): installs the pre-value forced-destroy pause — the same shape as
+     * {@link #applyForcedDestroyChoiceAwaited}, differing only in the {@code Kind} it records, which
+     * is what tells {@code engine.reduce.decider.SkirmishResolutionDecider} which stage to resume at.
+     */
+    static GameState applyPreValueForcedDestroyChoiceAwaited(
+            GameState state, Event.PreValueForcedDestroyChoiceAwaited event) {
+        return applyAbilityPause(
+                state, event.skirmishIndex(), PendingBattleDecision.AbilityPause.Kind.PRE_VALUE_FORCED_DESTROY,
+                event.abilityOwner(), event.abilityIndex());
+    }
+
+    /**
+     * Shared fold for the four {@code *Awaited} events that park a skirmish on an ability: each
+     * names its own {@code Kind} as a literal and passes its event's own components through. No rule
+     * is evaluated here — {@code decide} already chose the {@code Kind} by choosing which event to
+     * emit, exactly as the three per-keyword {@code withAwaiting*} calls this replaced did.
+     *
+     * <p>Installing the pause replaces whatever the previous one was ({@code
+     * PendingBattleDecision.SkirmishResolution} holds a single slot), so a discharged ability's own
+     * pause can never linger behind the next one's — the staleness the three separate
+     * {@code Optional<BattleSide>} facets allowed.
+     */
+    private static GameState applyAbilityPause(
+            GameState state, int skirmishIndex, PendingBattleDecision.AbilityPause.Kind kind, BattleSide side,
+            int abilityIndex) {
+        return replaceBattleFrame(state, frame -> frame.withPending(Optional.of(
+                skirmishResolution(frame, skirmishIndex).withAwaitingAbilityChoice(
+                        Optional.of(new PendingBattleDecision.AbilityPause(kind, side, abilityIndex))))));
     }
 
     /**
@@ -508,11 +548,11 @@ final class BattleApplier {
 
     /**
      * D4 (BW9.9): closes the Step-2 forced-destroy pause. {@code Event.UnitDestroyed} (fired
-     * alongside this one) carries the actual casualty; unlike {@link
-     * #applyRechargeChoiceResolved}'s own no-op sibling, this must clear {@code pending} itself —
-     * Step 2 has no later terminal event (mirroring {@code Event.SkirmishResolved}'s own
-     * blanket clear) that would otherwise do it before {@code BattleSideAwaited}/{@code
-     * BattleStepAdvanced} carries Step 2's turn cycle onward.
+     * alongside this one) carries the actual casualty; this clears the whole of {@code pending}
+     * rather than one facet of it, unlike {@link #applyRechargeChoiceResolved}'s own narrower
+     * sibling — Step 2 has no open skirmish resolution to preserve, and no later terminal event
+     * (mirroring {@code Event.SkirmishResolved}'s own blanket clear) that would otherwise do it
+     * before {@code BattleSideAwaited}/{@code BattleStepAdvanced} carries Step 2's turn cycle onward.
      */
     static GameState applyStartOfBattleForcedDestroyResolved(
             GameState state, Event.StartOfBattleForcedDestroyResolved event) {

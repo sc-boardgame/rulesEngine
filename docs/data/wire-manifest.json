@@ -208,6 +208,7 @@
     { "name": "PlanningPhaseCloseChoicesOpened", "fields": ["pendingUnexpectedActionChoices"] },
     { "name": "PlayAreaTechnologyReturnedToDeck", "fields": ["player", "card"] },
     { "name": "PlayerEliminated", "fields": ["player"] },
+    { "name": "PreValueForcedDestroyChoiceAwaited", "fields": ["skirmishIndex", "abilityOwner"] },
     { "name": "PreemptiveActionDeclined", "fields": ["player"] },
     { "name": "PreemptiveActionUsed", "fields": ["player", "card", "planet"] },
     { "name": "RecallUsed", "fields": [] },

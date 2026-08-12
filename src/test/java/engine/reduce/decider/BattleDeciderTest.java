@@ -306,6 +306,22 @@ class BattleDeciderTest {
                                     new UnitPredicate.OfType(UnitType.GROUND), AbilityTiming.ON_CARDS_REVEALED,
                                     CandidateScope.SKIRMISH)));
 
+    // D4 (Step 7 refactor, Part 2): the same ON_CARDS_REVEALED shape on a STANDARD card, and
+    // predicated on FLYING so it never finds a candidate among these tests' all-ground units. Paired
+    // with FORCES_DESTROY_CARD in the reinforcement slot it puts two forced destroys of different
+    // timings on one side, with the non-pausing one first in
+    // SkirmishResolutionDecider#activeAbilitiesFor's standard-then-reinforcement order — see
+    // forcedDestroyResumesAtTheTimingThatActuallyPaused.
+    private static final CardId FORCES_DESTROY_ON_REVEAL_STANDARD_CARD = new CardId(9052);
+    private static final CardDef.CombatCard.Standard FORCES_DESTROY_ON_REVEAL_STANDARD =
+            new CardDef.CombatCard.Standard(
+                    FORCES_DESTROY_ON_REVEAL_STANDARD_CARD, "Test Forces Opponent Destroy On Reveal (Standard)",
+                    0, 5, 0, 5, UnitIconSet.any(), "",
+                    TreePVector.<Ability>empty()
+                            .plus(new Ability.ForcesOpponentToDestroyMatchingUnit(
+                                    new UnitPredicate.OfType(UnitType.FLYING), AbilityTiming.ON_CARDS_REVEALED,
+                                    CandidateScope.SKIRMISH)));
+
     // D4/BW9.9: a synthetic play-area Technology card, AbilityTiming.START_OF_BATTLE/
     // CandidateScope.BATTLE — Charon Boosters/Leg Enhancements' own shape, proving Step 2's own
     // routing through Command.UseStartOfBattleAbility/ChooseStartOfBattleForcedDestroyTarget.
@@ -3250,7 +3266,8 @@ class BattleDeciderTest {
                         new Frame.BattleFrame(BattleStep.RESOLVE_SKIRMISHES, ORDER, PLANET, 0, ATTACKER, DEFENDER)
                                 .withSkirmishes(TreePVector.from(List.of(pending, other)))
                                 .withPending(Optional.of(PendingBattleDecision.SkirmishResolution.beginning(0)
-                                        .withAwaitingEndOfDestroyChoice(Optional.of(BattleSide.ATTACKER)))),
+                                        .withAwaitingAbilityChoice(Optional.of(new PendingBattleDecision.AbilityPause(
+                                                PendingBattleDecision.AbilityPause.Kind.SPAWN_BROODLING, BattleSide.ATTACKER, 0))))),
                         new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)))
                 .build();
 
@@ -3382,7 +3399,7 @@ class BattleDeciderTest {
                         new Event.SplashTriggerCredited(ORDER, 0, BattleSide.ATTACKER),
                         new Event.UnitDestroyed(ATTACKER, ATTACKER_UNIT),
                         new Event.SplashTriggerCredited(ORDER, 0, BattleSide.DEFENDER),
-                        new Event.EndOfDestroyUnitsCasualtyAwaited(ORDER, 0, BattleSide.ATTACKER)),
+                        new Event.EndOfDestroyUnitsCasualtyAwaited(ORDER, 0, BattleSide.ATTACKER, 0)),
                 decided.events().subList(1, decided.events().size()));
         assertEquals(4, revealed.attacker().finalAttack(), "the reveal itself is untouched by the later pause");
     }
@@ -3452,7 +3469,8 @@ class BattleDeciderTest {
                         new Frame.BattleFrame(BattleStep.RESOLVE_SKIRMISHES, ORDER, PLANET, 0, ATTACKER, DEFENDER)
                                 .withSkirmishes(TreePVector.from(List.of(resolvingThis, stillOpen)))
                                 .withPending(Optional.of(PendingBattleDecision.SkirmishResolution.beginning(0)
-                                        .withAwaitingEndOfDestroyChoice(Optional.of(BattleSide.ATTACKER)))),
+                                        .withAwaitingAbilityChoice(Optional.of(new PendingBattleDecision.AbilityPause(
+                                                PendingBattleDecision.AbilityPause.Kind.SPAWN_BROODLING, BattleSide.ATTACKER, 0))))),
                         new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)))
                 .build();
     }
@@ -4490,7 +4508,7 @@ class BattleDeciderTest {
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertInstanceOf(Event.SkirmishCardsRevealed.class, decided.events().get(0));
         assertEquals(
-                List.of(new Event.CollateralDamageChoiceAwaited(ORDER, 0, BattleSide.ATTACKER)),
+                List.of(new Event.CollateralDamageChoiceAwaited(ORDER, 0, BattleSide.ATTACKER, 0)),
                 decided.events().subList(1, decided.events().size()));
     }
 
@@ -4613,7 +4631,7 @@ class BattleDeciderTest {
                 List.of(
                         new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT),
                         new Event.SplashTriggerCredited(ORDER, 0, BattleSide.ATTACKER),
-                        new Event.CollateralDamageChoiceAwaited(ORDER, 0, BattleSide.ATTACKER)),
+                        new Event.CollateralDamageChoiceAwaited(ORDER, 0, BattleSide.ATTACKER, 0)),
                 decided.events().subList(1, decided.events().size()),
                 "Siege Tank's own printed attack destroys the Marine outright, crediting Splash, before "
                         + "Collateral Damage's own end-of-Destroy-Units check pauses");
@@ -4662,7 +4680,7 @@ class BattleDeciderTest {
                 List.of(
                         new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT),
                         new Event.SplashTriggerCredited(ORDER, 0, BattleSide.ATTACKER),
-                        new Event.CollateralDamageChoiceAwaited(ORDER, 0, BattleSide.ATTACKER)),
+                        new Event.CollateralDamageChoiceAwaited(ORDER, 0, BattleSide.ATTACKER, 0)),
                 decided.events().subList(1, decided.events().size()),
                 "the Guardian front line destroys the ground-type Marine, then its own conditional "
                         + "Collateral Damage grant pauses");
@@ -4717,6 +4735,111 @@ class BattleDeciderTest {
                         + "while the Devourer-gated Splash half genuinely resolves");
     }
 
+    // -- D3 (Step 7 refactor, Part 2): a side holding TWO pausing end-of-Destroy-Units abilities --
+
+    /**
+     * The D3 fixture: one side owes <em>two</em> end-of-Destroy-Units pauses, both from real printed
+     * cards. The attacker's standard is Improved Flyer attack (Brood War, Zerg) over a Guardian
+     * front line — {@code Ability.GrantsCollateralDamage}, gated on exactly that front line, with
+     * the defender's own base in the area as its candidate; his reinforcement is Spawn Broodling
+     * (base game, Zerg), eligible because a Queen supports the Guardian, with the defender's own
+     * supporting Marine as its candidate once the Guardian destroys the front-line one.
+     *
+     * <p>{@code SkirmishResolutionDecider#endOfDestroyUnitsAbilities} lists the standard card's
+     * abilities before the reinforcement's ({@code ValuePipeline#activeAbilities}), so Collateral
+     * Damage is ability index 0 for this side and Spawn Broodling index 1 — the ordering the resume
+     * cursor has to respect.
+     */
+    private static GameState twoPausingEndOfDestroyAbilitiesOnOneSideState() {
+        CardId improvedFlyerAttack = broodWarTechCardNamed(Faction.OVERMIND, "Improved Flyer attack");
+        CardId spawnBroodling = techCardNamed(Faction.OVERMIND, "Spawn Broodling");
+        Skirmish resolvingThis = new Skirmish(
+                GUARDIAN_UNIT, DEFENDER_UNIT, HashTreePSet.<UnitId>empty().plus(ATTACKER_QUEEN).plus(DEFENDER_UNIT_2),
+                new Skirmish.CardPlacement(Optional.of(improvedFlyerAttack), Optional.of(spawnBroodling), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        Skirmish stillOpen = new Skirmish(
+                ATTACKER_UNIT_2, DEFENDER_ZERGLING, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        return resolveSkirmishesState(TreePVector.from(List.of(resolvingThis, stillOpen)), Optional.empty())
+                .unit(GUARDIAN_UNIT, PLANET, 0)
+                .unit(ATTACKER_QUEEN, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT_2, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, PLANET, 0)
+                .unit(DEFENDER_ZERGLING, PLANET, 0)
+                .base(new BaseId(DEFENDER, 0), PLANET, 0)
+                .order(ORDER, PLANET)
+                .build();
+    }
+
+    /** Sanity anchor for {@link #bothOfOneSidesPausingEndOfDestroyAbilitiesResolve}: the first of the two pauses opens. */
+    @Test
+    void aSideCanOweTwoPausingEndOfDestroyUnitsAbilitiesAtOnce() {
+        GameState state = twoPausingEndOfDestroyAbilitiesOnOneSideState();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertTrue(
+                decided.events().stream().anyMatch(event ->
+                        event instanceof Event.CollateralDamageChoiceAwaited awaited
+                                && awaited.side() == BattleSide.ATTACKER),
+                "Improved Flyer attack's Guardian-gated Collateral Damage pauses first: " + decided.events());
+        assertTrue(
+                decided.events().contains(new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT)),
+                "the Guardian destroys the front-line Marine, leaving the supporting one as Spawn "
+                        + "Broodling's own candidate: " + decided.events());
+        assertTrue(
+                decided.events().stream().noneMatch(Event.SkirmishResolved.class::isInstance),
+                "the skirmish is parked on the first ability, not finished: " + decided.events());
+    }
+
+    /**
+     * D3 ({@code RuleId.BTL_BG_210}/{@code RuleId.KEY_BW_240}): a side's <em>second</em> pausing
+     * end-of-Destroy-Units ability must still resolve. Resumption used to be at side granularity —
+     * settling the attacker's Collateral Damage handed straight to the defender — so every ability
+     * after the one that paused was silently skipped and the defender's supporting Marine survived a
+     * Spawn Broodling that should have killed it. {@code PendingBattleDecision.AbilityPause} carries
+     * the ability's own index, and {@code SkirmishPipeline.Cursor#afterAbility} resumes at the next
+     * one on the same side.
+     */
+    @Test
+    void bothOfOneSidesPausingEndOfDestroyAbilitiesResolve() {
+        GameState opened = twoPausingEndOfDestroyAbilitiesOnOneSideState();
+        DecideOutcome.Decided resolve = assertInstanceOf(
+                DecideOutcome.Decided.class,
+                Decider.decide(opened, CATALOG, new Command.ResolveSkirmish(ATTACKER, ORDER, 0)));
+        GameState awaitingCollateralDamage = Applier.applyAll(opened, resolve.events());
+
+        DecideOutcome outcome = Decider.decide(awaitingCollateralDamage, CATALOG,
+                new Command.ChooseCollateralDamageTarget(ATTACKER, ORDER, 0, new CollateralDamageChoice.DestroyBase()));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertTrue(
+                decided.events().stream().anyMatch(event ->
+                        event instanceof Event.EndOfDestroyUnitsCasualtyAwaited awaited
+                                && awaited.abilityOwner() == BattleSide.ATTACKER),
+                "the same side's next end-of-Destroy-Units ability — Spawn Broodling — must still run: "
+                        + decided.events());
+        assertTrue(
+                decided.events().stream().noneMatch(Event.SkirmishResolved.class::isInstance),
+                "a second obligation is outstanding — nothing may resolve yet: " + decided.events());
+
+        // ...and the pipeline is parked, not deadlocked: the forced casualty still lands.
+        GameState awaitingCasualty = Applier.applyAll(awaitingCollateralDamage, decided.events());
+        DecideOutcome.Decided chosen = assertInstanceOf(
+                DecideOutcome.Decided.class,
+                Decider.decide(awaitingCasualty, CATALOG,
+                        new Command.ChooseEndOfDestroyUnitsCasualty(DEFENDER, ORDER, 0, DEFENDER_UNIT_2)));
+        assertTrue(
+                chosen.events().contains(new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT_2)),
+                "the supporting Marine the side-granular resume used to spare: " + chosen.events());
+        assertTrue(
+                chosen.events().stream().anyMatch(Event.SkirmishResolved.class::isInstance),
+                "with both abilities discharged the skirmish finally resolves: " + chosen.events());
+    }
+
     /**
      * The paused skirmish {@code Command.ChooseCollateralDamageTarget}'s own tests share: {@code
      * Frame.BattleFrame.pending}'s own {@code awaitingCollateralDamageChoice} pre-set as if {@code
@@ -4754,7 +4877,8 @@ class BattleDeciderTest {
                         new Frame.BattleFrame(BattleStep.RESOLVE_SKIRMISHES, ORDER, PLANET, 0, ATTACKER, DEFENDER)
                                 .withSkirmishes(TreePVector.from(List.of(resolvingThis, stillOpen)))
                                 .withPending(Optional.of(PendingBattleDecision.SkirmishResolution.beginning(0)
-                                        .withAwaitingCollateralDamageChoice(Optional.of(BattleSide.ATTACKER)))),
+                                        .withAwaitingAbilityChoice(Optional.of(new PendingBattleDecision.AbilityPause(
+                                                PendingBattleDecision.AbilityPause.Kind.COLLATERAL_DAMAGE, BattleSide.ATTACKER, 0))))),
                         new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)));
         enemyBase.ifPresent(id -> builder.base(id, PLANET, 0));
         enemyInstallation.ifPresent(id -> builder.installation(id, PLANET, 0));
@@ -7734,7 +7858,7 @@ class BattleDeciderTest {
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertInstanceOf(Event.SkirmishCardsRevealed.class, decided.events().get(0));
         assertEquals(
-                List.of(new Event.ForcedDestroyChoiceAwaited(ORDER, 0, BattleSide.ATTACKER)),
+                List.of(new Event.ForcedDestroyChoiceAwaited(ORDER, 0, BattleSide.ATTACKER, 0)),
                 decided.events().subList(1, decided.events().size()));
     }
 
@@ -7839,7 +7963,8 @@ class BattleDeciderTest {
                         new Frame.BattleFrame(BattleStep.RESOLVE_SKIRMISHES, ORDER, PLANET, 0, ATTACKER, DEFENDER)
                                 .withSkirmishes(TreePVector.from(List.of(resolvingThis, stillOpen)))
                                 .withPending(Optional.of(PendingBattleDecision.SkirmishResolution.beginning(0)
-                                        .withAwaitingForcedDestroyChoice(Optional.of(BattleSide.ATTACKER)))),
+                                        .withAwaitingAbilityChoice(Optional.of(new PendingBattleDecision.AbilityPause(
+                                                PendingBattleDecision.AbilityPause.Kind.FORCED_DESTROY, BattleSide.ATTACKER, 0))))),
                         new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)))
                 .build();
     }
@@ -7912,8 +8037,10 @@ class BattleDeciderTest {
     }
 
     /**
-     * F13 (BW8.6): {@code Event.ForcedDestroyChoiceAwaited}'s own fold installs the pending facet —
-     * mirrors {@code Event.CollateralDamageChoiceAwaited}'s own {@code Applier} fold test shape.
+     * F13 (BW8.6): {@code Event.ForcedDestroyChoiceAwaited}'s own fold installs the pending
+     * {@code PendingBattleDecision.AbilityPause}, tagged with the {@code Kind} that names this
+     * timing — mirrors {@code Event.CollateralDamageChoiceAwaited}'s own {@code Applier} fold test
+     * shape.
      */
     @Test
     void applyForcedDestroyChoiceAwaitedInstallsThePendingFacet() {
@@ -7928,12 +8055,13 @@ class BattleDeciderTest {
                 .build();
 
         GameState folded =
-                Applier.apply(state, new Event.ForcedDestroyChoiceAwaited(ORDER, 0, BattleSide.ATTACKER));
+                Applier.apply(state, new Event.ForcedDestroyChoiceAwaited(ORDER, 0, BattleSide.ATTACKER, 0));
 
         Frame.BattleFrame frame = (Frame.BattleFrame) folded.flow().stack().get(0);
         assertEquals(
-                Optional.of(BattleSide.ATTACKER),
-                frame.resolvingSkirmish().orElseThrow().awaitingForcedDestroyChoice());
+                Optional.of(new PendingBattleDecision.AbilityPause(
+                        PendingBattleDecision.AbilityPause.Kind.FORCED_DESTROY, BattleSide.ATTACKER, 0)),
+                frame.resolvingSkirmish().orElseThrow().awaitingAbilityChoice());
     }
 
     // -- D4/F4 (BW9.9): AbilityTiming.ON_CARDS_REVEALED/CandidateScope.SKIRMISH (Feedback's own shape) --
@@ -7970,7 +8098,7 @@ class BattleDeciderTest {
                         new Event.CombatCardsFlipped(
                                 ORDER, 0, ZERO_ATTACK_ATTACKER_CARD, Optional.of(FORCES_DESTROY_ON_REVEAL_CARD),
                                 ZERO_ATTACK_DEFENDER_CARD, Optional.empty()),
-                        new Event.ForcedDestroyChoiceAwaited(ORDER, 0, BattleSide.ATTACKER)),
+                        new Event.PreValueForcedDestroyChoiceAwaited(ORDER, 0, BattleSide.ATTACKER, 0)),
                 decided.events());
         assertTrue(decided.events().stream().noneMatch(Event.SkirmishCardsRevealed.class::isInstance),
                 "final values aren't computed/published until the forced destroy resolves");
@@ -7995,7 +8123,8 @@ class BattleDeciderTest {
         GameState state = resolveSkirmishesState(
                         TreePVector.singleton(resolvingThis),
                         Optional.of(PendingBattleDecision.SkirmishResolution.beginning(0)
-                                .withAwaitingForcedDestroyChoice(Optional.of(BattleSide.ATTACKER))))
+                                .withAwaitingAbilityChoice(Optional.of(new PendingBattleDecision.AbilityPause(
+                                        PendingBattleDecision.AbilityPause.Kind.PRE_VALUE_FORCED_DESTROY, BattleSide.ATTACKER, 0)))))
                 .unit(ATTACKER_UNIT, PLANET, 0)
                 .unit(DEFENDER_UNIT, PLANET, 0)
                 .unit(DEFENDER_UNIT_2, PLANET, 0)
@@ -8032,7 +8161,8 @@ class BattleDeciderTest {
         GameState state = resolveSkirmishesState(
                         TreePVector.singleton(resolvingThis),
                         Optional.of(PendingBattleDecision.SkirmishResolution.beginning(0)
-                                .withAwaitingForcedDestroyChoice(Optional.of(BattleSide.ATTACKER))))
+                                .withAwaitingAbilityChoice(Optional.of(new PendingBattleDecision.AbilityPause(
+                                        PendingBattleDecision.AbilityPause.Kind.PRE_VALUE_FORCED_DESTROY, BattleSide.ATTACKER, 0)))))
                 .unit(ATTACKER_UNIT, PLANET, 0)
                 .unit(DEFENDER_UNIT, PLANET, 0)
                 .unit(DEFENDER_UNIT_2, PLANET, 0)
@@ -8098,7 +8228,7 @@ class BattleDeciderTest {
                         new Event.CombatCardsFlipped(
                                 ORDER, 0, ZERO_ATTACK_ATTACKER_CARD, Optional.of(feedback),
                                 ZERO_ATTACK_DEFENDER_CARD, Optional.of(ensnare)),
-                        new Event.ForcedDestroyChoiceAwaited(ORDER, 0, BattleSide.ATTACKER)),
+                        new Event.PreValueForcedDestroyChoiceAwaited(ORDER, 0, BattleSide.ATTACKER, 0)),
                 paused.events());
 
         GameState afterFlip = Applier.applyAll(state, paused.events());
@@ -8115,5 +8245,74 @@ class BattleDeciderTest {
         assertEquals(1, revealed.attacker().finalAttack(),
                 "the Hydralisk's own support value now survives into the final attack: Ensnare's "
                         + "NullifiesOpposingSupport is inert too, not just its Gain");
+    }
+
+    // -- D4 (Step 7 refactor, Part 2): two forced-destroy timings on one side --
+
+    /**
+     * D4 ({@code RuleId.BTL_BG_210}): a side holding a forced destroy at <em>each</em> Step-7 timing
+     * must resume at the one that actually paused. Both used to write the same {@code
+     * awaitingForcedDestroyChoice} facet, carrying only a {@code BattleSide}, so {@code
+     * SkirmishResolutionDecider} told them apart by re-deriving the ability — taking the
+     * <em>first</em> {@code Ability.ForcesOpponentToDestroyMatchingUnit} in the side's active list
+     * regardless of timing. Here that first one is the standard card's {@code ON_CARDS_REVEALED}
+     * copy ({@code SkirmishResolutionDecider#activeAbilitiesFor} lists standard before
+     * reinforcement), which is inert this skirmish — it is predicated on flying units and every
+     * defending unit is ground — while the reinforcement's end-of-Destroy-Units copy is what
+     * genuinely paused. The old code therefore validated the command against the wrong ability's
+     * candidate pool and would have resumed at the wrong stage; {@code
+     * PendingBattleDecision.AbilityPause#kind} records which stage parked instead of re-deriving it.
+     *
+     * <p><strong>Not reachable with printed cards</strong>, so this is hardening rather than a
+     * live-bug fix: no printed design carries an end-of-Destroy-Units forced destroy at all (Feedback
+     * is {@code ON_CARDS_REVEALED}; Charon Boosters, Leg Enhancements and Zeratul are {@code
+     * START_OF_BATTLE}), and Feedback — the only skirmish-pausing copy — is a Reinforcement, which
+     * {@code activeAbilitiesFor} always orders ahead of the play-area and hero grants. Synthetic
+     * cards are the only way to put the two timings in the order that exposes the re-derivation,
+     * mirroring {@code FORCES_DESTROY_REINFORCEMENT}'s own precedent.
+     */
+    @Test
+    void forcedDestroyResumesAtTheTimingThatActuallyPaused() {
+        Skirmish resolvingThis = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(
+                        Optional.of(FORCES_DESTROY_ON_REVEAL_STANDARD_CARD), Optional.of(FORCES_DESTROY_CARD), false),
+                new Skirmish.CardPlacement(Optional.of(ZERO_ATTACK_DEFENDER_CARD), Optional.empty(), false));
+        Catalog testCatalog = withExtraCards(
+                FORCES_DESTROY_ON_REVEAL_STANDARD, FORCES_DESTROY_REINFORCEMENT, ZERO_ATTACK_DEFENDER_STANDARD);
+        GameState opened = resolveSkirmishesState(TreePVector.singleton(resolvingThis), Optional.empty())
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT_2, PLANET, 0)
+                .order(ORDER, PLANET)
+                .build();
+
+        DecideOutcome.Decided resolve = assertInstanceOf(
+                DecideOutcome.Decided.class,
+                Decider.decide(opened, testCatalog, new Command.ResolveSkirmish(ATTACKER, ORDER, 0)));
+        assertTrue(
+                resolve.events().stream().noneMatch(Event.PreValueForcedDestroyChoiceAwaited.class::isInstance),
+                "the standard card's own flying-only copy has no candidate: no pre-value pause: "
+                        + resolve.events());
+        assertTrue(
+                resolve.events().stream().anyMatch(Event.ForcedDestroyChoiceAwaited.class::isInstance),
+                "the reinforcement's own end-of-Destroy-Units copy is what pauses: " + resolve.events());
+        GameState awaitingChoice = Applier.applyAll(opened, resolve.events());
+
+        DecideOutcome outcome = Decider.decide(awaitingChoice, testCatalog,
+                new Command.ChooseForcedDestroyTarget(DEFENDER, ORDER, 0, DEFENDER_UNIT_2));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertTrue(
+                decided.events().contains(new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT_2)),
+                "validated against the ability that actually paused, not the first one of its type: "
+                        + decided.events());
+        assertTrue(
+                decided.events().stream().noneMatch(Event.SkirmishCardsRevealed.class::isInstance),
+                "resumed after the end-of-Destroy-Units ability, not back at the pre-value stage — "
+                        + "re-entering there would republish the reveal: " + decided.events());
+        assertTrue(
+                decided.events().stream().anyMatch(Event.SkirmishResolved.class::isInstance),
+                "the only outstanding obligation is discharged, so the skirmish resolves: " + decided.events());
     }
 }

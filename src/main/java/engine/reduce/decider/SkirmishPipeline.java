@@ -59,7 +59,7 @@ import org.pcollections.TreePVector;
  * SkirmishArrangementDecider}) that validates its own command, appends its own events, and calls
  * {@link #resolveFrom} again with the {@link Cursor} naming where to pick up — see {@link
  * Cursor#after} for the attacker-then-defender handoff ({@code BTL-BG-220}) the per-side stages
- * share.
+ * share, and {@link Cursor#afterAbility} for picking up mid-way through one side's own list.
  *
  * <p>The keyword-specific {@code Ability} branching lives in the stage handlers, never in the
  * driver — the same "the battle driver stays keyword-blind" separation {@code
@@ -112,27 +112,43 @@ final class SkirmishPipeline {
     }
 
     /**
-     * Where a resumed pipeline re-enters: the {@link Stage} to run next and, for the three per-side
-     * stages, which side to start with. {@code side} is ignored by every other stage (the driver
-     * resets it to {@code ATTACKER} for any stage past the cursor's own).
+     * Where a resumed pipeline re-enters: the {@link Stage} to run next, for the three per-side
+     * stages which side to start with, and for the two ability-iterating ones how far into that
+     * side's own ability list to skip. {@code side}/{@code abilityIndex} apply only to {@code
+     * stage} itself — the driver resets them to {@code ATTACKER}/{@code 0} for any stage past the
+     * cursor's own, and a per-side stage resets {@code abilityIndex} to 0 when it hands from the
+     * attacker to the defender.
      */
-    record Cursor(Stage stage, BattleSide side) {
+    record Cursor(Stage stage, BattleSide side, int abilityIndex) {
 
-        /** A fresh entry at {@code stage}, attacker first. */
+        /** A fresh entry at {@code stage}, attacker first, from the start of his ability list. */
         static Cursor at(Stage stage) {
-            return new Cursor(stage, BattleSide.ATTACKER);
+            return new Cursor(stage, BattleSide.ATTACKER, 0);
         }
 
         /**
-         * {@code BTL-BG-220}: the cursor that follows finishing {@code side} at a per-side {@code
-         * stage} — the defender's own turn at the same stage if the attacker's just ended, else the
-         * next stage. This is the single home of the {@code if (side == ATTACKER) resumeOtherSide()
-         * else moveOn()} tail that used to be copy-pasted at four separate resume sites.
+         * {@code BTL-BG-220}: the cursor that follows finishing {@code side} entirely at a per-side
+         * {@code stage} — the defender's own turn at the same stage if the attacker's just ended,
+         * else the next stage. This is the single home of the {@code if (side == ATTACKER)
+         * resumeOtherSide() else moveOn()} tail that used to be copy-pasted at four separate resume
+         * sites. Use {@link #afterAbility} instead wherever a single ability, not the whole side,
+         * is what just finished.
          */
         static Cursor after(Stage stage, BattleSide side) {
             return side == BattleSide.ATTACKER
-                    ? new Cursor(stage, BattleSide.DEFENDER)
+                    ? new Cursor(stage, BattleSide.DEFENDER, 0)
                     : Cursor.at(Stage.values()[stage.ordinal() + 1]);
+        }
+
+        /**
+         * D3 (Step 7 refactor, Part 2): the cursor that follows settling the ability at {@code
+         * abilityIndex} in {@code side}'s own list at a per-side {@code stage} — the <em>same</em>
+         * side, resuming at the next ability. {@link #after} was used here too before, so a side
+         * holding two pausing abilities only ever resolved the first: settling the attacker's
+         * handed straight to the defender, and settling the defender's straight to the next stage.
+         */
+        static Cursor afterAbility(Stage stage, BattleSide side, int abilityIndex) {
+            return new Cursor(stage, side, abilityIndex + 1);
         }
     }
 
@@ -202,24 +218,27 @@ final class SkirmishPipeline {
      * Returns {@code ctx}'s own accumulated event list — the caller's list, appended to in place,
      * so a resuming command's own already-emitted events stay ahead of whatever the pipeline adds.
      *
-     * <p>{@code from.side()} applies only to {@code from.stage()} itself; every later stage starts
-     * at the attacker ({@code BTL-BG-220}).
+     * <p>{@code from.side()}/{@code from.abilityIndex()} apply only to {@code from.stage()} itself;
+     * every later stage starts at the attacker ({@code BTL-BG-220}), from the start of his own
+     * ability list.
      */
     static List<Event> resolveFrom(Ctx ctx, Cursor from) {
         for (Stage stage : Stage.values()) {
             if (stage.ordinal() < from.stage().ordinal()) {
                 continue;
             }
-            BattleSide side = stage == from.stage() ? from.side() : BattleSide.ATTACKER;
+            boolean resumingHere = stage == from.stage();
+            BattleSide side = resumingHere ? from.side() : BattleSide.ATTACKER;
+            int abilityIndex = resumingHere ? from.abilityIndex() : 0;
             StageResult result = switch (stage) {
                 case CANCELS -> resolveCancels(ctx);
                 case AWAIT_CANCEL_REPLACEMENTS -> awaitCancelReplacements(ctx);
-                case PRE_VALUE_FORCED_DESTROY -> resolvePreValueForcedDestroy(ctx, side);
+                case PRE_VALUE_FORCED_DESTROY -> resolvePreValueForcedDestroy(ctx, side, abilityIndex);
                 case REVEAL -> revealCardsAndValues(ctx);
                 case COMPARE_AND_DESTROY -> compareValuesAndDestroy(ctx);
                 case AWAIT_TARGET_CHOICES -> awaitTargetChoices(ctx);
                 case AWAIT_CLOAK_WITHDRAWALS -> awaitCloakWithdrawals(ctx);
-                case END_OF_DESTROY_UNITS -> resolveEndOfDestroyUnitsAbilities(ctx, side);
+                case END_OF_DESTROY_UNITS -> resolveEndOfDestroyUnitsAbilities(ctx, side, abilityIndex);
                 case RECHARGE -> offerRecharge(ctx, side);
                 case DISCARD_AND_SPLASH -> discardCardsAndCreditSplash(ctx);
             };
@@ -409,33 +428,40 @@ final class SkirmishPipeline {
      * alone), so the client sees what was actually played before being asked to destroy a unit, and
      * only the still-uncomputed final values are ever deferred — nothing published gets retracted.
      *
-     * <p>{@code side == ATTACKER} marks the first entry for this skirmish (a resumption always
-     * enters at the defender — see {@code SkirmishResolutionDecider#decideChooseForcedDestroyTarget}),
-     * so the flip fires at most once per skirmish, right before whichever side's trigger pauses first.
+     * <p>A fresh entry is {@code side == ATTACKER} at {@code fromIndex == 0}; every resumption
+     * carries either a later side or a later ability index (see {@code
+     * SkirmishResolutionDecider#decideChooseForcedDestroyTarget}), so the flip fires at most once
+     * per skirmish, right before whichever side's trigger pauses first.
      */
-    private static StageResult resolvePreValueForcedDestroy(Ctx ctx, BattleSide side) {
-        StageResult result = resolvePreValueForcedDestroyFor(ctx, side, side == BattleSide.ATTACKER);
+    private static StageResult resolvePreValueForcedDestroy(Ctx ctx, BattleSide side, int fromIndex) {
+        boolean freshEntry = side == BattleSide.ATTACKER && fromIndex == 0;
+        StageResult result = resolvePreValueForcedDestroyFor(ctx, side, fromIndex, freshEntry);
         if (result == StageResult.PAUSED) {
             return result;
         }
         return side == BattleSide.ATTACKER
-                ? resolvePreValueForcedDestroyFor(ctx, BattleSide.DEFENDER, true)
+                ? resolvePreValueForcedDestroyFor(ctx, BattleSide.DEFENDER, 0, freshEntry)
                 : StageResult.CONTINUE;
     }
 
     /**
-     * One side's own pre-value trigger. {@code mayFlip} carries {@link
-     * #resolvePreValueForcedDestroy}'s "this is the skirmish's first entry" fact down to the one
-     * place it matters, so {@link Event.CombatCardsFlipped} fires at most once per skirmish: true
-     * throughout a fresh entry (either side may be the first to pause), false for a resumption,
-     * which always re-enters at the defender with the flip already published.
+     * One side's own pre-value triggers, from {@code fromIndex} onward in that side's own active
+     * ability list — {@code Event.PreValueForcedDestroyChoiceAwaited} carries the index of whichever
+     * one pauses so the resumption picks up at the next, rather than skipping the rest of this
+     * side's (D3). {@code mayFlip} carries {@link #resolvePreValueForcedDestroy}'s "this is the
+     * skirmish's first entry" fact down to the one place it matters, so {@link
+     * Event.CombatCardsFlipped} fires at most once per skirmish: true throughout a fresh entry
+     * (either side may be the first to pause), false for a resumption, which always re-enters with
+     * the flip already published.
      */
-    private static StageResult resolvePreValueForcedDestroyFor(Ctx ctx, BattleSide side, boolean mayFlip) {
+    private static StageResult resolvePreValueForcedDestroyFor(
+            Ctx ctx, BattleSide side, int fromIndex, boolean mayFlip) {
         PlayerId ownController = ctx.controllerOf(side);
         PlayerId opposingController = ctx.controllerOf(opposing(side));
-        for (Ability ability : SkirmishResolutionDecider.activeAbilitiesFor(
-                ctx.state, ctx.catalog, ctx.frame, ctx.skirmish, side)) {
-            if (ability instanceof Ability.ForcesOpponentToDestroyMatchingUnit forcesDestroy
+        PVector<Ability> abilities = SkirmishResolutionDecider.activeAbilitiesFor(
+                ctx.state, ctx.catalog, ctx.frame, ctx.skirmish, side);
+        for (int index = fromIndex; index < abilities.size(); index++) {
+            if (abilities.get(index) instanceof Ability.ForcesOpponentToDestroyMatchingUnit forcesDestroy
                     && forcesDestroy.timing() == AbilityTiming.ON_CARDS_REVEALED) {
                 PSet<UnitId> candidates = SkirmishResolutionDecider.forcedDestroyCandidates(
                         ctx.state, ctx.catalog, ctx.frame, ctx.skirmish, opposing(side), ownController,
@@ -444,7 +470,8 @@ final class SkirmishPipeline {
                     if (mayFlip) {
                         ctx.events.add(combatCardsFlippedEvent(ctx));
                     }
-                    ctx.events.add(new Event.ForcedDestroyChoiceAwaited(ctx.order, ctx.skirmishIndex, side));
+                    ctx.events.add(new Event.PreValueForcedDestroyChoiceAwaited(
+                            ctx.order, ctx.skirmishIndex, side, index));
                     return StageResult.PAUSED;
                 }
             }
@@ -718,8 +745,9 @@ final class SkirmishPipeline {
      *
      * <p>A Spawn Broodling, Collateral Damage or forced-destroy trigger parks this skirmish awaiting
      * {@code Command.ChooseEndOfDestroyUnitsCasualty}/{@code ChooseCollateralDamageTarget}/{@code
-     * ChooseForcedDestroyTarget}; the resuming command re-enters at {@link Cursor#after}, so the
-     * attacker's pause hands off to the defender and the defender's moves on to {@link #offerRecharge}.
+     * ChooseForcedDestroyTarget}, publishing the index of the ability that paused; the resuming
+     * command re-enters at {@link Cursor#afterAbility}, so this side's remaining abilities run
+     * before the handoff to the defender and, after his, to {@link #offerRecharge}.
      *
      * <p>{@code destroyed} accumulates every unit removed so far this call (not yet reflected in
      * {@code state}), seeded from the events already appended and grown here by Scourge's or
@@ -731,25 +759,33 @@ final class SkirmishPipeline {
      * rather than destroying anything itself — this event, not a local accumulator, is what survives
      * a possible pause on a later side in the very same call.
      */
-    private static StageResult resolveEndOfDestroyUnitsAbilities(Ctx ctx, BattleSide side) {
+    private static StageResult resolveEndOfDestroyUnitsAbilities(Ctx ctx, BattleSide side, int fromIndex) {
         Set<UnitId> destroyed = destroyedUnitsSoFar(ctx.events);
-        StageResult result = resolveEndOfDestroyUnitsAbilitiesFor(ctx, side, destroyed);
+        StageResult result = resolveEndOfDestroyUnitsAbilitiesFor(ctx, side, fromIndex, destroyed);
         if (result == StageResult.PAUSED) {
             return result;
         }
         return side == BattleSide.ATTACKER
-                ? resolveEndOfDestroyUnitsAbilitiesFor(ctx, BattleSide.DEFENDER, destroyed)
+                ? resolveEndOfDestroyUnitsAbilitiesFor(ctx, BattleSide.DEFENDER, 0, destroyed)
                 : StageResult.CONTINUE;
     }
 
-    private static StageResult resolveEndOfDestroyUnitsAbilitiesFor(Ctx ctx, BattleSide side, Set<UnitId> destroyed) {
+    /**
+     * One side's own end-of-Destroy-Units abilities, from {@code fromIndex} onward — the three that
+     * can pause publish their own index, so {@link Cursor#afterAbility} resumes at the next one
+     * rather than abandoning the rest of this side's list (D3).
+     */
+    private static StageResult resolveEndOfDestroyUnitsAbilitiesFor(
+            Ctx ctx, BattleSide side, int fromIndex, Set<UnitId> destroyed) {
         UnitId ownFrontLine = ctx.frontLineOf(side);
         UnitId opposingFrontLine = ctx.frontLineOf(opposing(side));
         PlayerId ownController = ctx.controllerOf(side);
         PlayerId opposingController = ctx.controllerOf(opposing(side));
 
-        for (Ability ability : SkirmishResolutionDecider.endOfDestroyUnitsAbilities(
-                ctx.state, ctx.catalog, ctx.frame, ctx.skirmish, side)) {
+        PVector<Ability> abilities = SkirmishResolutionDecider.endOfDestroyUnitsAbilities(
+                ctx.state, ctx.catalog, ctx.frame, ctx.skirmish, side);
+        for (int index = fromIndex; index < abilities.size(); index++) {
+            Ability ability = abilities.get(index);
             if (ability instanceof Ability.Scourge) {
                 if (!SkirmishResolutionDecider.isDestroyed(ctx.state, destroyed, ownFrontLine)) {
                     ctx.events.add(new Event.UnitDestroyed(ownController, ownFrontLine));
@@ -771,7 +807,8 @@ final class SkirmishPipeline {
                 PSet<UnitId> candidates = SkirmishResolutionDecider.spawnBroodlingCandidates(
                         ctx.state, ctx.catalog, ctx.frame, ctx.skirmish, side, spawnBroodling, destroyed);
                 if (!candidates.isEmpty()) {
-                    ctx.events.add(new Event.EndOfDestroyUnitsCasualtyAwaited(ctx.order, ctx.skirmishIndex, side));
+                    ctx.events.add(new Event.EndOfDestroyUnitsCasualtyAwaited(
+                            ctx.order, ctx.skirmishIndex, side, index));
                     return StageResult.PAUSED;
                 }
             } else if (ability instanceof Ability.MovesWorkerToUnavailablePool) {
@@ -793,7 +830,8 @@ final class SkirmishPipeline {
                         && SkirmishResolutionDecider.collateralDamageConditionsHold(
                                 ctx.state, ctx.catalog, ctx.frame, ctx.skirmish, side, grantsCollateralDamage)
                         && !SkirmishResolutionDecider.collateralDamageCandidates(ctx.state, ctx.frame, side).isEmpty()) {
-                    ctx.events.add(new Event.CollateralDamageChoiceAwaited(ctx.order, ctx.skirmishIndex, side));
+                    ctx.events.add(new Event.CollateralDamageChoiceAwaited(
+                            ctx.order, ctx.skirmishIndex, side, index));
                     return StageResult.PAUSED;
                 }
             } else if (ability instanceof Ability.MindControlsOpponentFrontLine) {
@@ -808,7 +846,8 @@ final class SkirmishPipeline {
                                 ctx.state, ctx.catalog, ctx.frame, ctx.skirmish, opposing(side), ownController,
                                 opposingController, forcesDestroy, destroyed)
                         .isEmpty()) {
-                    ctx.events.add(new Event.ForcedDestroyChoiceAwaited(ctx.order, ctx.skirmishIndex, side));
+                    ctx.events.add(new Event.ForcedDestroyChoiceAwaited(
+                            ctx.order, ctx.skirmishIndex, side, index));
                     return StageResult.PAUSED;
                 }
             }
