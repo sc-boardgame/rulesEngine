@@ -171,6 +171,129 @@ extra components.
 - `f1b4bc2` — Part 1. `SkirmishPipeline` extracted; `SkirmishResolutionDecider` 1736 → 955 lines;
   behaviour-preserving, golden replays untouched; 1772 tests green.
 - `bf6cf41` — Part 1b. Cloak barrier gap-fix, two failing-first tests; 1774 tests green.
-- Part 2 not implemented — design revised above, awaiting a go-ahead on the revised shape.
+- `9ac2d2d` — this document.
+- Part 2 — **started, then paused mid-change. See the handoff below.**
 
-Rule coverage unchanged throughout at 303/351 implemented, 303 tested.
+Rule coverage unchanged through `9ac2d2d` at 303/351 implemented, 303 tested.
+
+---
+
+# HANDOFF — Part 2 is paused mid-change
+
+**Last good commit: `9ac2d2d`.** Everything through it is committed, green, and self-consistent.
+
+> ⚠️ **The working tree on top of `9ac2d2d` does not compile.** Two files are modified and
+> uncommitted; the ~19 call sites that consume them have not been updated yet. Either finish the
+> list below, or `git checkout -- src/main/java/engine/state/PendingBattleDecision.java
+> src/main/java/engine/event/Event.java` to get back to green and restart. **Do not commit the tree
+> as it stands.**
+
+## Design settled during the paused work
+
+The revised Part 2 above proposed *two* new facets (`awaitingPreValueForcedDestroy` +
+`awaitingEndOfDestroyPause`). Implementation collapsed that further, and **that is the shape now
+half-built**: all four ability pauses are mutually exclusive in time, so they share **one** slot.
+
+```java
+// PendingBattleDecision.SkirmishResolution — 8 components → 6
+record SkirmishResolution(
+        int skirmishIndex,
+        PSet<BattleSide> awaitingCancelReplacement,
+        PSet<BattleSide> awaitingTargetChoice,
+        PMap<BattleSide, UnitId> awaitingCloakWithdrawal,
+        Optional<AbilityPause> awaitingAbilityChoice,   // replaces THREE facets
+        Optional<BattleSide> awaitingRechargeChoice
+)
+
+record AbilityPause(Kind kind, BattleSide side, int abilityIndex) {
+    enum Kind { PRE_VALUE_FORCED_DESTROY, SPAWN_BROODLING, COLLATERAL_DAMAGE, FORCED_DESTROY }
+}
+```
+
+`kind` fixes **D4** (the two forced-destroy timings stop sharing a facet, so the decider no longer
+re-derives timing by grabbing the first matching ability). One slot fixes **D2** (staleness
+unrepresentable). `abilityIndex` fixes **D3** (resume at the ability *after* the one that paused).
+`withAwaitingAbilityChoice`/`withAwaitingRechargeChoice` each clear the other — the pipeline is
+parked on exactly one thing at a time.
+
+## Done (uncommitted, in the working tree)
+
+1. **`engine/state/PendingBattleDecision.java`** — `SkirmishResolution` reshaped as above; new
+   nested `AbilityPause` record + `Kind` enum; `beginning`/`hasOutstanding`/`withX`/`SerialProxy`
+   all updated; Javadoc rewritten to explain the one-slot rationale.
+2. **`engine/event/Event.java`** — `EndOfDestroyUnitsCasualtyAwaited`, `CollateralDamageChoiceAwaited`
+   and `ForcedDestroyChoiceAwaited` each gained a trailing `int abilityIndex`; new
+   `PreValueForcedDestroyChoiceAwaited(order, skirmishIndex, abilityOwner, abilityIndex)` split out
+   of `ForcedDestroyChoiceAwaited`, which is now end-of-Destroy-Units only.
+
+## Remaining — main sources (the 19 current compile errors)
+
+3. **`engine/reduce/applier/BattleApplier.java`** (`:477`, `:485`, `:493`) — the three `apply*Awaited`
+   folds build `new AbilityPause(Kind.X, event.side(), event.abilityIndex())` and call
+   `withAwaitingAbilityChoice`. `Kind` is a literal per branch, exactly as mechanical as today's
+   `withAwaitingCollateralDamageChoice(Optional.of(event.side()))` — no rule evaluation enters
+   `apply`. Add a fourth fold for `PreValueForcedDestroyChoiceAwaited`. Make
+   `applyRechargeChoiceResolved` (`:366`, currently a deliberate no-op) actually clear
+   `awaitingRechargeChoice` — that is D2's recharge half.
+4. **`engine/reduce/applier/Applier.java`** (`:138`–`:145`) — dispatch the new event.
+5. **`engine/reduce/decider/SkirmishPipeline.java`** (`:447`, `:774`, `:796`, `:811`) — emit the
+   ability index. `resolveEndOfDestroyUnitsAbilitiesFor` and `resolvePreValueForcedDestroyFor` must
+   iterate with an index and emit it. `Cursor` needs a third component (`int abilityIndex`, default
+   0) and a `Cursor.afterAbility(stage, side, index)` → `(stage, side, index + 1)`; the per-side
+   stages start their loop at that index and reset to 0 for the other side. `Cursor.after` keeps its
+   current meaning for `RECHARGE`.
+6. **`engine/reduce/decider/SkirmishResolutionDecider.java`** (`:697`, `:700`, `:809`, `:812`,
+   `:913`, `:916`) — the three `decideChoose*` validators read `awaitingAbilityChoice`, check
+   `kind` matches the command, and resume via `Cursor.afterAbility`. **Delete
+   `forcesOpponentToDestroyMatchingUnitAbility` (`:955`) and its `timing()` re-derivation entirely**
+   — that is the D4 fix; `kind` now says which stage to resume into. `spawnBroodlingAbility` can
+   likewise be replaced by indexing `endOfDestroyUnitsAbilities` at `abilityIndex`.
+7. **`engine/LegalCommandGenerator.java`** (`:1749`, `:1753`, `:1792`, `:1796`, `:1827`, `:1831`) —
+   gate on `awaitingAbilityChoice` **plus its `kind`**, not on bare facet presence. This is the
+   line that actually closes D2 at the offering end.
+
+## Remaining — tests
+
+8. **`GameStateSerializationTest`** (`:1003`–`:1162`) — the per-facet round-trips reference the
+   removed facets. Replace with `awaitingAbilityChoice` coverage across all four `Kind`s and a
+   non-zero `abilityIndex`, keeping the all-facets-together case.
+9. **`BattleApplierTest`** — fold tests for the three changed events plus the new one; add one
+   asserting a second `*Awaited` **replaces** the first (the D2 property), and one asserting
+   `RechargeChoiceResolved` now clears its facet.
+10. **`BattleDeciderTest`** — mechanical updates to the ~22 constructor call sites for the three
+    changed events. `cloakWithdrawalResolvedFirstDoesNotFinalizeAnOutstandingTargetChoice` and its
+    anchor must stay green untouched.
+11. **New — D3 reachability fixture.** A side holding **two** pausing end-of-Destroy-Units abilities
+    (e.g. Spawn Broodling + Collateral Damage on one side). Assert both resolve. **Write it against
+    `9ac2d2d` first and watch it fail** — D3 is structurally certain but has not yet been shown
+    reachable with printed cards. If no printed combination reaches it, say so in the commit message
+    and keep the fix as hardening rather than claiming a live bug fixed.
+12. **New — D4 reachability fixture.** A side holding a `ON_CARDS_REVEALED` forced destroy *and* an
+    end-of-Destroy-Units one, proving the old code resumed at the wrong stage. Same "fail first"
+    discipline; same honesty caveat if unreachable with printed cards.
+
+## Remaining — docs
+
+13. **`docs/api-reference.md`** — the `Event` tables for the three changed events + the new one, and
+    the `GameState`/`PendingBattleDecision` section. Same commit as the change, per `CLAUDE.md`.
+14. **`docs/data/wire-manifest.json`** — `:131`, `:145`, `:163` gain `abilityIndex`; add
+    `PreValueForcedDestroyChoiceAwaited`. `WireManifestTest` fails until this matches.
+15. **`engine/view/RedactedEvent.java`** (`:1104`, `:1108`) **+ `EventRedactor.java`** (`:362`,
+    `:364`) — mirror the new components and add the new event. Check whether `abilityIndex` should
+    be redacted: it is a position in a list the client cannot see, so it leaks nothing, but state
+    that reasoning explicitly rather than passing it through by default.
+
+## Still open after this, untouched
+
+- **D5 — redaction under-reveal.** `PlayerView.withoutHiddenBattleCards:230-237` infers
+  "cards are public" from `awaitingTargetChoice` being non-empty, so a skirmish that reveals and then
+  parks on a *cloak withdrawal* keeps its cards hidden, against `BTL-BG-150`. Fix is a `cardsRevealed`
+  flag set by folding `SkirmishCardsRevealed`/`CombatCardsFlipped` (both currently no-op folds).
+  Fully independent of the above — can be done first if a smaller change is wanted.
+
+## Verification
+
+`./gradlew verify` after each commit. Rule coverage must stay at 303/351 implemented / 303 tested
+(`./gradlew ruleCoverage`, diff `build/reports/rule-coverage/coverage.md`). Unlike Parts 1 and 1b,
+golden replays are **not** an exact gate here — the event stream changes shape — so the per-rule
+`BattleDeciderTest` cases and the `legalCommands` accept/offer property tests carry the weight.
