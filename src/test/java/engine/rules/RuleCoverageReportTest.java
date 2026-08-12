@@ -279,7 +279,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Frame.BattleFrame#skirmishes}), {@code RuleId.CBT_BG_030} (the end-of-battle definition {@code
  * BattleDecider#classify} implements as its four concrete outcomes), and {@code
  * RuleId.BTL_BG_140} (the three reveal/compare/destroy sub-steps {@code
- * BattleDecider#finalizeSkirmish}'s own Javadoc now spells out) — get their citations here, the
+ * SkirmishPipeline.Stage}'s own constants now name one-for-one) — get their citations here, the
  * only substantive change to production code this sub-milestone makes. Doc corrections (Decision
  * 7/8's `docs/architecture.md` §4/§5 and `docs/implementation-plan.md` M8/M9 edits) had already
  * landed during M8's own planning pass, ahead of M8.2, so M8.7 found nothing left to correct there.
@@ -501,8 +501,8 @@ class RuleCoverageReportTest {
             "KEY-BW-250",
             // BW8.2 (docs/plans/bw8-new-combat-keywords-plan.md): Sacrifice — Ability.Sacrifice
             // (Zerg Infested Terran's own printed trait, Zerg Scourge's own broodWarUnitOverlays()
-            // entry resolved by the new engine.query.UnitDefQuery#of), BattleDecider
-            // .resolveEndOfDestroyUnitsThenFinalize's new self-destruct branch gated by
+            // entry resolved by the new engine.query.UnitDefQuery#of), SkirmishPipeline
+            // .resolveEndOfDestroyUnitsAbilities's self-destruct branch gated by
             // CombatValueRules.canTarget.
             "KEY-BW-280",
             // BW8.3 (docs/plans/bw8-new-combat-keywords-plan.md): Collateral Damage —
@@ -521,14 +521,15 @@ class RuleCoverageReportTest {
             "KEY-BW-260",
             // BW8.5 (docs/plans/bw8-new-combat-keywords-plan.md): Recharge — Ability.GrantsRecharge
             // (play-area Technology grant only), BattleQuery#activeRechargeGrant/
-            // SkirmishResolutionDecider#cardsRechargedToHand computing Event.SkirmishResolved
-            // .Recharged pairs, BattleApplier's hand-instead-of-discard fold and its
+            // SkirmishPipeline's RECHARGE stage pausing on Event.RechargeChoiceAwaited and
+            // Command.UseRecharge emitting Event.CardRecharged, BattleApplier's
+            // hand-instead-of-discard fold and its
             // Frame.ExecutionFrame#rechargeDepletedThisPhase depletion tracking (preserved, not
             // reset, across ExecutionApplier's own order-reveal/turn-advance frame reconstructions).
             "KEY-BW-270",
             // BW8.7 (docs/plans/bw8-new-combat-keywords-plan.md): the sub-step (c) timing all three
             // of Sacrifice/Collateral Damage/Mind Control resolve at —
-            // SkirmishResolutionDecider#resolveEndOfDestroyUnitsThenFinalize's own Javadoc, plus a
+            // SkirmishPipeline#resolveEndOfDestroyUnitsAbilities's own Javadoc, plus a
             // citation on each of the three's own BattleDeciderTest cases.
             "BTL-BW-205",
             // BW9.15 (docs/plans/bw9-combat-technology-cards-plan.md): Infest Command Center — the

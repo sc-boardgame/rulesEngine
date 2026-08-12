@@ -392,7 +392,7 @@
 > `KEY-BW-250` Cloaking with no card in play, so it was a proof, not a change. BW8.2 (`KEY-BW-280`
 > Sacrifice) adds one new `Ability` variant, `Sacrifice()` (also `Ability.Innate`) — no new
 > `Command`/`Event`/`Rejection`/`PlayerView` field, since it reuses the existing `Event.UnitDestroyed`
-> and resolves inline in `SkirmishResolutionDecider.resolveEndOfDestroyUnitsThenFinalize` alongside `Scourge`.
+> and resolves inline in `SkirmishPipeline`'s `END_OF_DESTROY_UNITS` stage alongside `Scourge`.
 > Zerg Infested Terran carries it on its own `units()` entry; Zerg Scourge gets Brood War's second
 > `broodWarUnitOverlays()` entry (Protoss Archon was the first), resolved by the new
 > `engine.query.UnitDefQuery.of(catalog, broodWar, id)` — wired into exactly one call site for now
@@ -2803,7 +2803,7 @@ pausing), `GrantsRecharge` (BW8.5, `KEY-BW-270` — play-area-only, never `Abili
 owned, a discarded Combat card in the matching `cardType` slot *may* return to hand instead of the
 discard pile, at most once per Action Phase. Unlike every other new BW8 keyword, the printed "may"
 is a genuine player choice, not automatic — `engine.query.BattleQuery.activeRechargeGrant` finds
-the active, not-yet-depleted grant, but `SkirmishResolutionDecider.checkRechargeOpportunities`
+the active, not-yet-depleted grant, but `SkirmishPipeline`'s `RECHARGE` stage
 *pauses* with `Event.RechargeChoiceAwaited` rather than applying it: recharging this card forecloses
 recharging a possibly more valuable one discarded later the same phase, so the choice is resolved by
 `Command.UseRecharge`/`DeclineRecharge`, mirroring `WithdrawCloakedUnit`/`DeclineCloakWithdrawal`'s

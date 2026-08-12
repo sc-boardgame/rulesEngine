@@ -12,7 +12,7 @@ import org.pcollections.PSet;
  * Frame.BattleFrame.pending}.
  *
  * <p>Four variants, not five/six, because the four Step-7 concerns are not mutually exclusive
- * alternatives: {@code SkirmishResolutionDecider.continueSkirmishResolution}/{@code resolveDestruction} can,
+ * alternatives: {@code SkirmishPipeline}'s own {@code COMPARE_AND_DESTROY} stage can,
  * within one skirmish, open a cloak-withdrawal pause for one side and a {@code GVF-BG-040} target
  * choice for the other in the very same {@code decide} call — both are genuinely outstanding at
  * once, on the very same {@code skirmishIndex}. {@link SkirmishResolution} therefore groups all

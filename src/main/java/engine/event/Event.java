@@ -2427,7 +2427,7 @@ public sealed interface Event {
      * sub-step-(a)+(b) bundle. Emitted only when an {@code AbilityTiming#ON_CARDS_REVEALED}-timed
      * {@code Ability.ForcesOpponentToDestroyMatchingUnit} trigger (Feedback) is about to pause the
      * skirmish before sub-step (b) can compute final values ({@code
-     * SkirmishResolutionDecider#resolvePreValueForcedDestroyThenContinue}): per {@code
+     * SkirmishPipeline.Stage#PRE_VALUE_FORCED_DESTROY}): per {@code
      * RuleId.BTL_BG_210}, a card with no printed (italicized) timing resolves during sub-step (b),
      * i.e. *after* cards are shown, not before — the plan's own original "before {@code
      * SkirmishCardsRevealed}" design retracted a not-yet-computed value rather than a published one,

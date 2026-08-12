@@ -93,6 +93,31 @@ class BattleDeciderDriverPurityTest {
         }
     }
 
+    /** The Step-7 stage driver — {@link #skirmishPipelineDriverStaysKeywordBlind}'s own subject. */
+    private static final DriverMethod SKIRMISH_PIPELINE_DRIVER =
+            new DriverMethod("SkirmishPipeline.java", "static List<Event> resolveFrom(");
+
+    /**
+     * The same keyword-blindness bar, applied to {@code SkirmishPipeline.resolveFrom} — the driver
+     * for {@code BTL-BG-140}'s Step 7 stages, one level below the {@code BattleStep} driver above.
+     * It sequences {@code SkirmishPipeline.Stage} and {@code engine.state.BattleSide} and nothing
+     * else; every {@code Ability} instanceof chain belongs to a stage handler it dispatches to.
+     * This is the invariant that keeps the extraction from silently decaying back into a chain of
+     * methods that each know what comes next.
+     */
+    @Test
+    void skirmishPipelineDriverStaysKeywordBlind() {
+        String body = stripLineComments(methodBody("resolveFrom", SKIRMISH_PIPELINE_DRIVER));
+        assertFalse(body.contains("Ability"),
+                "SkirmishPipeline.resolveFrom references engine.catalog.Ability directly — the Step 7 stage "
+                        + "driver must switch only on Stage/BattleSide, leaving every keyword branch to the "
+                        + "stage handler it delegates to:\n" + body);
+    }
+
+    // No test asserts that every SkirmishPipeline.Stage reaches resolveFrom's switch: that switch is
+    // an expression over an enum with no default, so javac already refuses to compile an unhandled
+    // constant. A source-scanning test would only ever restate what the compiler proves.
+
     private static String readSource(String file) {
         try {
             return Files.readString(DECIDER_DIR.resolve(file));

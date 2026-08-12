@@ -31,7 +31,6 @@ import engine.state.Player;
 import engine.state.PlayerId;
 import engine.state.Rng;
 import engine.state.RouteId;
-import engine.state.Skirmish;
 import engine.state.UnitId;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -374,7 +373,8 @@ final class BattleOutcomeDecider {
      * must be a different, friendly-or-empty area within its own printed unit limit ({@code
      * RuleId.KEY_BG_030}, mirroring {@code Command.Retreat}'s own destination legality). Once every
      * side named in {@code awaitingWithdrawal} has resolved, this skirmish's resolution continues
-     * ({@link SkirmishResolutionDecider#continueOrFinalize}).
+     * ({@link SkirmishResolutionDecider#resumeAfterCloakWithdrawal}, which hands back to {@code
+     * SkirmishPipeline} at its cloak-withdrawal barrier).
      */
     static Decider.DecideOutcome decideWithdrawCloakedUnit(
             GameState state, Catalog catalog, Command.WithdrawCloakedUnit withdraw) {
@@ -415,10 +415,8 @@ final class BattleOutcomeDecider {
         List<Event> events = new ArrayList<>();
         events.add(new Event.UnitMoved(ok.unit(), frame.planet(), withdraw.destAreaIndex()));
         events.add(new Event.CloakWithdrawalResolved(withdraw.order(), withdraw.skirmishIndex(), ok.side()));
-        Skirmish skirmish = frame.skirmishes().get(withdraw.skirmishIndex());
-        events = SkirmishResolutionDecider.continueOrFinalize(
-                state, catalog, frame, withdraw.order(), withdraw.skirmishIndex(), skirmish, events,
-                Optional.of(ok.side()));
+        events = SkirmishResolutionDecider.resumeAfterCloakWithdrawal(
+                state, catalog, frame, withdraw.order(), withdraw.skirmishIndex(), ok.side(), events);
         return new Decider.DecideOutcome.Decided(events);
     }
 
@@ -440,10 +438,8 @@ final class BattleOutcomeDecider {
 
         List<Event> events = new ArrayList<>();
         events.add(new Event.CloakWithdrawalResolved(decline.order(), decline.skirmishIndex(), ok.side()));
-        Skirmish skirmish = frame.skirmishes().get(decline.skirmishIndex());
-        events = SkirmishResolutionDecider.continueOrFinalize(
-                state, catalog, frame, decline.order(), decline.skirmishIndex(), skirmish, events,
-                Optional.of(ok.side()));
+        events = SkirmishResolutionDecider.resumeAfterCloakWithdrawal(
+                state, catalog, frame, decline.order(), decline.skirmishIndex(), ok.side(), events);
         return new Decider.DecideOutcome.Decided(events);
     }
 
