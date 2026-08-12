@@ -455,4 +455,54 @@ class PlayerViewTest {
                 1, view.technologyDeckSizes().get(GameStateFixtures.KERRIGAN),
                 "technologyDeckSizes is kept for compatibility even though technologyDeck itself is no longer redacted");
     }
+
+    /**
+     * {@code HERO-BW-030} (BW10.8, The Norad II, Decision D11) carves an exception into the
+     * previous test's own "own draw pile is hidden entirely" rule: while the viewer's own {@code
+     * Frame.RegroupingFrame.pendingCombatDeckSearch} roster names him, his own {@code
+     * combatCardDrawPile} is exposed verbatim — "you fan your own deck" to pick a card. An
+     * opponent, and a viewer with no search of his own pending, both still see it blanked.
+     */
+    @Test
+    void ownDrawPileIsUnredactedWhileACombatDeckSearchIsPendingForThatViewerAlone() {
+        CardId first = new CardId(2);
+        CardId second = new CardId(5);
+        Player kerrigan = new Player(
+                GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
+                new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
+                TreePVector.<CardId>empty().plus(first).plus(second), HashTreePSet.empty(), HashTreePSet.empty(),
+                HashTreePSet.empty(), HashTreePSet.empty(), false, HashTreePMap.empty(), HashTreePSet.empty(),
+                HashTreePSet.empty(), HashTreePMap.empty());
+        Player raynor = new Player(
+                GameStateFixtures.RAYNOR, GameStateFixtures.factionOf(GameStateFixtures.RAYNOR), 0,
+                new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
+                TreePVector.<CardId>empty().plus(first), HashTreePSet.empty(), HashTreePSet.empty(),
+                HashTreePSet.empty(), HashTreePSet.empty(), false, HashTreePMap.empty(), HashTreePSet.empty(),
+                HashTreePSet.empty(), HashTreePMap.empty());
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .stack(new Frame.RegroupingFrame(
+                        RegroupingStep.DISCARD_COMBAT_CARDS, HashTreePSet.empty(), HashTreePSet.empty(),
+                        Optional.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                        HashTreePSet.empty())
+                        .withPendingCombatDeckSearch(HashTreePSet.singleton(GameStateFixtures.KERRIGAN)))
+                .player(kerrigan)
+                .player(raynor)
+                .build();
+
+        PlayerView searcherView = engine.viewFor(state, GameStateFixtures.KERRIGAN);
+        Player searcherOwnView = searcherView.state().players().get(GameStateFixtures.KERRIGAN);
+        assertEquals(
+                TreePVector.<CardId>empty().plus(first).plus(second), searcherOwnView.combatCardDrawPile(),
+                "the searching player's own draw pile is unredacted while his own search is pending");
+
+        PlayerView opponentView = engine.viewFor(state, GameStateFixtures.RAYNOR);
+        Player searcherFromOpponentView = opponentView.state().players().get(GameStateFixtures.KERRIGAN);
+        assertTrue(searcherFromOpponentView.combatCardDrawPile().isEmpty(),
+                "an opponent never sees the searcher's own draw pile, search pending or not");
+        Player opponentOwnView = opponentView.state().players().get(GameStateFixtures.RAYNOR);
+        assertTrue(opponentOwnView.combatCardDrawPile().isEmpty(),
+                "the non-searching viewer's own draw pile stays redacted — no search is pending for him");
+    }
 }

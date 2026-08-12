@@ -121,6 +121,13 @@ public final class EventRedactor {
                     granted.discardPile(), granted.playAreaTechnologies());
             case Event.FreeHeroResearchDeclined declined ->
                     new RedactedEvent.FreeHeroResearchDeclined(declined.player());
+            case Event.CombatDeckSearchPending pending ->
+                    new RedactedEvent.CombatDeckSearchPending(pending.player(), pending.card());
+            case Event.CombatCardSearchedByHero searched -> new RedactedEvent.CombatCardSearchedByHero(
+                    searched.player(), searched.card(),
+                    searched.player().equals(viewer) ? Optional.of(searched.found()) : Optional.empty(),
+                    searched.player().equals(viewer) ? searched.hand() : HashTreePSet.empty(),
+                    searched.combatCardDrawPile().size());
             case Event.HeroRetaliationPending pending -> new RedactedEvent.HeroRetaliationPending(
                     pending.player(), pending.hero(), pending.planet());
             case Event.HeroRetaliationImpossible impossible -> new RedactedEvent.HeroRetaliationImpossible(

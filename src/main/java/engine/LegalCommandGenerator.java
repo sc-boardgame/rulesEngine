@@ -206,6 +206,7 @@ final class LegalCommandGenerator {
         legal.addAll(legalDeclineHeroRespawn(state, player));
         legal.addAll(legalResearchFreeHeroTechnology(state, player));
         legal.addAll(legalDeclineFreeHeroTechnology(state, player));
+        legal.addAll(legalSearchCombatDeck(state, player));
         legal.addAll(legalChooseHeroRetaliationTargets(state, player));
         legal.addAll(legalDeclineHeroRetaliation(state, player));
         legal.addAll(legalMoveUnitsFromLeadershipCard(state, player));
@@ -3205,6 +3206,35 @@ final class LegalCommandGenerator {
     private List<Command> legalDeclineFreeHeroTechnology(GameState state, PlayerId player) {
         Command command = new Command.DeclineFreeHeroTechnology(player);
         return Decider.decide(state, catalog, command) instanceof DecideOutcome.Decided ? List.of(command) : List.of();
+    }
+
+    /**
+     * {@code HERO-BW-030} (BW10.8, The Norad II): while {@code player} is on the open {@code
+     * Frame.RegroupingFrame.pendingCombatDeckSearch} roster, every card in his own {@code
+     * Player.combatCardDrawPile} is tried as a {@code Command.SearchCombatDeck} — the same
+     * enumerate-the-real-pile shape {@link #addLegalStandardCardPlacements} already uses for a
+     * hand, here scoped to the searching player's own draw pile (D11: only he can ever see it).
+     */
+    private List<Command> legalSearchCombatDeck(GameState state, PlayerId player) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.RegroupingFrame frame)
+                || !frame.pendingCombatDeckSearch().contains(player)) {
+            return List.of();
+        }
+        List<Command> legal = new ArrayList<>();
+        Player p = state.players().get(player);
+        for (CardId card : sortedCombatCardDrawPile(p)) {
+            Command candidate = new Command.SearchCombatDeck(player, card);
+            if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                legal.add(candidate);
+            }
+        }
+        return legal;
+    }
+
+    /** {@code player}'s own draw pile, in deterministic {@code CardId} order — mirrors {@link #sortedHand}. */
+    private static List<CardId> sortedCombatCardDrawPile(Player player) {
+        return player.combatCardDrawPile().stream().sorted(Comparator.comparingInt(CardId::index)).toList();
     }
 
     /**

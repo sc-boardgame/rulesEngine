@@ -322,6 +322,26 @@ final class LeadershipApplier {
                 frame.pendingFreeHeroResearch().minus(event.player())));
     }
 
+    /** {@code HERO-BW-030} (BW10.8, The Norad II) opens {@code pendingCombatDeckSearch} for {@code event.player()}. */
+    static GameState applyCombatDeckSearchPending(GameState state, Event.CombatDeckSearchPending event) {
+        Frame.RegroupingFrame frame = (Frame.RegroupingFrame) state.flow().stack().get(0);
+        return withRegroupingFrame(
+                state, frame.withPendingCombatDeckSearch(frame.pendingCombatDeckSearch().plus(event.player())));
+    }
+
+    /**
+     * {@code HERO-BW-030} (BW10.8, The Norad II): installs {@code event}'s own post-search hand/
+     * draw-pile, then drains {@code event.player()} from {@code pendingCombatDeckSearch}.
+     */
+    static GameState applyCombatCardSearchedByHero(GameState state, Event.CombatCardSearchedByHero event) {
+        Player player = state.players().get(event.player());
+        Player updated = Applier.withHandAndCombatCardDrawPile(player, event.hand(), event.combatCardDrawPile());
+        GameState withPlayer = Applier.withPlayers(state, state.players().plus(event.player(), updated));
+        Frame.RegroupingFrame frame = (Frame.RegroupingFrame) withPlayer.flow().stack().get(0);
+        return withRegroupingFrame(withPlayer, frame.withPendingCombatDeckSearch(
+                frame.pendingCombatDeckSearch().minus(event.player())));
+    }
+
     private static GameState withRegroupingFrame(GameState state, Frame.RegroupingFrame frame) {
         Flow flow = state.flow();
         PVector<Frame> newStack = flow.stack().with(0, frame);

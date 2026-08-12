@@ -373,6 +373,22 @@ public sealed interface RedactedEvent {
     record FreeHeroResearchDeclined(PlayerId player) implements RedactedEvent {
     }
 
+    /** (BW10.8, {@code HERO-BW-030}, The Norad II) whose turn it is to search his own Combat deck is always public. */
+    record CombatDeckSearchPending(PlayerId player, LeadershipCardId card) implements RedactedEvent {
+    }
+
+    /**
+     * (BW10.8, {@code HERO-BW-030}, The Norad II, Decision D11) {@code found} and {@code hand} are
+     * owner-only, the same treatment {@link CombatCardsDrawn} gives its own drawn card — an ordinary
+     * Combat-card hand fact, unlike a technology grant's public "announcement rule". {@code
+     * combatCardDrawPileSize} stays an opaque count for every viewer.
+     */
+    record CombatCardSearchedByHero(
+            PlayerId player, LeadershipCardId card, Optional<CardId> found, PSet<CardId> hand,
+            int combatCardDrawPileSize)
+            implements RedactedEvent {
+    }
+
     /** (BW10.5, {@code HERO-BW-030}) a hero being destroyed, and whose turn it is to retaliate, is always public. */
     record HeroRetaliationPending(PlayerId player, UnitId hero, PlanetId planet) implements RedactedEvent {
     }

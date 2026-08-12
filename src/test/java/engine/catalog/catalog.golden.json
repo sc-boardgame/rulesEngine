@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 63,
+  "schemaVersion": 64,
   "cards": [
     {
       "kind": "Standard",
@@ -16297,7 +16297,8 @@
           ],
           "suppressedTraits": [],
           "freeResearchTechName": null,
-          "respawnsAtEndOfRegrouping": false
+          "respawnsAtEndOfRegrouping": false,
+          "searchesCombatDeckForOneCard": false
         }
       ]
     },
@@ -16449,7 +16450,8 @@
             }
           ],
           "freeResearchTechName": "Psionic Storm and Cloaking",
-          "respawnsAtEndOfRegrouping": false
+          "respawnsAtEndOfRegrouping": false,
+          "searchesCombatDeckForOneCard": false
         }
       ]
     },
@@ -16627,7 +16629,8 @@
           ],
           "suppressedTraits": [],
           "freeResearchTechName": null,
-          "respawnsAtEndOfRegrouping": false
+          "respawnsAtEndOfRegrouping": false,
+          "searchesCombatDeckForOneCard": true
         }
       ]
     },
@@ -16815,7 +16818,8 @@
           "abilities": [],
           "suppressedTraits": [],
           "freeResearchTechName": null,
-          "respawnsAtEndOfRegrouping": true
+          "respawnsAtEndOfRegrouping": true,
+          "searchesCombatDeckForOneCard": false
         }
       ]
     },
@@ -16984,7 +16988,8 @@
           ],
           "suppressedTraits": [],
           "freeResearchTechName": null,
-          "respawnsAtEndOfRegrouping": false
+          "respawnsAtEndOfRegrouping": false,
+          "searchesCombatDeckForOneCard": false
         }
       ]
     },
@@ -17182,7 +17187,8 @@
           ],
           "suppressedTraits": [],
           "freeResearchTechName": null,
-          "respawnsAtEndOfRegrouping": false
+          "respawnsAtEndOfRegrouping": false,
+          "searchesCombatDeckForOneCard": false
         }
       ]
     },
@@ -17231,7 +17237,8 @@
           ],
           "suppressedTraits": [],
           "freeResearchTechName": null,
-          "respawnsAtEndOfRegrouping": false
+          "respawnsAtEndOfRegrouping": false,
+          "searchesCombatDeckForOneCard": false
         }
       ]
     },

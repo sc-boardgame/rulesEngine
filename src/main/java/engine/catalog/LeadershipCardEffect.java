@@ -191,10 +191,18 @@ public sealed interface LeadershipCardEffect extends Serializable {
      * alongside {@code pendingWarpGateRelocationChoices}
      * (docs/plans/bw10-heroes-stage-two-leadership-plan.md Decision D6, Finding F5). {@code false}
      * for every hero without this clause — Torrasque is the only one printed with it.
+     *
+     * <p>{@code searchesCombatDeckForOneCard} ({@code HERO-BW-030}, BW10.8, The Norad II): "Then
+     * search your deck for any one Combat card and place it in your hand. Then reshuffle your
+     * deck." — opens {@code Frame.RegroupingFrame.pendingCombatDeckSearch} the instant the hero
+     * actually takes the field ({@code Command.PlaceHero}'s own tail, mirroring
+     * {@code freeResearchTechName}'s own trigger), drained by {@code Command.SearchCombatDeck}.
+     * {@code true} only for The Norad II's own card.
      */
     record GrantsHero(
             UnitDefId figure, PVector<Ability> abilities, PVector<Ability> suppressedTraits,
-            Optional<String> freeResearchTechName, boolean respawnsAtEndOfRegrouping)
+            Optional<String> freeResearchTechName, boolean respawnsAtEndOfRegrouping,
+            boolean searchesCombatDeckForOneCard)
             implements LeadershipCardEffect {
     }
 }

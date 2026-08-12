@@ -311,6 +311,7 @@ public final class Decider {
                     LeadershipDecider.decideResearchFreeHeroTechnology(state, catalog, research);
             case Command.DeclineFreeHeroTechnology decline ->
                     LeadershipDecider.decideDeclineFreeHeroTechnology(state, decline);
+            case Command.SearchCombatDeck search -> LeadershipDecider.decideSearchCombatDeck(state, search);
             case Command.PlacePlanet placePlanet -> SetupDecider.decidePlacePlanet(state, catalog, placePlanet);
             case Command.PlaceBase placeBase -> SetupDecider.decidePlaceBase(state, catalog, placeBase);
             case Command.PlaceInstallation placeInstallation ->

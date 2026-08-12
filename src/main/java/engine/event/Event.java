@@ -1505,6 +1505,39 @@ public sealed interface Event {
     }
 
     /**
+     * {@code HERO-BW-030} (BW10.8, The Norad II): {@code player}'s hero {@code card} was just
+     * placed ({@link HeroPlaced}) and {@code decide} found at least one card in his own {@code
+     * Player.combatCardDrawPile} to search — opens {@code Frame.RegroupingFrame
+     * .pendingCombatDeckSearch}, drained by {@link CombatCardSearchedByHero}. Never emitted when
+     * the draw pile is empty (the search would be vacuous), the same "nothing to offer, nothing
+     * opens" treatment {@link FreeHeroResearchPending} already gives. Fully public — a Leadership
+     * card's own resolution always is.
+     */
+    record CombatDeckSearchPending(PlayerId player, LeadershipCardId card) implements Event {
+    }
+
+    /**
+     * {@code HERO-BW-030} (BW10.8, The Norad II): {@code player} searches his own {@code
+     * Player.combatCardDrawPile} for {@code found}, places it in his hand, then reshuffles the
+     * remainder ({@code combatCardDrawPile} already carries the post-search, post-reshuffle order).
+     * Unlike a technology grant reshuffled into the Combat deck ({@link TechnologyGrantedByHeroGain}),
+     * this never merges the discard pile in — "your deck" names the draw pile alone. Drains {@code
+     * player} from {@code Frame.RegroupingFrame.pendingCombatDeckSearch}. {@code found}'s own
+     * identity is hidden from every other viewer, an ordinary Combat-card hand fact ({@code
+     * RuleId.REGR_BG_140}) — {@code EventRedactor} blanks it the same way {@link CombatCardsDrawn}
+     * blanks its own {@code hand}.
+     */
+    record CombatCardSearchedByHero(
+            PlayerId player, LeadershipCardId card, CardId found, PSet<CardId> hand,
+            PVector<CardId> combatCardDrawPile, Rng rng)
+            implements Event {
+        @Override
+        public Optional<Rng> rngAfter() {
+            return Optional.of(rng);
+        }
+    }
+
+    /**
      * {@code HERO-BW-030} (BW10.5, Gantrithor, Decision D12): {@code hero}, owned by {@code
      * player}, was just destroyed on {@code planet}, and {@code decide} found at least one legal
      * enemy target there ({@code engine.query.HeroRetaliationQuery#candidates}) — pushes {@code

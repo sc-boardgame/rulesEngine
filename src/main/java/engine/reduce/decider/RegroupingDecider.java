@@ -296,7 +296,11 @@ final class RegroupingDecider {
                 && frameAtStep10.pendingFreeHeroResearch().isEmpty()
                 // BW10.7 (HERO-BW-030, Torrasque): his respawn roster opens at the same juncture as
                 // pendingWarpGateRelocationChoices, right above.
-                && frameAtStep10.pendingHeroRespawn().isEmpty()) {
+                && frameAtStep10.pendingHeroRespawn().isEmpty()
+                // BW10.8 (HERO-BW-030, The Norad II): his Combat-deck search opens the instant his
+                // hero actually takes the field — same reasoning as pendingHeroPlacements/
+                // pendingFreeHeroResearch above.
+                && frameAtStep10.pendingCombatDeckSearch().isEmpty()) {
             events.addAll(resolveStep10(current, catalog));
         }
 

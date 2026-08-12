@@ -819,6 +819,83 @@ by the layered tests:
 `PendingCombatDeckSearch` on `RegroupingFrame`; `Command.SearchCombatDeck(player, card)`; reshuffle
 through the in-state `Rng`; D11's `PlayerView` reveal and its `EventRedactor` treatment.
 
+#### As implemented (BW10.8)
+
+Shipped close to plan, with the field/roster shapes following BW10.6/BW10.7's own precedent
+exactly and one real leanness deviation:
+
+- **`GrantsHero` grew a sixth field, `searchesCombatDeckForOneCard: boolean`** — not a richer
+  shape, the same "independently-empty boolean trailing field" precedent
+  `respawnsAtEndOfRegrouping` (BW10.7) already set. `true` only on The Norad II's own entry; all
+  six other hero cards pass `false`.
+- **A new roster, not a reuse of `pendingFreeHeroResearch`.** `Frame.RegroupingFrame` gained an
+  eleventh field, `pendingCombatDeckSearch: PSet<PlayerId>` (the same "legacy constructor defaults
+  it to empty" compatibility shape every earlier roster established, including a fresh 10-arg
+  legacy constructor for the shape canonical before this milestone), opened by
+  `LeadershipDecider.decidePlaceHero`'s own tail — the same juncture `pendingFreeHeroResearch`
+  opens at (BW10.6) — gated on `!player.combatCardDrawPile().isEmpty()` rather than "a copy of a
+  named design remains," the search's own equivalent of D2's "nothing to offer, nothing opens."
+  Every one of `RegroupingFrame`'s ten pre-existing `with*` methods was swept to thread the new
+  field through instead of silently dropping it — deliberately avoiding a repeat of BW10.1's own
+  gap-fix (§5, "As implemented (BW10.1+BW10.2)"), where a new roster field was added to the record
+  but not to those methods' own delegating constructor calls, so it does not need rediscovering via
+  a failing test this time. `RegroupingApplier.applyRegroupingStepAdvanced` and
+  `RegroupingDecider.resolveStepConclusions`'s own Step 10 gate were both extended alongside
+  `pendingHeroRespawn`, the same two sites BW10.6/BW10.7 each already touched.
+- **`Command.SearchCombatDeck` carries no `catalog`-consuming logic**, so
+  `LeadershipDecider.decideSearchCombatDeck` dropped the `Catalog` parameter entirely — leaner than
+  every other hero-gain-time decider method, matching `decideDeclineHeroRespawn`'s/
+  `decideDeclineFreeHeroTechnology`'s own no-`Catalog` shape rather than `decideResearchFreeHeroTechnology`'s
+  (which genuinely needs it for `ResearchDecider.classifyTechnologyPurchase`). The granting card is
+  derived from `Player.chosenLeadershipCards` the same way `Command.RespawnHero`/
+  `ResearchFreeHeroTechnology` already do (a player is dealt exactly one Stage II card).
+- **Mandatory, so no decline command** — unlike Kerrigan's "may" research offer or Torrasque's
+  "may" respawn, The Norad II's own clause carries no "may" ("Then search your deck... Then
+  reshuffle"), so `Command.SearchCombatDeck` is the only command naming this roster, mirroring
+  Raynor's own automatic-bonus precedent (BW10.4's second correction) for "mandatory, once
+  triggered" printed text.
+- **`Event.CombatCardSearchedByHero` is its own event, not a reused `TechnologyGrantedByHeroGain`**
+  — same reasoning `HeroRespawned`/`HeroBattleWideBonusGranted` already gave for their own splits:
+  the fold differs in a way that matters ("your deck" reshuffles the draw pile alone, never merging
+  in the discard pile the way a technology grant's `TechnologyDestination.COMBAT_DECK` routing
+  does), and the natural identity here (a searched Combat card) has no payment/destination fields to
+  share with either sibling.
+- **`LegalCommandGenerator.legalSearchCombatDeck`** enumerates `Command.SearchCombatDeck(player,
+  card)` over the searching player's own `combatCardDrawPile` (a new `sortedCombatCardDrawPile`
+  helper, mirroring `sortedHand`'s own deterministic-order shape) — the same
+  enumerate-the-real-pile pattern Step 6's `addLegalStandardCardPlacements` already uses for a
+  hand, tried only for the one player actually asking (`Engine.legalCommands(state, player)` is
+  always scoped to a single querying player), so no cross-player leak is possible through this path
+  either.
+- **Decision D11 landed exactly as planned, with the unredaction living in
+  `PlayerView.withoutHiddenCards`** — a new private `hasOpenCombatDeckSearch(state, viewer)` check
+  (top frame is a `RegroupingFrame` with `viewer` on its own `pendingCombatDeckSearch`) lets that
+  one method thread `viewer`'s own real `combatCardDrawPile` through instead of the ordinary
+  `TreePVector.empty()` blank — re-redacted automatically the instant the roster drains, since the
+  check re-evaluates on every fresh `viewFor` call. `EventRedactor`'s own
+  `Event.CombatCardSearchedByHero` case hides `found`/`hand` from every non-searcher the same way
+  `CombatCardsDrawn` already hides its own `hand` — an ordinary Combat-card hand fact, not a public
+  "announcement rule" grant like a technology purchase.
+- `CatalogExporter.CATALOG_SCHEMA_VERSION` bumped 63→64 (the new field, plus real content — `true`
+  — on The Norad II's own entry); `catalog.golden.json`/`docs/data/wire-manifest.json`
+  regenerated.
+- **Tests:** `LeadershipDeciderNoradIITest` (mirroring `LeadershipDeciderKerriganTest`'s own house
+  style) covers the reveal-time offer (opened/withheld on an empty draw pile), a successful search
+  (event fields, hand/draw-pile fold, roster drain), both refusals, and a defensive proof that
+  `decideSearchCombatDeck` reads only the open roster, never the granting card's own clause (unlike
+  `decideResearchFreeHeroTechnology`'s explicit grant check). `PlayerViewTest` gained
+  `ownDrawPileIsUnredactedWhileACombatDeckSearchIsPendingForThatViewerAlone` (D11, proved from both
+  the searcher's and an opponent's own view). `GameStateSerializationTest` gained the
+  `pendingCombatDeckSearch` round-trip case every earlier roster field already has.
+- `docs/api-reference.md` updated: a new BW10.8 paragraph in the intro "Scope / status"
+  blockquote, a new §3.15 (`SearchCombatDeck`), §4's `NoCombatDeckSearchPending`/
+  `CardNotInCombatDeckDrawPile` rows, §5.10's `CombatDeckSearchPending`/`CombatCardSearchedByHero`
+  rows, §6's `CombatCardSearchedByHero` redaction row, §7's `PlayerView` D11 bullet, §8.2's
+  `RegroupingFrame` row (the new field plus the Step-10-gate note), §9.2's `GrantsHero` entry, and
+  §9.4's schema-version history.
+- Deferred to later BW10 sub-milestones, unchanged from the plan: the five non-hero Stage II cards
+  (BW10.9–BW10.13).
+
 ### BW10.9 — Cerebrate Doggath
 
 New Cerebrate `InstallationDef` (F8); installation placement resolved at reveal (Stage II resolves

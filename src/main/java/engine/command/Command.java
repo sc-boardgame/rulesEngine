@@ -355,6 +355,16 @@ public sealed interface Command {
     }
 
     /**
+     * {@code HERO-BW-030} (BW10.8, The Norad II): {@code player} — still on the open {@code
+     * Frame.RegroupingFrame.pendingCombatDeckSearch} roster {@code Event.HeroPlaced} opened for him
+     * — searches his own Combat-card draw pile for {@code card}, places it in his hand, then
+     * reshuffles the remainder. Mandatory (the printed text carries no "may"), unlike {@link
+     * ResearchFreeHeroTechnology}, so there is no decline counterpart.
+     */
+    record SearchCombatDeck(PlayerId player, CardId card) implements Command {
+    }
+
+    /**
      * {@code RuleId.MOB_BG_040}/{@code RuleId.MOB_BG_070}/{@code RuleId.MOB_BG_080}: {@code
      * player} transports his own {@code unit}, currently on some planet other than the open {@code
      * Frame.MobilizeFrame}'s active planet, directly onto {@code destAreaIndex} of that active

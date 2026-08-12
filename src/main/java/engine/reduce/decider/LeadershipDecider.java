@@ -643,6 +643,13 @@ final class LeadershipDecider {
                         instanceof ResearchDecider.TechnologyPurchaseLegality.Ok) {
             events.add(new Event.FreeHeroResearchPending(command.player(), command.card()));
         }
+        // HERO-BW-030 (BW10.8, The Norad II): "Then search your deck for any one Combat card ...
+        // Then reshuffle your deck" opens the instant the hero actually takes the field — same
+        // "nothing to offer, nothing opens" reasoning as the free-research offer above, gated on
+        // the draw pile actually holding a card to find.
+        if (grant.searchesCombatDeckForOneCard() && !player.combatCardDrawPile().isEmpty()) {
+            events.add(new Event.CombatDeckSearchPending(command.player(), command.card()));
+        }
         return new Decider.DecideOutcome.Decided(events);
     }
 
@@ -804,6 +811,38 @@ final class LeadershipDecider {
                 playerId, card, techName, gained, TechnologyDestination.COMBAT_DECK, newTechnologyDeck,
                 TreePVector.from(shuffled.items()), HashTreePSet.empty(), player.playAreaTechnologies(),
                 shuffled.next());
+    }
+
+    /**
+     * {@code HERO-BW-030} (BW10.8, The Norad II): {@code command.player()} — still on the open
+     * {@code Frame.RegroupingFrame.pendingCombatDeckSearch} roster — searches his own {@code
+     * Player.combatCardDrawPile} for {@code command.card()}, places it in his hand, then reshuffles
+     * the remainder (never the discard pile — "your deck" names the draw pile alone, unlike a
+     * technology grant reshuffled into the Combat deck).
+     */
+    static Decider.DecideOutcome decideSearchCombatDeck(GameState state, Command.SearchCombatDeck command) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.RegroupingFrame frame)
+                || !frame.pendingCombatDeckSearch().contains(command.player())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.NoCombatDeckSearchPending(command.player(), RuleId.HERO_BW_030));
+        }
+        Player player = state.players().get(command.player());
+        if (!player.combatCardDrawPile().contains(command.card())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.CardNotInCombatDeckDrawPile(command.card(), RuleId.HERO_BW_030));
+        }
+        LeadershipCardId card = player.chosenLeadershipCards().stream()
+                .filter(c -> c.stage() == Stage.II)
+                .findFirst().orElseThrow();
+
+        List<CardId> remaining = new ArrayList<>(player.combatCardDrawPile());
+        remaining.remove(command.card());
+        BattleDecider.Shuffled<CardId> shuffled = BattleDecider.shuffle(state.rng(), remaining);
+        PSet<CardId> newHand = player.hand().plus(command.card());
+        return new Decider.DecideOutcome.Decided(List.of(new Event.CombatCardSearchedByHero(
+                command.player(), card, command.card(), newHand, TreePVector.from(shuffled.items()),
+                shuffled.next())));
     }
 
     /**

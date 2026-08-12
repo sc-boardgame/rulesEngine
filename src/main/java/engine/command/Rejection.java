@@ -633,6 +633,24 @@ public sealed interface Rejection {
     }
 
     /**
+     * {@code Command.SearchCombatDeck} ({@code HERO-BW-030}, BW10.8, The Norad II) was submitted by
+     * a player who doesn't currently owe a Combat-deck search — either his hero grants no such
+     * clause, his own draw pile was empty when he was placed, he already resolved it, or {@code
+     * Frame.RegroupingFrame.pendingCombatDeckSearch} isn't even open right now.
+     */
+    record NoCombatDeckSearchPending(PlayerId player, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.SearchCombatDeck} ({@code HERO-BW-030}, BW10.8, The Norad II) named {@code
+     * card}, but it isn't currently in {@code player}'s own {@code Player.combatCardDrawPile} —
+     * only cards actually in the draw pile may be searched (unlike {@link CardNotInHand}, a card
+     * already in hand or in the discard pile is out of reach here too).
+     */
+    record CardNotInCombatDeckDrawPile(CardId card, RuleId rule) implements Rejection {
+    }
+
+    /**
      * {@code Command.ChooseHeroRetaliationTarget} ({@code HERO-BW-030}, BW10.5) named {@code
      * target}, but it isn't among {@code engine.query.HeroRetaliationQuery#candidates}' own
      * recomputed pool for the open {@code Frame.HeroRetaliationFrame} — not an enemy, not on the

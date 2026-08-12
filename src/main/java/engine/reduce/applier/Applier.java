@@ -275,6 +275,10 @@ public final class Applier {
                     LeadershipApplier.applyTechnologyGrantedByHeroGain(state, granted);
             case Event.FreeHeroResearchDeclined declined ->
                     LeadershipApplier.applyFreeHeroResearchDeclined(state, declined);
+            case Event.CombatDeckSearchPending pending ->
+                    LeadershipApplier.applyCombatDeckSearchPending(state, pending);
+            case Event.CombatCardSearchedByHero searched ->
+                    LeadershipApplier.applyCombatCardSearchedByHero(state, searched);
             case Event.HeroRetaliationPending pending ->
                     HeroRetaliationApplier.applyHeroRetaliationPending(state, pending);
             case Event.HeroRetaliationImpossible impossible ->

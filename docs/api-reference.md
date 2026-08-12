@@ -1058,7 +1058,29 @@
 > `CatalogExporter.CATALOG_SCHEMA_VERSION` 62→63 (the new field, plus real content — `true` — on
 > Torrasque's own entry).
 >
-> The rest of the expansion (BW10.8…BW14) is not yet implemented — commands/fields for it are noted
+> **BW10.8 — The Norad II's own Combat-deck search.** `LeadershipCardEffect.GrantsHero` (§9.2)
+> grows a sixth field, `searchesCombatDeckForOneCard` (a `boolean`, `true` only for The Norad II's
+> own card) — "Then search your deck for any one Combat card and place it in your hand. Then
+> reshuffle your deck." Opened by `Command.PlaceHero`'s own tail the instant he actually takes the
+> field, the same juncture `pendingFreeHeroResearch` opens at (BW10.6), and only when at least one
+> card remains in `Player.combatCardDrawPile` — never emitted when the pile is empty, D2's own
+> "nothing to offer, nothing opens" reasoning. Mandatory once opened, unlike the free-research
+> offer — the printed text carries no "may" — so there is no decline command. New `Frame
+> .RegroupingFrame.pendingCombatDeckSearch` (§8.2, an eleventh pending-choice roster, the same
+> "legacy constructor defaults it to empty" shape every earlier one established), one new command
+> (§3.15) `SearchCombatDeck(player, card)`, two new rejections (§4) `NoCombatDeckSearchPending`/
+> `CardNotInCombatDeckDrawPile`, two new events (§5.10) `CombatDeckSearchPending`/
+> `CombatCardSearchedByHero` — the latter is not a reused `TechnologyGrantedByHeroGain`, since
+> "your deck" names the draw pile alone and never merges in the discard pile the way a technology
+> grant's `COMBAT_DECK` routing does. Decision D11: unlike an ordinary hand/draw-pile fact, this one
+> hero can see his own otherwise-always-blanked `combatCardDrawPile` while his own search is
+> pending — `PlayerView`/`EventRedactor` (§7/§6) unredact it for him alone, re-redacting the moment
+> the search resolves; `LegalCommandGenerator` enumerates the real pile only for that same viewer,
+> so the reveal happens in exactly one place rather than leaking implicitly through the legal-move
+> list too. `CatalogExporter.CATALOG_SCHEMA_VERSION` 63→64 (the new field, plus real content —
+> `true` — on The Norad II's own entry).
+>
+> The rest of the expansion (BW10.9…BW14) is not yet implemented — commands/fields for it are noted
 > where relevant. Rule IDs like `PLAN-BG-040` reference [`rules.md`](rules.md).
 >
 > **Keeping this current:** this document has no build-time check keeping it honest — nothing
@@ -1663,6 +1685,21 @@ card's own `GrantsHero.freeResearchTechName` design ("Psionic Storm and Cloaking
 | `ResearchFreeHeroTechnology` | `(PlayerId player)` | Gains every remaining copy of the named design for free — `ResearchDecider`'s own `RCH-BG-050`/`RCH-BG-060` legality/routing (`ResearchDecider.classifyTechnologyPurchase`), with no payment at all. Drains `player` from `pendingFreeHeroResearch`. | `NoFreeHeroResearchPending`, `TechnologyNotInDeck` |
 | `DeclineFreeHeroTechnology` | `(PlayerId player)` | Declines the offer — the "may then research" not exercised. Drains `player` from `pendingFreeHeroResearch`, nothing else. | `NoFreeHeroResearchPending` |
 
+### 3.15 Brood War — The Norad II's own Combat-deck search (BW10.8)
+
+`HERO-BW-030`. Opened by `Command.PlaceHero` itself, the instant The Norad II actually takes the
+field (never on the D2 "spent, not refused" path) and only when his own `Player.combatCardDrawPile`
+holds at least one card. Mandatory once opened (the printed text
+carries no "may"), unlike §3.14's free-research offer, so there is no decline counterpart. Legal
+only while `player` is still on the open `Frame.RegroupingFrame.pendingCombatDeckSearch` roster.
+Decision D11: while this roster names `player`, `PlayerView`/`EventRedactor` unredact his own draw
+pile/the searched card to him alone (§7, §6) — the legality check itself always reads real state,
+regardless of what any one viewer currently sees.
+
+| Command | Components | What it does | Key rejections |
+|---|---|---|---|
+| `SearchCombatDeck` | `(PlayerId player, CardId card)` | Searches `player`'s own `Player.combatCardDrawPile` for `card`, places it in his hand, then reshuffles the remainder (never merging in the discard pile — "your deck" names the draw pile alone). Drains `player` from `pendingCombatDeckSearch`. | `NoCombatDeckSearchPending`, `CardNotInCombatDeckDrawPile` |
+
 ---
 
 ## 4. Rejections (why a command was refused)
@@ -1901,6 +1938,8 @@ for brevity). Group by theme:
 | `NoFreeHeroResearchPending` | `(PlayerId player, rule)` | _(Brood War, BW10.6)_ `ResearchFreeHeroTechnology`/`DeclineFreeHeroTechnology` submitted by a player not currently on `Frame.RegroupingFrame.pendingFreeHeroResearch` — either his hero grants no such clause, no copy remained in his `Player.technologyDeck` when he was placed, he already resolved it, or the roster isn't open at all right now. |
 | `NoHeroRespawnPending` | `(PlayerId player, rule)` | _(Brood War, BW10.7)_ `RespawnHero`/`DeclineHeroRespawn` submitted by a player not currently on `Frame.RegroupingFrame.pendingHeroRespawn` — either his hero grants no respawn clause, his hero is still in play, no legal area exists, he already resolved it this Regrouping Phase, or the roster isn't open at all right now. |
 | `AreaLacksBaseOrOvermindInstallation` | `(PlanetId planet, int areaIndex, rule)` | _(Brood War, BW10.7, Torrasque)_ `RespawnHero` named an area containing neither one of the player's own bases nor his own Overmind installation — the narrower area set Torrasque's own respawn clause names, in place of `PlaceHero`'s ordinary "any friendly area." |
+| `NoCombatDeckSearchPending` | `(PlayerId player, rule)` | _(Brood War, BW10.8, The Norad II)_ `SearchCombatDeck` submitted by a player not currently on `Frame.RegroupingFrame.pendingCombatDeckSearch` — either his hero grants no such clause, his own draw pile was empty when he was placed, he already resolved it, or the roster isn't open at all right now. |
+| `CardNotInCombatDeckDrawPile` | `(CardId card, rule)` | _(Brood War, BW10.8, The Norad II)_ `SearchCombatDeck` named a card not currently in the player's own `Player.combatCardDrawPile`. |
 
 **Brood War — the Defend order & guard tokens (BW6)**
 
@@ -2183,6 +2222,8 @@ Units) — is documented in [§5.5](#55-mobilize--voluntary-destruction) instead
 | `FreeHeroResearchPending` | `(PlayerId player, LeadershipCardId card)` | (BW10.6, Sarah Kerrigan) `player`'s hero `card` was just placed (`HeroPlaced`) and at least one copy of its own `GrantsHero.freeResearchTechName` design still remained in `Player.technologyDeck` — opens `Frame.RegroupingFrame.pendingFreeHeroResearch`, drained by `TechnologyGrantedByHeroGain`/`FreeHeroResearchDeclined`. Never emitted when no copy remains. |
 | `TechnologyGrantedByHeroGain` | `(PlayerId player, LeadershipCardId card, String techName, PSet<CardId> cardsGained, TechnologyDestination destination, PSet<CardId> technologyDeck, PVector<CardId> combatCardDrawPile, PSet<CardId> discardPile, PSet<CardId> playAreaTechnologies, Rng rng)` | (BW10.6) `RCH-BG-060` routing for `player`'s own free research — the same `TechnologyPurchased`/`TechnologyGrantedByEventCard` shape, minus any payment field (never anything but free). `COMBAT_DECK` triggers a whole-deck reshuffle (`RCH-BG-070`); `PLAY_AREA` joins `playAreaTechnologies` untouched. Drains `pendingFreeHeroResearch`. |
 | `FreeHeroResearchDeclined` | `(PlayerId player)` | (BW10.6) `player` declines the free-research offer. Drains `pendingFreeHeroResearch`, nothing else. |
+| `CombatDeckSearchPending` | `(PlayerId player, LeadershipCardId card)` | (BW10.8, The Norad II) `player`'s hero `card` was just placed (`HeroPlaced`) and at least one card remained in his own `Player.combatCardDrawPile` — opens `Frame.RegroupingFrame.pendingCombatDeckSearch`, drained by `CombatCardSearchedByHero`. Never emitted when the draw pile is empty. |
+| `CombatCardSearchedByHero` | `(PlayerId player, LeadershipCardId card, CardId found, PSet<CardId> hand, PVector<CardId> combatCardDrawPile, Rng rng)` | (BW10.8, The Norad II) `player` searches his own draw pile for `found`, places it in `hand`, then reshuffles the remainder into `combatCardDrawPile` — never merging the discard pile in (unlike `TechnologyGrantedByHeroGain`'s own `COMBAT_DECK` routing). Drains `pendingCombatDeckSearch`. |
 | `HeroRetaliationPending` | `(PlayerId player, UnitId hero, PlanetId planet)` | (BW10.5, `HERO-BW-030`) `hero`, owned by `player`, was just destroyed on `planet`, and `HeroRetaliationQuery.candidates` found at least one legal enemy target there — pushes `Frame.HeroRetaliationFrame`, drained by `HeroRetaliationTargetDestroyed`/`HeroRetaliationDeclined`. Appended by `Decider`'s own shared post-processing step after every `decide`/auto-transition batch containing a `UnitDestroyed` naming a hero with `Ability.OnDestructionDestroyEnemyOnPlanet` — not threaded into each individual unit-destruction site. |
 | `HeroRetaliationImpossible` | `(PlayerId player, UnitId hero, PlanetId planet)` | (BW10.5) `hero` died on `planet` with no legal enemy unit/base/installation anywhere there — no frame opens. Purely informational, `Applier` folds nothing, mirrors `HeroPlacementImpossible`. |
 | `HeroRetaliationTargetDestroyed` | `(PlayerId player, HeroRetaliationTarget target)` | (BW10.5) `player` destroys `target` — removes the named unit/base/installation from its own `GameState` map and pops `Frame.HeroRetaliationFrame` in one fold, the same "one rule, two co-produced facts" bundling `HeroPlaced` already uses. |
@@ -2217,6 +2258,7 @@ events:
 | `CombatCardsDrawn` | `(PlayerId player, PSet<CardId> hand, PVector<CardId> combatCardDrawPile, PSet<CardId> discardPile)` — `hand`/`drawPile` **only for `player`**; `discardPile` public; `rng` dropped. |
 | `TechnologyPurchased` | `(PlayerId owner, String techName, PSet<CardId> cardsGained, TechnologyDestination destination, PSet<CardId> technologyDeck, int combatCardDrawPileSize, PSet<CardId> discardPile, PSet<CardId> playAreaTechnologies, Map<ResourceCardId,CardPayment> payments, Map<ResourceType,Integer> tokensSpent)` — the one M10.2 exception to "hand-shaped fields are owner-only": `RCH-BG-060`'s own "must be announced to the other players" makes `techName`/`cardsGained`/`destination`/`payments`/`tokensSpent` fully **public**, for every viewer; `technologyDeck` is likewise public to every viewer (no player's technology deck is ever secret, the same `PlayerView` treatment); only `combatCardDrawPile` still redacts to an opaque size (`rng` dropped), the same `CombatCardsDrawn` treatment. |
 | `TechnologyCardMovedToHand` | `(PlayerId owner, PSet<CardId> hand, int combatCardDrawPileSize)` — unlike `TechnologyPurchased`, follows the ordinary `CombatCardsDrawn` hand treatment: `hand` **only for `owner`**, empty otherwise; `combatCardDrawPileSize` an opaque count for everyone (a card in hand redacts the same way regardless of how it arrived there). |
+| `CombatCardSearchedByHero` (BW10.8, The Norad II) | `(PlayerId player, LeadershipCardId card, Optional<CardId> found, PSet<CardId> hand, int combatCardDrawPileSize)` — the same `CombatCardsDrawn` hand treatment: `found`/`hand` **only for `player`**, empty/absent otherwise (an ordinary Combat-card hand fact, unlike a technology grant's public "announcement rule"); `combatCardDrawPileSize` an opaque count for everyone. |
 | `StandardCardPlaced` / `ReinforcementCardPlaced` | `(..., Optional<CardId> card, boolean faceUp)` — `card` is **present only for its owner** until `BTL-BG-150` reveal, **or for every viewer once `faceUp` is `true`** (M11.1's Advanced Reconnaissance, or Parasite). `faceUp` itself (post-M11.6 gap-fix) is carried through **for every viewer, including the owner** — unlike `card`, it is never itself a hidden fact, and is the one signal the owner's own client needs to tell "still secret" from "already known to my opponent" (`card` being populated can't tell you that on its own, since the owner always sees his own choice regardless). |
 | `CombatCardUnplaced` | `card` is `Optional<CardId>` — present only for its owner (a card returning to a private hand was never exposed to begin with; no `faceUp` field). |
 | `CombatCardPlacedFromDeck` | `(PlayerId player, BattleSide side, int skirmishIndex, Optional<CardId> standardCard, PSet<CardId> discardPile)` — `standardCard` hidden from **every** viewer, including `player` himself (`BTL-BG-080`'s deck-play is a blind draw he never saw), unless the raw event's `faceUp` is `true`; `discardPile` public. No separate `faceUp` field: presence already *is* `faceUp` for every viewer here, so one would be pure redundancy. `player` is the deck owner (see the raw event's own row, §5.9 — usually the issuing controller, but the mind-controlled unit's original owner under `KEY-BW-260`), passed through verbatim. |
@@ -2259,10 +2301,14 @@ What the embedded `state` has stripped, per `PlayerView.of`:
   cards stay in full.
 - **Hidden hands/decks:** every *other* player's `hand` is zeroed (sizes move to `handSizes`);
   `combatCardDrawPile` is zeroed for *every* player including its own owner (draw-order secrecy;
-  sizes move to `combatCardDrawPileSizes`). `technologyDeck` is **not** redacted — per maintainer
-  decision, no player's technology deck is ever secret, so it is passed through verbatim for every
-  viewer including non-owners (`technologyDeckSizes` still exists but is now redundant, kept only
-  for compatibility). `discardPile` / `playAreaTechnologies` stay (face-up).
+  sizes move to `combatCardDrawPileSizes`) — **except** `viewer`'s own pile while his own
+  `Frame.RegroupingFrame.pendingCombatDeckSearch` search is pending (`HERO-BW-030`, BW10.8, The
+  Norad II, Decision D11: "you fan your own deck" to pick a card, unredacted for him alone,
+  re-redacted the instant the search resolves — never for any other viewer). `technologyDeck` is
+  **not** redacted — per maintainer decision, no player's technology deck is ever secret, so it is
+  passed through verbatim for every viewer including non-owners (`technologyDeckSizes` still exists
+  but is now redundant, kept only for compatibility). `discardPile` / `playAreaTechnologies` stay
+  (face-up).
 - **Face-down combat cards:** in an open `BattleFrame`, each skirmish's `CardPlacement` for the side
   you don't control has its card identities blanked (unless already revealed). `faceUp` itself
   (post-M11.6 gap-fix) is never blanked, for either side — see §8.4.
@@ -2362,7 +2408,7 @@ eliminated seats, so it is stored, not recomputed.
 | `PlanningFrame` | `(PVector<PlayerId> pending, PSet<PlayerId> pendingPreemptiveActionChoices, PSet<PlayerId> pendingUnexpectedActionChoices, PSet<PlayerId> usedDefendOrderThisPhase)` | Flat repeating cycle of whose turn to place an order. `pendingPreemptiveActionChoices` (M11.6, populated at phase-open): players still owing a Preemptive Action choice — ordinary `PlaceOrder` is paused until empty. `pendingUnexpectedActionChoices` (M11.6, populated the instant `pending` empties): players still owing an Unexpected Action choice — `ExecutionPhaseBegan` is paused until empty. `usedDefendOrderThisPhase` (Brood War, `DEF-BW-050`, BW6): players who have already resolved their one Defend order this Planning Phase — a Defend order never becomes a `state.orders()` entry, so this is its own per-phase tally, cleared implicitly every round (a fresh `PlanningFrame` is always constructed via the shorter constructors). All three empty in the common case. |
 | `ExecutionFrame` | `(PlayerId current, Optional<OrderId> revealed, PSet<PlayerId> pendingOrderRevealReactions, boolean starTreatedAsSpecial, PSet<CardId> rechargeDepletedThisPhase, PSet<PlayerId> maelstromBlockers)` | `current`'s turn; `revealed` = the order awaiting resolution (empty ⇒ must `RevealOrder`). `pendingOrderRevealReactions` (BW3, Decision D12): players with a live reaction to the just-revealed order (Conclave Fleet or, BW9.14, Maelstrom; Mobilize reveals only) — `ExecuteOrder`/`TakeEventCardOption` are paused until it drains. Empty in the common case. `starTreatedAsSpecial` (Decision D13, BW5.3): whether the Star order named by `revealed` was executed with `starTreatAsSpecial` — read by `SpecialOrderQuery.executesAsSpecial`'s third disjunct; always `false` except for the whole duration of such an execution. `rechargeDepletedThisPhase` (Brood War, BW8.5, `KEY-BW-270`): the play-area Technology cards whose `Ability.GrantsRecharge` has already returned a matching discarded card to hand once this Action (Execution) Phase. Unlike the two fields before it, this one spans the *whole* phase, not just the order currently mid-execution — every producer that reconstructs this frame for an unrelated reason (a fresh reveal, a turn advance) threads it through unchanged; it only starts empty when `ExecutionPhaseBegan` mints a fresh frame for the next round. `maelstromBlockers` (BW9.14, Decision D8): players who've played Maelstrom against the order named by `revealed` — `MobilizeDecider` refuses that order's own moves into any area holding a listed player's Dark Archon, recomputed live. Scoped to one order's resolution exactly like `pendingOrderRevealReactions`; empty in the common case. |
 | `BuildFrame` | `(BuildStep step, OrderId order, PlanetId planet, int unitsBuilt, boolean baseBuilt, boolean buildingPurchased, boolean modulePurchased, boolean specialDiscountUsed, PSet<UnitId> builtThisOrder)` | Build order sub-step cursor + per-order tallies. `specialDiscountUsed` (M10.4, `SPO-BG-060`): whether this special order's one-resource discount has already been claimed — always `false` for an ordinary order. `builtThisOrder` (`BLG-BG-090`, gap-fix): the `UnitId`s of every unit built so far this order — a tech-required unit's destroy-cost may only name a unit that predates the order, and `state.units()` alone can't tell a unit built earlier in this same order from one that was already there. Always empty for an ordinary build. |
-| `RegroupingFrame` | `(RegroupingStep step, PSet<PlayerId> owesDiscard, PSet<PlayerId> pendingStrategyChoices, Optional<PendingLeadershipChoice> pendingLeadershipChoice, PSet<PlayerId> pendingResourceTokenChoices, PSet<PlayerId> pendingUndepleteChoices, PSet<PlayerId> pendingWarpGateRelocationChoices, PSet<PlayerId> pendingHeroPlacements, PSet<PlayerId> pendingFreeHeroResearch, PSet<PlayerId> pendingHeroRespawn)` | Regrouping's 11-step cursor (Brood War). `owesDiscard` (Step 9, `REGR-BG-180`): players still over their hand limit — the one field reset to empty on every `RegroupingStepAdvanced` (repopulated from scratch at Step 9); every other pending-* field below carries over verbatim across step transitions (BW10.1 fix). `pendingStrategyChoices` (M11.2, pre-Step-1): players still owing an Industrial/Progressive/Specialized Strategy choice. `pendingLeadershipChoice` (BW3, `REGR-BW-107`, a new Step 5): the open "Choose Leadership Cards" roster for the current stage, if any — see below. `pendingResourceTokenChoices` (BW3, Storage Facilities, opened at phase-begin): the card's own holder, if he'd be granted at least one token this Regrouping Phase. `pendingUndepleteChoices` (BW3, Riches Of Aiur, opened the instant Step 9 opens): the card's own holder, if he owns an eligible `PARTIALLY_DEPLETED` card. `pendingWarpGateRelocationChoices` (BW4.4, Warp Gate, opened alongside `pendingUndepleteChoices`): the card's own holder, if his installation is still on the board with at least one unit sharing its area. `pendingHeroPlacements` (BW10.1, `HERO-BW-020`/`040`, opened by a Hero-trait card's own reveal at Step 5, well before Step 9): every player whose hero-granting card's reveal found him at least one legal area — drained by `Command.PlaceHero` (§3.10). `pendingFreeHeroResearch` (BW10.6, `HERO-BW-030`, Sarah Kerrigan, opened by `Command.PlaceHero`'s own tail the instant her hero actually takes the field): drained by `Command.ResearchFreeHeroTechnology`/`DeclineFreeHeroTechnology` (§3.14). `pendingHeroRespawn` (BW10.7, `HERO-BW-030`, Torrasque, opened alongside `pendingWarpGateRelocationChoices`): every player whose hero grants a respawn clause, whose hero is currently absent, and who has a legal respawn area right now — drained by `Command.RespawnHero`/`DeclineHeroRespawn` (§3.10). Step 10 gates on `pendingHeroPlacements`, `pendingFreeHeroResearch`, and `pendingHeroRespawn` all draining, exactly like `pendingUndepleteChoices`/`pendingWarpGateRelocationChoices` already do. All nine empty outside their own step/reason. |
+| `RegroupingFrame` | `(RegroupingStep step, PSet<PlayerId> owesDiscard, PSet<PlayerId> pendingStrategyChoices, Optional<PendingLeadershipChoice> pendingLeadershipChoice, PSet<PlayerId> pendingResourceTokenChoices, PSet<PlayerId> pendingUndepleteChoices, PSet<PlayerId> pendingWarpGateRelocationChoices, PSet<PlayerId> pendingHeroPlacements, PSet<PlayerId> pendingFreeHeroResearch, PSet<PlayerId> pendingHeroRespawn, PSet<PlayerId> pendingCombatDeckSearch)` | Regrouping's 11-step cursor (Brood War). `owesDiscard` (Step 9, `REGR-BG-180`): players still over their hand limit — the one field reset to empty on every `RegroupingStepAdvanced` (repopulated from scratch at Step 9); every other pending-* field below carries over verbatim across step transitions (BW10.1 fix). `pendingStrategyChoices` (M11.2, pre-Step-1): players still owing an Industrial/Progressive/Specialized Strategy choice. `pendingLeadershipChoice` (BW3, `REGR-BW-107`, a new Step 5): the open "Choose Leadership Cards" roster for the current stage, if any — see below. `pendingResourceTokenChoices` (BW3, Storage Facilities, opened at phase-begin): the card's own holder, if he'd be granted at least one token this Regrouping Phase. `pendingUndepleteChoices` (BW3, Riches Of Aiur, opened the instant Step 9 opens): the card's own holder, if he owns an eligible `PARTIALLY_DEPLETED` card. `pendingWarpGateRelocationChoices` (BW4.4, Warp Gate, opened alongside `pendingUndepleteChoices`): the card's own holder, if his installation is still on the board with at least one unit sharing its area. `pendingHeroPlacements` (BW10.1, `HERO-BW-020`/`040`, opened by a Hero-trait card's own reveal at Step 5, well before Step 9): every player whose hero-granting card's reveal found him at least one legal area — drained by `Command.PlaceHero` (§3.10). `pendingFreeHeroResearch` (BW10.6, `HERO-BW-030`, Sarah Kerrigan, opened by `Command.PlaceHero`'s own tail the instant her hero actually takes the field): drained by `Command.ResearchFreeHeroTechnology`/`DeclineFreeHeroTechnology` (§3.14). `pendingHeroRespawn` (BW10.7, `HERO-BW-030`, Torrasque, opened alongside `pendingWarpGateRelocationChoices`): every player whose hero grants a respawn clause, whose hero is currently absent, and who has a legal respawn area right now — drained by `Command.RespawnHero`/`DeclineHeroRespawn` (§3.10). `pendingCombatDeckSearch` (BW10.8, `HERO-BW-030`, The Norad II, opened by `Command.PlaceHero`'s own tail the instant he actually takes the field, same juncture as `pendingFreeHeroResearch`): drained by `Command.SearchCombatDeck` (§3.15). Step 10 gates on `pendingHeroPlacements`, `pendingFreeHeroResearch`, `pendingHeroRespawn`, and `pendingCombatDeckSearch` all draining, exactly like `pendingUndepleteChoices`/`pendingWarpGateRelocationChoices` already do. All ten empty outside their own step/reason. |
 | ↳ `PendingLeadershipChoice` | `(Stage stage, PMap<PlayerId,LeadershipCardId> committed, PSet<PlayerId> awaiting, PSet<PlayerId> deferred, PMap<PlayerId,LeadershipCardResolution> resolutions)` | (BW3, Decision D3) The "Choose Leadership Cards" mechanism, shared verbatim between `SetupFrame`/`RegroupingFrame`. `committed`/`resolutions` are stored-and-redacted — see §7's own bullet. `deferred` is Subtle Planning's (BW11) own seam, built now, always empty until that Event card lands. |
 | ↳ `LeadershipCardResolution` | sealed: `SelectsStartingPlanetsAndReassignsFirstPlayer(Optional<PVector<PlanetDefId>> chosenPlanets, Optional<PlayerId> newFirstPlayer)` \| `GrantsResourceTokensChoice(Map<ResourceType,Integer> tokens)` | (BW3, `engine.state`, not `engine.command`) The extra choice `Command.ChooseLeadershipCard` needs for a card whose effect requires one — Emperor Arcturus I (both fields optional) or Storage Facilities' mandatory game-start grant. Lives in `engine.state` rather than alongside `EventCardResolution` because it must persist on `PendingLeadershipChoice` from commit until reveal, possibly a different player's later command. |
 | `MobilizeFrame` | `(OrderId order, PlanetId planet, boolean recallUsed, PSet<UnitId> movedThisOrder, boolean assistModuleUsedThisOrder, PSet<TransportId> offensiveModuleTransportsUsedThisOrder)` — 2-arg/3-arg convenience constructors default the trailing field(s) to `false`/empty | Mobilize order's Move Units step. `recallUsed` (M9.5, `KEY-BG-130`): whether `Command.UseRecall` has already fired this order — usable at most once. `movedThisOrder` (gap-fix): units already relocated (`MoveUnit`/`TransportUnit`/`UseRecall`) this order — each unit may be relocated at most once per order. `assistModuleUsedThisOrder` (Brood War, `MOD-BW-130`, BW7.2): whether `MOB-BG-090`'s attacker allowance has already exempted one arriving Assist unit from the destination's unit limit this order — usable at most once per order. `offensiveModuleTransportsUsedThisOrder` (Brood War, `MOD-BW-140`, BW7.3): the transports the Offensive module's override has spent so far this order — a set, not a count, so reusing the same physical transport twice still only destroys it once; `Command.PassMobilizeStep` destroys every member before closing the order. |
@@ -3085,19 +3131,22 @@ branch (throwing) is unreachable in practice, not a real runtime risk.
   placement gate (Finding G1, §3.2); the execution-time type/special-treatment choice is
   `Command.ExecuteOrder`'s own trailing fields (§3.3), never resolved through this effect at all.
 - `GrantsHero(UnitDefId figure, PVector<Ability> abilities, PVector<Ability> suppressedTraits,
-  Optional<String> freeResearchTechName, boolean respawnsAtEndOfRegrouping)` — (BW10.1,
-  `LEAD-BW-080`) the shared shape all seven Hero-trait Stage II cards instantiate: `HERO-BW-010`'s
-  "a hero is a normal unit of `figure`'s type with a hero token underneath it." `abilities` are the
-  hero's own combat-time facts, pooled by `innateAbilitiesFor` once the hero is a front-line unit.
-  `suppressedTraits` (BW10.6, Sarah Kerrigan) names the printed traits of `figure`'s own
-  `UnitDef.abilities` this particular hero instance lacks ("does not have the Sacrifice ability")
-  — filtered out at that same `innateAbilitiesFor` pooling site
-  (`CombatValueRules.heroSuppressedTraits`). `freeResearchTechName` (BW10.6) names the Technology
-  design a "you may then research ... for free" clause offers, opened by `Command.PlaceHero`'s own
-  tail (§3.14) — empty for every hero without one. `respawnsAtEndOfRegrouping` (BW10.7, Torrasque)
-  is `true` only for Torrasque's own card — read by `LeadershipChoiceQuery
-  .pendingHeroRespawnRoster` the instant Step 9 opens (§3.10). Placement itself
-  (`HERO-BW-020`/`040`/`050`) is `Command.PlaceHero`'s job (§3.10), not this effect's.
+  Optional<String> freeResearchTechName, boolean respawnsAtEndOfRegrouping,
+  boolean searchesCombatDeckForOneCard)` — (BW10.1, `LEAD-BW-080`) the shared shape all seven
+  Hero-trait Stage II cards instantiate: `HERO-BW-010`'s "a hero is a normal unit of `figure`'s
+  type with a hero token underneath it." `abilities` are the hero's own combat-time facts, pooled
+  by `innateAbilitiesFor` once the hero is a front-line unit. `suppressedTraits` (BW10.6, Sarah
+  Kerrigan) names the printed traits of `figure`'s own `UnitDef.abilities` this particular hero
+  instance lacks ("does not have the Sacrifice ability") — filtered out at that same
+  `innateAbilitiesFor` pooling site (`CombatValueRules.heroSuppressedTraits`).
+  `freeResearchTechName` (BW10.6) names the Technology design a "you may then research ... for
+  free" clause offers, opened by `Command.PlaceHero`'s own tail (§3.14) — empty for every hero
+  without one. `respawnsAtEndOfRegrouping` (BW10.7, Torrasque) is `true` only for Torrasque's own
+  card — read by `LeadershipChoiceQuery.pendingHeroRespawnRoster` the instant Step 9 opens (§3.10).
+  `searchesCombatDeckForOneCard` (BW10.8, The Norad II) is `true` only for his own card — "search
+  your deck for any one Combat card ... then reshuffle", opened by `Command.PlaceHero`'s own tail
+  the same way `freeResearchTechName` is (§3.15). Placement itself (`HERO-BW-020`/`040`/`050`) is
+  `Command.PlaceHero`'s job (§3.10), not this effect's.
 
 Every Stage I card and every Hero-trait Stage II card now carries a real `LeadershipCardEffect`
 (BW5.3 closed the last Stage I gap, The Sons Of Korhal; BW10.1 closed all seven heroes) —
@@ -3124,8 +3173,10 @@ TASSADAR (P) 8 · ALDARIS (P) 7 — every faction 1 transport; hand limit 6 (8 f
 ### 9.4 JSON export — `CatalogExporter`
 
 `public static String toJson(Catalog)` renders the catalog as pretty JSON; `CATALOG_SCHEMA_VERSION`
-is currently **63** (every bump from 42 onward is narrated inline in the "Scope / status" blockquote
-above, alongside the milestone that caused it, rather than continued here). 63 was BW10.7's own
+is currently **64** (every bump from 42 onward is narrated inline in the "Scope / status" blockquote
+above, alongside the milestone that caused it, rather than continued here). 64 was BW10.8's own
+jump from 63: `LeadershipCardEffect.GrantsHero`'s new trailing `searchesCombatDeckForOneCard` field
+plus real content — `true` on The Norad II's own entry. 63 was BW10.7's own
 jump from 62: `LeadershipCardEffect.GrantsHero`'s new trailing `respawnsAtEndOfRegrouping` field
 plus real content — `true` on Torrasque's own entry. 62 was BW10.6's own
 jump from 61: `LeadershipCardEffect.GrantsHero`'s two new trailing fields (`suppressedTraits`,

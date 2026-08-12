@@ -155,13 +155,18 @@ public record PlayerView(
 
     /**
      * Hides hands from non-owners (opaque counts via {@link #handSizes}). Blanks all players'
-     * {@code combatCardDrawPile} (draw-order secrecy via {@link #combatCardDrawPileSizes}).
+     * {@code combatCardDrawPile} (draw-order secrecy via {@link #combatCardDrawPileSizes}) —
+     * except {@code viewer}'s own pile while his own Combat-deck search is pending ({@code
+     * HERO-BW-030}, BW10.8, The Norad II, Decision D11: "you fan your own deck" to pick a card,
+     * unredacted for him alone, re-redacted the instant the search resolves).
      * Passes {@code technologyDeck} verbatim for all (enables correct client-side pricing);
      * {@code discardPile} and {@code playAreaTechnologies} shown for all (both public).
      */
     private static GameState withoutHiddenCards(GameState state, PlayerId viewer) {
+        boolean viewerSearchPending = hasOpenCombatDeckSearch(state, viewer);
         PMap<PlayerId, Player> redacted = HashTreePMap.empty();
         for (Player player : state.players().values()) {
+            boolean isViewer = player.id().equals(viewer);
             Player visible = new Player(
                     player.id(),
                     player.faction(),
@@ -169,8 +174,8 @@ public record PlayerView(
                     player.workerPool(),
                     player.buildingLevels(),
                     player.moduleCounts(),
-                    TreePVector.empty(),
-                    player.id().equals(viewer) ? player.hand() : HashTreePSet.empty(),
+                    isViewer && viewerSearchPending ? player.combatCardDrawPile() : TreePVector.empty(),
+                    isViewer ? player.hand() : HashTreePSet.empty(),
                     player.discardPile(),
                     player.technologyDeck(),
                     player.playAreaTechnologies(),
@@ -195,6 +200,17 @@ public record PlayerView(
                 state.eventCards(),
                 state.eventDeck(),
                 state.guardTokens());
+    }
+
+    /**
+     * {@code HERO-BW-030} (BW10.8, The Norad II, Decision D11) {@code true} iff the flow stack's
+     * top is a {@code Frame.RegroupingFrame} with {@code viewer} on its own {@code
+     * pendingCombatDeckSearch} roster.
+     */
+    private static boolean hasOpenCombatDeckSearch(GameState state, PlayerId viewer) {
+        PVector<Frame> stack = state.flow().stack();
+        return !stack.isEmpty() && stack.get(0) instanceof Frame.RegroupingFrame frame
+                && frame.pendingCombatDeckSearch().contains(viewer);
     }
 
     /**
