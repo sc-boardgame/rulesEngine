@@ -7117,6 +7117,111 @@ class BattleDeciderTest {
         assertTrue(decided.events().stream().noneMatch(Event.CloakWithdrawalAwaited.class::isInstance));
     }
 
+    // -- Gap-fix: the Step 7 cloak barrier ignored an outstanding GVF-BG-040 target choice --
+
+    /**
+     * The fixture both halves of this gap-fix share: the attacker's Lurker (ground, printed {@code
+     * Ability.GrantsCloaking}, cannot target flying) faces the defender's Wraith (flying, targets
+     * both) supported by a Marine (ground). Each direction of {@code GVF-BG-020} lands differently:
+     * the Wraith reaches the Lurker outright, so the Lurker's own destruction diverts into a {@code
+     * KEY-BG-020} withdrawal pause for the ATTACKER; the Lurker cannot reach the flying Wraith but
+     * can reach the Marine supporting it, so the DEFENDER is left owing a {@code GVF-BG-040} target
+     * choice. Both obligations are therefore outstanding on the same skirmish at once — the shape
+     * {@code BattleApplierTest#cloakWithdrawalAndTargetChoiceCoexistInOnePendingSkirmishResolution}
+     * proves the pending record can hold, reached here through real commands.
+     */
+    private static GameState cloakWithdrawalAndTargetChoiceBothOutstandingState() {
+        UnitId lurker = new UnitId(ATTACKER, CatalogFixtures.ZERG_LURKER, 0);
+        // Both sides destroy each other, so both directions of GVF-BG-020 are exercised at once:
+        // the Lurker card matches its own front line for major (8, 7); the Wraith card matches for
+        // major (7, 7), plus the Marine's own CBT-BG-080 support strength of 1 on attack only — 8
+        // against 7 each way.
+        CardId lurkerStandard = CATALOG.factionCardPool().get(Faction.OVERMIND).get(45); // major (8, 7)
+        CardId wraithStandard = CATALOG.factionCardPool().get(Faction.RAYNOR).get(10); // major (7, 7)
+        Skirmish skirmish = new Skirmish(
+                lurker, WRAITH_UNIT, HashTreePSet.singleton(DEFENDER_UNIT),
+                new Skirmish.CardPlacement(Optional.of(lurkerStandard), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(wraithStandard), Optional.empty(), false));
+        return resolveSkirmishesState(TreePVector.singleton(skirmish), Optional.empty())
+                .unit(lurker, PLANET, 0)
+                .unit(WRAITH_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
+                .order(ORDER, PLANET)
+                .build();
+    }
+
+    /** Sanity anchor for {@link #cloakWithdrawalResolvedFirstDoesNotFinalizeAnOutstandingTargetChoice}. */
+    @Test
+    void aCloakWithdrawalAndATargetChoiceCanBothBeOutstandingOnOneSkirmish() {
+        GameState state = cloakWithdrawalAndTargetChoiceBothOutstandingState();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertTrue(
+                decided.events().stream().anyMatch(event ->
+                        event instanceof Event.CloakWithdrawalAwaited awaited
+                                && awaited.side() == BattleSide.ATTACKER),
+                "the Wraith reaches the cloaked Lurker, diverting its destruction into a withdrawal: "
+                        + decided.events());
+        assertTrue(
+                decided.events().stream().anyMatch(event ->
+                        event instanceof Event.SkirmishTargetChoiceAwaited awaited
+                                && awaited.awaiting().contains(BattleSide.DEFENDER)),
+                "the Lurker cannot reach the flying Wraith but can reach the Marine: " + decided.events());
+        assertTrue(
+                decided.events().stream().noneMatch(Event.SkirmishResolved.class::isInstance),
+                "two obligations outstanding — nothing may resolve yet: " + decided.events());
+    }
+
+    /**
+     * {@code RuleId.GVF_BG_040}/{@code RuleId.KEY_BG_020} (gap-fix): with both a cloak withdrawal
+     * and a target choice outstanding, resolving the <em>cloak</em> one first must not finalize the
+     * skirmish. The barrier that used to guard this ({@code continueOrFinalize}) consulted only
+     * {@code awaitingCloakWithdrawal}, so the last cloak decision walked straight through
+     * end-of-Destroy-Units into {@code Event.SkirmishResolved} — whose fold blanket-clears {@code
+     * pending}, silently discarding the defender's still-owed {@code GVF-BG-040} choice and sparing
+     * a supporting unit that should have died. The reverse order was always safe, because {@code
+     * decideChooseSkirmishTarget} only handed on once its own {@code remaining} was empty; this is
+     * the asymmetry {@code SkirmishPipeline}'s ordered {@code AWAIT_TARGET_CHOICES} →
+     * {@code AWAIT_CLOAK_WITHDRAWALS} barrier pair removes by construction.
+     */
+    @Test
+    void cloakWithdrawalResolvedFirstDoesNotFinalizeAnOutstandingTargetChoice() {
+        GameState opened = cloakWithdrawalAndTargetChoiceBothOutstandingState();
+        DecideOutcome.Decided resolve = assertInstanceOf(
+                DecideOutcome.Decided.class,
+                Decider.decide(opened, CATALOG, new Command.ResolveSkirmish(ATTACKER, ORDER, 0)));
+        GameState awaitingBoth = Applier.applyAll(opened, resolve.events());
+
+        DecideOutcome outcome =
+                Decider.decide(awaitingBoth, CATALOG, new Command.DeclineCloakWithdrawal(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertTrue(
+                decided.events().stream().noneMatch(Event.SkirmishResolved.class::isInstance),
+                "the defender still owes a GVF-BG-040 target choice — the skirmish must not resolve: "
+                        + decided.events());
+        GameState afterDecline = Applier.applyAll(awaitingBoth, decided.events());
+        Frame.BattleFrame frame = assertInstanceOf(Frame.BattleFrame.class, afterDecline.flow().stack().get(0));
+        assertEquals(
+                HashTreePSet.singleton(BattleSide.DEFENDER),
+                frame.resolvingSkirmish().orElseThrow().awaitingTargetChoice(),
+                "the target choice survives the cloak decision rather than being blanket-cleared");
+
+        // ...and the pipeline is parked, not deadlocked: the defender's own choice still lands, kills
+        // the Marine it was always owed against, and only then resolves the skirmish.
+        DecideOutcome.Decided chosen = assertInstanceOf(
+                DecideOutcome.Decided.class,
+                Decider.decide(afterDecline, CATALOG, new Command.ChooseSkirmishTarget(DEFENDER, ORDER, 0, DEFENDER_UNIT)));
+        assertTrue(
+                chosen.events().contains(new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT)),
+                "the supporting Marine the one-sided barrier used to spare: " + chosen.events());
+        assertTrue(
+                chosen.events().stream().anyMatch(Event.SkirmishResolved.class::isInstance),
+                "with both obligations discharged the skirmish finally resolves: " + chosen.events());
+    }
+
     // -- Parasite's own second clause (post-M11.6 gap-fix): forces the opponent to place faceup
     // in skirmishes containing the defender's own Queen unit --
 

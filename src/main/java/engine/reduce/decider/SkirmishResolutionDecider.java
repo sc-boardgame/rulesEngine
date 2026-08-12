@@ -195,8 +195,18 @@ final class SkirmishResolutionDecider {
     /**
      * {@code RuleId.KEY_BG_020}: the pipeline entry {@link BattleOutcomeDecider}'s own {@code
      * Command.WithdrawCloakedUnit}/{@code DeclineCloakWithdrawal} hand back through once they have
-     * emitted their own events — {@code resolvedSide}'s obligation is discharged, and the cloak
-     * barrier parks again only if the other side still owes one.
+     * emitted their own events — {@code resolvedSide}'s obligation is discharged, and the pipeline
+     * parks again if anything else about this skirmish is still outstanding.
+     *
+     * <p>Re-entry is at {@code AWAIT_TARGET_CHOICES}, the <em>first</em> of the two barriers, not at
+     * the cloak barrier this command actually discharged: {@code COMPARE_AND_DESTROY} can open a
+     * cloak withdrawal for one side and a {@code GVF-BG-040} target choice for the other in the same
+     * call, and the two commands that settle them may arrive in either order. Resuming at the cloak
+     * barrier alone would skip straight past a still-outstanding target choice — the gap-fix this
+     * entry point exists to close (see {@code
+     * BattleDeciderTest#cloakWithdrawalResolvedFirstDoesNotFinalizeAnOutstandingTargetChoice}).
+     * Re-entering at an earlier barrier is always safe because a barrier does no work of its own;
+     * it only reads whether its obligation is still outstanding.
      */
     static List<Event> resumeAfterCloakWithdrawal(
             GameState state, Catalog catalog, Frame.BattleFrame frame, OrderId order, int skirmishIndex,
@@ -208,7 +218,7 @@ final class SkirmishResolutionDecider {
                 .orElseThrow()
                 .minus(resolvedSide);
         return SkirmishPipeline.resolveFrom(
-                ctx, SkirmishPipeline.Cursor.at(SkirmishPipeline.Stage.AWAIT_CLOAK_WITHDRAWALS));
+                ctx, SkirmishPipeline.Cursor.at(SkirmishPipeline.Stage.AWAIT_TARGET_CHOICES));
     }
 
     /**
