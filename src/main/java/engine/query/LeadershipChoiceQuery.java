@@ -367,6 +367,27 @@ public final class LeadershipChoiceQuery {
     }
 
     /**
+     * (Cerebrate Doggath, docs/plans/bw10-heroes-stage-two-leadership-plan.md §5 BW10.9, Decision
+     * D7) the one seated player, if any, whose chosen Leadership card grants {@code
+     * LeadershipCardEffect.PlacesInstallationAtResolutionAndGrantsFreeOrderWhileInPlay} <em>and</em>
+     * whose own Cerebrate token is still on the board right now — "while the token is in play" needs
+     * no separate flag, mirroring {@link #overmindConquestPointGrantHolder}'s own read. At most one
+     * player can ever hold this — the card is the Overmind faction's own. Read by {@code
+     * RegroupingDecider}'s Step 10, the instant the next round's placement schedule is built.
+     */
+    public static Optional<PlayerId> cerebrateFreeOrderGrantHolder(GameState state, Catalog catalog) {
+        for (Player player : state.players().values()) {
+            Optional<LeadershipCardEffect.PlacesInstallationAtResolutionAndGrantsFreeOrderWhileInPlay> effect =
+                    findEffect(state, catalog, player.id(),
+                            LeadershipCardEffect.PlacesInstallationAtResolutionAndGrantsFreeOrderWhileInPlay.class);
+            if (effect.isPresent() && installationOf(state, player.id(), effect.get().installation()).isPresent()) {
+                return Optional.of(player.id());
+            }
+        }
+        return Optional.empty();
+    }
+
+    /**
      * (The Sons Of Korhal, docs/brood-war-plan.md §3 Decision D13, BW5.3) whether {@code player}'s
      * Leadership cards kept in his play area include one granting {@code
      * LeadershipCardEffect.GrantsStarOrderToken} — Finding G1's own "printed component count vs.

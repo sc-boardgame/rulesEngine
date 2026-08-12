@@ -383,9 +383,10 @@ class BroodWarComponentDataTest {
      */
     @Test
     void infestedCommandCenterIsTheOnlyRealInstallationEntry() {
-        // BW4.4 adds two more real entries (The Overmind, Warp Gate) — still real catalog data,
-        // just each capped at one-per-card rather than a printed physical figure count.
-        assertEquals(3, CATALOG.installations().size());
+        // BW4.4 adds two more real entries (The Overmind, Warp Gate); BW10.9 adds a fourth
+        // (Cerebrate Doggath) — still real catalog data, just each capped at one-per-card rather
+        // than a printed physical figure count.
+        assertEquals(4, CATALOG.installations().size());
         InstallationDef center = CATALOG.installations().get(CatalogFixtures.INFESTED_COMMAND_CENTER);
         assertEquals(Race.ZERG, center.race());
         assertEquals(2, center.componentCount());
@@ -401,6 +402,14 @@ class BroodWarComponentDataTest {
         InstallationDef warpGate = CATALOG.installations().get(CatalogFixtures.WARP_GATE_TOKEN);
         assertEquals(Race.PROTOSS, warpGate.race());
         assertEquals(1, warpGate.componentCount());
+    }
+
+    /** {@code INST-BW-040} (BW10.9): Cerebrate Doggath's own installation — one-per-card by construction. */
+    @Test
+    void cerebrateInstallationIsOnePerCard() {
+        InstallationDef cerebrate = CATALOG.installations().get(CatalogFixtures.CEREBRATE_TOKEN);
+        assertEquals(Race.ZERG, cerebrate.race());
+        assertEquals(1, cerebrate.componentCount());
     }
 
     @Test

@@ -893,8 +893,8 @@ exactly and one real leanness deviation:
   rows, §6's `CombatCardSearchedByHero` redaction row, §7's `PlayerView` D11 bullet, §8.2's
   `RegroupingFrame` row (the new field plus the Step-10-gate note), §9.2's `GrantsHero` entry, and
   §9.4's schema-version history.
-- Deferred to later BW10 sub-milestones, unchanged from the plan: the five non-hero Stage II cards
-  (BW10.9–BW10.13).
+- Deferred to later BW10 sub-milestones, unchanged from the plan: Cerebrate Doggath (BW10.9) and
+  the four remaining non-hero Stage II cards (BW10.10–BW10.13).
 
 ### BW10.9 — Cerebrate Doggath
 
@@ -902,6 +902,63 @@ New Cerebrate `InstallationDef` (F8); installation placement resolved at reveal 
 mid-game, so unlike the Overmind's Setup-time placement there is nothing to wait for); D7's
 prepended schedule entry, computed in `decide` and installed verbatim by the untouched applier
 (F9); "while the token is in play" derived from the `Installation` still existing.
+
+#### As implemented (BW10.9)
+
+Shipped as planned, plus one gap-fix caught by the milestone's own test suite (not a plan
+correction — the plan's own shape was right).
+
+- **Catalog**: `CatalogFixtures.CEREBRATE_TOKEN` (Race.ZERG, `componentCount` 1, `unlocksUnits`
+  empty) — the fourth `installations()` entry, following `INFESTED_COMMAND_CENTER`/
+  `OVERMIND_TOKEN`/`WARP_GATE_TOKEN`'s own precedent exactly. A new `LeadershipCardEffect`
+  variant, `PlacesInstallationAtResolutionAndGrantsFreeOrderWhileInPlay(InstallationDefId
+  installation)`, replaces Cerebrate Doggath's own previously-empty `effects` list.
+- **Reveal-time placement, on a `RegroupingFrame` rather than a `SetupFrame`**: `Frame
+  .RegroupingFrame` grows a twelfth field, `pendingInstallationDecision`
+  (`Optional<Frame.PendingInstallationDecision>`) — the same shape `Frame.SetupFrame` already
+  carries. `LeadershipDecider#resolveEffect` opens it directly (`Event
+  .InstallationDecisionPending`) the instant the card resolves, rather than deferring to a later
+  step the way The Overmind/Warp Gate defer to `SetupDecider.decidePlaceStartingForces` — Stage II
+  resolves mid-game, so (per the plan's own framing) there's nothing to wait for. Both
+  `SetupDecider.decidePlaceInstallation` and `SetupApplier`'s `applyInstallationDecisionPending`/
+  `applyInstallationPlaced` widen to read/write whichever frame is actually at the stack head
+  (`SetupFrame` or `RegroupingFrame`) rather than hard-casting to `SetupFrame` — `Command
+  .PlaceInstallation`/`Event.InstallationDecisionPending`/`InstallationPlaced` are reused verbatim,
+  unchanged in shape, exactly as F8 anticipated no new command/event would be needed.
+- **Gap-fix, caught before commit by this milestone's own reveal test**: `RegroupingApplier
+  .applyRegroupingStepAdvanced` constructs a fresh `RegroupingFrame` on every step advance and was
+  already threading every other pending-* roster through unchanged (BW10.1's own fix for exactly
+  this failure mode) — but the new field was left out of that hand-written argument list, so a
+  `pendingInstallationDecision` opened at Step 5's reveal was silently dropped the moment the
+  cascade advanced to Step 6. Fixed by adding it to that constructor call. `RegroupingDecider
+  .resolveStepConclusions`'s own Step 10 close-out gate also picked up a `pendingInstallationDecision
+  .isEmpty()` conjunct, alongside `pendingHeroPlacements`/`pendingFreeHeroResearch`/
+  `pendingHeroRespawn`/`pendingCombatDeckSearch` — the same "opened well before Step 9, must still
+  drain before the round can close" reasoning BW10.1 already established, extended here rather than
+  narrowed for this one card.
+- **The free order (D7)**: `LeadershipChoiceQuery.cerebrateFreeOrderGrantHolder` mirrors
+  `overmindConquestPointGrantHolder`'s own shape exactly — the one seated player, if any, whose
+  chosen card grants the effect *and* whose own installation is still on the board. `RegroupingDecider
+  .resolveStep10` reads it live, after the first-player pass, and prepends the holder's id to the
+  freshly-computed `RoundQuery.fullPlacementSchedule` before installing it onto `Event
+  .PlanningPhaseBegan`'s own `pending` field — a pure schedule-construction change in `decide`, with
+  `RegroupingApplier.applyPlanningPhaseBegan` untouched, exactly as F9 predicted.
+- **Tests**: `LeadershipDeciderCerebrateDoggathTest` (offering, reveal-opens-decision, placement
+  against a `RegroupingFrame`, the free-order query, and both prepend/no-prepend Step 10 outcomes,
+  the latter two calling `RegroupingDecider.resolveStepConclusions` directly — a same-package
+  package-private seam, mirroring how `RegroupingDeciderTest` already exercises the cascade without
+  going through a full `Decider.decide` command); a new `BroodWarComponentDataTest` case for the
+  Cerebrate's own one-per-card component count; a `GameStateSerializationTest` round trip for the
+  new `RegroupingFrame` field, mirroring `pendingCombatDeckSearch`'s own BW10.8 precedent.
+- `CatalogExporter.CATALOG_SCHEMA_VERSION` bumped 64→65 (the new `LeadershipCardEffect` variant plus
+  a fourth `installations()` entry); `catalog.golden.json` regenerated via `./gradlew catalogExport`.
+  `docs/api-reference.md` updated: a new BW10.9 paragraph in the intro "Scope / status" blockquote,
+  the `PlaceInstallation`/`NoInstallationDecisionPending`/`InstallationDecisionPending`/
+  `InstallationPlaced`/`PendingInstallationDecision` rows widened to cover both frame types, the
+  `RegroupingFrame` row's new field, the `installations` catalog row, the new
+  `LeadershipCardEffect` bullet in §9.2, and §9.4's schema-version history.
+- Deferred to later BW10 sub-milestones, unchanged from the plan: the four remaining non-hero
+  Stage II cards (BW10.10–BW10.13).
 
 ### BW10.10 — Hasten The End
 

@@ -53,9 +53,10 @@ final class LeadershipCardFixtures {
     private static final UnitDefId CARRIER = new UnitDefId("protoss_carrier");
     private static final UnitDefId HIGH_TEMPLAR = new UnitDefId("protoss_high_templar");
 
-    /** {@code INST-BW-040} (BW4.4) — must match {@code CatalogFixtures}'s own keys exactly. */
+    /** {@code INST-BW-040} (BW4.4/BW10.9) — must match {@code CatalogFixtures}'s own keys exactly. */
     private static final InstallationDefId OVERMIND_TOKEN = new InstallationDefId("overmind_token");
     private static final InstallationDefId WARP_GATE_TOKEN = new InstallationDefId("warp_gate_token");
+    private static final InstallationDefId CEREBRATE_TOKEN = new InstallationDefId("cerebrate_token");
 
     /**
      * (BW10.4) each Stage II hero's own id — {@link #leadershipCards()}'s own {@code (faction,
@@ -253,8 +254,9 @@ final class LeadershipCardFixtures {
      * LeadershipCardEffect.GrantsHero} authoring only the shared {@code HERO-BW-020}/{@code
      * 040}/{@code 050} placement procedure — each hero's own bespoke trailing clauses (front-line
      * combat bonuses, free research, deck search, respawn, alternate placement) are authored by the
-     * later BW10 sub-milestone that owns them, not here. The five non-hero cards are not yet
-     * authored (BW10.9–BW10.13); transcribed for their printed data alone.
+     * later BW10 sub-milestone that owns them, not here. Of the five non-hero cards, Cerebrate
+     * Doggath is now authored (BW10.9); the other four are not yet (BW10.10–BW10.13); transcribed
+     * for their printed data alone.
      */
     private static List<LeadershipCardDef> stageII(Faction faction) {
         return switch (faction) {
@@ -264,7 +266,9 @@ final class LeadershipCardFixtures {
                                     + "While the token is in play, you may place 1 free order at the start of "
                                     + "each Planning Phase. This order does not count towards you limit of 4 "
                                     + "orders per Planning Phase.",
-                            false, true),
+                            false, true,
+                            new LeadershipCardEffect.PlacesInstallationAtResolutionAndGrantsFreeOrderWhileInPlay(
+                                    CEREBRATE_TOKEN)),
                     laterStageCard(faction, Stage.II, "Torrasque",
                             "Hero: Place an Ultralisk with a hero token underneath it in any friendly area. "
                                     + "At the end of each Regrouping Phase, if Torrasque is not in play, you "

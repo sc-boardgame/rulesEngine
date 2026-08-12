@@ -160,6 +160,28 @@ public sealed interface LeadershipCardEffect extends Serializable {
     }
 
     /**
+     * (Cerebrate Doggath, docs/plans/bw10-heroes-stage-two-leadership-plan.md §5 BW10.9) "Place in
+     * your play area. Place your Cerebrate token in any friendly area. While the token is in play,
+     * you may place 1 free order at the start of each Planning Phase. This order does not count
+     * towards you limit of 4 orders per Planning Phase" — unlike {@link
+     * PlacesInstallationAfterStartingUnitsAndGrantsConquestPointWhileInPlay}'s Setup-time placement,
+     * this card resolves mid-game, so there is nothing to wait for: {@code
+     * engine.reduce.decider.LeadershipDecider#resolveEffect} opens the {@code installation}
+     * placement decision the instant the card itself resolves, reusing {@code INST-BW-010}…{@code
+     * 050}'s own {@code Event.InstallationDecisionPending}/{@code Command.PlaceInstallation}
+     * machinery against {@code Frame.RegroupingFrame.pendingInstallationDecision} rather than {@code
+     * Frame.SetupFrame}'s own field of the same shape. The free order is a schedule-construction
+     * change, not a new frame roster (Decision D7): {@code RegroupingDecider}'s Step 10 prepends
+     * this card's own holder to the fresh round's placement schedule, ahead of {@code
+     * PLAN-BG-020}'s ordinary clockwise cycle, whenever {@code installation} still exists in {@code
+     * GameState.installations()} at that instant — "while the token is in play" needs no separate
+     * flag, since the token's own existence already carries the fact.
+     */
+    record PlacesInstallationAtResolutionAndGrantsFreeOrderWhileInPlay(InstallationDefId installation)
+            implements LeadershipCardEffect {
+    }
+
+    /**
      * ({@code RuleId.LEAD_BW_080}, docs/plans/bw10-heroes-stage-two-leadership-plan.md Decisions
      * D1/D4) "Hero: Place a {@code figure} with a hero token underneath it in any friendly area" —
      * {@code RuleId.HERO_BW_010}'s own "a hero is a normal unit of a particular type with a hero

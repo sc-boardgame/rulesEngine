@@ -813,6 +813,37 @@ class GameStateSerializationTest {
     }
 
     /**
+     * {@code Frame.RegroupingFrame.pendingInstallationDecision} (Cerebrate Doggath, BW10.9): a
+     * genuinely non-empty decision round-trips too, mirroring {@link
+     * #regroupingFrameWithPendingCombatDeckSearchRoundTripsThroughSerialization}.
+     */
+    @Test
+    void regroupingFrameWithPendingInstallationDecisionRoundTripsThroughSerialization() {
+        PlayerId player1 = new PlayerId("player1");
+        PlayerId player2 = new PlayerId("player2");
+        GameState original = new GameStateBuilder()
+                .broodWar(true)
+                .firstPlayer(player1)
+                .turnOrder(player1, player2)
+                .stack(new Frame.RegroupingFrame(
+                        RegroupingStep.DISCARD_COMBAT_CARDS, HashTreePSet.empty(), HashTreePSet.empty(),
+                        java.util.Optional.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                        HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty())
+                        .withPendingInstallationDecision(java.util.Optional.of(new Frame.PendingInstallationDecision(
+                                player1, CatalogFixtures.CEREBRATE_TOKEN))))
+                .build();
+
+        GameState restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+        Frame.RegroupingFrame frame = (Frame.RegroupingFrame) restored.flow().stack().get(0);
+        assertEquals(
+                java.util.Optional.of(new Frame.PendingInstallationDecision(player1, CatalogFixtures.CEREBRATE_TOKEN)),
+                frame.pendingInstallationDecision());
+    }
+
+    /**
      * {@code Unit.heroFrom} ({@code RuleId.HERO_BW_020}, BW10.1, docs/plans/bw10-heroes-stage-two-
      * leadership-plan.md Decision D1): a hero's granting card round-trips too — mirrors {@link
      * #mindControlledUnitRoundTripsThroughSerialization}'s identical treatment of {@code

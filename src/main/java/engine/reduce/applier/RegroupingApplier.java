@@ -71,6 +71,8 @@ final class RegroupingApplier {
      * {@code pendingResourceTokenChoices}/{@code pendingLeadershipChoice} need to but, before this
      * fix, silently didn't survive any step-advance either — this had gone uncaught only because
      * every other pending-* roster so far happens to open and drain within a single step).
+     * {@code pendingInstallationDecision} (BW10.9, Cerebrate Doggath) is the same shape again —
+     * opened at Step 5's own reveal, drained only much later by {@code Command.PlaceInstallation}.
      */
     static GameState applyRegroupingStepAdvanced(GameState state, Event.RegroupingStepAdvanced event) {
         PVector<Frame> stack = state.flow().stack();
@@ -79,7 +81,8 @@ final class RegroupingApplier {
                 event.step(), HashTreePSet.empty(), current.pendingStrategyChoices(), current.pendingLeadershipChoice(),
                 current.pendingResourceTokenChoices(), current.pendingUndepleteChoices(),
                 current.pendingWarpGateRelocationChoices(), current.pendingHeroPlacements(),
-                current.pendingFreeHeroResearch(), current.pendingHeroRespawn(), current.pendingCombatDeckSearch());
+                current.pendingFreeHeroResearch(), current.pendingHeroRespawn(), current.pendingCombatDeckSearch(),
+                current.pendingInstallationDecision());
         PVector<Frame> newStack = stack.with(0, advanced);
         Flow flow = state.flow();
         return Applier.withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));

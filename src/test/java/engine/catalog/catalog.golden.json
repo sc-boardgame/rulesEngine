@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 64,
+  "schemaVersion": 65,
   "cards": [
     {
       "kind": "Standard",
@@ -16131,6 +16131,13 @@
   ],
   "installations": [
     {
+      "id": "cerebrate_token",
+      "race": "ZERG",
+      "printedName": "Cerebrate",
+      "componentCount": 1,
+      "unlocksUnits": []
+    },
+    {
       "id": "infested_command_center",
       "race": "ZERG",
       "printedName": "Infested Command Center",
@@ -16793,7 +16800,12 @@
       "specialVictoryTrait": false,
       "heroTrait": false,
       "keepInPlayArea": true,
-      "effects": []
+      "effects": [
+        {
+          "kind": "PlacesInstallationAtResolutionAndGrantsFreeOrderWhileInPlay",
+          "installation": "cerebrate_token"
+        }
+      ]
     },
     {
       "id": {

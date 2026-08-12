@@ -75,6 +75,11 @@ public final class LeadershipCardOfferingQuery {
             // order's own execution-time choices are Command.ExecuteOrder's own trailing fields,
             // resolved by ExecutionDecider, never through this switch.
             case LeadershipCardEffect.GrantsStarOrderToken ignored -> true;
+            // BW10.9 (Cerebrate Doggath): the installation-placement decision opens immediately at
+            // reveal (LeadershipDecider#resolveEffect emits Event.InstallationDecisionPending); the
+            // ongoing free-order grant is a RegroupingDecider Step 10 schedule-construction change,
+            // never routed through this switch again.
+            case LeadershipCardEffect.PlacesInstallationAtResolutionAndGrantsFreeOrderWhileInPlay ignored -> true;
             // BW10.1 (the seven Hero-trait Stage II cards, HERO-BW-010/020/040/050): the shared
             // gain procedure resolves at reveal (LeadershipDecider#resolveEffect opens
             // Frame.RegroupingFrame.pendingHeroPlacements or emits Event.HeroPlacementImpossible);

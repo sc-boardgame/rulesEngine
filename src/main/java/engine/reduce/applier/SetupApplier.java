@@ -160,25 +160,36 @@ final class SetupApplier {
     }
 
     /**
-     * {@code RuleId.INST_BW_010}…{@code 050} (BW4.4): installs {@code
-     * Frame.PendingInstallationDecision(event.player(), event.installation())} onto {@code
-     * Frame.SetupFrame.pendingInstallationDecision}.
+     * {@code RuleId.INST_BW_010}…{@code 050} (BW4.4; Cerebrate Doggath, BW10.9): installs {@code
+     * Frame.PendingInstallationDecision(event.player(), event.installation())} onto whichever
+     * frame sits at the stack head's own {@code pendingInstallationDecision} — a {@code
+     * Frame.SetupFrame} for a card resolved at Setup, or a {@code Frame.RegroupingFrame} for one
+     * resolved mid-game (Cerebrate Doggath's own).
      */
     static GameState applyInstallationDecisionPending(GameState state, Event.InstallationDecisionPending event) {
-        Frame.SetupFrame setupFrame = (Frame.SetupFrame) state.flow().stack().get(0);
-        return withFlow(state, setupFrame.withPendingInstallationDecision(
-                Optional.of(new Frame.PendingInstallationDecision(event.player(), event.installation()))));
+        Optional<Frame.PendingInstallationDecision> decision =
+                Optional.of(new Frame.PendingInstallationDecision(event.player(), event.installation()));
+        return withFlow(state, withPendingInstallationDecision(state.flow().stack().get(0), decision));
     }
 
     /**
      * {@code RuleId.INST_BW_010}…{@code 050}: installs the new {@code Installation} and clears the
-     * pending decision.
+     * pending decision, on whichever frame carries it (see {@link #applyInstallationDecisionPending}).
      */
     static GameState applyInstallationPlaced(GameState state, Event.InstallationPlaced event) {
         Installation installation = new Installation(event.installation(), event.planet(), event.areaIndex());
         GameState next = Applier.withInstallations(state, state.installations().plus(event.installation(), installation));
-        Frame.SetupFrame setupFrame = (Frame.SetupFrame) next.flow().stack().get(0);
-        return withFlow(next, setupFrame.withPendingInstallationDecision(Optional.empty()));
+        return withFlow(next, withPendingInstallationDecision(next.flow().stack().get(0), Optional.empty()));
+    }
+
+    private static Frame withPendingInstallationDecision(
+            Frame frame, Optional<Frame.PendingInstallationDecision> decision) {
+        return switch (frame) {
+            case Frame.SetupFrame setupFrame -> setupFrame.withPendingInstallationDecision(decision);
+            case Frame.RegroupingFrame regroupingFrame -> regroupingFrame.withPendingInstallationDecision(decision);
+            default -> throw new IllegalStateException(
+                    "InstallationDecisionPending/InstallationPlaced outside Setup/Regrouping: " + frame);
+        };
     }
 
     private static GameState withFlow(GameState state, Frame updated) {

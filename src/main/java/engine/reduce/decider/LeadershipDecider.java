@@ -291,6 +291,14 @@ final class LeadershipDecider {
             // same reveal's own Event.LeadershipCardsRevealed fold, above), read directly by
             // PlanningDecider's own Star-order placement gate.
             case LeadershipCardEffect.GrantsStarOrderToken ignored -> List.of();
+            // BW10.9 (Cerebrate Doggath): unlike The Overmind/Warp Gate's Setup-time placement,
+            // this card resolves mid-game, so there is nothing to wait for — the installation-
+            // placement decision opens right here, at reveal, reusing INST-BW-010...050's own
+            // Event.InstallationDecisionPending against Frame.RegroupingFrame
+            // .pendingInstallationDecision. The ongoing free-order grant is read/triggered from
+            // RegroupingDecider's own Step 10 schedule construction, never through this switch again.
+            case LeadershipCardEffect.PlacesInstallationAtResolutionAndGrantsFreeOrderWhileInPlay grant ->
+                    List.of(new Event.InstallationDecisionPending(player, grant.installation()));
             // BW10.1 (the seven Hero-trait Stage II cards, HERO-BW-020/040): opens Frame
             // .RegroupingFrame.pendingHeroPlacements for player if he has a legal area to place the
             // granted figure right now (LeadershipChoiceQuery.hasLegalHeroPlacement), else the hero

@@ -300,7 +300,11 @@ final class RegroupingDecider {
                 // BW10.8 (HERO-BW-030, The Norad II): his Combat-deck search opens the instant his
                 // hero actually takes the field — same reasoning as pendingHeroPlacements/
                 // pendingFreeHeroResearch above.
-                && frameAtStep10.pendingCombatDeckSearch().isEmpty()) {
+                && frameAtStep10.pendingCombatDeckSearch().isEmpty()
+                // BW10.9 (Cerebrate Doggath): the installation-placement decision opens the instant
+                // the card resolves at Step 5's own reveal — same "must still drain before the
+                // round can close" reasoning as pendingHeroPlacements above.
+                && frameAtStep10.pendingInstallationDecision().isEmpty()) {
             events.addAll(resolveStep10(current, catalog));
         }
 
@@ -343,6 +347,11 @@ final class RegroupingDecider {
      * {@code RoundQuery.seatingOrder} itself stays a plain index rotation with no rule evaluation
      * of its own (safe for {@code Applier} to call too), so the filter belongs here, in {@code
      * decide}, not there.
+     *
+     * <p>(Cerebrate Doggath, docs/plans/bw10-heroes-stage-two-leadership-plan.md Decision D7):
+     * {@code LeadershipChoiceQuery.cerebrateFreeOrderGrantHolder} is prepended to the schedule
+     * ahead of the ordinary cycle whenever it names a still-active player — one extra turn, not
+     * counted against {@code Catalog.ordersPerRound}'s own four-per-player cycle.
      */
     private static List<Event> resolveStep10(GameState state, Catalog catalog) {
         Flow flow = state.flow();
@@ -357,6 +366,10 @@ final class RegroupingDecider {
                 .toList());
         PVector<PlayerId> pending =
                 RoundQuery.fullPlacementSchedule(activeSeatingOrder, catalog.ordersPerRound());
+        Optional<PlayerId> cerebrateOwner = LeadershipChoiceQuery.cerebrateFreeOrderGrantHolder(afterPass, catalog);
+        if (cerebrateOwner.isPresent() && activeSeatingOrder.contains(cerebrateOwner.get())) {
+            pending = pending.plus(0, cerebrateOwner.get());
+        }
         Event.PlanningPhaseBegan began = new Event.PlanningPhaseBegan(
                 next, pending, TreePVector.from(EventCardDecider.preemptiveActionRoster(afterPass, catalog)));
 

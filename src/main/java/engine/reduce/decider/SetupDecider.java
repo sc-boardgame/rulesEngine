@@ -806,24 +806,31 @@ final class SetupDecider {
     }
 
     /**
-     * {@code RuleId.INST_BW_010}…{@code 050} (The Overmind, Warp Gate, BW4.4): {@code
-     * command.player()} places his pending installation token in {@code command.areaIndex()} of
-     * {@code command.planet()} — legal only while {@code Frame.SetupFrame
-     * .pendingInstallationDecision} names exactly him, naming {@code UNIT-BW-017}'s own
-     * flying-area exclusion, {@code INST-BW-010}'s one-base-or-one-installation-per-area cap, and
-     * "any friendly area" ({@code ConstructionQuery.isFriendlyArea}) — an area he already controls,
-     * always true of at least his own base's area the moment this fires. Also checked against the
-     * printed component limit ({@code UNIT-BG-050}), structurally unreachable for either card but
+     * {@code RuleId.INST_BW_010}…{@code 050} (The Overmind, Warp Gate, BW4.4; Cerebrate Doggath,
+     * BW10.9): {@code command.player()} places his pending installation token in {@code
+     * command.areaIndex()} of {@code command.planet()} — legal only while whichever frame sits at
+     * the stack head (a {@code Frame.SetupFrame}, for a card resolved at Setup, or a {@code
+     * Frame.RegroupingFrame}, for one resolved mid-game — Cerebrate Doggath's own docs/plans/
+     * bw10-heroes-stage-two-leadership-plan.md §5 BW10.9 note) names {@code command.player()} on
+     * its own {@code pendingInstallationDecision}, naming {@code UNIT-BW-017}'s own flying-area
+     * exclusion, {@code INST-BW-010}'s one-base-or-one-installation-per-area cap, and "any friendly
+     * area" ({@code ConstructionQuery.isFriendlyArea}) — an area he already controls, always true of
+     * at least his own base's area the moment this fires. Also checked against the printed
+     * component limit ({@code UNIT-BG-050}), structurally unreachable for any of the three cards but
      * checked regardless for the same reason BW4.1's own cap query is written to serve every
      * installation type without modification.
      */
     static Decider.DecideOutcome decidePlaceInstallation(
             GameState state, Catalog catalog, Command.PlaceInstallation command) {
         PVector<Frame> stack = state.flow().stack();
-        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.SetupFrame setupFrame)) {
+        Optional<Frame.PendingInstallationDecision> pending;
+        if (!stack.isEmpty() && stack.get(0) instanceof Frame.SetupFrame setupFrame) {
+            pending = setupFrame.pendingInstallationDecision();
+        } else if (!stack.isEmpty() && stack.get(0) instanceof Frame.RegroupingFrame regroupingFrame) {
+            pending = regroupingFrame.pendingInstallationDecision();
+        } else {
             return new Decider.DecideOutcome.Refused(new Rejection.WrongPhase(RuleId.INST_BW_010));
         }
-        Optional<Frame.PendingInstallationDecision> pending = setupFrame.pendingInstallationDecision();
         if (pending.isEmpty() || !pending.get().player().equals(command.player())) {
             return new Decider.DecideOutcome.Refused(new Rejection.NoInstallationDecisionPending(RuleId.INST_BW_010));
         }

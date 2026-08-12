@@ -1735,24 +1735,29 @@ public sealed interface Event {
     }
 
     /**
-     * {@code INST-BW-010}…{@code 050} (The Overmind, Warp Gate, BW4.4): {@code player} just placed
-     * his starting forces and must now place his {@code installation} token — installs {@code
-     * Frame.PendingInstallationDecision(player, installation)} onto {@code
-     * Frame.SetupFrame.pendingInstallationDecision}, blocking the next player's own {@code
-     * Command.PlaceStartingForces} turn until {@link InstallationPlaced} resolves it. Fully public
-     * — whose turn it is to decide is always visible, the same treatment {@link BaseDecisionPending}
-     * gets.
+     * {@code INST-BW-010}…{@code 050} (The Overmind, Warp Gate, BW4.4; Cerebrate Doggath, BW10.9):
+     * {@code player} must now place his {@code installation} token — installs {@code
+     * Frame.PendingInstallationDecision(player, installation)} onto whichever frame is currently at
+     * the stack head's own {@code pendingInstallationDecision}: a {@code Frame.SetupFrame}, when
+     * {@code player} just placed his starting forces (The Overmind, Warp Gate — blocking the next
+     * player's own {@code Command.PlaceStartingForces} turn), or a {@code Frame.RegroupingFrame},
+     * the instant the granting card itself resolves (Cerebrate Doggath — docs/plans/
+     * bw10-heroes-stage-two-leadership-plan.md §5 BW10.9: unlike Setup-time placement, there is
+     * nothing to wait for mid-game). Either way, resolved by {@link InstallationPlaced}. Fully
+     * public — whose turn it is to decide is always visible, the same treatment {@link
+     * BaseDecisionPending} gets.
      */
     record InstallationDecisionPending(PlayerId player, InstallationDefId installation) implements Event {
     }
 
     /**
      * {@code RuleId.INST_BW_010}…{@code 050}: {@code player} placed {@code installation} in {@code
-     * areaIndex} of {@code planet}, via {@code Command.PlaceInstallation} — legal only while {@code
-     * Frame.SetupFrame.pendingInstallationDecision} names exactly this {@code (player,
-     * installation)} pair. {@code Applier} installs the new {@code Installation} and clears the
-     * pending decision. Unlike {@link BasePlaced}, no Resource-card claim rides along — {@code
-     * INST-BW-020}: an installation yields no resources. Fully public.
+     * areaIndex} of {@code planet}, via {@code Command.PlaceInstallation} — legal only while
+     * whichever frame is at the stack head (see {@link InstallationDecisionPending}) names exactly
+     * this {@code (player, installation)} pair on its own {@code pendingInstallationDecision}.
+     * {@code Applier} installs the new {@code Installation} and clears the pending decision. Unlike
+     * {@link BasePlaced}, no Resource-card claim rides along — {@code INST-BW-020}: an installation
+     * yields no resources. Fully public.
      */
     record InstallationPlaced(PlayerId player, InstallationId installation, PlanetId planet, int areaIndex)
             implements Event {
