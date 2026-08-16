@@ -1120,6 +1120,40 @@ class GameStateSerializationTest {
     }
 
     /**
+     * {@code Skirmish.cardsRevealed} ({@code RuleId.BTL_BG_150}, D5): the flag survives
+     * serialization set {@code true} — the case that actually matters, since {@code false} is every
+     * other {@code Skirmish} round-trip test's default and would pass even if the field were
+     * silently dropped.
+     */
+    @Test
+    void skirmishWithCardsRevealedSetRoundTripsThroughSerialization() {
+        PlayerId attacker = new PlayerId("attacker");
+        PlayerId defender = new PlayerId("defender");
+        UnitId attackerUnit = new UnitId(attacker, new UnitDefId("zerg_zergling"), 0);
+        UnitId defenderUnit = new UnitId(defender, new UnitDefId("terran_marine"), 0);
+        OrderId order = new OrderId(attacker, OrderType.MOBILIZE, false, 0);
+        Skirmish skirmish = new Skirmish(
+                attackerUnit, defenderUnit, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(java.util.Optional.of(new CardId(301)), java.util.Optional.empty(), false),
+                new Skirmish.CardPlacement(java.util.Optional.of(new CardId(302)), java.util.Optional.empty(), false))
+                .withCardsRevealed(true);
+        GameState original = new GameStateBuilder()
+                .firstPlayer(attacker)
+                .turnOrder(attacker, defender)
+                .planet(new PlanetId("abaddon"), 2)
+                .stack(new Frame.BattleFrame(BattleStep.RESOLVE_SKIRMISHES, order, new PlanetId("abaddon"), 0, attacker, defender)
+                        .withSkirmishes(TreePVector.singleton(skirmish)))
+                .build();
+
+        GameState restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+        Frame.BattleFrame frame = (Frame.BattleFrame) restored.flow().stack().get(0);
+        assertTrue(frame.skirmishes().get(0).cardsRevealed());
+    }
+
+    /**
      * The standalone consolidation that replaced {@code BattleFrame}'s five dedicated {@code
      * Optional<...>} cursor fields with one {@code Optional<PendingBattleDecision>}: proves every
      * one of {@code PendingBattleDecision.SkirmishResolution}'s coexisting facets round-trips

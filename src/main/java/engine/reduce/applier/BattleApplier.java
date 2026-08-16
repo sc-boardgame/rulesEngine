@@ -258,20 +258,31 @@ final class BattleApplier {
     }
 
     /**
-     * {@code RuleId.BTL_BG_150}/{@code RuleId.BTL_BG_160}…{@code 180}: a no-op fold.
-     * Card identities are already known from Step 6; only visibility changes, which is a view-layer concern.
+     * {@code RuleId.BTL_BG_150}/{@code RuleId.BTL_BG_160}…{@code 180} (D5): marks the skirmish's
+     * {@code cardsRevealed} flag, so a bootstrap/reconnect view of a skirmish parked on a
+     * post-reveal barrier (a cloak withdrawal, an ability pause) still shows its now-public cards
+     * rather than inferring publicity from which barrier happens to be open. Card identities
+     * themselves are already known from Step 6; only visibility state changes.
      */
     static GameState applySkirmishCardsRevealed(GameState state, Event.SkirmishCardsRevealed event) {
-        return state;
+        return markCardsRevealed(state, event.skirmishIndex());
     }
 
     /**
-     * {@code RuleId.BTL_BG_150} (D4/F4, BW9.9): a no-op fold, the same reasoning {@link
-     * #applySkirmishCardsRevealed} already carries — card identities are already known from Step 6;
-     * only visibility changes.
+     * {@code RuleId.BTL_BG_150} (D4/F4, BW9.9; D5): the same {@code cardsRevealed} fold {@link
+     * #applySkirmishCardsRevealed} carries — card identities are already known from Step 6; only
+     * visibility state changes.
      */
     static GameState applyCombatCardsFlipped(GameState state, Event.CombatCardsFlipped event) {
-        return state;
+        return markCardsRevealed(state, event.skirmishIndex());
+    }
+
+    /** Sets {@code cardsRevealed} on the skirmish at {@code skirmishIndex}, leaving every other field untouched. */
+    private static GameState markCardsRevealed(GameState state, int skirmishIndex) {
+        return replaceBattleFrame(state, frame -> {
+            Skirmish skirmish = frame.skirmishes().get(skirmishIndex);
+            return frame.withSkirmishes(frame.skirmishes().with(skirmishIndex, skirmish.withCardsRevealed(true)));
+        });
     }
 
     /**
@@ -737,7 +748,11 @@ final class BattleApplier {
     }
 
     /**
-     * {@code RuleId.KEY_BG_150}/{@code RuleId.KEY_BG_220}: credits a side as the splash trigger for a skirmish.
+     * {@code RuleId.KEY_BG_150}/{@code RuleId.KEY_BG_220}: credits a side as the splash trigger for
+     * a skirmish. Runs during the Destroy Units step, after cards are revealed ({@code
+     * SkirmishPipeline.Stage#COMPARE_AND_DESTROY}), so {@code cardsRevealed} must be carried
+     * forward explicitly rather than left to default {@code false} &mdash; otherwise this fold
+     * would silently re-hide an already-public skirmish's cards (D5).
      */
     static GameState applySplashTriggerCredited(GameState state, Event.SplashTriggerCredited event) {
         return replaceBattleFrame(state, frame -> {
@@ -745,7 +760,7 @@ final class BattleApplier {
             Skirmish updated = new Skirmish(
                     skirmish.attackerUnit(), skirmish.defenderUnit(), skirmish.supportingUnits(),
                     skirmish.attackerCards(), skirmish.defenderCards(),
-                    skirmish.splashTriggeredBy().plus(event.side()));
+                    skirmish.splashTriggeredBy().plus(event.side()), skirmish.cardsRevealed());
             return frame.withSkirmishes(frame.skirmishes().with(event.skirmishIndex(), updated));
         });
     }

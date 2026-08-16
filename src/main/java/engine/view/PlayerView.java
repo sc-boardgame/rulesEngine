@@ -10,7 +10,6 @@ import engine.state.GameState;
 import engine.state.LeadershipCardId;
 import engine.state.LeadershipCardResolution;
 import engine.state.OrderId;
-import engine.state.PendingBattleDecision;
 import engine.state.PendingLeadershipChoice;
 import engine.state.PlanetId;
 import engine.state.Player;
@@ -222,23 +221,21 @@ public record PlayerView(
      * <p>Viewer's own side: uses {@link #hideOwnDeckDrawnStandard} to hide deck-drawn standards
      * until reveal ({@code BTL-BG-080} is a blind draw).
      *
-     * <p>{@code RuleId.BTL_BG_150}: skirmishes with {@code awaitingTargetChoice} are already
-     * revealed to all viewers and are skipped (cards stay visible). Gated on {@code
-     * awaitingTargetChoice}, not just {@code resolvingSkirmish}, to avoid leaking Cancel-phase
-     * unrevealed cards.
+     * <p>{@code RuleId.BTL_BG_150} (D5): a skirmish with {@code cardsRevealed} set is already
+     * public to every viewer and is skipped (cards stay visible). Reads the stored flag directly
+     * rather than inferring publicity from {@code awaitingTargetChoice} being non-empty — that
+     * proxy under-revealed a skirmish that flipped face-up and then parked on some other Step-7
+     * barrier (a cloak withdrawal, an ability pause), since "some barrier is open" and "cards are
+     * already public" are independent facts once more than one barrier exists.
      */
     private static GameState withoutHiddenBattleCards(GameState state, PlayerId viewer) {
         PVector<Frame> stack = state.flow().stack();
         if (stack.isEmpty() || !(stack.get(0) instanceof Frame.BattleFrame battleFrame)) {
             return state;
         }
-        Optional<Integer> revealedIndex = battleFrame.resolvingSkirmish()
-                .filter(pending -> !pending.awaitingTargetChoice().isEmpty())
-                .map(PendingBattleDecision.SkirmishResolution::skirmishIndex);
         PVector<Skirmish> redacted = TreePVector.empty();
-        for (int i = 0; i < battleFrame.skirmishes().size(); i++) {
-            Skirmish skirmish = battleFrame.skirmishes().get(i);
-            if (revealedIndex.isPresent() && revealedIndex.get() == i) {
+        for (Skirmish skirmish : battleFrame.skirmishes()) {
+            if (skirmish.cardsRevealed()) {
                 redacted = redacted.plus(skirmish);
                 continue;
             }

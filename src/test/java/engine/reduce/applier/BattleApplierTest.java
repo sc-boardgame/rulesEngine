@@ -1122,6 +1122,74 @@ class BattleApplierTest {
         assertEquals(HashTreePSet.singleton(BattleSide.DEFENDER), frame.skirmishes().get(0).splashTriggeredBy());
     }
 
+    /**
+     * {@code RuleId.BTL_BG_150} (D5): folding {@code Event.SkirmishCardsRevealed} sets the named
+     * skirmish's {@code cardsRevealed} flag — the fact {@link engine.view.PlayerView} reads to keep
+     * a revealed skirmish's cards public regardless of which Step-7 barrier it later parks on.
+     */
+    @Test
+    void skirmishCardsRevealedMarksTheSkirmishOwnCardsRevealedFlag() {
+        GameState base = GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen();
+        Skirmish skirmish = new Skirmish(ATTACKER_UNIT, DEFENDER_UNIT);
+        GameState state = replaceBattleFrameSkirmishes(base, TreePVector.singleton(skirmish));
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 3);
+        CardId attackerStandard = new CardId(9101);
+        CardId defenderStandard = new CardId(9102);
+        Event.SkirmishCardsRevealed.SideResult attackerResult = new Event.SkirmishCardsRevealed.SideResult(
+                attackerStandard, Optional.empty(), false, true, 4, 5);
+        Event.SkirmishCardsRevealed.SideResult defenderResult = new Event.SkirmishCardsRevealed.SideResult(
+                defenderStandard, Optional.empty(), false, true, 4, 5);
+
+        GameState next = Applier.apply(
+                state, new Event.SkirmishCardsRevealed(order, 0, attackerResult, defenderResult));
+
+        Frame.BattleFrame frame = assertInstanceOf(Frame.BattleFrame.class, next.flow().stack().get(0));
+        assertTrue(frame.skirmishes().get(0).cardsRevealed());
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_150} (D4/F4, BW9.9; D5): folding {@code Event.CombatCardsFlipped} sets
+     * the same {@code cardsRevealed} flag as {@link
+     * #skirmishCardsRevealedMarksTheSkirmishOwnCardsRevealedFlag} — this is the sub-step-(a)-alone
+     * event a pre-value forced-destroy pause fires ahead of a full {@code SkirmishCardsRevealed}.
+     */
+    @Test
+    void combatCardsFlippedMarksTheSkirmishOwnCardsRevealedFlag() {
+        GameState base = GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen();
+        Skirmish skirmish = new Skirmish(ATTACKER_UNIT, DEFENDER_UNIT);
+        GameState state = replaceBattleFrameSkirmishes(base, TreePVector.singleton(skirmish));
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 3);
+        CardId attackerStandard = new CardId(9103);
+        CardId defenderStandard = new CardId(9104);
+
+        GameState next = Applier.apply(
+                state, new Event.CombatCardsFlipped(
+                        order, 0, attackerStandard, Optional.empty(), defenderStandard, Optional.empty()));
+
+        Frame.BattleFrame frame = assertInstanceOf(Frame.BattleFrame.class, next.flow().stack().get(0));
+        assertTrue(frame.skirmishes().get(0).cardsRevealed());
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_150}/{@code RuleId.KEY_BG_220} (D5 regression): {@code
+     * applySplashTriggerCredited} rebuilds the skirmish it updates, so it must carry {@code
+     * cardsRevealed} forward explicitly rather than default it back to {@code false} — otherwise
+     * crediting a splash trigger during the Destroy Units step (always after cards are revealed)
+     * would silently re-hide an already-public skirmish.
+     */
+    @Test
+    void splashTriggerCreditedPreservesAnAlreadyRevealedSkirmishOwnCardsRevealedFlag() {
+        GameState base = GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen();
+        Skirmish skirmish = new Skirmish(ATTACKER_UNIT, DEFENDER_UNIT).withCardsRevealed(true);
+        GameState state = replaceBattleFrameSkirmishes(base, TreePVector.singleton(skirmish));
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 3);
+
+        GameState next = Applier.apply(state, new Event.SplashTriggerCredited(order, 0, BattleSide.DEFENDER));
+
+        Frame.BattleFrame frame = assertInstanceOf(Frame.BattleFrame.class, next.flow().stack().get(0));
+        assertTrue(frame.skirmishes().get(0).cardsRevealed());
+    }
+
     /** {@code BTL-BG-210} (M9.7, Nuke): appends {@code count} unrestricted, cardless casualty entries to the open {@code Frame.BattleFrame.triggeredSplash}. */
     @Test
     void extraCasualtiesScheduledAppendsTheGivenCountOfEntries() {

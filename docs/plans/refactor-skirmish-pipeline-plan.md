@@ -249,8 +249,34 @@ client animating a skirmish has to tell a pre-reveal pause from a post-destructi
 
 ## Still open
 
-- **D5 — redaction under-reveal.** `PlayerView.withoutHiddenBattleCards` infers "cards are public"
-  from `awaitingTargetChoice` being non-empty, so a skirmish that reveals and then parks on a *cloak
-  withdrawal* keeps its cards hidden, against `BTL-BG-150`. Fix is a `cardsRevealed` flag set by
-  folding `SkirmishCardsRevealed`/`CombatCardsFlipped` (both currently no-op folds). Fully
-  independent of everything above; own commit.
+Nothing — D5 (below) was the last item and is now closed.
+
+### D5 — closed
+
+**Reachable with printed cards; a live bug, now fixed.** `PlayerView.withoutHiddenBattleCards`
+inferred "cards are public" from `awaitingTargetChoice` being non-empty, so a skirmish that reveals
+and then parks on a *cloak withdrawal* — or an ability pause, or Recharge, all of which coexist with
+an empty `awaitingTargetChoice` just as easily — kept its cards hidden, against `BTL-BG-150`'s "both
+players simultaneously flip... face-up" making publicity permanent from the reveal instant onward,
+independent of whichever barrier the skirmish parks on afterward.
+
+Fixed exactly as planned: `Skirmish` gained a `cardsRevealed` boolean (a 7th component; a
+compatibility 6-arg constructor defaults it `false` so every pre-reveal call site — Step 5
+arrangement, Cancel-replacement local views, redaction rebuilds of still-hidden skirmishes — needed
+no change). `BattleApplier.applySkirmishCardsRevealed`/`applyCombatCardsFlipped` stopped being
+no-op folds and now set it. `withoutHiddenBattleCards` reads it per-skirmish directly, dropping the
+`resolvingSkirmish()`/`awaitingTargetChoice` derivation entirely.
+
+One adjacent regression the fix itself had to avoid: `applySplashTriggerCredited` rebuilds its
+skirmish from scratch *after* reveal (mid-Destroy-Units-step) using the full constructor, so it now
+carries `cardsRevealed` forward explicitly — left to the compatibility constructor's default, it
+would have silently re-hidden an already-public skirmish's cards the moment a splash trigger landed.
+`applySkirmishResolved`'s own post-resolution `cleared` skirmish was left defaulting to `false`
+deliberately: cards are already emptied by that point, so the flag's value there is inert, the same
+"stale, not read again" treatment `splashTriggeredBy` already gets in that fold.
+
+Tests: `BattleApplierTest` covers both folds setting the flag and the `applySplashTriggerCredited`
+preservation case; `PlayerViewTest#aRevealedSkirmishStaysVisibleToBothPlayersEvenWhenItParksOnACloakWithdrawalInstead`
+reproduces the exact scenario above end-to-end; `GameStateSerializationTest` round-trips the flag set
+`true` (not just its default). 1784 tests green; rule coverage unchanged at 303/351 implemented, 303
+tested.

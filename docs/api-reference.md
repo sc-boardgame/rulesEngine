@@ -2593,7 +2593,7 @@ record ZAxisRoute(RouteId id, RouteEndpoint majorEnd, RouteEndpoint minorEnd)
 public record Skirmish(
         UnitId attackerUnit, UnitId defenderUnit, PSet<UnitId> supportingUnits,
         CardPlacement attackerCards, CardPlacement defenderCards,
-        PSet<BattleSide> splashTriggeredBy)
+        PSet<BattleSide> splashTriggeredBy, boolean cardsRevealed)
 ```
 Held in `BattleFrame.skirmishes`, **addressed by index, no id of its own**. `supportingUnits` is one
 flat set of both sides' supporting units (side inferred by controller) — unsplit-by-side because
@@ -2602,7 +2602,15 @@ Assist (M9.6, `KEY-BG-*`) can leave both sides supporting the same skirmish at o
 cloak-withdraw-attempted — at least one opposing unit during this skirmish's own Destroy Units
 step; a genuine stored fact (a cloak-withdrawn or -declined victim leaves no other footprint
 distinguishing "targeted" from "never targeted"), read once at end-of-Destroy-Units-step evaluation
-and stale afterward.
+and stale afterward. `cardsRevealed` (`BTL-BG-150`, D5 gap-fix, `docs/plans/refactor-skirmish-pipeline-plan.md`):
+whether this skirmish's cards have flipped face-up, folded `true` by `Event.SkirmishCardsRevealed`/
+`Event.CombatCardsFlipped` and never cleared once set. `PlayerView.withoutHiddenBattleCards` reads
+it directly to decide whether to redact a skirmish's cards, rather than inferring "cards are
+public" from `awaitingTargetChoice` being non-empty — that proxy under-revealed a skirmish that
+flipped face-up and then parked on a different Step-7 barrier (a cloak withdrawal, an ability
+pause). Helper `withCardsRevealed(boolean)`. A 6-arg constructor overload (the field's old
+canonical position) defaults it `false` for every caller that only ever builds/updates a skirmish
+before `SkirmishPipeline.Stage.REVEAL` runs.
 
 ```java
 public record CardPlacement(

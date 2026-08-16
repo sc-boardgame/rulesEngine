@@ -181,6 +181,54 @@ class PlayerViewTest {
     }
 
     /**
+     * {@code RuleId.BTL_BG_150} (D5, {@code docs/plans/refactor-skirmish-pipeline-plan.md}): before
+     * this fix, {@code withoutHiddenBattleCards} inferred "this skirmish's cards are public" from
+     * {@code awaitingTargetChoice} being non-empty. A skirmish that has already revealed its cards
+     * and then parks on a <em>cloak withdrawal</em> instead (no outstanding target choice at all)
+     * kept its cards hidden under that proxy — wrong per {@code BTL-BG-150}'s "both players
+     * simultaneously flip... face-up", which makes a skirmish's cards public the instant they
+     * flip, independent of which barrier it parks on afterward. Both viewers, owner and opponent
+     * alike, must see the real card identities once {@code cardsRevealed} is set.
+     */
+    @Test
+    void aRevealedSkirmishStaysVisibleToBothPlayersEvenWhenItParksOnACloakWithdrawalInstead() {
+        GameState base = GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen();
+        Frame.BattleFrame battleFrame = (Frame.BattleFrame) base.flow().stack().get(0);
+        UnitId attackerUnit = new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0);
+        UnitId defenderUnit = new UnitId(GameStateFixtures.RAYNOR, CatalogFixtures.TERRAN_MARINE, 0);
+        CardId attackerStandard = new CardId(213);
+        CardId defenderStandard = new CardId(214);
+        Skirmish.CardPlacement attackerCards =
+                new Skirmish.CardPlacement(Optional.of(attackerStandard), Optional.empty(), false);
+        Skirmish.CardPlacement defenderCards =
+                new Skirmish.CardPlacement(Optional.of(defenderStandard), Optional.empty(), false);
+        Skirmish skirmish = new Skirmish(
+                attackerUnit, defenderUnit, HashTreePSet.empty(), attackerCards, defenderCards, HashTreePSet.empty())
+                .withCardsRevealed(true);
+        PendingBattleDecision.SkirmishResolution pending = PendingBattleDecision.SkirmishResolution.beginning(0)
+                .withAwaitingCloakWithdrawal(HashTreePMap.singleton(BattleSide.DEFENDER, defenderUnit));
+        Frame.BattleFrame updatedFrame = battleFrame.withSkirmishes(TreePVector.singleton(skirmish))
+                .withPending(Optional.of(pending));
+        Flow updatedFlow = new Flow(
+                base.flow().round(), base.flow().firstPlayer(), base.flow().turnOrder(),
+                base.flow().stack().with(0, updatedFrame));
+        GameState withSkirmish = new GameState(
+                updatedFlow, base.rng(), base.ruleset(), base.players(), base.planets(), base.routes(), base.units(),
+                base.orders(), base.orderStacks(), base.bases(), base.installations(), base.transports(), base.resourceCards(),
+                base.eventCards(), base.eventDeck(), base.guardTokens());
+
+        PlayerView ownersView = engine.viewFor(withSkirmish, GameStateFixtures.KERRIGAN);
+        PlayerView opponentsView = engine.viewFor(withSkirmish, GameStateFixtures.RAYNOR);
+
+        Frame.BattleFrame ownersFrame = (Frame.BattleFrame) ownersView.state().flow().stack().get(0);
+        Frame.BattleFrame opponentsFrame = (Frame.BattleFrame) opponentsView.state().flow().stack().get(0);
+        assertEquals(Optional.of(attackerStandard), ownersFrame.skirmishes().get(0).attackerCards().standard());
+        assertEquals(Optional.of(attackerStandard), opponentsFrame.skirmishes().get(0).attackerCards().standard());
+        assertEquals(Optional.of(defenderStandard), ownersFrame.skirmishes().get(0).defenderCards().standard());
+        assertEquals(Optional.of(defenderStandard), opponentsFrame.skirmishes().get(0).defenderCards().standard());
+    }
+
+    /**
      * {@code BTL-BG-080}: a deck-drawn standard card is a blind draw the player never saw — the
      * bootstrap/reconnect channel must hide it from its own drawer too, mirroring {@link
      * EventRedactorTest#combatCardPlacedFromDeckHidesTheStandardCardEvenFromItsOwnDrawer}. Unlike a

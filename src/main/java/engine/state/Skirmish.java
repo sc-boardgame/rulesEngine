@@ -36,6 +36,15 @@ import org.pcollections.PSet;
  * never targeted at all". Read once, at the skirmish's own end-of-Destroy-Units-step evaluation
  * ({@code engine.reduce.decider.BattleDecider}), to decide whether each side's own {@code
  * Ability.Splash} cards trigger; stale afterward (never read again once the skirmish resolves).
+ *
+ * <p>{@code cardsRevealed} ({@code RuleId.BTL_BG_150}, D5): whether this skirmish's placed cards
+ * have flipped face-up yet, folded {@code true} by {@code Event.SkirmishCardsRevealed}/{@code
+ * Event.CombatCardsFlipped} and never cleared once set. A genuine stored fact, not a derived one:
+ * once cards are public, no other field says so, and the pipeline can go on to park on any of
+ * several different Step-7 barriers after the flip (a target choice, a cloak withdrawal, an
+ * ability pause) &mdash; "some barrier is open" and "cards are already public" are independent
+ * facts. {@code engine.view.PlayerView.withoutHiddenBattleCards} reads this directly rather than
+ * inferring publicity from which barrier happens to be open.
  */
 public record Skirmish(
         UnitId attackerUnit,
@@ -43,19 +52,20 @@ public record Skirmish(
         PSet<UnitId> supportingUnits,
         CardPlacement attackerCards,
         CardPlacement defenderCards,
-        PSet<BattleSide> splashTriggeredBy
+        PSet<BattleSide> splashTriggeredBy,
+        boolean cardsRevealed
 ) implements Serializable {
 
     /** {@code supportingUnits} empty, both sides' card placement empty, {@code splashTriggeredBy} empty — the shape every freshly-paired {@code Skirmish} starts in. */
     public Skirmish(UnitId attackerUnit, UnitId defenderUnit) {
         this(attackerUnit, defenderUnit, HashTreePSet.empty(), CardPlacement.empty(), CardPlacement.empty(),
-                HashTreePSet.empty());
+                HashTreePSet.empty(), false);
     }
 
     /** Both sides' card placement empty, {@code splashTriggeredBy} empty — the shape every {@code Command.AssignSupport}/{@code UnassignSupport} fold uses, before Step 6 opens. */
     public Skirmish(UnitId attackerUnit, UnitId defenderUnit, PSet<UnitId> supportingUnits) {
         this(attackerUnit, defenderUnit, supportingUnits, CardPlacement.empty(), CardPlacement.empty(),
-                HashTreePSet.empty());
+                HashTreePSet.empty(), false);
     }
 
     /**
@@ -65,12 +75,31 @@ public record Skirmish(
     public Skirmish(
             UnitId attackerUnit, UnitId defenderUnit, PSet<UnitId> supportingUnits, CardPlacement attackerCards,
             CardPlacement defenderCards) {
-        this(attackerUnit, defenderUnit, supportingUnits, attackerCards, defenderCards, HashTreePSet.empty());
+        this(attackerUnit, defenderUnit, supportingUnits, attackerCards, defenderCards, HashTreePSet.empty(), false);
+    }
+
+    /**
+     * {@code cardsRevealed} defaults {@code false}: every caller of this arity builds or updates a
+     * skirmish strictly before {@code SkirmishPipeline.Stage#REVEAL} runs (Step 5/6 arrangement, a
+     * Cancel replacement's own local view at {@code Stage#AWAIT_CANCEL_REPLACEMENTS}, or a
+     * redaction rebuild of a still-hidden skirmish), so the cards genuinely aren't public yet.
+     */
+    public Skirmish(
+            UnitId attackerUnit, UnitId defenderUnit, PSet<UnitId> supportingUnits, CardPlacement attackerCards,
+            CardPlacement defenderCards, PSet<BattleSide> splashTriggeredBy) {
+        this(attackerUnit, defenderUnit, supportingUnits, attackerCards, defenderCards, splashTriggeredBy, false);
     }
 
     /** {@code side == BattleSide.ATTACKER ? attackerCards : defenderCards} — the one card-placement read every Step 6 rule needs. */
     public CardPlacement cardsOf(BattleSide side) {
         return side == BattleSide.ATTACKER ? attackerCards : defenderCards;
+    }
+
+    /** {@code this} with {@code cardsRevealed} replaced — every other field carried over verbatim. */
+    public Skirmish withCardsRevealed(boolean cardsRevealed) {
+        return new Skirmish(
+                attackerUnit, defenderUnit, supportingUnits, attackerCards, defenderCards, splashTriggeredBy,
+                cardsRevealed);
     }
 
     /**
