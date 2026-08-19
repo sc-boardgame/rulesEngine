@@ -253,7 +253,7 @@ public final class CatalogFixtures {
                 Map.entry(TERRAN_GHOST, new UnitDef(TERRAN_GHOST, Race.TERRAN, "Ghost", new Cost(0, 2), 3,
                         UnitType.GROUND, true, true, false, 1)),
                 Map.entry(TERRAN_VULTURE, new UnitDef(TERRAN_VULTURE, Race.TERRAN, "Vulture", new Cost(2, 0), 3,
-                        UnitType.GROUND, true, true, false, 1)),
+                        UnitType.GROUND, true, false, false, 1)),
                 Map.entry(TERRAN_GOLIATH, new UnitDef(TERRAN_GOLIATH, Race.TERRAN, "Goliath", new Cost(2, 1), 3,
                         UnitType.GROUND, true, true, false, 1)),
                 Map.entry(TERRAN_SIEGE_TANK, new UnitDef(TERRAN_SIEGE_TANK, Race.TERRAN, "Siege Tank", new Cost(2, 2), 3,

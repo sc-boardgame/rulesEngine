@@ -10,7 +10,7 @@ zerg_guardian,Guardian,flying,TRUE,FALSE,2,FALSE,FALSE
 terran_marine,Marine,ground,TRUE,TRUE,1,FALSE,FALSE
 terran_firebat,Firebat,ground,TRUE,FALSE,1,FALSE,FALSE
 terran_ghost,Ghost,ground,TRUE,TRUE,1,FALSE,FALSE
-terran_vulture,Vulture,ground,TRUE,TRUE,1,FALSE,FALSE
+terran_vulture,Vulture,ground,TRUE,FALSE,1,FALSE,FALSE
 terran_goliath,Goliath,ground,TRUE,TRUE,1,FALSE,FALSE
 terran_siege_tank,Siege Tank,ground,TRUE,FALSE,2,FALSE,FALSE
 terran_wraith,Wraith,flying,TRUE,TRUE,1,FALSE,FALSE

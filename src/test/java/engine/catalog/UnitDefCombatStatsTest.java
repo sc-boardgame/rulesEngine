@@ -53,7 +53,7 @@ class UnitDefCombatStatsTest {
             e(CatalogFixtures.TERRAN_MARINE, UnitType.GROUND, true, true, false, 1),
             e(CatalogFixtures.TERRAN_FIREBAT, UnitType.GROUND, true, false, false, 1),
             e(CatalogFixtures.TERRAN_GHOST, UnitType.GROUND, true, true, false, 1),
-            e(CatalogFixtures.TERRAN_VULTURE, UnitType.GROUND, true, true, false, 1),
+            e(CatalogFixtures.TERRAN_VULTURE, UnitType.GROUND, true, false, false, 1),
             e(CatalogFixtures.TERRAN_GOLIATH, UnitType.GROUND, true, true, false, 1),
             e(CatalogFixtures.TERRAN_SIEGE_TANK, UnitType.GROUND, true, false, false, 2),
             e(CatalogFixtures.TERRAN_WRAITH, UnitType.FLYING, true, true, false, 1),
