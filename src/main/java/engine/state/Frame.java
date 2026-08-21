@@ -1095,8 +1095,13 @@ public sealed interface Frame extends Serializable {
      * and {@code WIN-BG-080}'s single-survivor Elimination Victory with the same shape. Once this
      * is the stack's top frame, {@code Decider.decide} refuses every command with {@code
      * Rejection.GameOver}, checked once at the top of the public dispatcher before any
-     * command-specific branch runs.
+     * command-specific branch runs — its {@code RuleId} comes from {@code resolution.kind()}.
+     *
+     * <p>Carries the whole {@link VictoryResolution}, not just its {@link VictoryKind} tag, so the
+     * explanation {@code Event.GameEnded} delivered survives in state: a client reconnecting
+     * through {@code engine.view.PlayerView} after the final event reads why the game ended, not
+     * merely that it did. Nothing here is redacted — every fact the resolution carries is public.
      */
-    record GameOverFrame(VictoryKind kind, PSet<PlayerId> winners) implements Frame {
+    record GameOverFrame(VictoryResolution resolution, PSet<PlayerId> winners) implements Frame {
     }
 }

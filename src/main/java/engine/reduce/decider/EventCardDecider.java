@@ -28,6 +28,7 @@ import engine.query.LeadershipChoiceQuery;
 import engine.query.ResourcePaymentQuery.CardPayment;
 import engine.query.RoundQuery;
 import engine.query.UnitQuery;
+import engine.query.VictoryOutcome;
 import engine.query.WinQuery;
 import engine.reduce.applier.Applier;
 import engine.rules.RuleId;
@@ -54,7 +55,6 @@ import engine.state.TransportId;
 import engine.state.Unit;
 import engine.state.UnitId;
 import engine.state.UnitLocation;
-import engine.state.VictoryKind;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -451,9 +451,10 @@ final class EventCardDecider {
             events.add(discarded);
             afterDiscard = Applier.apply(current, discarded);
         }
-        if (EventCardTurnQuery.commonPlayAreaCount(afterDiscard) >= 2) {
-            PSet<PlayerId> winners = WinQuery.resolveEndGameVictoryWinners(afterDiscard, catalog);
-            events.add(new Event.GameEnded(VictoryKind.END_GAME, winners));
+        int endDrawsNearCards = EventCardTurnQuery.commonPlayAreaCount(afterDiscard);
+        if (endDrawsNearCards >= 2) {
+            VictoryOutcome outcome = WinQuery.resolveEndGameVictory(afterDiscard, catalog, endDrawsNearCards);
+            events.add(new Event.GameEnded(outcome.resolution(), outcome.winners()));
         }
         return events;
     }

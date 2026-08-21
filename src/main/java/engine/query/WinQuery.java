@@ -16,19 +16,25 @@ import engine.state.Player;
 import engine.state.PlayerId;
 import engine.state.ResourceCard;
 import engine.state.ResourceCardId;
+import engine.state.Tiebreak;
+import engine.state.Tiebreaker;
+import engine.state.VictoryResolution;
+import engine.state.VictoryStandings;
 import engine.state.WorkerPool;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.ToIntFunction;
 import java.util.stream.Collectors;
+import org.pcollections.HashTreePMap;
 import org.pcollections.HashTreePSet;
+import org.pcollections.PMap;
 import org.pcollections.PSet;
 
 /**
- * Pure reads over {@link GameState} for {@code WIN-BG-*}'s Normal Victory threshold/tiebreaker
- * chain. Refusal stays {@code Decider}'s job; this class only ever answers "what is the fact" or
- * "who wins," never produces events.
+ * Pure reads over {@link GameState} for {@code WIN-BG-*}'s victory thresholds, objectives and
+ * tiebreaker chain. Refusal stays {@code Decider}'s job; this class only ever answers "what is the
+ * fact", "who wins" or "why" ({@link VictoryOutcome}), never produces events.
  */
 public final class WinQuery {
 
@@ -98,7 +104,7 @@ public final class WinQuery {
      * override rather than a Regrouping Step 8 achievement check), so {@code WIN-BW-045}'s "may
      * achieve his Special Victory only if he chose his faction's Special Victory Leadership card"
      * governs it exactly like any other faction's. Base game: a bare {@link PlayerId} lookup, since
-     * a leader's name already is the seat identity. Also feeds {@link #resolveEndGameVictoryWinners}'s
+     * a leader's name already is the seat identity. Also feeds {@link #resolveEndGameVictory}'s
      * {@code RuleId.WIN_BG_120} override.
      */
     public static boolean isAldarisInPlay(GameState state, Catalog catalog) {
@@ -195,48 +201,131 @@ public final class WinQuery {
     }
 
     /**
-     * {@code RuleId.WIN_BG_030}: Normal Victory's full tiebreaker chain, applied over every
-     * non-eliminated player in the game ({@code RuleId.WIN_BG_100}: an eliminated player may not
-     * qualify for any victory condition) — most conquest points, then most total resources, then
-     * most areas controlled, then most bases in play, then most workers in the Worker Pool,
-     * sharing the victory if still tied after all four.
+     * {@code RuleId.WIN_BG_020}/{@code RuleId.WIN_BG_030}: Normal Victory's winner(s) and the
+     * reasoning behind them. {@code crossers} is whoever actually reached his own {@link
+     * #normalVictoryThreshold} — carried onto the resolution untouched, never used to narrow the
+     * candidate pool: {@code WIN-BG-020}'s "the player with the most conquest points wins" is
+     * resolved over <em>every</em> non-eliminated player ({@code RuleId.WIN_BG_100}), so a player
+     * below his own threshold can still out-point one who crossed his when {@code
+     * RuleId.WIN_BG_110} has set the two different numbers.
      */
-    public static PSet<PlayerId> resolveNormalVictoryWinners(GameState state, Catalog catalog) {
-        List<PlayerId> candidates = state.players().values().stream()
-                .filter(player -> !player.eliminated())
-                .map(Player::id)
-                .collect(Collectors.toCollection(ArrayList::new));
-        return applyTiebreakChain(state, catalog, candidates);
+    public static VictoryOutcome resolveNormalVictory(GameState state, Catalog catalog, PSet<PlayerId> crossers) {
+        List<PlayerId> pool = nonEliminated(state);
+        TiebreakChain chain = runTiebreakChain(state, catalog, pool);
+        PMap<PlayerId, Integer> thresholds = HashTreePMap.empty();
+        for (PlayerId candidate : pool) {
+            thresholds = thresholds.plus(candidate, normalVictoryThreshold(state, catalog, candidate));
+        }
+        return new VictoryOutcome(
+                new VictoryResolution.Normal(thresholds, crossers, chain.tiebreak()), chain.winners());
     }
 
     /**
-     * {@code RuleId.WIN_BG_050}: among {@code qualifiers} (every player who simultaneously
-     * achieved his own Special Victory objective this Step 7), the winner is whoever {@link
-     * #applyTiebreakChain}'s chain narrows to — "most conquest points" first (WIN-BG-050's own
+     * {@code RuleId.WIN_BG_050}: among {@code qualifiers} (every player who simultaneously achieved
+     * his own Special Victory objective this same step), the winner is whoever {@link
+     * #runTiebreakChain}'s chain narrows to — "most conquest points" first (WIN-BG-050's own
      * wording), then falling through to the identical {@code RuleId.WIN_BG_030} chain {@link
-     * #resolveNormalVictoryWinners} uses, just starting from the qualifying set rather than every
+     * #resolveNormalVictory} uses, just starting from the qualifying set rather than every
      * non-eliminated player. Never reads either victory kind's own point threshold — the chain is
-     * pure tiebreaking, safe to reuse verbatim for a different {@code VictoryKind}.
+     * pure tiebreaking, safe to reuse verbatim for a different {@link VictoryResolution} variant.
      */
-    public static PSet<PlayerId> resolveSpecialVictoryWinners(GameState state, Catalog catalog, PSet<PlayerId> qualifiers) {
-        return applyTiebreakChain(state, catalog, new ArrayList<>(qualifiers));
+    public static VictoryOutcome resolveSpecialVictory(GameState state, Catalog catalog, PSet<PlayerId> qualifiers) {
+        TiebreakChain chain = runTiebreakChain(state, catalog, new ArrayList<>(qualifiers));
+        return new VictoryOutcome(new VictoryResolution.Special(qualifiers, chain.tiebreak()), chain.winners());
     }
 
-    private static PSet<PlayerId> applyTiebreakChain(GameState state, Catalog catalog, List<PlayerId> initialCandidates) {
-        List<PlayerId> candidates = narrowToMax(initialCandidates, player -> state.players().get(player).conquestPoints());
-        if (candidates.size() > 1) {
-            candidates = narrowToMax(candidates, player -> totalResources(state, catalog, player));
+    /**
+     * {@code RuleId.WIN_BG_070}/{@code RuleId.WIN_BG_120}: End-game Victory's winner(s) — Aldaris
+     * alone, if Aldaris is in play, regardless of conquest points ({@code RuleId.WIN_BG_120}'s
+     * override, which short-circuits the chain entirely and so carries no {@link Tiebreak} at all);
+     * otherwise {@link #resolveNormalVictory}'s same {@code RuleId.WIN_BG_030} chain over every
+     * non-eliminated player, per {@code RuleId.WIN_BG_070}'s "Normal Victory tiebreakers apply".
+     * {@code endDrawsNearCards} is the common-play-area count that tripped the condition, passed in
+     * by the caller that already counted it rather than re-derived here.
+     */
+    public static VictoryOutcome resolveEndGameVictory(GameState state, Catalog catalog, int endDrawsNearCards) {
+        if (isAldarisInPlay(state, catalog)) {
+            return new VictoryOutcome(
+                    new VictoryResolution.EndGame(endDrawsNearCards, true, Optional.empty()),
+                    HashTreePSet.singleton(ALDARIS));
         }
-        if (candidates.size() > 1) {
-            candidates = narrowToMax(candidates, player -> RegroupingQuery.controlledAreaCount(state, catalog, player));
+        TiebreakChain chain = runTiebreakChain(state, catalog, nonEliminated(state));
+        return new VictoryOutcome(
+                new VictoryResolution.EndGame(endDrawsNearCards, false, Optional.of(chain.tiebreak())),
+                chain.winners());
+    }
+
+    /** Every player {@code RuleId.WIN_BG_100} still lets qualify for a victory condition. */
+    private static List<PlayerId> nonEliminated(GameState state) {
+        return state.players().values().stream()
+                .filter(player -> !player.eliminated())
+                .map(Player::id)
+                .collect(Collectors.toCollection(ArrayList::new));
+    }
+
+    /** {@link #runTiebreakChain}'s two outputs: who survived the chain, and how it got there. */
+    private record TiebreakChain(PSet<PlayerId> winners, Tiebreak tiebreak) {
+    }
+
+    /**
+     * {@code RuleId.WIN_BG_030}: the full tiebreaker chain over {@code pool} — most conquest
+     * points, then most total resources, then most areas controlled, then most bases in play, then
+     * most workers in the Worker Pool, sharing the victory if still tied after all five.
+     *
+     * <p>Every metric is snapshotted for every candidate up front, and each rung then reads that
+     * snapshot rather than re-querying state. Two reasons: the {@link Tiebreak#standings} a client
+     * receives are then exactly the numbers the chain judged on, and the whole chain becomes a
+     * single pass over {@link #standingsFor}'s five reads per candidate instead of a re-scan per
+     * rung. {@link Tiebreak#decidedBy} names the rung that first left exactly one candidate, and
+     * stays empty both when {@code pool} held one candidate to begin with and when the pool stayed
+     * tied all the way through (see {@code Tiebreak}'s own Javadoc for how those are told apart).
+     */
+    private static TiebreakChain runTiebreakChain(GameState state, Catalog catalog, List<PlayerId> pool) {
+        final PMap<PlayerId, VictoryStandings> standings = standingsFor(state, catalog, pool);
+        List<PlayerId> candidates = pool;
+        Optional<Tiebreaker> decidedBy = Optional.empty();
+        for (Tiebreaker rung : Tiebreaker.values()) {
+            if (candidates.size() <= 1) {
+                break;
+            }
+            candidates = narrowToMax(candidates, player -> metric(standings.get(player), rung));
+            if (candidates.size() == 1) {
+                decidedBy = Optional.of(rung);
+                break;
+            }
         }
-        if (candidates.size() > 1) {
-            candidates = narrowToMax(candidates, player -> basesInPlay(state, player));
+        return new TiebreakChain(HashTreePSet.from(candidates), new Tiebreak(decidedBy, standings));
+    }
+
+    /** {@link #standingsFor(GameState, Catalog, PlayerId)} over a whole candidate pool. */
+    private static PMap<PlayerId, VictoryStandings> standingsFor(
+            GameState state, Catalog catalog, List<PlayerId> pool) {
+        PMap<PlayerId, VictoryStandings> standings = HashTreePMap.empty();
+        for (PlayerId candidate : pool) {
+            standings = standings.plus(candidate, standingsFor(state, catalog, candidate));
         }
-        if (candidates.size() > 1) {
-            candidates = narrowToMax(candidates, player -> workersInPool(state, player));
-        }
-        return HashTreePSet.from(candidates);
+        return standings;
+    }
+
+    /** All five of {@link Tiebreaker}'s metrics for one candidate, read once. */
+    private static VictoryStandings standingsFor(GameState state, Catalog catalog, PlayerId player) {
+        return new VictoryStandings(
+                state.players().get(player).conquestPoints(),
+                totalResources(state, catalog, player),
+                RegroupingQuery.controlledAreaCount(state, catalog, player),
+                basesInPlay(state, player),
+                workersInPool(state, player));
+    }
+
+    /** One {@link Tiebreaker} rung's reading off a candidate's {@link VictoryStandings}. */
+    private static int metric(VictoryStandings standings, Tiebreaker rung) {
+        return switch (rung) {
+            case CONQUEST_POINTS -> standings.conquestPoints();
+            case TOTAL_RESOURCES -> standings.totalResources();
+            case AREAS_CONTROLLED -> standings.areasControlled();
+            case BASES_IN_PLAY -> standings.basesInPlay();
+            case WORKERS -> standings.workers();
+        };
     }
 
     private static List<PlayerId> narrowToMax(List<PlayerId> candidates, ToIntFunction<PlayerId> metric) {
@@ -374,18 +463,5 @@ public final class WinQuery {
             }
         }
         return true;
-    }
-
-    /**
-     * {@code RuleId.WIN_BG_070}/{@code RuleId.WIN_BG_120}: End-game Victory's winner(s) — Aldaris
-     * alone, if Aldaris is in play, regardless of conquest points ({@code RuleId.WIN_BG_120}'s
-     * override); otherwise {@link #resolveNormalVictoryWinners}'s same {@code RuleId.WIN_BG_030}
-     * tiebreaker chain, per {@code RuleId.WIN_BG_070}'s "Normal Victory tiebreakers apply".
-     */
-    public static PSet<PlayerId> resolveEndGameVictoryWinners(GameState state, Catalog catalog) {
-        if (isAldarisInPlay(state, catalog)) {
-            return HashTreePSet.singleton(ALDARIS);
-        }
-        return resolveNormalVictoryWinners(state, catalog);
     }
 }

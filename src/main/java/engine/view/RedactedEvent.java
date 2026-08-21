@@ -39,7 +39,7 @@ import engine.state.TechnologyDestination;
 import engine.state.TransportId;
 import engine.state.TriggeredSplash;
 import engine.state.UnitId;
-import engine.state.VictoryKind;
+import engine.state.VictoryResolution;
 import java.util.Map;
 import java.util.Optional;
 import org.pcollections.PMap;
@@ -425,8 +425,12 @@ public sealed interface RedactedEvent {
     record ConquestPointsGained(PlayerId player, int amount) implements RedactedEvent {
     }
 
-    /** {@code WIN-BG-010}: how and who a game ends is always public. */
-    record GameEnded(VictoryKind kind, PSet<PlayerId> winners) implements RedactedEvent {
+    /**
+     * {@code WIN-BG-010}: how, who <em>and why</em> a game ends is always public — every fact
+     * {@code resolution} carries (conquest points, Resource-card ownership, area control, bases,
+     * workers) is open information, so this is an identity mapping of {@code Event.GameEnded}.
+     */
+    record GameEnded(VictoryResolution resolution, PSet<PlayerId> winners) implements RedactedEvent {
     }
 
     /**

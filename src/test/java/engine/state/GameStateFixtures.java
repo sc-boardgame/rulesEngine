@@ -356,22 +356,53 @@ public final class GameStateFixtures {
                 .build();
     }
 
-    /** {@link #twoPlayerGameOver(VictoryKind)} defaulted to {@code VictoryKind.NORMAL}. */
+    /** {@link #twoPlayerGameOver(VictoryResolution)} defaulted to a {@code VictoryKind.NORMAL} one. */
     public static GameState twoPlayerGameOver() {
-        return twoPlayerGameOver(VictoryKind.NORMAL);
+        return twoPlayerGameOver(victoryResolution(VictoryKind.NORMAL));
     }
 
     /**
      * A two-player terminal snapshot (M5.2, {@code RuleId.WIN_BG_010}): the flow stack's top frame
-     * is {@code Frame.GameOverFrame}, naming Kerrigan the sole winner of {@code kind} — nothing in
-     * the engine can produce this state yet (that's M5.4/M5.5/M5.7, one per {@code VictoryKind}),
-     * but {@code Decider}'s refuse-everything guard must already hold against it, citing whichever
-     * {@code WIN-BG-*} rule {@code kind} maps to.
+     * is {@code Frame.GameOverFrame}, naming Kerrigan the sole winner of {@code resolution} —
+     * {@code Decider}'s refuse-everything guard must hold against it, citing whichever {@code
+     * WIN-BG-*} rule {@code resolution.kind()} maps to.
      */
-    public static GameState twoPlayerGameOver(VictoryKind kind) {
+    public static GameState twoPlayerGameOver(VictoryResolution resolution) {
         return baseTwoPlayerSetup()
-                .stack(new Frame.GameOverFrame(kind, HashTreePSet.singleton(KERRIGAN)))
+                .stack(new Frame.GameOverFrame(resolution, HashTreePSet.singleton(KERRIGAN)))
                 .build();
+    }
+
+    /**
+     * One representative {@link VictoryResolution} per {@link VictoryKind}, with Kerrigan the
+     * winner throughout — enough to exercise every variant's own fields (thresholds/crossers,
+     * qualifiers, the "The End Draws Near" count and its {@code RuleId.WIN_BG_120} override flag,
+     * the lone survivor) without each caller hand-rolling one. The Normal and End-game variants
+     * carry a full {@code RuleId.WIN_BG_030} {@link Tiebreak} over both seats; the Special variant
+     * carries a single-qualifier one with no rung ever firing, which is itself the {@code
+     * decidedBy}-empty case {@code Tiebreak}'s own Javadoc distinguishes.
+     */
+    public static VictoryResolution victoryResolution(VictoryKind kind) {
+        return switch (kind) {
+            case NORMAL -> new VictoryResolution.Normal(
+                    HashTreePMap.<PlayerId, Integer>empty().plus(KERRIGAN, 15).plus(RAYNOR, 15),
+                    HashTreePSet.singleton(KERRIGAN),
+                    twoSeatTiebreak(Optional.of(Tiebreaker.CONQUEST_POINTS)));
+            case SPECIAL -> new VictoryResolution.Special(
+                    HashTreePSet.singleton(KERRIGAN),
+                    new Tiebreak(Optional.empty(),
+                            HashTreePMap.<PlayerId, VictoryStandings>empty()
+                                    .plus(KERRIGAN, new VictoryStandings(16, 9, 4, 2, 6))));
+            case END_GAME -> new VictoryResolution.EndGame(
+                    2, false, Optional.of(twoSeatTiebreak(Optional.of(Tiebreaker.TOTAL_RESOURCES))));
+            case ELIMINATION -> new VictoryResolution.Elimination(KERRIGAN);
+        };
+    }
+
+    private static Tiebreak twoSeatTiebreak(Optional<Tiebreaker> decidedBy) {
+        return new Tiebreak(decidedBy, HashTreePMap.<PlayerId, VictoryStandings>empty()
+                .plus(KERRIGAN, new VictoryStandings(16, 9, 4, 2, 6))
+                .plus(RAYNOR, new VictoryStandings(16, 7, 3, 2, 6)));
     }
 
     /**

@@ -158,15 +158,19 @@ final class RegroupingApplier {
     }
 
     /**
-     * {@code RuleId.WIN_BG_010}: installs {@code Frame.GameOverFrame(event.kind(), event.winners())}
-     * as the flow stack's sole remaining frame — {@code decide} already computed the winner set;
-     * {@code Applier} only ever installs it, replacing whatever was open when the game ended (the
-     * same "replace the top" shape every other Regrouping transition here uses).
+     * {@code RuleId.WIN_BG_010}: installs {@code Frame.GameOverFrame(event.resolution(),
+     * event.winners())} as the flow stack's sole remaining frame — {@code decide} already computed
+     * both the winner set and the reasoning behind it ({@code engine.query.WinQuery}); {@code
+     * Applier} only ever copies them across, replacing whatever was open when the game ended (the
+     * same "replace the top" shape every other Regrouping transition here uses). Carrying the whole
+     * resolution onto the frame, not just its {@code VictoryKind} tag, is what lets a reconnecting
+     * client read the explanation off {@code engine.view.PlayerView} rather than only off the
+     * event stream it missed.
      */
     static GameState applyGameEnded(GameState state, Event.GameEnded event) {
         Flow flow = state.flow();
         PVector<Frame> stack = flow.stack();
-        Frame gameOverFrame = new Frame.GameOverFrame(event.kind(), event.winners());
+        Frame gameOverFrame = new Frame.GameOverFrame(event.resolution(), event.winners());
         PVector<Frame> newStack = stack.isEmpty() ? stack.plus(0, gameOverFrame) : stack.with(0, gameOverFrame);
         return Applier.withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
     }

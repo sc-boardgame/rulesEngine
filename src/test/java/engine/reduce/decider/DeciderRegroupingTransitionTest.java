@@ -171,19 +171,21 @@ class DeciderRegroupingTransitionTest {
     }
 
     /**
-     * {@code Rejection.GameOver.rule()} names whichever {@code WIN-BG-*} rule actually produced
-     * {@code Frame.GameOverFrame.kind} — exercises all three of {@code Decider}'s private {@code
-     * victoryRuleId} mapping's branches, not just {@code VictoryKind.NORMAL}.
+     * {@code Rejection.GameOver.rule()} names whichever {@code WIN-BG-*} rule actually produced the
+     * frame's own {@code VictoryResolution} — exercises every branch of {@code Decider}'s private
+     * {@code victoryRuleId} mapping, now reached through {@code resolution.kind()} rather than a
+     * stored enum.
      */
     @Test
     void gameOverFrameCitesTheRuleThatEndedTheGameForEachVictoryKind() {
         assertVictoryRule(VictoryKind.NORMAL, RuleId.WIN_BG_020);
+        assertVictoryRule(VictoryKind.SPECIAL, RuleId.WIN_BG_040);
         assertVictoryRule(VictoryKind.END_GAME, RuleId.WIN_BG_070);
         assertVictoryRule(VictoryKind.ELIMINATION, RuleId.WIN_BG_080);
     }
 
     private static void assertVictoryRule(VictoryKind kind, RuleId expected) {
-        GameState state = GameStateFixtures.twoPlayerGameOver(kind);
+        GameState state = GameStateFixtures.twoPlayerGameOver(GameStateFixtures.victoryResolution(kind));
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
                 new Command.ExecuteOrder(GameStateFixtures.KERRIGAN, KERRIGAN_RESEARCH));

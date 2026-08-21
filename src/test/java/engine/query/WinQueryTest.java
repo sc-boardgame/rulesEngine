@@ -2,6 +2,7 @@ package engine.query;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import engine.catalog.Catalog;
@@ -17,7 +18,11 @@ import engine.state.Player;
 import engine.state.PlanetId;
 import engine.state.PlayerId;
 import engine.state.ResourceCardId;
+import engine.state.Tiebreak;
+import engine.state.Tiebreaker;
 import engine.state.UnitId;
+import engine.state.VictoryResolution;
+import engine.state.VictoryStandings;
 import engine.state.WorkerPool;
 import java.util.List;
 import java.util.Optional;
@@ -146,32 +151,32 @@ class WinQueryTest {
         assertEquals(0, WinQuery.workersInPool(state, RAYNOR));
     }
 
-    /** {@code RuleId.WIN_BG_030}: a clear leader by conquest points alone needs no tiebreaker at all. */
+    /** {@code RuleId.WIN_BG_030}: a clear leader by conquest points alone needs no further rung. */
     @Test
-    void resolveNormalVictoryWinnersPicksTheSoleLeaderByConquestPoints() {
+    void resolveNormalVictoryPicksTheSoleLeaderByConquestPoints() {
         GameState state = new GameStateBuilder()
                 .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, RAYNOR)
                 .player(player(KERRIGAN, 15)).player(player(RAYNOR, 10))
                 .build();
 
-        assertEquals(HashTreePSet.singleton(KERRIGAN), WinQuery.resolveNormalVictoryWinners(state, CATALOG));
+        assertWonBy(KERRIGAN, Tiebreaker.CONQUEST_POINTS, normalVictory(state));
     }
 
     /** {@code RuleId.WIN_BG_030}: tied on conquest points, broken by total resources. */
     @Test
-    void resolveNormalVictoryWinnersBreaksATieByTotalResources() {
+    void resolveNormalVictoryBreaksATieByTotalResources() {
         GameState state = new GameStateBuilder()
                 .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, RAYNOR)
                 .player(player(KERRIGAN, 15)).player(player(RAYNOR, 15))
                 .resourceCard(CHAR_CARD, KERRIGAN)
                 .build();
 
-        assertEquals(HashTreePSet.singleton(KERRIGAN), WinQuery.resolveNormalVictoryWinners(state, CATALOG));
+        assertWonBy(KERRIGAN, Tiebreaker.TOTAL_RESOURCES, normalVictory(state));
     }
 
     /** {@code RuleId.WIN_BG_030}: tied on points and resources, broken by areas controlled. */
     @Test
-    void resolveNormalVictoryWinnersBreaksATieByAreasControlledWhenResourcesAreEqual() {
+    void resolveNormalVictoryBreaksATieByAreasControlledWhenResourcesAreEqual() {
         GameState state = new GameStateBuilder()
                 .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, RAYNOR)
                 .player(player(KERRIGAN, 15)).player(player(RAYNOR, 15))
@@ -181,7 +186,7 @@ class WinQueryTest {
                 .base(new BaseId(RAYNOR, 0), PRIDEWATER, 1)
                 .build();
 
-        assertEquals(HashTreePSet.singleton(KERRIGAN), WinQuery.resolveNormalVictoryWinners(state, CATALOG));
+        assertWonBy(KERRIGAN, Tiebreaker.AREAS_CONTROLLED, normalVictory(state));
     }
 
     /**
@@ -190,7 +195,7 @@ class WinQueryTest {
      * still outnumbering Raynor's one base, isolating this tiebreaker from the areas-controlled one.
      */
     @Test
-    void resolveNormalVictoryWinnersBreaksATieByBasesInPlayWhenAreasAreEqual() {
+    void resolveNormalVictoryBreaksATieByBasesInPlayWhenAreasAreEqual() {
         GameState state = new GameStateBuilder()
                 .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, RAYNOR)
                 .player(player(KERRIGAN, 15)).player(player(RAYNOR, 15))
@@ -200,31 +205,35 @@ class WinQueryTest {
                 .base(new BaseId(RAYNOR, 0), PRIDEWATER, 1)
                 .build();
 
-        assertEquals(HashTreePSet.singleton(KERRIGAN), WinQuery.resolveNormalVictoryWinners(state, CATALOG));
+        assertWonBy(KERRIGAN, Tiebreaker.BASES_IN_PLAY, normalVictory(state));
     }
 
     /** {@code RuleId.WIN_BG_030}: tied through the first three tiebreakers, broken by workers in the pool. */
     @Test
-    void resolveNormalVictoryWinnersBreaksATieByWorkersInPoolWhenBasesAreEqual() {
+    void resolveNormalVictoryBreaksATieByWorkersInPoolWhenBasesAreEqual() {
         GameState state = new GameStateBuilder()
                 .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, RAYNOR)
                 .player(player(KERRIGAN, 15, new WorkerPool(5, 0, HashTreePMap.empty())))
                 .player(player(RAYNOR, 15, new WorkerPool(2, 0, HashTreePMap.empty())))
                 .build();
 
-        assertEquals(HashTreePSet.singleton(KERRIGAN), WinQuery.resolveNormalVictoryWinners(state, CATALOG));
+        assertWonBy(KERRIGAN, Tiebreaker.WORKERS, normalVictory(state));
     }
 
     /** {@code RuleId.WIN_BG_030}: tied through every tiebreaker shares the victory. */
     @Test
-    void resolveNormalVictoryWinnersSharesTheVictoryWhenStillTiedAfterEveryTiebreaker() {
+    void resolveNormalVictorySharesTheVictoryWhenStillTiedAfterEveryTiebreaker() {
         GameState state = new GameStateBuilder()
                 .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, RAYNOR)
                 .player(player(KERRIGAN, 15)).player(player(RAYNOR, 15))
                 .build();
 
-        PSet<PlayerId> winners = WinQuery.resolveNormalVictoryWinners(state, CATALOG);
-        assertEquals(HashTreePSet.from(java.util.List.of(KERRIGAN, RAYNOR)), winners);
+        VictoryOutcome outcome = normalVictory(state);
+
+        assertEquals(HashTreePSet.from(List.of(KERRIGAN, RAYNOR)), outcome.winners());
+        // Tiebreak's own contract: empty decidedBy with several winners is the shared victory,
+        // not a lone candidate that never needed a rung.
+        assertEquals(Optional.empty(), tiebreakOf(outcome).decidedBy());
     }
 
     /**
@@ -232,13 +241,20 @@ class WinQueryTest {
      * RuleId.WIN_BG_030}'s ordinary Normal Victory tiebreaker chain.
      */
     @Test
-    void resolveEndGameVictoryWinnersFallsBackToNormalVictoryTiebreakersWithoutAldaris() {
+    void resolveEndGameVictoryFallsBackToNormalVictoryTiebreakersWithoutAldaris() {
         GameState state = new GameStateBuilder()
                 .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, RAYNOR)
                 .player(player(KERRIGAN, 15)).player(player(RAYNOR, 10))
                 .build();
 
-        assertEquals(HashTreePSet.singleton(KERRIGAN), WinQuery.resolveEndGameVictoryWinners(state, CATALOG));
+        VictoryOutcome outcome = WinQuery.resolveEndGameVictory(state, CATALOG, 2);
+
+        assertEquals(HashTreePSet.singleton(KERRIGAN), outcome.winners());
+        VictoryResolution.EndGame endGame =
+                assertInstanceOf(VictoryResolution.EndGame.class, outcome.resolution());
+        assertEquals(2, endGame.endDrawsNearCards());
+        assertFalse(endGame.aldarisOverride());
+        assertEquals(Optional.of(Tiebreaker.CONQUEST_POINTS), endGame.tiebreak().orElseThrow().decidedBy());
     }
 
     /**
@@ -246,13 +262,21 @@ class WinQueryTest {
      * regardless of conquest points — Kerrigan's higher total is irrelevant here.
      */
     @Test
-    void resolveEndGameVictoryWinnersIsAldarisAloneWheneverAldarisIsInPlay() {
+    void resolveEndGameVictoryIsAldarisAloneWheneverAldarisIsInPlay() {
         GameState state = new GameStateBuilder()
                 .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, ALDARIS)
                 .player(player(KERRIGAN, 30)).player(player(ALDARIS, 1))
                 .build();
 
-        assertEquals(HashTreePSet.singleton(ALDARIS), WinQuery.resolveEndGameVictoryWinners(state, CATALOG));
+        VictoryOutcome outcome = WinQuery.resolveEndGameVictory(state, CATALOG, 3);
+
+        assertEquals(HashTreePSet.singleton(ALDARIS), outcome.winners());
+        VictoryResolution.EndGame endGame =
+                assertInstanceOf(VictoryResolution.EndGame.class, outcome.resolution());
+        assertEquals(3, endGame.endDrawsNearCards());
+        assertTrue(endGame.aldarisOverride());
+        // The override hands him the win outright, so no RuleId.WIN_BG_030 chain ever ran.
+        assertEquals(Optional.empty(), endGame.tiebreak());
     }
 
     /** {@code RuleId.WIN_BG_060}: real, tested, but not wired to anything since Special Victory has no live objective yet. */
@@ -426,13 +450,18 @@ class WinQueryTest {
      * conquest-point total of anyone in the game.
      */
     @Test
-    void resolveNormalVictoryWinnersExcludesAnEliminatedPlayerEvenWithTheMostConquestPoints() {
+    void resolveNormalVictoryExcludesAnEliminatedPlayerEvenWithTheMostConquestPoints() {
         GameState state = new GameStateBuilder()
                 .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, RAYNOR)
                 .player(eliminatedPlayer(KERRIGAN, 30)).player(player(RAYNOR, 10))
                 .build();
 
-        assertEquals(HashTreePSet.singleton(RAYNOR), WinQuery.resolveNormalVictoryWinners(state, CATALOG));
+        VictoryOutcome outcome = normalVictory(state);
+
+        assertEquals(HashTreePSet.singleton(RAYNOR), outcome.winners());
+        // WIN-BG-100 keeps him out of the standings entirely, not merely out of the winner set.
+        assertFalse(tiebreakOf(outcome).standings().containsKey(KERRIGAN));
+        assertEquals(Optional.empty(), tiebreakOf(outcome).decidedBy());
     }
 
     /**
@@ -693,15 +722,97 @@ class WinQueryTest {
      * here, must never win).
      */
     @Test
-    void resolveSpecialVictoryWinnersBreaksATieByConquestPointsAmongQualifiersOnly() {
+    void resolveSpecialVictoryBreaksATieByConquestPointsAmongQualifiersOnly() {
         GameState state = new GameStateBuilder()
                 .firstPlayer(TASSADAR).turnOrder(TASSADAR, KERRIGAN, RAYNOR)
                 .player(player(TASSADAR, 5)).player(player(KERRIGAN, 10)).player(player(RAYNOR, 30))
                 .build();
 
-        PSet<PlayerId> winners = WinQuery.resolveSpecialVictoryWinners(
-                state, CATALOG, HashTreePSet.from(List.of(TASSADAR, KERRIGAN)));
+        PSet<PlayerId> qualifiers = HashTreePSet.from(List.of(TASSADAR, KERRIGAN));
+        VictoryOutcome outcome = WinQuery.resolveSpecialVictory(state, CATALOG, qualifiers);
 
-        assertEquals(HashTreePSet.singleton(KERRIGAN), winners);
+        assertEquals(HashTreePSet.singleton(KERRIGAN), outcome.winners());
+        VictoryResolution.Special special =
+                assertInstanceOf(VictoryResolution.Special.class, outcome.resolution());
+        assertEquals(qualifiers, special.qualifiers());
+        assertEquals(Optional.of(Tiebreaker.CONQUEST_POINTS), special.tiebreak().decidedBy());
+        // The pool is the qualifying set alone — Raynor's 30 points never entered the chain.
+        assertEquals(qualifiers, HashTreePSet.from(special.tiebreak().standings().keySet()));
+    }
+
+    /**
+     * {@code RuleId.WIN_BG_020}/{@code RuleId.WIN_BG_110}: {@code crossers} rides through
+     * untouched and {@code thresholds} names each candidate's own number — Kerrigan crossed his
+     * 20 (Aldaris is in play), Aldaris himself sits below his own 15 and never crossed, yet
+     * {@code WIN-BG-020}'s "the player with the most conquest points wins" still resolves over
+     * both of them.
+     */
+    @Test
+    void resolveNormalVictoryCarriesCrossersAndEachCandidatesOwnThreshold() {
+        GameState state = new GameStateBuilder()
+                .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, ALDARIS)
+                .player(player(KERRIGAN, 20)).player(player(ALDARIS, 3))
+                .build();
+
+        VictoryOutcome outcome =
+                WinQuery.resolveNormalVictory(state, CATALOG, HashTreePSet.singleton(KERRIGAN));
+
+        VictoryResolution.Normal normal =
+                assertInstanceOf(VictoryResolution.Normal.class, outcome.resolution());
+        assertEquals(HashTreePSet.singleton(KERRIGAN), normal.crossers());
+        assertEquals(Integer.valueOf(20), normal.thresholds().get(KERRIGAN));
+        assertEquals(Integer.valueOf(15), normal.thresholds().get(ALDARIS));
+        assertWonBy(KERRIGAN, Tiebreaker.CONQUEST_POINTS, outcome);
+    }
+
+    /**
+     * {@link VictoryStandings} carries all five of {@link Tiebreaker}'s metrics for every
+     * candidate even when the chain exits on the first rung — that completeness is the point (see
+     * {@code VictoryStandings}'s own Javadoc), since two of the five are not derivable by a client
+     * without re-running engine logic.
+     */
+    @Test
+    void resolveNormalVictoryFillsEveryStandingsMetricEvenWhenTheFirstRungDecides() {
+        GameState state = new GameStateBuilder()
+                .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, RAYNOR)
+                .player(player(KERRIGAN, 15, new WorkerPool(5, 0, HashTreePMap.empty())))
+                .player(player(RAYNOR, 10))
+                .planet(PRIDEWATER, 2)
+                .base(new BaseId(KERRIGAN, 0), PRIDEWATER, 0)
+                .resourceCard(CHAR_CARD, KERRIGAN)
+                .build();
+
+        VictoryOutcome outcome = normalVictory(state);
+
+        VictoryStandings kerrigan = tiebreakOf(outcome).standings().get(KERRIGAN);
+        assertEquals(15, kerrigan.conquestPoints());
+        assertEquals(WinQuery.totalResources(state, CATALOG, KERRIGAN), kerrigan.totalResources());
+        assertEquals(RegroupingQuery.controlledAreaCount(state, CATALOG, KERRIGAN), kerrigan.areasControlled());
+        assertEquals(1, kerrigan.basesInPlay());
+        assertEquals(5, kerrigan.workers());
+    }
+
+    /**
+     * {@code RuleId.WIN_BG_030}'s chain over these fixtures, where {@code crossers} is pass-through
+     * and irrelevant to the narrowing — pinned to Kerrigan so the tests stay about the chain.
+     */
+    private static VictoryOutcome normalVictory(GameState state) {
+        return WinQuery.resolveNormalVictory(state, CATALOG, HashTreePSet.singleton(KERRIGAN));
+    }
+
+    /** The {@link Tiebreak} of whichever {@link VictoryResolution} variant {@code outcome} carries. */
+    private static Tiebreak tiebreakOf(VictoryOutcome outcome) {
+        return switch (outcome.resolution()) {
+            case VictoryResolution.Normal normal -> normal.tiebreak();
+            case VictoryResolution.Special special -> special.tiebreak();
+            case VictoryResolution.EndGame endGame -> endGame.tiebreak().orElseThrow();
+            case VictoryResolution.Elimination ignored ->
+                    throw new AssertionError("an Elimination Victory has no tiebreak chain (WIN-BG-080)");
+        };
+    }
+
+    private static void assertWonBy(PlayerId winner, Tiebreaker decidedBy, VictoryOutcome outcome) {
+        assertEquals(HashTreePSet.singleton(winner), outcome.winners());
+        assertEquals(Optional.of(decidedBy), tiebreakOf(outcome).decidedBy());
     }
 }

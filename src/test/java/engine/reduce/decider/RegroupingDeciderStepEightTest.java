@@ -1,7 +1,9 @@
 package engine.reduce.decider;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import engine.catalog.Catalog;
 import engine.catalog.CatalogFixtures;
@@ -26,7 +28,7 @@ import engine.state.OrderType;
 import engine.state.Player;
 import engine.state.PlayerId;
 import engine.state.RegroupingStep;
-import engine.state.VictoryKind;
+import engine.state.VictoryResolution;
 import engine.state.WorkerPool;
 import java.util.List;
 import java.util.Map;
@@ -209,10 +211,11 @@ class RegroupingDeciderStepEightTest {
         DecideOutcome.Decided raynorDecided = assertInstanceOf(DecideOutcome.Decided.class,
                 Decider.decide(afterKerrigan, catalog, new Command.PlayEventCard(RAYNOR, raynorCard)));
         assertEquals(
-                List.of(
-                        new Event.EventCardExecuted(RAYNOR, raynorCard, new EventCardLocation.InCommonPlayArea()),
-                        new Event.GameEnded(VictoryKind.END_GAME, HashTreePSet.singleton(KERRIGAN))),
-                raynorDecided.events());
+                List.of(new Event.EventCardExecuted(RAYNOR, raynorCard, new EventCardLocation.InCommonPlayArea())),
+                raynorDecided.events().subList(0, raynorDecided.events().size() - 1));
+        VictoryResolution.EndGame endGame = assertEndGameVictory(raynorDecided.events(), KERRIGAN);
+        assertEquals(2, endGame.endDrawsNearCards());
+        assertFalse(endGame.aldarisOverride());
     }
 
     /**
@@ -242,10 +245,13 @@ class RegroupingDeciderStepEightTest {
         DecideOutcome.Decided raynorDecided = assertInstanceOf(DecideOutcome.Decided.class,
                 Decider.decide(afterKerrigan, catalog, new Command.PlayEventCard(RAYNOR, raynorCard)));
         assertEquals(
-                List.of(
-                        new Event.EventCardExecuted(RAYNOR, raynorCard, new EventCardLocation.InCommonPlayArea()),
-                        new Event.GameEnded(VictoryKind.END_GAME, HashTreePSet.singleton(ALDARIS))),
-                raynorDecided.events());
+                List.of(new Event.EventCardExecuted(RAYNOR, raynorCard, new EventCardLocation.InCommonPlayArea())),
+                raynorDecided.events().subList(0, raynorDecided.events().size() - 1));
+        VictoryResolution.EndGame endGame = assertEndGameVictory(raynorDecided.events(), ALDARIS);
+        assertEquals(2, endGame.endDrawsNearCards());
+        // RuleId.WIN_BG_120: the override is what handed it to him, so no tiebreak chain ran.
+        assertTrue(endGame.aldarisOverride());
+        assertEquals(Optional.empty(), endGame.tiebreak());
     }
 
     /** {@code RuleId.REGR_BG_140}: refused when it's a different player's turn. */
@@ -359,5 +365,16 @@ class RegroupingDeciderStepEightTest {
                 Rejection.EndDrawsNearCardMustBePlayedFirst.class,
                 assertInstanceOf(DecideOutcome.Refused.class, outcome).rejection());
         assertEquals(RuleId.REGR_BG_160, rejection.rule());
+    }
+
+    /**
+     * Asserts {@code events} ends in an End-game Victory won by {@code winner} alone, returning the
+     * {@code VictoryResolution.EndGame} so the caller can pin its own fields ({@code
+     * RuleId.WIN_BG_070}'s card count, {@code RuleId.WIN_BG_120}'s Aldaris override).
+     */
+    private static VictoryResolution.EndGame assertEndGameVictory(List<Event> events, PlayerId winner) {
+        Event.GameEnded ended = assertInstanceOf(Event.GameEnded.class, events.get(events.size() - 1));
+        assertEquals(HashTreePSet.singleton(winner), ended.winners());
+        return assertInstanceOf(VictoryResolution.EndGame.class, ended.resolution());
     }
 }

@@ -2141,7 +2141,7 @@ never sent to clients). Events that override it are flagged **[rng]** below.
 
 | Event | Components | Meaning |
 |---|---|---|
-| `GameEnded` | `(VictoryKind kind, PSet<PlayerId> winners)` | Game over; `winners` may be several (shared victory). |
+| `GameEnded` | `(VictoryResolution resolution, PSet<PlayerId> winners)` | Game over. `resolution` is the sealed per-ending explanation (see §8.7); `winners` may be several (shared victory, `WIN-BG-030`). Redacted identically for every viewer. |
 | `PlayerEliminated` | `(PlayerId player)` | `player` has no bases or units left. |
 
 ### 5.8 Setup & galaxy (mostly auto-cascaded)
@@ -2435,7 +2435,8 @@ eliminated seats, so it is stored, not recomputed.
 `ExecutionFrame`, `BuildFrame`, `RegroupingFrame`, `MobilizeFrame`, `DefendFrame`, `ResearchFrame`,
 `BattleFrame`, `HeroRetaliationFrame`, `GameOverFrame`. (The nested cursor records `PendingBaseDecision`/`PendingInstallationDecision` and
 `engine.state.PendingBattleDecision`'s own four variants below implement `Serializable`, **not**
-`Frame` — they are fields of other frames, never stack entries.)
+`Frame` — they are fields of other frames, never stack entries; so does `GameOverFrame`'s own
+`VictoryResolution`, §8.7.)
 
 | Frame | Components | Role |
 |---|---|---|
@@ -2454,7 +2455,7 @@ eliminated seats, so it is stored, not recomputed.
 | `BattleFrame` | `(BattleStep step, Optional<BattleSide> awaiting, OrderId order, PlanetId planet, int areaIndex, PlayerId attacker, PlayerId defender, PVector<Skirmish> skirmishes, Optional<PendingBattleDecision> pending, PSet<BattleSide> battleWideDetector, PVector<TriggeredSplash> triggeredSplash, PMap<BattleSide,Ability.GrantsBattleWideBonus> battleWideBonus, PSet<BattleSide> guardTokenHealthBonus, PMap<BattleSide,Ability.GrantsBattleWideBonus> heroBattleWideBonus, Optional<BattleSide> mustPlayCardsFirstFaceUp, Optional<AdaptiveStrategyDraw> pendingAdaptiveDraw, boolean defensiveModuleUsed)` | 9-step battle cursor. `awaiting` = whose input; `skirmishes` = the engagements; `pending` = the one player decision this battle is genuinely paused on, if any (M9's consolidated cursor — see below); `battleWideDetector` (M9.5) = sides that triggered Observers'/Scanner Sweep's whole-battle Detector grant; `triggeredSplash` (M9.7) = accumulated splash-damage casualty obligations, from trigger (Steps 4–7) through Step 8 resolution; `battleWideBonus` (M11.1, Flawless Defense/Attack Plan) = per-side whole-battle attack/health grants from `BTL-BG-030`'s shared Step-2 slot; `guardTokenHealthBonus` (`BTL-BW-035`/`DEF-BW-060`, gap-fix — see `docs/plans/gap-fix-guard-token-health-bonus-collision-plan.md`) = sides that discarded a guard token for its fixed `+2` health, kept deliberately disjoint from `battleWideBonus` since a guard token isn't one of `BTL-BG-030`'s shared-slot abilities (so it must combine additively with an attack-only shared-slot grant, while still being collision-checked against a second health-bonus source); `heroBattleWideBonus` (`HERO-BW-030`, gap-fix — see `docs/plans/gap-fix-raynor-automatic-bonus-plan.md`) = Jim Raynor's own automatic whole-battle grant per side, computed once at battle-init time (not a player command, unlike `battleWideBonus`'s own sources) and kept disjoint from it for the identical additive-combination reason `guardTokenHealthBonus` is; `mustPlayCardsFirstFaceUp` (M11.1, Advanced Reconnaissance) = which side, if any, must place Combat cards first and face-up in Step 6; `pendingAdaptiveDraw` (M11.2, Adaptive Strategy) = the two drawn candidates awaiting `ChooseAdaptiveStrategyCard`, if any; `defensiveModuleUsed` (Brood War, `MOD-BW-120`, BW7.1) = whether the defender has already spent this battle's own one Defensive-module unit switch. |
 | ↳ `AdaptiveStrategyDraw` | `(BattleSide side, int skirmishIndex, CardId candidateA, CardId candidateB)` | (M11.2) `Command.UseAdaptiveStrategy`'s own two candidates, awaiting `ChooseAdaptiveStrategyCard`. |
 | `HeroRetaliationFrame` | `(PlayerId player, UnitId hero, PlanetId planet)` | (BW10.5, `HERO-BW-030`, Decision D12) `hero`, owned by `player`, was just destroyed on `planet` and has a legal enemy retaliation target there — pushed directly above whatever frame was on top when the destruction happened (not scoped to any one frame type, unlike every other frame above), popped by `Command.ChooseHeroRetaliationTarget`/`DeclineHeroRetaliation` (§3.13). `hero` is carried rather than re-derived since the unit is already gone from `GameState.units()` by the time this frame exists. |
-| `GameOverFrame` | `(VictoryKind kind, PSet<PlayerId> winners)` | Terminal; every command refused with `Rejection.GameOver`. |
+| `GameOverFrame` | `(VictoryResolution resolution, PSet<PlayerId> winners)` | Terminal; every command refused with `Rejection.GameOver` (whose `rule` comes from `resolution.kind()`). Carries the full explanation so a reconnecting client reads it from `viewFor`, not only from the event stream. |
 
 `BattleFrame.pending` (`Optional<engine.state.PendingBattleDecision>`) consolidates what M8.5
 through M9.4 each shipped as their own separate `Optional<...>` field directly on `BattleFrame`
@@ -2656,7 +2657,8 @@ at a time, regardless of variant.
 | `BattleOutcome` | `ATTACKER_WINS`, `DEFENDER_WINS_BY_SURVIVAL`, `MUTUAL_DESTRUCTION`, `BOTH_SURVIVE`, `ATTACKER_WINS_BY_DEFENDER_ASSIST` |
 | `RegroupingStep` | `DESTROY_BASES_AND_TRANSPORTS`, `LOSE_RESOURCE_CARDS`, `GAIN_RESOURCE_CARDS`, `RETRIEVE_WORKERS`, `CHOOSE_LEADERSHIP_CARDS` (BW3, `REGR-BW-107` — Brood War only, skipped once already chosen for the reached stage), `GAIN_CONQUEST_POINTS`, `CHECK_NORMAL_VICTORY`, `CHECK_SPECIAL_VICTORY`, `PLAY_EVENT_CARDS`, `DISCARD_COMBAT_CARDS`, `PASS_FIRST_PLAYER_TOKEN` |
 | `SetupStep` | `DETERMINE_FIRST_PLAYER`, `CHOOSE_FACTIONS`, `ASSEMBLE_EVENT_DECK`, `CHOOSE_STAGE_I_LEADERSHIP_CARDS` (BW3, `SET-BW-075` — Brood War only, between `ASSEMBLE_EVENT_DECK` and `DRAW_PLANETS`), `DRAW_PLANETS`, `PLACE_PLANETS_ROUND_1`, `PLACE_PLANETS_ROUND_2`, `PLACE_Z_AXIS_ROUTES`, `PLACE_STARTING_FORCES`, `SPLIT_DECKS`, `DRAW_STARTING_HANDS` |
-| `VictoryKind` | `NORMAL`, `SPECIAL`, `END_GAME`, `ELIMINATION` |
+| `VictoryKind` | `NORMAL`, `SPECIAL`, `END_GAME`, `ELIMINATION` (the bare tag; `VictoryResolution.kind()` projects it — see §8.7) |
+| `Tiebreaker` | `CONQUEST_POINTS`, `TOTAL_RESOURCES`, `AREAS_CONTROLLED`, `BASES_IN_PLAY`, `WORKERS` (`WIN-BG-030`'s chain, in order) |
 | `BuildingType` | `FIRST`, `SECOND`, `THIRD` |
 | `ModuleType` | `SUPPLY`, `RESEARCH_AND_DEVELOPMENT`, `AIR_SUPPORT`, `DEFENSIVE`, `ASSIST`, `OFFENSIVE` (`MOD-BW-110`…`140`; `DEFENSIVE`'s own effect landed BW7.1, `ASSIST`'s BW7.2, `OFFENSIVE`'s BW7.3 — all three command/query-gated, none folded into `abilities`) |
 | `CombatCardSlot` | `STANDARD`, `REINFORCEMENT` |
@@ -2690,6 +2692,56 @@ entities need not store separate owner/type fields).
 > **Wire note:** single-scalar ids serialize as the **bare scalar** (`PlayerId("raynor")` → `"raynor"`,
 > `CardId(47)` → `47`); composite ids serialize as objects; sealed ids get a `@kind` tag. See the
 > [server codec](../../server/docs/api-reference.md#3-serialization--wire-format).
+
+### 8.7 Victory resolution
+
+```java
+public sealed interface VictoryResolution extends Serializable {
+    VictoryKind kind();                       // projection, not a component — absent from the wire manifest
+    record Normal(PMap<PlayerId,Integer> thresholds, PSet<PlayerId> crossers, Tiebreak tiebreak);
+    record Special(PSet<PlayerId> qualifiers, Tiebreak tiebreak);
+    record EndGame(int endDrawsNearCards, boolean aldarisOverride, Optional<Tiebreak> tiebreak);
+    record Elimination(PlayerId survivor);
+}
+
+public record Tiebreak(Optional<Tiebreaker> decidedBy, PMap<PlayerId,VictoryStandings> standings)
+public record VictoryStandings(int conquestPoints, int totalResources,
+                               int areasControlled, int basesInPlay, int workers)
+```
+
+Why the game ended, carried on `Event.GameEnded` and installed verbatim onto `Frame.GameOverFrame`
+(`WIN-BG-010`). One variant per ending, so no field is ever vacuous: an Elimination Victory has no
+tiebreak chain (`WIN-BG-080`), an End-game Victory has no player-side trigger, and `WIN-BG-120`'s
+Aldaris override skips the chain outright.
+
+- **`Normal`** (`WIN-BG-020`) — `crossers` is who reached his own threshold; `thresholds` gives each
+  candidate's number (15, or 20 while Aldaris is in play, `WIN-BG-110`). `crossers` is **not**
+  necessarily a superset of `winners`: `WIN-BG-020`'s "the player with the most conquest points
+  wins" resolves over every non-eliminated player, so a player below his own raised threshold can
+  out-point one who crossed his.
+- **`Special`** (`WIN-BG-040`) — `qualifiers` is everyone who achieved his own objective in the same
+  check; `WIN-BG-050`'s tiebreak among them is `tiebreak`. Which objective each met is not repeated
+  here — resolve it from the player's faction via `Catalog.specialVictoryObjectives` (§9.2).
+- **`EndGame`** (`WIN-BG-070`) — `endDrawsNearCards` is the common-play-area count that tripped it.
+  `tiebreak` is empty **exactly when** `aldarisOverride` is `true` (`WIN-BG-120`).
+- **`Elimination`** (`WIN-BG-080`) — `survivor` restates the singleton `winners` so the variant reads
+  on its own terms.
+
+`Tiebreak` (`WIN-BG-030`) records how the candidate pool narrowed. `standings` is keyed by the pool
+the chain actually ran over — every non-eliminated player for `Normal`/`EndGame` (`WIN-BG-100`), the
+qualifier set alone for `Special` — and all five metrics are filled for every candidate even when the
+chain exits on the first rung, because `totalResources` and `areasControlled` are **not derivable by
+a client** without re-running engine logic over the catalog. `decidedBy` names the rung that first
+left exactly one candidate, and is empty in two cases told apart by the winner count:
+
+| `decidedBy` | `winners.size()` | Meaning |
+|---|---|---|
+| present | 1 | that rung narrowed the pool to one |
+| empty | 1 | the pool held a single candidate; no rung ever ran |
+| empty | > 1 | tied through all five rungs — `WIN-BG-030`'s shared victory |
+
+Nothing here is redacted: conquest points, Resource-card ownership, area control, bases and workers
+are all public, so `RedactedEvent.GameEnded` is an identity mapping of the event.
 
 ---
 

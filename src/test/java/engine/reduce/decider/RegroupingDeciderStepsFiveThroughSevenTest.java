@@ -21,6 +21,7 @@ import engine.state.PlayerId;
 import engine.state.PlanetId;
 import engine.state.RegroupingStep;
 import engine.state.VictoryKind;
+import engine.state.VictoryResolution;
 import engine.state.WorkerPool;
 import java.util.List;
 import java.util.Optional;
@@ -138,13 +139,12 @@ class RegroupingDeciderStepsFiveThroughSevenTest {
                 .planet(TARSONIS, 1)
                 .base(new BaseId(KERRIGAN, 0), TARSONIS, 0));
 
-        assertEquals(
+        assertCascadeEndsWith(
                 List.of(
                         new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS),
                         new Event.ConquestPointsGained(KERRIGAN, 1),
-                        new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_NORMAL_VICTORY),
-                        new Event.GameEnded(VictoryKind.NORMAL, HashTreePSet.singleton(KERRIGAN))),
-                stepsFiveOnward(state));
+                        new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_NORMAL_VICTORY)),
+                VictoryKind.NORMAL, KERRIGAN, stepsFiveOnward(state));
     }
 
     /**
@@ -157,12 +157,11 @@ class RegroupingDeciderStepsFiveThroughSevenTest {
     void normalVictoryWinnerIsTheMostConquestPointsEvenIfTheTriggeringPlayerIsNotTheLeader() {
         GameState state = withBoard(List.of(KERRIGAN, ALDARIS), List.of(player(KERRIGAN, 18), player(ALDARIS, 15)), b -> { });
 
-        assertEquals(
+        assertCascadeEndsWith(
                 List.of(
                         new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS),
-                        new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_NORMAL_VICTORY),
-                        new Event.GameEnded(VictoryKind.NORMAL, HashTreePSet.singleton(KERRIGAN))),
-                stepsFiveOnward(state));
+                        new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_NORMAL_VICTORY)),
+                VictoryKind.NORMAL, KERRIGAN, stepsFiveOnward(state));
     }
 
     /**
@@ -228,13 +227,12 @@ class RegroupingDeciderStepsFiveThroughSevenTest {
                 .base(new BaseId(RAYNOR, 4), PRIDEWATER, 1)
                 .base(new BaseId(RAYNOR, 5), PRIDEWATER, 2));
 
-        assertEquals(
+        assertCascadeEndsWith(
                 List.of(
                         new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS),
                         new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_NORMAL_VICTORY),
-                        new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_SPECIAL_VICTORY),
-                        new Event.GameEnded(VictoryKind.SPECIAL, HashTreePSet.singleton(RAYNOR))),
-                stepsFiveOnward(state));
+                        new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_SPECIAL_VICTORY)),
+                VictoryKind.SPECIAL, RAYNOR, stepsFiveOnward(state));
     }
 
     /**
@@ -262,14 +260,19 @@ class RegroupingDeciderStepsFiveThroughSevenTest {
                 .base(new BaseId(RAYNOR, 4), PRIDEWATER, 1)
                 .base(new BaseId(RAYNOR, 5), PRIDEWATER, 2));
 
-        assertEquals(
+        List<Event> events = stepsFiveOnward(state);
+
+        assertCascadeEndsWith(
                 List.of(
                         new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS),
                         new Event.ConquestPointsGained(KERRIGAN, 3),
                         new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_NORMAL_VICTORY),
-                        new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_SPECIAL_VICTORY),
-                        new Event.GameEnded(VictoryKind.SPECIAL, HashTreePSet.singleton(KERRIGAN))),
-                stepsFiveOnward(state));
+                        new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_SPECIAL_VICTORY)),
+                VictoryKind.SPECIAL, KERRIGAN, events);
+        // The event names everyone who qualified, not just whoever the tiebreak then picked.
+        VictoryResolution.Special special = assertInstanceOf(VictoryResolution.Special.class,
+                assertInstanceOf(Event.GameEnded.class, events.get(events.size() - 1)).resolution());
+        assertEquals(HashTreePSet.from(List.of(KERRIGAN, RAYNOR)), special.qualifiers());
     }
 
     /**
@@ -289,13 +292,54 @@ class RegroupingDeciderStepsFiveThroughSevenTest {
                 .base(new BaseId(KERRIGAN, 1), braken, 0)
                 .base(new BaseId(KERRIGAN, 2), chauSara, 0));
 
-        assertEquals(
+        assertCascadeEndsWith(
                 List.of(
                         new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS),
                         new Event.ConquestPointsGained(KERRIGAN, 3),
                         new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_NORMAL_VICTORY),
-                        new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_SPECIAL_VICTORY),
-                        new Event.GameEnded(VictoryKind.SPECIAL, HashTreePSet.singleton(KERRIGAN))),
-                stepsFiveOnward(state));
+                        new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_SPECIAL_VICTORY)),
+                VictoryKind.SPECIAL, KERRIGAN, stepsFiveOnward(state));
+    }
+
+    /**
+     * {@code RuleId.WIN_BG_020}/{@code RuleId.WIN_BG_110}: {@code VictoryResolution.Normal} names
+     * every player who actually crossed his own threshold, and each candidate's own number —
+     * Aldaris's 15 trips the check while Kerrigan, on 18, is below her raised 20 and so never
+     * appears among the crossers, yet still wins on points. The one case where "who ended it" and
+     * "who won it" are genuinely different players, which is the whole reason the event carries
+     * both.
+     */
+    @Test
+    void normalVictoryCarriesTheThresholdCrossersAndThresholdsOntoTheEvent() {
+        GameState state = withBoard(List.of(KERRIGAN, ALDARIS), List.of(player(KERRIGAN, 18), player(ALDARIS, 15)), b -> { });
+
+        List<Event> events = stepsFiveOnward(state);
+
+        Event.GameEnded ended = assertInstanceOf(Event.GameEnded.class, events.get(events.size() - 1));
+        VictoryResolution.Normal normal =
+                assertInstanceOf(VictoryResolution.Normal.class, ended.resolution());
+        assertEquals(HashTreePSet.singleton(ALDARIS), normal.crossers());
+        assertEquals(HashTreePSet.singleton(KERRIGAN), ended.winners());
+        assertEquals(Integer.valueOf(20), normal.thresholds().get(KERRIGAN));
+        assertEquals(Integer.valueOf(15), normal.thresholds().get(ALDARIS));
+    }
+
+    /**
+     * Asserts the Steps 5–7 cascade emitted exactly {@code expectedPrefix} and then ended the game
+     * with a {@code kind} victory won by {@code winner} alone.
+     *
+     * <p>Deliberately does not spell the whole {@code Event.GameEnded} out inside the list
+     * equality: {@code VictoryResolution}'s {@code Tiebreak} carries a five-metric {@code
+     * VictoryStandings} snapshot of every candidate, and hand-writing that per fixture would bury
+     * what each of these tests is actually about — which cascade step fired. {@code WinQueryTest}
+     * owns the standings/{@code decidedBy} contract directly; the crossers and qualifiers these
+     * checks feed in get their own focused tests above.
+     */
+    private static void assertCascadeEndsWith(
+            List<Event> expectedPrefix, VictoryKind kind, PlayerId winner, List<Event> actual) {
+        assertEquals(expectedPrefix, actual.subList(0, actual.size() - 1));
+        Event.GameEnded ended = assertInstanceOf(Event.GameEnded.class, actual.get(actual.size() - 1));
+        assertEquals(kind, ended.resolution().kind());
+        assertEquals(HashTreePSet.singleton(winner), ended.winners());
     }
 }

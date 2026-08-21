@@ -881,17 +881,24 @@ class GameStateSerializationTest {
     }
 
     /**
-     * {@code VictoryKind.SPECIAL} (the gap-fixes plan's Part B, {@code RuleId.WIN_BG_040}): every
-     * new enum value {@code Frame.GameOverFrame.kind} can carry gets this same treatment.
+     * {@code RuleId.WIN_BG_010}: every {@code VictoryResolution} variant {@code
+     * Frame.GameOverFrame.resolution} can carry gets this same treatment — including the nested
+     * {@code Tiebreak}/{@code VictoryStandings} shapes the Normal, Special and End-game variants
+     * hold, which is the whole reason the victory explanation had to be {@code Serializable} to
+     * live in state at all.
      */
     @Test
-    void twoPlayerGameOverWithSpecialVictoryRoundTripsThroughSerialization() {
-        GameState original = GameStateFixtures.twoPlayerGameOver(VictoryKind.SPECIAL);
+    void twoPlayerGameOverRoundTripsThroughSerializationForEveryVictoryKind() {
+        for (VictoryKind kind : VictoryKind.values()) {
+            GameState original = GameStateFixtures.twoPlayerGameOver(GameStateFixtures.victoryResolution(kind));
 
-        GameState restored = roundTrip(original);
+            GameState restored = roundTrip(original);
 
-        assertNotSame(original, restored);
-        assertEquals(original, restored);
+            assertNotSame(original, restored);
+            assertEquals(original, restored, kind.toString());
+            Frame.GameOverFrame frame = (Frame.GameOverFrame) restored.flow().stack().get(0);
+            assertEquals(kind, frame.resolution().kind(), kind.toString());
+        }
     }
 
     /** {@code Player.eliminated} (M5.7, {@code RuleId.WIN_BG_090}): every new state shape gets this treatment. */

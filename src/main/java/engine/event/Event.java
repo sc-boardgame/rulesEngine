@@ -39,7 +39,7 @@ import engine.state.SetupStep;
 import engine.state.TransportId;
 import engine.state.TriggeredSplash;
 import engine.state.UnitId;
-import engine.state.VictoryKind;
+import engine.state.VictoryResolution;
 import java.util.Map;
 import java.util.Optional;
 import org.pcollections.HashTreePSet;
@@ -661,19 +661,27 @@ public sealed interface Event {
     }
 
     /**
-     * The game has ended ({@code RuleId.WIN_BG_010}): {@code kind} names which of Normal/
-     * End-game/Elimination Victory fired ({@code Special} has no catalog-modeled objective yet,
-     * so {@link VictoryKind} carries no such variant), {@code winners} the player(s) who won —
-     * a {@code PSet}, not a single {@code PlayerId}, since {@code RuleId.WIN_BG_030}'s tiebreaker
-     * chain can end in a shared victory. {@code decide} computes both the trigger and the winner
-     * set (a rule evaluation); {@code Applier} installs {@code Frame.GameOverFrame(kind, winners)}
-     * as the flow stack's sole remaining frame, replacing whatever was open when the game ended —
-     * from that point on, {@code Decider}'s top-of-dispatch guard refuses every further
-     * command with {@code Rejection.GameOver}. The view projector redacts this to {@code
-     * RedactedEvent.GameEnded(kind, winners)} for every viewer — how and who a game ends is always
-     * public.
+     * The game has ended ({@code RuleId.WIN_BG_010}): {@code resolution} names which of the four
+     * ways fired <em>and why</em> — one {@link VictoryResolution} variant per way, each carrying
+     * the facts its own rule produced (threshold-crossers and their thresholds, Special Victory
+     * qualifiers, the "The End Draws Near" count and {@code RuleId.WIN_BG_120}'s Aldaris override,
+     * the lone survivor), plus {@code RuleId.WIN_BG_030}'s {@code Tiebreak} wherever a chain
+     * actually ran. {@code winners} is the player(s) who won — a {@code PSet}, not a single {@code
+     * PlayerId}, since that chain can end in a shared victory.
+     *
+     * <p>{@code decide} computes all of it ({@code engine.query.WinQuery}, a rule evaluation);
+     * {@code Applier} installs {@code Frame.GameOverFrame(resolution, winners)} as the flow
+     * stack's sole remaining frame, replacing whatever was open when the game ended — so a client
+     * reconnecting after the fact reads the same explanation off {@code engine.view.PlayerView}
+     * that a live client read off this event. From that point on, {@code Decider}'s
+     * top-of-dispatch guard refuses every further command with {@code Rejection.GameOver}.
+     *
+     * <p>The view projector redacts this to {@code RedactedEvent.GameEnded(resolution, winners)}
+     * for every viewer, unchanged: how, who <em>and why</em> a game ends is always public — every
+     * fact the resolution carries (conquest points, Resource-card ownership, area control, bases,
+     * workers) is open information already.
      */
-    record GameEnded(VictoryKind kind, PSet<PlayerId> winners) implements Event {
+    record GameEnded(VictoryResolution resolution, PSet<PlayerId> winners) implements Event {
     }
 
     /**

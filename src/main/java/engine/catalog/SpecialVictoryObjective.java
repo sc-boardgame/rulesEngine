@@ -15,7 +15,7 @@ import java.io.Serializable;
  * Faction Sheet text ({@code docs/data/special_victory_conditions.json}'s {@code "aldaris"} key)
  * is entirely {@code WIN-BG-110}'s Normal Victory threshold raise (already enforced,
  * {@code engine.query.WinQuery#normalVictoryThreshold}) plus {@code WIN-BG-120}'s End-game
- * Victory override (already enforced, {@code WinQuery#resolveEndGameVictoryWinners}) — not a
+ * Victory override (already enforced, {@code WinQuery#resolveEndGameVictory}) — not a
  * Regrouping Step 7 ({@code REGR-BG-130}) objective of its own, per {@code WIN-BG-130}'s "the
  * Aldaris special objective does not affect other factions' special victory objectives" and
  * {@code docs/rules.md}'s own note distinguishing Aldaris's two rules (which "change the victory

@@ -68,7 +68,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * turn-order half, {@code REGR-BG-150}, {@code REGR-BG-160}, {@code REGR-BG-170}), via {@code
  * Command.PlayEventCard}/{@code Command.DeclineEventCards} and {@code
  * engine.query.EventCardTurnQuery}, plus End-game Victory ({@code WIN-BG-070}, {@code WIN-BG-120}'s
- * Aldaris override) via {@code WinQuery#resolveEndGameVictoryWinners}. {@code RND-BG-050}
+ * Aldaris override) via {@code WinQuery#resolveEndGameVictory}. {@code RND-BG-050}
  * (Regrouping-Phase-active phase gating) is cited for the first time by {@code
  * RegroupingDecider}'s Step 8 precondition, the same role {@code RND-BG-030}/{@code 040} already
  * play for Planning/Execution. M5.6 (docs/plans/m5-regrouping-plan.md) adds Steps 9–10, closing
@@ -85,7 +85,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * turn-skip loop force-advances an eliminated {@code Frame.ExecutionFrame.current} past his
  * remaining orders within the same {@code decide} call, so he can never again legitimately be the
  * player a later command is submitted as; Regrouping's Step 8/9/10 cursors and {@code
- * WinQuery#resolveNormalVictoryWinners} independently exclude him too), and {@code WIN-BG-080}
+ * WinQuery#resolveNormalVictory} independently exclude him too), and {@code WIN-BG-080}
  * (already cited since M5.2's {@code Rejection.GameOver} mapping, now genuinely fires via {@code
  * WinQuery#eliminationVictoryWinner} the instant all but one player is eliminated). M6.3
  * (docs/plans/m6-setup-galaxy-plan.md) adds pre-galaxy Setup: {@code SET-BG-010} (first-player

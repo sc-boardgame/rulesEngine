@@ -23,6 +23,7 @@ import engine.state.RegroupingStep;
 import engine.state.Transport;
 import engine.state.Unit;
 import engine.state.VictoryKind;
+import engine.state.VictoryResolution;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -81,7 +82,7 @@ public final class Decider {
     public static DecideOutcome decide(GameState state, Catalog catalog, Command command) {
         PVector<Frame> stack = state.flow().stack();
         if (!stack.isEmpty() && stack.get(0) instanceof Frame.GameOverFrame gameOver) {
-            return new DecideOutcome.Refused(new Rejection.GameOver(victoryRuleId(gameOver.kind())));
+            return new DecideOutcome.Refused(new Rejection.GameOver(victoryRuleId(gameOver.resolution().kind())));
         }
         List<Event> setupPrelude = SetupDecider.resolveAutoSteps(state, catalog);
         GameState afterPrelude = Applier.applyAll(state, setupPrelude);
@@ -272,7 +273,12 @@ public final class Decider {
                 .orElse(List.of());
     }
 
-    /** {@code Frame.GameOverFrame.kind} to the {@code WIN-BG-*} rule that produced it (see {@code Rejection.GameOver}). */
+    /**
+     * {@code Frame.GameOverFrame}'s own {@code VictoryResolution.kind()} to the {@code WIN-BG-*}
+     * rule that produced it (see {@code Rejection.GameOver}). The bare tag is all a refusal needs —
+     * a client wanting the full reasoning reads the frame's {@code resolution} through {@code
+     * engine.view.PlayerView} instead.
+     */
     private static RuleId victoryRuleId(VictoryKind kind) {
         return switch (kind) {
             case NORMAL -> RuleId.WIN_BG_020;
@@ -588,7 +594,8 @@ public final class Decider {
         }
         Optional<PlayerId> survivor = WinQuery.eliminationVictoryWinner(current);
         if (survivor.isPresent()) {
-            events.add(new Event.GameEnded(VictoryKind.ELIMINATION, HashTreePSet.singleton(survivor.get())));
+            events.add(new Event.GameEnded(
+                    new VictoryResolution.Elimination(survivor.get()), HashTreePSet.singleton(survivor.get())));
         }
         return events;
     }

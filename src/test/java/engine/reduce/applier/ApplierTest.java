@@ -51,6 +51,7 @@ import engine.state.TransportId;
 import engine.state.Unit;
 import engine.state.UnitId;
 import engine.state.VictoryKind;
+import engine.state.VictoryResolution;
 import engine.state.WorkerPool;
 import java.util.List;
 import java.util.Map;
@@ -937,12 +938,15 @@ class ApplierTest {
     void gameEndedInstallsGameOverFrameAsTheStacksSoleFrame() {
         GameState state = GameStateFixtures.twoPlayerRegroupingPhase();
 
+        VictoryResolution resolution = GameStateFixtures.victoryResolution(VictoryKind.NORMAL);
+
         GameState next = Applier.apply(state, new Event.GameEnded(
-                VictoryKind.NORMAL, HashTreePSet.singleton(GameStateFixtures.KERRIGAN)));
+                resolution, HashTreePSet.singleton(GameStateFixtures.KERRIGAN)));
 
         assertEquals(1, next.flow().stack().size());
         Frame.GameOverFrame gameOverFrame = assertInstanceOf(Frame.GameOverFrame.class, next.flow().stack().get(0));
-        assertEquals(VictoryKind.NORMAL, gameOverFrame.kind());
+        // The whole resolution is copied across untouched — apply installs, it never re-derives.
+        assertEquals(resolution, gameOverFrame.resolution());
         assertEquals(HashTreePSet.singleton(GameStateFixtures.KERRIGAN), gameOverFrame.winners());
     }
 

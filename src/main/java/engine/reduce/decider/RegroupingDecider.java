@@ -11,6 +11,7 @@ import engine.query.LeadershipChoiceQuery;
 import engine.query.RegroupingQuery;
 import engine.query.RegroupingQuery.RoutePlanets;
 import engine.query.RoundQuery;
+import engine.query.VictoryOutcome;
 import engine.query.WinQuery;
 import engine.reduce.applier.Applier;
 import engine.rules.RuleId;
@@ -31,7 +32,6 @@ import engine.state.RegroupingStep;
 import engine.state.ResourceCard;
 import engine.state.ResourceCardId;
 import engine.state.Transport;
-import engine.state.VictoryKind;
 import engine.state.WorkerPool;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -455,25 +455,26 @@ final class RegroupingDecider {
      * RuleId.WIN_BG_020}'s plain "the player with the most conquest points wins"). An eliminated
      * player's stale conquest-point total from before he lost his last base/unit can never trigger
      * this check on its own ({@code RuleId.WIN_BG_100}: he may not qualify for any victory
-     * condition).
+     * condition). Every crosser is collected, not just the first one found: {@code
+     * VictoryResolution.Normal.crossers} carries the whole set onto the event, so a client can say
+     * who tripped the condition as well as who ultimately won it.
      */
     private static Optional<Event.GameEnded> checkNormalVictory(GameState state, Catalog catalog) {
-        boolean anyMeetsThreshold = false;
+        PSet<PlayerId> crossers = HashTreePSet.empty();
         for (Player player : state.players().values()) {
             if (player.eliminated()) {
                 continue;
             }
             int threshold = WinQuery.normalVictoryThreshold(state, catalog, player.id());
             if (player.conquestPoints() >= threshold) {
-                anyMeetsThreshold = true;
-                break;
+                crossers = crossers.plus(player.id());
             }
         }
-        if (!anyMeetsThreshold) {
+        if (crossers.isEmpty()) {
             return Optional.empty();
         }
-        PSet<PlayerId> winners = WinQuery.resolveNormalVictoryWinners(state, catalog);
-        return Optional.of(new Event.GameEnded(VictoryKind.NORMAL, winners));
+        VictoryOutcome outcome = WinQuery.resolveNormalVictory(state, catalog, crossers);
+        return Optional.of(new Event.GameEnded(outcome.resolution(), outcome.winners()));
     }
 
     /**
@@ -483,7 +484,8 @@ final class RegroupingDecider {
      * evaluated only if the Event deck's top card is a Stage III card ({@code
      * WinQuery.isTopEventCardStageIII}), same as {@link #checkNormalVictory}'s own threshold gate
      * shape. If two or more qualify simultaneously, {@code RuleId.WIN_BG_050}'s tiebreak ({@code
-     * WinQuery.resolveSpecialVictoryWinners}) decides the winner(s). {@code RuleId.WIN_BG_130}:
+     * WinQuery.resolveSpecialVictory}) decides the winner(s), with the whole qualifying set carried
+     * onto {@code VictoryResolution.Special.qualifiers}. {@code RuleId.WIN_BG_130}:
      * Aldaris carries no catalog objective at all ({@code SpecialVictoryObjective}'s own Javadoc
      * explains why), so his being in play never gates or suppresses another faction's own check
      * here — nothing in this method reads {@code WinQuery.isAldarisInPlay}.
@@ -501,8 +503,8 @@ final class RegroupingDecider {
         if (qualifiers.isEmpty()) {
             return Optional.empty();
         }
-        PSet<PlayerId> winners = WinQuery.resolveSpecialVictoryWinners(state, catalog, qualifiers);
-        return Optional.of(new Event.GameEnded(VictoryKind.SPECIAL, winners));
+        VictoryOutcome outcome = WinQuery.resolveSpecialVictory(state, catalog, qualifiers);
+        return Optional.of(new Event.GameEnded(outcome.resolution(), outcome.winners()));
     }
 
     /**

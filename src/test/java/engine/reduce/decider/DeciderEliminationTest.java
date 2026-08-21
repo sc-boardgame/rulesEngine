@@ -19,7 +19,7 @@ import engine.state.PlanetId;
 import engine.state.PlayerId;
 import engine.state.ResourceCardId;
 import engine.state.UnitId;
-import engine.state.VictoryKind;
+import engine.state.VictoryResolution;
 import engine.state.WorkerPool;
 import java.util.List;
 import java.util.Optional;
@@ -156,7 +156,7 @@ class DeciderEliminationTest {
                 List.of(
                         new Event.BaseDestroyed(RAYNOR, raynorBase),
                         new Event.PlayerEliminated(RAYNOR),
-                        new Event.GameEnded(VictoryKind.ELIMINATION, HashTreePSet.singleton(TASSADAR))),
+                        new Event.GameEnded(new VictoryResolution.Elimination(TASSADAR), HashTreePSet.singleton(TASSADAR))),
                 decided.events());
     }
 

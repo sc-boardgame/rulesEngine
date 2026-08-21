@@ -143,7 +143,7 @@ public final class EventRedactor {
                     new RedactedEvent.SpecialOrdersRetrievedFromPool(retrieved.player());
             case Event.ConquestPointsGained gained -> new RedactedEvent.ConquestPointsGained(
                     gained.player(), gained.amount());
-            case Event.GameEnded ended -> new RedactedEvent.GameEnded(ended.kind(), ended.winners());
+            case Event.GameEnded ended -> new RedactedEvent.GameEnded(ended.resolution(), ended.winners());
             case Event.EventCardsRevealedToOwner revealed -> new RedactedEvent.EventCardsRevealedToOwner(
                     revealed.player(), revealed.player().equals(viewer) ? revealed.cards() : HashTreePSet.empty());
             case Event.EventCardExecuted executed -> new RedactedEvent.EventCardExecuted(

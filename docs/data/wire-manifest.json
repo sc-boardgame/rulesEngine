@@ -163,7 +163,7 @@
     { "name": "ForcedDestroyChoiceAwaited", "fields": ["skirmishIndex", "abilityOwner"] },
     { "name": "FreeHeroResearchDeclined", "fields": ["player"] },
     { "name": "FreeHeroResearchPending", "fields": ["player", "card"] },
-    { "name": "GameEnded", "fields": ["kind", "winners"] },
+    { "name": "GameEnded", "fields": ["resolution", "winners"] },
     { "name": "GuardTokenDiscarded", "fields": ["owner", "token"] },
     { "name": "GuardTokenDiscardedForHealthBonus", "fields": ["player", "side", "token", "bonus"] },
     { "name": "GuardTokenPlaced", "fields": ["player", "token", "planet", "areaIndex"] },
