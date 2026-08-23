@@ -31,7 +31,6 @@ import engine.query.CombatCardQuery;
 import engine.query.ComponentLimitQuery;
 import engine.query.ConstructionQuery;
 import engine.query.EventCardTurnQuery;
-import engine.query.FactionSheetQuery;
 import engine.query.GalaxyPlacementQuery;
 import engine.query.HeroRetaliationQuery;
 import engine.query.LeadershipChoiceQuery;
@@ -395,8 +394,16 @@ final class LegalCommandGenerator {
             return List.of();
         }
         Player p = state.players().get(player);
-        PVector<UnitDefId> roster =
-                FactionSheetQuery.of(catalog, p.faction(), state.ruleset().broodWar()).startingUnits();
+        // GAL_BW_145: NOT `FactionSheetQuery...startingUnits()`. Under Brood War that is
+        // structurally empty (the roster moved onto the chosen Stage I Leadership card), so
+        // reading it here enumerated placements for a zero-unit roster and offered nothing —
+        // the reported "no player has any legal commands" dead end in PLACE_STARTING_FORCES.
+        // `SetupQuery.startingRosterFor` is the same resolver `SetupDecider` rules with.
+        Optional<SetupQuery.StartingRoster> startingRoster = SetupQuery.startingRosterFor(state, catalog, p);
+        if (startingRoster.isEmpty()) {
+            return List.of();
+        }
+        PVector<UnitDefId> roster = startingRoster.get().units();
         Optional<PlanetId> basePlanet = state.bases().values().stream()
                 .filter(base -> base.id().owner().equals(player))
                 .map(Base::planet)
