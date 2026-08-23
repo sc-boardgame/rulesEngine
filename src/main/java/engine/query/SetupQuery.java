@@ -1,6 +1,10 @@
 package engine.query;
 
+import engine.catalog.Catalog;
 import engine.catalog.Faction;
+import engine.catalog.FactionSheetDef;
+import engine.catalog.Stage;
+import engine.catalog.UnitDefId;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.Planet;
@@ -132,6 +136,45 @@ public final class SetupQuery {
             }
         }
         return Optional.empty();
+    }
+
+    /** {@code GAL-BG-140}/{@code GAL-BW-145}'s starting unit roster plus worker grant, together. */
+    public record StartingRoster(PVector<UnitDefId> units, int workers) {
+    }
+
+    /**
+     * {@code RuleId.GAL_BW_145}: where {@code player}'s starting roster actually comes from.
+     *
+     * <p>Base game: his Faction Sheet. <b>Brood War: his own chosen Stage I Leadership card</b>
+     * ({@code LEAD-BW-060}) — a Brood War {@code FactionSheetDef} carries a structurally EMPTY
+     * {@code startingUnits} and a zero {@code startingWorkers} (see that type's own Javadoc and
+     * {@code CatalogFixtures.broodWarFactionSheets}), because Decision D2b moved the roster onto
+     * the card.
+     *
+     * <p><b>This lives here, rather than privately inside {@code SetupDecider}, because it once
+     * did and the two readers drifted.</b> {@code LegalCommandGenerator.legalPlaceStartingForces}
+     * kept reading {@code FactionSheetQuery...startingUnits()} directly, so under Brood War it
+     * enumerated placements for a ZERO-unit roster and offered nothing at all — reported live as
+     * "during the PLACE_STARTING_FORCES Setup phase, no player has any legal commands", a dead end
+     * that Setup could not be driven past. Both the decider and the generator now read this one
+     * method, so the offering and the ruling cannot disagree about what a player is placing.
+     *
+     * <p>Returns empty — rather than throwing — when Brood War is on and no Stage I card is on
+     * record. {@code SET-BW-075} guarantees a choice is already committed by the time {@code
+     * PLACE_STARTING_FORCES} is reachable, so the decider treats that as impossible and throws;
+     * {@code legalCommands} must never throw for any state a client can ask about (it is also the
+     * property tests' instrument), so it needs to be able to answer "nothing" instead.
+     */
+    public static Optional<StartingRoster> startingRosterFor(GameState state, Catalog catalog, Player player) {
+        if (!state.ruleset().broodWar()) {
+            FactionSheetDef sheet = FactionSheetQuery.of(catalog, player.faction(), false);
+            return Optional.of(new StartingRoster(sheet.startingUnits(), sheet.startingWorkers()));
+        }
+        return player.chosenLeadershipCards().stream()
+                .filter(card -> card.stage() == Stage.I)
+                .findFirst()
+                .map(catalog.leadershipCards()::get)
+                .map(def -> new StartingRoster(def.startingUnits(), def.startingWorkers()));
     }
 
     /** How many of {@code player}'s originally-drawn planets are still in his hand (unplaced). */

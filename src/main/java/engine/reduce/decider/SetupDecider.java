@@ -3,9 +3,7 @@ package engine.reduce.decider;
 import engine.catalog.Catalog;
 import engine.catalog.CardDef;
 import engine.catalog.EventCardDef;
-import engine.catalog.FactionSheetDef;
 import engine.catalog.InstallationDefId;
-import engine.catalog.LeadershipCardDef;
 import engine.catalog.PlanetDef;
 import engine.catalog.PlanetDefId;
 import engine.catalog.Side;
@@ -35,7 +33,6 @@ import engine.state.EventCardId;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.InstallationId;
-import engine.state.LeadershipCardId;
 import engine.state.Planet;
 import engine.state.PlanetId;
 import engine.state.Player;
@@ -727,7 +724,11 @@ final class SetupDecider {
                     new Rejection.NotYourTurn(who, command.player(), RuleId.GAL_BG_140));
         }
         Player player = state.players().get(command.player());
-        StartingRoster startingRoster = startingRosterFor(state, catalog, player);
+        // SET-BW-075 guarantees a Stage I choice is on record by the time this step is reachable,
+        // so an absent roster is a broken invariant, not a legal state — hence orElseThrow, which
+        // is exactly the behaviour this had when the resolver lived here privately.
+        SetupQuery.StartingRoster startingRoster =
+                SetupQuery.startingRosterFor(state, catalog, player).orElseThrow();
         PVector<UnitDefId> roster = startingRoster.units();
         if (roster.size() != command.unitAreaIndexes().size()) {
             return new Decider.DecideOutcome.Refused(new Rejection.StartingUnitCountMismatch(
@@ -871,29 +872,9 @@ final class SetupDecider {
         return index;
     }
 
-    /** {@code GAL-BG-140}/{@code GAL-BW-145}'s starting unit roster plus worker grant, together. */
-    private record StartingRoster(PVector<UnitDefId> units, int workers) {
-    }
-
-    /**
-     * {@code RuleId.GAL_BW_145}: under Brood War, {@code player}'s starting roster comes from his
-     * own chosen Stage I Leadership card ({@code LEAD-BW-060}) rather than his Faction Sheet —
-     * {@code FactionSheetDef.startingUnits}/{@code startingWorkers} are structurally empty/zero
-     * for a Brood War sheet (see that type's own Javadoc), since {@code SET-BW-075} guarantees a
-     * Stage I choice is already on record by the time {@code PLACE_STARTING_FORCES} is reachable.
-     */
-    private static StartingRoster startingRosterFor(GameState state, Catalog catalog, Player player) {
-        if (!state.ruleset().broodWar()) {
-            FactionSheetDef sheet = FactionSheetQuery.of(catalog, player.faction(), false);
-            return new StartingRoster(sheet.startingUnits(), sheet.startingWorkers());
-        }
-        LeadershipCardId stageOneChoice = player.chosenLeadershipCards().stream()
-                .filter(card -> card.stage() == Stage.I)
-                .findFirst()
-                .orElseThrow();
-        LeadershipCardDef def = catalog.leadershipCards().get(stageOneChoice);
-        return new StartingRoster(def.startingUnits(), def.startingWorkers());
-    }
+    // The StartingRoster record and its resolver used to live here, privately. They moved to
+    // SetupQuery.startingRosterFor because LegalCommandGenerator needs the SAME answer and had
+    // been computing a different one — see that method's Javadoc for the defect that caused.
 
     /** The next unused global {@code RouteId} index (max-live + 1, docs/architecture.md §4 principle 2 as extended for build-time ids). */
     private static int nextRouteIndex(GameState state) {
