@@ -63,9 +63,9 @@ val catalogExport = tasks.register<JavaExec>("catalogExport") {
     javaLauncher.set(javaToolchains.launcherFor(java.toolchain))
 }
 
-// The one local "CI" entry point: compile + all tests + the rule-coverage dashboard.
-// Run manually (`./gradlew verify`) and automatically by the git pre-push hook (.githooks/).
-// This project has no cloud CI by design — verification runs on the machine.
+// The one "CI" entry point: compile + all tests + the rule-coverage dashboard.
+// Run manually (`./gradlew verify`), automatically by the git pre-push hook (.githooks/), and
+// again on GitHub by .github/workflows/ci.yml for every PR and every non-`main` push.
 tasks.register("verify") {
     group = "verification"
     description = "Local verification gate: full build (compile + tests) plus the rule-coverage dashboard."

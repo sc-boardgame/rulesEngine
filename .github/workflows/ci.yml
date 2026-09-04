@@ -1,0 +1,64 @@
+name: CI
+
+# Runs the project's own gate — `./gradlew verify` (compile + the full JUnit suite + the
+# rule-coverage dashboard) — on every pull request and on every push to a branch other than
+# `main`. `main` is deliberately excluded: everything reaching it has already been verified on
+# the branch or PR it came from, and CLAUDE.md's local gate (the `.githooks/pre-push` hook) still
+# runs on the developer's machine either way. This is a second pair of eyes, not a replacement.
+
+on:
+  pull_request:
+  push:
+    branches-ignore:
+      - main
+
+# One run per branch. A PR event and a push event for the same branch land in the same group, so
+# the older of the two is cancelled rather than both burning a runner on the same commit.
+# `head_ref` is set on pull_request events, `ref_name` on push; both yield the bare branch name.
+concurrency:
+  group: ci-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: verify (compile + tests + rule coverage)
+    runs-on: ubuntu-latest
+    # The self-hosted Gitea runner also executes .github/workflows/ (see push-to-gitea.yml), and
+    # this job has no business running there — .gitea/workflows/ is that side's pipeline. On
+    # Gitea, github.server_url is the Gitea instance URL, so the job is skipped.
+    if: ${{ github.server_url == 'https://github.com' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up the JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          # build.gradle.kts pins the toolchain to 24 and gradle.properties forbids Gradle from
+          # downloading a JDK itself (`auto-download=false`), so the toolchain has to already be
+          # on the machine. This step is what puts it there.
+          java-version: '24'
+          cache: gradle
+
+      - name: Verify
+        run: ./gradlew --no-daemon verify
+
+      - name: Upload the rule-coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rule-coverage
+          path: build/reports/rule-coverage/coverage.md
+          if-no-files-found: ignore
+
+      - name: Upload the test report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-report
+          path: build/reports/tests/test
+          if-no-files-found: ignore

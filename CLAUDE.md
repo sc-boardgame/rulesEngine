@@ -207,10 +207,13 @@ Java main sources live under `src/main/java/`; tests live under `src/test/java/`
                         #   build/reports/rule-coverage/coverage.md
 ```
 
-**Local verification, not cloud CI.** `verify` is the single local gate and also runs
-automatically from the `.githooks/pre-push` hook. The hook is activated per-clone with
-`git config core.hooksPath .githooks` (already set on this machine); bypass in an emergency
-with `git push --no-verify`.
+**`verify` is the one gate, run in two places.** Locally it runs from the `.githooks/pre-push`
+hook — activated per-clone with `git config core.hooksPath .githooks` (already set on this
+machine), bypassable in an emergency with `git push --no-verify`. On GitHub it runs again from
+`.github/workflows/ci.yml`, on every pull request and on every push to a branch other than
+`main`. Same command either way; the cloud run is a second pair of eyes on a pushed branch, not a
+replacement for the local one, and `main` is excluded because everything reaching it was already
+verified on the branch it came from.
 
 **Rule-ID traceability is enforced by the build.** `RuleId` (in `engine.rules`) is a generated
 enum with one constant per ID in `docs/rules.md`; `RuleIdRegistryTest` fails the build if
