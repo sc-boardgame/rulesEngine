@@ -65,7 +65,7 @@ val catalogExport = tasks.register<JavaExec>("catalogExport") {
 
 // The one "CI" entry point: compile + all tests + the rule-coverage dashboard.
 // Run manually (`./gradlew verify`), automatically by the git pre-push hook (.githooks/), and
-// again on GitHub by .github/workflows/ci.yml for every PR and every non-`main` push.
+// again on GitHub by .github/workflows/ci.yml for every PR and every push, `main` included.
 tasks.register("verify") {
     group = "verification"
     description = "Local verification gate: full build (compile + tests) plus the rule-coverage dashboard."

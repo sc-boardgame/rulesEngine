@@ -1,16 +1,13 @@
 name: CI
 
 # Runs the project's own gate — `./gradlew verify` (compile + the full JUnit suite + the
-# rule-coverage dashboard) — on every pull request and on every push to a branch other than
-# `main`. `main` is deliberately excluded: everything reaching it has already been verified on
-# the branch or PR it came from, and CLAUDE.md's local gate (the `.githooks/pre-push` hook) still
-# runs on the developer's machine either way. This is a second pair of eyes, not a replacement.
+# rule-coverage dashboard) — on every pull request and on every push, `main` included.
+# CLAUDE.md's local gate (the `.githooks/pre-push` hook) still runs on the developer's machine
+# either way; this is a second pair of eyes, not a replacement.
 
 on:
   pull_request:
   push:
-    branches-ignore:
-      - main
 
 # One run per branch. A PR event and a push event for the same branch land in the same group, so
 # the older of the two is cancelled rather than both burning a runner on the same commit.
