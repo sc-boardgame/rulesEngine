@@ -344,7 +344,7 @@ class LeadershipDeciderTest {
     }
 
     @Test
-    void openChoiceEnrollsEveryNonEliminatedSeatedPlayer() {
+    void openChoiceEnrollsEveryNonEliminatedSeatedPlayerWhoCanAnswerTheStage() {
         GameState state = new GameStateBuilder()
                 .broodWar(true)
                 .firstPlayer(KERRIGAN)
@@ -353,7 +353,7 @@ class LeadershipDeciderTest {
                 .player(PlaytestFixtures.minimalPlayer(RAYNOR, Faction.RAYNOR))
                 .build();
 
-        List<Event> events = LeadershipDecider.openChoice(state, Stage.I);
+        List<Event> events = LeadershipDecider.openChoice(state, CATALOG, Stage.I);
 
         assertEquals(
                 List.of(new Event.LeadershipChoiceOpened(Stage.I, HashTreePSet.from(List.of(KERRIGAN, RAYNOR)))),

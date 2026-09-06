@@ -99,7 +99,10 @@ class StartingForcesDeciderTest {
     /**
      * {@code RuleId.UNIT_BW_015} (BW4.2): a ground-only starting roster (every base-game Overmind
      * unit is {@code UnitType.GROUND}) may not place a unit in Avernus Station's area 1, its one
-     * {@code FLYING_ONLY} area.
+     * {@code FLYING_ONLY} area. Still a refusal: Avernus Station's two ground areas hold 7 between
+     * them, so the five-unit roster fits and stranding one is the player's error, not the board's
+     * — see {@link #aRosterThatCannotFitOnItsBasePlanetStillPlacesWhatItCan} for the case where it
+     * genuinely cannot fit.
      */
     @Test
     void placingAGroundUnitInAFlyingOnlyAreaIsRefused() {
@@ -121,6 +124,74 @@ class StartingForcesDeciderTest {
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.AreaRestrictsUnitType(avernus, 1, RuleId.UNIT_BW_015), refused.rejection());
+    }
+
+    /**
+     * {@code RuleId.GAL_BW_145} x {@code RuleId.GAL_BG_160} x {@code RuleId.UNIT_BW_015}
+     * (rulesEngine#27 deadlock 2): the regression this reading exists to prevent.
+     *
+     * <p>Erebus Station is one 3-capacity flying-only area and one 4-capacity ground-only area, and
+     * every printed Stage I roster is all-ground — The Overmind's is five units. {@code GAL-BW-145}
+     * places the roster on the ONE planet holding the player's base and nowhere else, so when
+     * refusing, EVERY assignment of those five units was refused: no seat had a legal command and
+     * Setup could not be driven past this step. Now the four that fit are placed and the fifth is
+     * reported unplaced, whichever area the player assigned it to.
+     */
+    @Test
+    void aRosterThatCannotFitOnItsBasePlanetStillPlacesWhatItCan() {
+        PlanetId erebus = new PlanetId(CatalogFixtures.EREBUS_STATION.name());
+        GameState state = new GameStateBuilder()
+                .firstPlayer(PLAYER_1)
+                .turnOrder(PLAYER_1, PLAYER_2)
+                .stack(new Frame.SetupFrame(SetupStep.PLACE_STARTING_FORCES))
+                .player(player(PLAYER_1, Faction.OVERMIND))
+                .player(player(PLAYER_2, Faction.RAYNOR))
+                .planet(erebus, 2)
+                .planet(TORUS, 4)
+                .base(new BaseId(PLAYER_1, 0), erebus, 1)
+                .route(new RouteId(0), new RouteEndpoint(erebus, Side.EAST), new RouteEndpoint(TORUS, Side.WEST))
+                .build();
+
+        // Every unit into area 1, the only ground area: four fit, the fifth does not.
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.PlaceStartingForces(PLAYER_1, List.of(1, 1, 1, 1, 1), new RouteId(0)));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        Event.StartingForcesPlaced placed =
+                assertInstanceOf(Event.StartingForcesPlaced.class, decided.events().get(0));
+        assertEquals(4, placed.unitAreas().size());
+        assertEquals(1, placed.unplaced().size());
+        // The transport and the workers are unaffected by the units that could not be placed.
+        assertEquals(1, placed.transports().size());
+        assertEquals(8, placed.workersGranted());
+    }
+
+    /**
+     * The other half of the same rule: even on a planet that cannot hold the whole roster, an
+     * assignment that strands MORE units than it has to is refused. Erebus Station's area 0 is
+     * flying-only, so sending the roster there places nothing at all when four units could have
+     * been placed in area 1.
+     */
+    @Test
+    void aRosterThatCannotFitStillMayNotStrandMoreUnitsThanNecessary() {
+        PlanetId erebus = new PlanetId(CatalogFixtures.EREBUS_STATION.name());
+        GameState state = new GameStateBuilder()
+                .firstPlayer(PLAYER_1)
+                .turnOrder(PLAYER_1, PLAYER_2)
+                .stack(new Frame.SetupFrame(SetupStep.PLACE_STARTING_FORCES))
+                .player(player(PLAYER_1, Faction.OVERMIND))
+                .player(player(PLAYER_2, Faction.RAYNOR))
+                .planet(erebus, 2)
+                .planet(TORUS, 4)
+                .base(new BaseId(PLAYER_1, 0), erebus, 1)
+                .route(new RouteId(0), new RouteEndpoint(erebus, Side.EAST), new RouteEndpoint(TORUS, Side.WEST))
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.PlaceStartingForces(PLAYER_1, List.of(0, 0, 0, 0, 0), new RouteId(0)));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.AreaRestrictsUnitType(erebus, 0, RuleId.UNIT_BW_015), refused.rejection());
     }
 
     /**
@@ -268,7 +339,9 @@ class StartingForcesDeciderTest {
 
     /**
      * {@code RuleId.UNIT_BG_010}/{@code RuleId.UNIT_BG_020}: an already-present unit (never a base)
-     * counts toward the area's printed limit alongside this command's own assignments.
+     * counts toward the area's printed limit alongside this command's own assignments. Still a
+     * refusal — Torus's other three areas have room, so piling the whole roster into area 0 strands
+     * units the board could have held.
      */
     @Test
     void exceedingTheAreaUnitLimitIsRefused() {

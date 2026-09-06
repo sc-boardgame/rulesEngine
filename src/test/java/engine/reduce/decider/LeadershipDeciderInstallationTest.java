@@ -86,6 +86,69 @@ class LeadershipDeciderInstallationTest {
                 new Event.InstallationDecisionPending(OVERMIND_PLAYER, CatalogFixtures.OVERMIND_TOKEN), last);
     }
 
+    /**
+     * {@code RuleId.INST_BW_010}/{@code RuleId.UNIT_BW_017} (rulesEngine#27): the decision is NOT
+     * opened when the holder has nowhere legal to put the token, instead of parking an unanswerable
+     * one on the frame.
+     *
+     * <p>Erebus Station is exactly that board: area 0 is flying-only ({@code UNIT-BW-017} forbids
+     * an installation there) and area 1, the only ground area, already holds his own base ({@code
+     * INST-BW-010}'s one-base-or-one-installation-per-area cap). Every other planet is somebody
+     * else's or empty, so no friendly area qualifies either. Opening the decision left no legal
+     * command for any seat and Setup could not be driven past this step.
+     */
+    @Test
+    void noInstallationDecisionOpensWhenTheHolderHasNowhereLegalToPutTheToken() {
+        PlanetId erebus = new PlanetId(CatalogFixtures.EREBUS_STATION.name());
+        PlanetId torus = new PlanetId("torus");
+        engine.state.RouteId route = new engine.state.RouteId(0);
+        GameState state = new GameStateBuilder()
+                .broodWar(true)
+                .firstPlayer(OVERMIND_PLAYER)
+                .turnOrder(OVERMIND_PLAYER, OTHER)
+                .stack(new Frame.SetupFrame(SetupStep.PLACE_STARTING_FORCES))
+                .player(withChosenCard(PlaytestFixtures.minimalPlayer(OVERMIND_PLAYER, Faction.OVERMIND), THE_OVERMIND))
+                .player(PlaytestFixtures.minimalPlayer(OTHER, Faction.RAYNOR))
+                .planet(erebus, 2)
+                .planet(torus, 4)
+                .base(new BaseId(OVERMIND_PLAYER, 0), erebus, 1)
+                .route(route, new engine.state.RouteEndpoint(erebus, engine.catalog.Side.EAST),
+                        new engine.state.RouteEndpoint(torus, engine.catalog.Side.WEST))
+                .build();
+
+        // Area 1 is the only ground area and holds 4 of the 5 units; the fifth cannot be placed.
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.PlaceStartingForces(
+                OVERMIND_PLAYER, List.of(1, 1, 1, 1, 1), route));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertTrue(
+                decided.events().stream().noneMatch(e -> e instanceof Event.InstallationDecisionPending),
+                "an installation decision with no legal area must not be opened");
+        Event.StartingForcesPlaced placed =
+                assertInstanceOf(Event.StartingForcesPlaced.class, decided.events().get(0));
+        assertEquals(4, placed.unitAreas().size());
+        assertEquals(1, placed.unplaced().size());
+    }
+
+    /** The query behind that gate, read directly — true on a board with a spare friendly area. */
+    @Test
+    void hasLegalInstallationAreaSeesASpareFriendlyArea() {
+        GameState state = new GameStateBuilder()
+                .broodWar(true)
+                .firstPlayer(OVERMIND_PLAYER)
+                .turnOrder(OVERMIND_PLAYER, OTHER)
+                .stack(new Frame.SetupFrame(SetupStep.PLACE_STARTING_FORCES))
+                .player(withChosenCard(PlaytestFixtures.minimalPlayer(OVERMIND_PLAYER, Faction.OVERMIND), THE_OVERMIND))
+                .player(PlaytestFixtures.minimalPlayer(OTHER, Faction.RAYNOR))
+                .planet(ABADDON, 2)
+                .base(new BaseId(OVERMIND_PLAYER, 0), ABADDON, 0)
+                .unit(new UnitId(OVERMIND_PLAYER, CatalogFixtures.ZERG_ZERGLING, 0), ABADDON, 1)
+                .build();
+
+        assertTrue(engine.query.LeadershipChoiceQuery.hasLegalInstallationArea(
+                state, CATALOG, OVERMIND_PLAYER, CatalogFixtures.OVERMIND_TOKEN));
+    }
+
     // -- Command.PlaceInstallation --
 
     private static GameState withPendingInstallationDecision(PlayerId player, engine.catalog.InstallationDefId type) {

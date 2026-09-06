@@ -10,6 +10,7 @@ import engine.catalog.CatalogFixtures;
 import engine.catalog.Faction;
 import engine.catalog.Stage;
 import engine.event.Event;
+import engine.query.LeadershipChoiceQuery;
 import engine.reduce.applier.Applier;
 import engine.state.Frame;
 import engine.state.GameState;
@@ -137,6 +138,94 @@ class RegroupingDeciderLeadershipTest {
 
         assertTrue(events.stream().anyMatch(
                 e -> e.equals(new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS))));
+    }
+
+    /**
+     * {@code RuleId.LEAD_BW_030} (rulesEngine#27 deadlock 1): the step is SKIPPED for a stage no
+     * seat could answer, instead of opening a roster that nothing can drain.
+     *
+     * <p>Every Stage III card is printed in the catalog but none is authored yet (BW11), so {@code
+     * LeadershipCardOfferingQuery.isOffered} rejects all of them and {@code legalCommands} offers
+     * no {@code ChooseLeadershipCard} to anybody. Opening the roster anyway parked the game with
+     * zero legal commands for EVERY seat — 26 of 40 bot-driven Brood War games ended there, and a
+     * live game was reported stuck in exactly this position (ui-browser#68).
+     */
+    @Test
+    void aStageNoSeatCanAnswerSkipsStepFiveInsteadOfDeadlocking() {
+        GameState state = stageIIIRegroupingState();
+
+        assertFalse(LeadershipChoiceQuery.needsChoiceThisRegroupingPhase(state, CATALOG));
+        assertTrue(LeadershipChoiceQuery.awaitingChoiceFor(state, CATALOG, Stage.III).isEmpty());
+
+        List<Event> events = RegroupingDecider.resolveSteps1Through7(state, CATALOG);
+
+        assertFalse(events.stream().anyMatch(
+                e -> e.equals(new Event.RegroupingStepAdvanced(RegroupingStep.CHOOSE_LEADERSHIP_CARDS))));
+        assertFalse(events.stream().anyMatch(e -> e instanceof Event.LeadershipChoiceOpened));
+        assertTrue(events.stream().anyMatch(
+                e -> e.equals(new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS))));
+    }
+
+    /**
+     * {@code RuleId.LEAD_BW_030}: the roster carries only the seats that can genuinely answer it.
+     * With every faction able to answer Stage I, that is still both seats — the filter narrows the
+     * roster, it does not empty a real one.
+     */
+    @Test
+    void aStageEverySeatCanAnswerStillEnrollsEverySeat() {
+        GameState state = freshRegroupingState(true);
+
+        assertEquals(
+                HashTreePSet.from(List.of(KERRIGAN, RAYNOR)),
+                LeadershipChoiceQuery.awaitingChoiceFor(state, CATALOG, Stage.I));
+        assertTrue(LeadershipChoiceQuery.needsChoiceThisRegroupingPhase(state, CATALOG));
+    }
+
+    /**
+     * A seat that already holds a card for the stage is off the roster — otherwise a roster opened
+     * for a subset would re-open next round and ask the seats that already answered to choose a
+     * second card of the same stage.
+     */
+    @Test
+    void aSeatThatAlreadyChoseForTheStageIsNotAwaitedAgain() {
+        LeadershipCardId kerriganSv = new LeadershipCardId(Faction.KERRIGAN, Stage.I, 2);
+        GameState state = new GameStateBuilder()
+                .broodWar(true)
+                .firstPlayer(KERRIGAN)
+                .turnOrder(KERRIGAN, RAYNOR)
+                .player(withChosenCard(PlaytestFixtures.minimalPlayer(KERRIGAN, Faction.KERRIGAN), kerriganSv))
+                .player(PlaytestFixtures.minimalPlayer(RAYNOR, Faction.RAYNOR))
+                .stack(new Frame.RegroupingFrame(RegroupingStep.DESTROY_BASES_AND_TRANSPORTS))
+                .eventDeck(STAGE_I_EVENT_CARD)
+                .build();
+
+        assertEquals(
+                HashTreePSet.singleton(RAYNOR),
+                LeadershipChoiceQuery.awaitingChoiceFor(state, CATALOG, Stage.I));
+    }
+
+    /** The base game never opens the step at all, whatever the deck's top card says. */
+    @Test
+    void theBaseGameNeverOpensStepFive() {
+        assertFalse(LeadershipChoiceQuery.needsChoiceThisRegroupingPhase(freshRegroupingState(false), CATALOG));
+    }
+
+    /** Any real catalog Stage III Event card, so {@code currentStage} reads Stage III. */
+    private static GameState stageIIIRegroupingState() {
+        engine.state.EventCardId stageIIICard = CATALOG.eventCards().entrySet().stream()
+                .filter(entry -> entry.getValue().stage() == Stage.III)
+                .map(java.util.Map.Entry::getKey)
+                .findFirst()
+                .orElseThrow();
+        return new GameStateBuilder()
+                .broodWar(true)
+                .firstPlayer(KERRIGAN)
+                .turnOrder(KERRIGAN, RAYNOR)
+                .player(PlaytestFixtures.minimalPlayer(KERRIGAN, Faction.KERRIGAN))
+                .player(PlaytestFixtures.minimalPlayer(RAYNOR, Faction.RAYNOR))
+                .stack(new Frame.RegroupingFrame(RegroupingStep.DESTROY_BASES_AND_TRANSPORTS))
+                .eventDeck(stageIIICard)
+                .build();
     }
 
     private static Player withChosenCard(Player player, LeadershipCardId card) {
