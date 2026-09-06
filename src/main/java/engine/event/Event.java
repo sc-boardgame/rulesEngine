@@ -45,6 +45,7 @@ import java.util.Optional;
 import org.pcollections.HashTreePSet;
 import org.pcollections.PMap;
 import org.pcollections.PSet;
+import engine.catalog.UnitDefId;
 import org.pcollections.PVector;
 import org.pcollections.TreePVector;
 
@@ -1835,14 +1836,35 @@ public sealed interface Event {
      * is the planet holding {@code player}'s base, carried explicitly for the same reason. {@code
      * Applier} installs every {@code Unit}, every new {@code Transport}, and adds {@code
      * workersGranted} onto {@code Player.workerPool.available} — a mechanical fold, since {@code
-     * decide} already validated {@code GAL-BG-160}'s per-area unit limit. Fully public — starting
+     * decide} already resolved {@code GAL-BG-160}'s per-area unit limit and {@code UNIT-BW-015}'s
+     * area restriction into the {@code unitAreas}/{@code unplaced} split. Fully public — starting
      * units and transports taking the field, and workers joining a pool, are all open, physical
      * acts at the table.
+     *
+     * <p>{@code unplaced} names the roster units that were NOT placed, by type and in roster order
+     * (repeats where several of one type were dropped) — always empty in a base game and on an
+     * unrestricted board. A Brood War starting roster does not always fit on the planet holding its
+     * owner's base: every printed Stage I roster is all-ground, and Erebus Station has one
+     * 4-capacity ground area (Hydrax and Paladino Belt have 5 ground-capable spaces against
+     * Forward Planning's six units), so 7 of the 18 cards have a planet they cannot fully deploy
+     * on. {@code GAL-BW-145} places the roster on that one planet with no alternative and {@code
+     * GAL-BG-080} can force the base there, so the units that cannot be placed are simply not
+     * placed — they never enter play. Carried on this event rather than left implicit so a client
+     * can say so without re-deriving it against the card ({@code docs/architecture.md §3.1}'s
+     * event-expressiveness bar); it is one fact with the placement, produced by the same rule, so
+     * it is a field here rather than an event of its own.
      */
     record StartingForcesPlaced(
             PlayerId player, PlanetId planet, Map<UnitId, Integer> unitAreas, Map<TransportId, RouteId> transports,
-            int workersGranted)
+            int workersGranted, PVector<UnitDefId> unplaced)
             implements Event {
+
+        /** Every roster unit placed — the shape every base-game and unrestricted-board call has. */
+        public StartingForcesPlaced(
+                PlayerId player, PlanetId planet, Map<UnitId, Integer> unitAreas,
+                Map<TransportId, RouteId> transports, int workersGranted) {
+            this(player, planet, unitAreas, transports, workersGranted, TreePVector.empty());
+        }
     }
 
     /**

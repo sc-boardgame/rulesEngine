@@ -367,6 +367,42 @@ public final class LeadershipChoiceQuery {
         return warpGate.map(LeadershipCardEffect.PlacesInstallationAfterStartingUnitsAndMayRelocateUnitsAtRegroupingEnd::installation);
     }
 
+    /**
+     * Whether {@code player} has anywhere legal to put an installation of type {@code type} right
+     * now — the same four conditions {@code SetupDecider#decidePlaceInstallation} rules with, in
+     * the same order: {@code UNIT-BW-017}'s flying-area exclusion, {@code INST-BW-010}'s
+     * one-base-or-one-installation-per-area cap, "any friendly area", and {@code UNIT-BG-050}'s
+     * printed component limit.
+     *
+     * <p>Read BEFORE opening a {@code Frame.PendingInstallationDecision}, exactly as {@link
+     * #hasLegalHeroRespawnArea} is read before opening {@code pendingHeroRespawn}: a decision
+     * nobody can answer is never opened. That is not a nicety — a Zerg player whose base sits on
+     * Erebus Station has one flying area (no installation allowed) and one ground area (his own
+     * base already in it), so The Overmind's token had nowhere to go, and the pending decision sat
+     * on the frame with no legal command for any seat (rulesEngine#27, the deadlock behind the
+     * PLACE_STARTING_FORCES one). {@code HERO-BW-040} states the same shape for a hero in so many
+     * words; the installation cards print no equivalent, so this follows the engine's own
+     * established reading of that class of position.
+     */
+    public static boolean hasLegalInstallationArea(
+            GameState state, Catalog catalog, PlayerId player, InstallationDefId type) {
+        if (ComponentLimitQuery.installationsInPlay(state, player, type) + 1
+                > ComponentLimitQuery.installationComponentLimit(catalog, type)) {
+            return false;
+        }
+        for (PlanetId planet : GalaxyPlacementQuery.placedPlanets(state)) {
+            PlanetDef def = catalog.planets().get(new PlanetDefId(planet.name()));
+            for (int area = 0; area < def.areaCount(); area++) {
+                if (AreaRestrictionQuery.permitsBaseOrInstallation(def.areas().get(area))
+                        && !ConstructionQuery.hasBaseOrInstallationInArea(state, planet, area)
+                        && ConstructionQuery.isFriendlyArea(state, player, planet, area)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     /** {@code owner}'s own installation of type {@code type}, if it's still on the board. */
     public static Optional<Installation> installationOf(GameState state, PlayerId owner, InstallationDefId type) {
         return state.installations().values().stream()

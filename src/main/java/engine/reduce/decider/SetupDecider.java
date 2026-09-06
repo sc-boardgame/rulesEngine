@@ -712,10 +712,36 @@ final class SetupDecider {
      * LeadershipChoiceQuery.zAxisRouteController}), who ignores {@code command.transportRoute()}
      * entirely and instead receives one transport on every navigation route already connected to
      * his base planet (his own printed text overriding, not adding to, the ordinary single grant).
-     * {@code GAL-BG-160}'s area unit limit is checked against each
+     * {@code GAL-BG-160}'s area unit limit is applied against each
      * area's running total across every one of {@code command}'s own assignments together with
-     * whatever units are already there (never nonzero at this point in a real game, but checked in
+     * whatever units are already there (never nonzero at this point in a real game, but handled in
      * full generality regardless). {@code GAL-BG-150}'s worker grant rides along automatically.
+     *
+     * <p><b>A unit whose assigned area cannot take it is NOT placed, and the command is not
+     * refused — but only when no assignment could have placed it.</b> It goes on {@code
+     * Event.StartingForcesPlaced.unplaced} and never enters play. That covers both reasons an area
+     * can turn a unit away: {@code GAL-BG-160}'s unit limit, and {@code UNIT-BW-015}'s
+     * ground-only/flying-only icon. An assignment that strands a unit some other assignment could
+     * have placed ({@link #maxPlaceableUnits}) is still refused, with that unit's own rejection, so
+     * both rules stay real prohibitions wherever they can be satisfied — a roster that fits behaves
+     * exactly as it always did, and the base game, whose every area is unrestricted and whose
+     * rosters always fit, is untouched.
+     *
+     * <p>Refusing was the earlier behaviour and it deadlocked real games (rulesEngine#27). {@code
+     * GAL-BW-145} places the whole roster on the ONE planet holding the player's base, with no
+     * alternative destination anywhere, and {@code GAL-BG-080} can force that base onto a planet
+     * that cannot hold it: every printed Stage I roster is all-ground, Erebus Station has a single
+     * 4-capacity ground area, and 7 of the 18 cards field five or six units. With every assignment
+     * refused there was no legal command for any seat and Setup could not be driven past this step
+     * — 9 of 40 bot-driven Brood War games ended here. The rulebook offers no relief to reach for
+     * (unlike {@code HERO-BW-040}, which says in so many words that a hero with nowhere legal to go
+     * is simply not gained), so this follows that same shape: what cannot be placed is not placed.
+     *
+     * <p>Which units are dropped is therefore the PLAYER's choice, expressed by which areas he
+     * assigns them to — the engine never re-packs the roster on his behalf, exactly as {@code
+     * BattleOutcomeDecider#decideRetreat} leaves {@code BTL-BG-310}'s equivalent choice to whoever
+     * names the destination. A player may assign a unit to an area that cannot take it and lose it;
+     * that is legal and self-inflicted, like retreating into an area with no room.
      */
     static Decider.DecideOutcome decidePlaceStartingForces(
             GameState state, Catalog catalog, Command.PlaceStartingForces command) {
@@ -751,30 +777,10 @@ final class SetupDecider {
         PlanetId planet = ownBase.planet();
         PlanetDef planetDef = catalog.planets().get(new PlanetDefId(planet.name()));
 
-        Map<Integer, Integer> newUnitsByArea = new HashMap<>();
         for (int areaIndex : command.unitAreaIndexes()) {
             if (areaIndex < 0 || areaIndex >= planetDef.areaCount()) {
                 return new Decider.DecideOutcome.Refused(
                         new Rejection.AreaIndexOutOfRange(planet, areaIndex, RuleId.GAL_BG_160));
-            }
-            newUnitsByArea.merge(areaIndex, 1, Integer::sum);
-        }
-        for (int i = 0; i < roster.size(); i++) {
-            int areaIndex = command.unitAreaIndexes().get(i);
-            // UnitType never differs under broodWarUnitOverlays() (SET-BW-008).
-            UnitType unitType = catalog.units().get(roster.get(i)).type();
-            if (!AreaRestrictionQuery.permitsUnit(planetDef.areas().get(areaIndex), unitType)) {
-                return new Decider.DecideOutcome.Refused(
-                        new Rejection.AreaRestrictsUnitType(planet, areaIndex, RuleId.UNIT_BW_015));
-            }
-        }
-        for (Map.Entry<Integer, Integer> entry : newUnitsByArea.entrySet()) {
-            int areaIndex = entry.getKey();
-            int limit = planetDef.unitLimitPerArea().get(areaIndex);
-            int projected = ConstructionQuery.unitCountInArea(state, planet, areaIndex) + entry.getValue();
-            if (projected > limit) {
-                return new Decider.DecideOutcome.Refused(
-                        new Rejection.AreaUnitLimitExceeded(planet, areaIndex, limit, RuleId.GAL_BG_160));
             }
         }
         boolean glimpseOfTheFuture = LeadershipChoiceQuery.zAxisRouteController(state, catalog)
@@ -784,13 +790,49 @@ final class SetupDecider {
                     new Rejection.RouteNotConnected(command.transportRoute(), RuleId.GAL_BG_140));
         }
 
+        // RuleId.GAL_BG_160 / RuleId.UNIT_BW_015 — see this method's own Javadoc. Walks the roster
+        // in printed order, placing each unit in the area the command assigned it when that area
+        // both admits its type and still has room, and leaving it unplaced when it does not.
+        // `remainingCapacity` starts from whatever is already in the area (never nonzero in a real
+        // game at this point, but not assumed) and is decremented as this same command fills it.
+        Map<Integer, Integer> remainingCapacity = new HashMap<>();
         Map<UnitId, Integer> unitAreas = new LinkedHashMap<>();
+        List<UnitDefId> unplaced = new ArrayList<>();
         Map<UnitDefId, Integer> nextIndexByType = new HashMap<>();
+        Rejection firstTurnAway = null;
         for (int i = 0; i < roster.size(); i++) {
             UnitDefId type = roster.get(i);
+            int areaIndex = command.unitAreaIndexes().get(i);
+            int capacity = remainingCapacity.computeIfAbsent(areaIndex, area ->
+                    planetDef.unitLimitPerArea().get(area) - ConstructionQuery.unitCountInArea(state, planet, area));
+            // UnitType never differs under broodWarUnitOverlays() (SET-BW-008).
+            UnitType unitType = catalog.units().get(type).type();
+            if (!AreaRestrictionQuery.permitsUnit(planetDef.areas().get(areaIndex), unitType)) {
+                if (firstTurnAway == null) {
+                    firstTurnAway = new Rejection.AreaRestrictsUnitType(planet, areaIndex, RuleId.UNIT_BW_015);
+                }
+                unplaced.add(type);
+                continue;
+            }
+            if (capacity <= 0) {
+                if (firstTurnAway == null) {
+                    firstTurnAway = new Rejection.AreaUnitLimitExceeded(
+                            planet, areaIndex, planetDef.unitLimitPerArea().get(areaIndex), RuleId.GAL_BG_160);
+                }
+                unplaced.add(type);
+                continue;
+            }
+            remainingCapacity.put(areaIndex, capacity - 1);
             int index = nextIndexByType.getOrDefault(type, nextUnitIndex(state, command.player(), type));
             nextIndexByType.put(type, index + 1);
-            unitAreas.put(new UnitId(command.player(), type, index), command.unitAreaIndexes().get(i));
+            unitAreas.put(new UnitId(command.player(), type, index), areaIndex);
+        }
+        // Leaving a unit behind is only ever allowed because the board cannot hold it. An
+        // assignment that strands a unit some OTHER assignment could have placed is still refused,
+        // with the reason that unit was turned away for — so `GAL-BG-160`/`UNIT-BW-015` stay real
+        // prohibitions everywhere they can be satisfied, and the whole base game is untouched.
+        if (unitAreas.size() < maxPlaceableUnits(state, catalog, planet, planetDef, roster)) {
+            return new Decider.DecideOutcome.Refused(firstTurnAway);
         }
         Map<TransportId, RouteId> transports = new LinkedHashMap<>();
         int nextTransportIndex = nextTransportIndex(state, command.player());
@@ -808,12 +850,63 @@ final class SetupDecider {
         int workersGranted = startingRoster.workers();
 
         List<Event> events = new ArrayList<>();
-        events.add(new Event.StartingForcesPlaced(command.player(), planet, unitAreas, transports, workersGranted));
+        events.add(new Event.StartingForcesPlaced(
+                command.player(), planet, unitAreas, transports, workersGranted, TreePVector.from(unplaced)));
+        // INST-BW-010/INST-BW-040: the token is offered only if there is somewhere legal to put it
+        // once these units land — `hasLegalInstallationArea` is evaluated against the state this
+        // very command produces, so it sees the base and the freshly-placed units. A Zerg player
+        // based on Erebus Station has no legal area at all (one flying area, and his own base in
+        // the only ground one), and opening a decision he cannot answer stopped the game dead.
+        // Mirrors `pendingHeroRespawnRoster`'s own pre-check, and HERO-BW-040's printed shape.
+        GameState afterPlacement = Applier.applyAll(state, events);
         Optional<InstallationDefId> installation =
                 LeadershipChoiceQuery.installationToPlaceAfterStartingForces(state, catalog, command.player());
-        installation.ifPresent(
-                defId -> events.add(new Event.InstallationDecisionPending(command.player(), defId)));
+        installation
+                .filter(defId -> LeadershipChoiceQuery.hasLegalInstallationArea(
+                        afterPlacement, catalog, command.player(), defId))
+                .ifPresent(defId -> events.add(new Event.InstallationDecisionPending(command.player(), defId)));
         return new Decider.DecideOutcome.Decided(events);
+    }
+
+    /**
+     * The greatest number of {@code roster}'s units ANY assignment could place on {@code planet} —
+     * the yardstick {@link #decidePlaceStartingForces} measures a submitted assignment against, so
+     * that a unit is only ever left behind when the board genuinely cannot hold it.
+     *
+     * <p>Exact, not an estimate, because there are only two unit classes: a ground unit fits a
+     * {@code GROUND_ONLY} or {@code ANY} area, a flying unit a {@code FLYING_ONLY} or {@code ANY}
+     * one. Fill each class's own dedicated capacity first, then let whatever is left over compete
+     * for the shared {@code ANY} pool — no ordering of the roster can do better, since units of a
+     * class are interchangeable for this purpose. Capacities are net of whatever already occupies
+     * each area ({@code UNIT-BG-020}: bases are not units and do not count).
+     */
+    private static int maxPlaceableUnits(
+            GameState state, Catalog catalog, PlanetId planet, PlanetDef planetDef, PVector<UnitDefId> roster) {
+        int groundOnly = 0;
+        int flyingOnly = 0;
+        int any = 0;
+        for (int area = 0; area < planetDef.areaCount(); area++) {
+            int free = Math.max(0, planetDef.unitLimitPerArea().get(area)
+                    - ConstructionQuery.unitCountInArea(state, planet, area));
+            switch (planetDef.areas().get(area).restriction()) {
+                case GROUND_ONLY -> groundOnly += free;
+                case FLYING_ONLY -> flyingOnly += free;
+                case ANY -> any += free;
+            }
+        }
+        int ground = 0;
+        int flying = 0;
+        for (UnitDefId type : roster) {
+            if (catalog.units().get(type).type() == UnitType.FLYING) {
+                flying++;
+            } else {
+                ground++;
+            }
+        }
+        int placedGround = Math.min(ground, groundOnly);
+        int placedFlying = Math.min(flying, flyingOnly);
+        int overflow = (ground - placedGround) + (flying - placedFlying);
+        return placedGround + placedFlying + Math.min(overflow, any);
     }
 
     /**

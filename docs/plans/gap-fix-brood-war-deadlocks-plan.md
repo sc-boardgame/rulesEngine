@@ -1,14 +1,15 @@
-# Gap-fix plan: three Brood War positions where nobody has a legal command
+# Gap-fix plan: four Brood War positions where nobody has a legal command
 
 Not a numbered milestone from `docs/implementation-plan.md` or `docs/brood-war-plan.md` — this doc
-records three **hard deadlocks** reported against the shipped Brood War code (`rulesEngine#27`,
-found by driving the `ai` repo's reflex bots over 40 seeds, and reported live as `ui-browser#68`).
-In each, `Engine.legalCommands(state, player)` returned an empty list for *every* seat: nobody
-could act and the game could not progress. The same 40 seeds under the base game deadlock zero
-times; all three positions are Brood War-only.
+records four **hard deadlocks** in the shipped Brood War code. Three were reported (`rulesEngine#27`,
+found by driving the `ai` repo's reflex bots over 40 seeds, and reported live as `ui-browser#68`);
+the fourth only became reachable once the third was fixed, when the same seeds walked one step
+further and stopped again. In each, `Engine.legalCommands(state, player)` returned an empty list for
+*every* seat: nobody could act and the game could not progress. The same 40 seeds under the base
+game deadlock zero times; all four positions are Brood War-only.
 
-Two of the three are fixed here. The third is a genuine rules question and is left open — see
-"Still open" at the bottom.
+All four are fixed here. The third was a genuine rules question rather than an internal
+inconsistency; its resolution was the repo owner's call and is recorded as such below.
 
 ## 1. A Leadership-card roster nobody can answer (`REGR-BW-107`, `LEAD-BW-030`)
 
@@ -78,29 +79,76 @@ refused every command naming one.
 that destroys some or all of the retreating stack — his choice of which half survives, and, like
 the over-capacity destroy that has always been legal, a choice the engine does not make for him.
 
-## Still open: starting forces that cannot fit on the base planet (`GAL-BW-145`, `GAL-BG-160`)
+## 3. Starting forces that cannot fit on the base planet (`GAL-BW-145`, `GAL-BG-160`, `UNIT-BW-015`)
 
 **The position.** `Frame.SetupFrame[step=PLACE_STARTING_FORCES]` with every `Optional` empty and no
 `PlaceStartingForces` legal for the seat whose turn it is. 9 of 40 seeds.
 
-**Why.** `GAL-BW-145` places a player's whole Stage I roster on the planet holding his base;
-`GAL-BG-160` forbids exceeding an area's unit limit, and `UNIT-BW-015` forbids a unit occupying an
-area whose icon does not match its type. `Command.PlaceStartingForces` names an area for **every**
-roster unit, so the whole roster must fit at once. On a Brood War board it often cannot: Erebus
-Station is one 3-capacity flying-only area and one 4-capacity ground-only area, and The Overmind's
-roster is five ground units. Every one of the 160 candidate placements is refused.
+**Why.** `GAL-BW-145` places a player's whole Stage I roster on the planet holding his base — the
+one planet, with no alternative anywhere — and `GAL-BG-080` can force that base onto a planet that
+cannot hold it. Every printed Stage I roster is all-ground; Erebus Station is one 3-capacity
+flying-only area and one 4-capacity ground-only area, so 7 of the 18 cards field more ground units
+than it has room for (Forward Planning's six also overflow Hydrax and Paladino Belt, which have five
+ground-capable spaces each). `Command.PlaceStartingForces` names an area for **every** roster unit,
+so the whole roster had to fit at once: every one of the 160 candidate placements was refused.
 
-**Why this is not fixed here.** Unlike the two above, this is not an internal inconsistency — the
-engine is enforcing three printed rules correctly and they genuinely conflict on this board. The
-rulebook offers no relief: `GAL-BG-080` requires exactly one base and makes it mandatory on the
-second planet, so a player can be forced onto a planet that cannot hold his roster. Both candidate
-answers change the game:
+Unlike the two above this is not an internal inconsistency — the engine was enforcing three printed
+rules correctly and they genuinely conflict on this board. The rulebook offers no relief to reach
+for, unlike `HERO-BW-040`, which says in so many words that a hero with nowhere legal to go is
+simply not gained.
 
-- **Refuse the base placement that strands the roster.** Keeps every unit placed, but invents a
-  constraint the rulebook does not state, and does not close the case where *neither* of a player's
-  two planets can hold his roster.
-- **Place as many units as legally fit, per `HERO-BW-040`'s precedent for a hero with nowhere to
-  go.** Complete, but silently drops units, and needs `Command.PlaceStartingForces` to say *which*
-  units are left out — a wire-contract change that reaches `server`, `ui-console` and `ui-browser`.
+**As implemented.** The owner's call: what cannot be placed is not placed. A unit whose assigned
+area cannot take it — `GAL-BG-160`'s unit limit or `UNIT-BW-015`'s icon — goes on the new
+`Event.StartingForcesPlaced.unplaced` and never enters play, rather than refusing the command.
 
-Left for the owner to decide.
+Two properties keep that from being a licence to throw units away:
+
+- **It only applies when the board genuinely cannot hold them.** `SetupDecider.maxPlaceableUnits`
+  computes the greatest number of the roster any assignment could place (exact, because there are
+  only two unit classes: fill each class's own dedicated capacity, then let the overflow compete for
+  the shared `ANY` pool). An assignment placing fewer than that is still refused, with the rejection
+  the first avoidably-stranded unit earned. So both rules stay real prohibitions wherever they can
+  be satisfied, and **the base game — every area unrestricted, every roster fitting — is untouched**.
+- **Which units are dropped is the player's choice**, expressed by the areas he assigns them to. The
+  engine never re-packs the roster on his behalf, exactly as `decideRetreat` leaves `BTL-BG-310`'s
+  equivalent choice to whoever names the destination.
+
+`unplaced` is a field on the existing event rather than an event of its own: it is one fact with the
+placement, produced by the same rule, with no second producer — `CLAUDE.md`'s event-granularity rule
+points to a field. It is carried explicitly rather than left for the client to re-derive against the
+card, per `docs/architecture.md §3.1`'s event-expressiveness bar.
+
+## 4. An installation token with nowhere legal to go (`INST-BW-010`, `UNIT-BW-017`)
+
+**The position.** Uncovered by fixing #3 — the same seeds then walked one step further and stopped
+again, at `Frame.SetupFrame[step=PLACE_STARTING_FORCES]` carrying a
+`pendingInstallationDecision` for The Overmind's own token, with no legal `PlaceInstallation` for
+anyone. 3 of the 9.
+
+**Why.** The Overmind's Stage I card places an installation once its holder's starting units land.
+`decidePlaceInstallation` requires a friendly area that is not flying-only (`UNIT-BW-017`) and does
+not already hold a base or installation (`INST-BW-010`). A Zerg player based on Erebus Station has
+exactly two areas: the flying-only one, and the ground one his own base is already in. No other
+planet is friendly to him at that moment. So the decision was opened with no answer available.
+
+**As implemented.** `LeadershipChoiceQuery.hasLegalInstallationArea` mirrors
+`decidePlaceInstallation`'s own four conditions, and `Event.InstallationDecisionPending` is emitted
+only when it holds — evaluated against the state the placement command itself produces, so it sees
+the base and the freshly-placed units. A holder with nowhere to put the token simply does not place
+it. This is the engine's own established reading of that class of position: `pendingHeroRespawnRoster`
+already pre-checks `hasLegalHeroRespawnArea` for exactly the same reason, and `HERO-BW-040` prints
+the shape.
+
+## Verification
+
+`Games.playUntil` over seeds 1–40 (`ai` at `f8b0281`), two-player Brood War, reflex bots:
+
+| | stalled |
+|---|---|
+| before | 39/40 |
+| after deadlock 1 | 10/40 |
+| after deadlock 2 | 9/40 |
+| after deadlock 3 | 3/40 |
+| after deadlock 4 | **0/40** |
+
+`./gradlew verify` passes with rule coverage unchanged.
