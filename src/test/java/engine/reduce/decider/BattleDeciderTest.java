@@ -3752,30 +3752,99 @@ class BattleDeciderTest {
     }
 
     /**
-     * {@code RuleId.UNIT_BW_015} (BW4.2): a retreating ground unit may not land in Avernus
-     * Station's area 1, its one {@code FLYING_ONLY} area.
+     * {@code retreatState}'s Brood War sibling: the contested area is Avernus Station's area 2, so
+     * the only other areas on the planet carry {@code UNIT-BW-015} icons — GROUND_ONLY (area 0) and
+     * FLYING_ONLY (area 1), and BOTH stay empty so each is a legal destination on its own terms.
+     * The Defender's second, untouched order and his base sit on a SECOND planet rather than
+     * beside them: an enemy base makes its area enemy-held ({@code ConstructionQuery.isEnemyArea}),
+     * which would take one of the two destinations under test off the board for the wrong reason.
+     * They keep the battle from being the Execution Phase's very last order, exactly as {@code
+     * retreatState}'s own callers arrange.
      */
-    @Test
-    void retreatIntoAFlyingOnlyAreaWithAGroundUnitIsRefused() {
+    private static GameStateBuilder avernusRetreatState(PendingBattleDecision.Retreat pendingRetreat) {
         PlanetId avernus = new PlanetId(CatalogFixtures.AVERNUS_STATION.name());
-        GameState state = new GameStateBuilder()
+        return new GameStateBuilder()
                 .firstPlayer(ATTACKER)
                 .turnOrder(ATTACKER, DEFENDER)
-                .player(player(ATTACKER, Faction.OVERMIND, List.of(), List.of()))
+                .player(player(ATTACKER, Faction.OVERMIND, List.of(ZERG_STANDARD_2), List.of()))
                 .player(player(DEFENDER, Faction.RAYNOR, List.of(), List.of()))
                 .planet(avernus, 3)
-                .unit(ATTACKER_UNIT, avernus, 2)
+                .planet(OTHER_PLANET, 3)
+                .base(new BaseId(DEFENDER, 0), OTHER_PLANET, 1)
+                .order(new OrderId(DEFENDER, OrderType.MOBILIZE, false, 0), OTHER_PLANET)
+                .order(ORDER, avernus)
                 .stack(
                         new Frame.BattleFrame(BattleStep.RESOLVE_RETREATS, ORDER, avernus, 2, ATTACKER, DEFENDER)
-                                .withPending(Optional.of(new PendingBattleDecision.Retreat(BattleSide.ATTACKER, 1))),
-                        new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)))
+                                .withPending(Optional.of(pendingRetreat)),
+                        new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)));
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_310} x {@code RuleId.UNIT_BW_015} (BW4.2): a retreating ground unit
+     * cannot occupy Avernus Station's area 1, its one {@code FLYING_ONLY} area — so retreating it
+     * there destroys it, exactly as {@code BTL-BG-310}'s other clause already destroys a unit that
+     * would exceed the destination's unit limit. The command is NOT refused.
+     *
+     * <p>This reverses an earlier reading of the same sentence, which refused the command instead.
+     * Both halves of {@code BTL-BG-310} — "no eligible retreat area" and "would exceed the
+     * destination area's unit limit" — are one rule about which units survive the move, not about
+     * which destinations may be named, and the engine already implemented the limit half as a
+     * destroy. Keeping the restriction half as a refusal deadlocked real games: see
+     * {@link #retreatOfAMixedGroundAndFlyingStackIsAlwaysPossible}.
+     */
+    @Test
+    void retreatingAGroundUnitIntoAFlyingOnlyAreaDestroysIt() {
+        PlanetId avernus = new PlanetId(CatalogFixtures.AVERNUS_STATION.name());
+        GameState state = avernusRetreatState(new PendingBattleDecision.Retreat(BattleSide.ATTACKER, 1))
+                .unit(ATTACKER_UNIT, avernus, 2)
                 .build();
 
         DecideOutcome outcome = Decider.decide(
                 state, CATALOG, new Command.Retreat(ATTACKER, ORDER, List.of(ATTACKER_UNIT), Optional.empty(), 1));
 
-        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
-        assertEquals(new Rejection.AreaRestrictsUnitType(avernus, 1, RuleId.UNIT_BW_015), refused.rejection());
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(new Event.UnitDestroyed(ATTACKER, ATTACKER_UNIT), decided.events().get(0));
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_300}/{@code RuleId.BTL_BG_310} x {@code RuleId.UNIT_BW_015}
+     * (rulesEngine#27 deadlock 3): the regression this reading exists to prevent.
+     *
+     * <p>{@code BTL-BG-300} sends every retreating unit to ONE area. On a Brood War board whose
+     * areas carry ground-only/flying-only icons, a mixed stack frequently has no area that admits
+     * all of it — here a Zerg Queen (flying) and a Zergling (ground) retreating together from
+     * Avernus Station's area 2, whose only other areas are GROUND(4), FLYING(2) and the contested
+     * one. Refusing every such destination left the attacker owing a retreat he could not perform,
+     * with nothing else legal at {@code RESOLVE_RETREATS} for either seat: the game stopped dead.
+     *
+     * <p>Both destinations are legal now, and each destroys whichever unit cannot occupy it — the
+     * player chooses which half of his stack survives, which is a choice, not a dead end.
+     */
+    @Test
+    void retreatOfAMixedGroundAndFlyingStackIsAlwaysPossible() {
+        PlanetId avernus = new PlanetId(CatalogFixtures.AVERNUS_STATION.name());
+        UnitId queen = new UnitId(ATTACKER, CatalogFixtures.ZERG_QUEEN, 0);
+        UnitId zergling = new UnitId(ATTACKER, CatalogFixtures.ZERG_ZERGLING, 0);
+        GameState state = avernusRetreatState(new PendingBattleDecision.Retreat(BattleSide.ATTACKER, 2))
+                .unit(queen, avernus, 2)
+                .unit(zergling, avernus, 2)
+                .build();
+
+        // Area 0 is GROUND_ONLY: the Zergling lands, the Queen is destroyed.
+        DecideOutcome toGround = Decider.decide(
+                state, CATALOG, new Command.Retreat(ATTACKER, ORDER, List.of(queen, zergling), Optional.empty(), 0));
+        DecideOutcome.Decided ground = assertInstanceOf(DecideOutcome.Decided.class, toGround);
+        assertEquals(
+                List.of(new Event.UnitDestroyed(ATTACKER, queen), new Event.UnitMoved(zergling, avernus, 0)),
+                ground.events().subList(0, 2));
+
+        // Area 1 is FLYING_ONLY: the Queen lands, the Zergling is destroyed.
+        DecideOutcome toFlying = Decider.decide(
+                state, CATALOG, new Command.Retreat(ATTACKER, ORDER, List.of(queen, zergling), Optional.empty(), 1));
+        DecideOutcome.Decided flying = assertInstanceOf(DecideOutcome.Decided.class, toFlying);
+        assertEquals(
+                List.of(new Event.UnitMoved(queen, avernus, 1), new Event.UnitDestroyed(ATTACKER, zergling)),
+                flying.events().subList(0, 2));
     }
 
     @Test

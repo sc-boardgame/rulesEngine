@@ -2,6 +2,7 @@ package engine.query;
 
 import engine.catalog.Catalog;
 import engine.catalog.EventCardDef;
+import engine.catalog.Faction;
 import engine.catalog.InstallationDefId;
 import engine.catalog.LeadershipCardDef;
 import engine.catalog.LeadershipCardEffect;
@@ -28,6 +29,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import org.pcollections.HashTreePSet;
+import org.pcollections.PSet;
 
 /**
  * Locates the {@link PendingLeadershipChoice} on whichever frame currently carries one — {@code
@@ -64,17 +67,7 @@ public final class LeadershipChoiceQuery {
      */
     public static boolean alreadyChosenForStage(GameState state, Stage stage) {
         for (Player player : state.players().values()) {
-            if (player.eliminated()) {
-                continue;
-            }
-            boolean chosen = false;
-            for (LeadershipCardId card : player.chosenLeadershipCards()) {
-                if (card.stage() == stage) {
-                    chosen = true;
-                    break;
-                }
-            }
-            if (!chosen) {
+            if (!player.eliminated() && !hasChosenForStage(player, stage)) {
                 return false;
             }
         }
@@ -98,18 +91,75 @@ public final class LeadershipChoiceQuery {
     }
 
     /**
+     * Every seat that would be put on a {@code stage} roster opened right now: not eliminated, not
+     * already holding a card for {@code stage}, and — the part that keeps the game finishable —
+     * able to answer, meaning its faction has at least one {@code stage} card the engine will
+     * actually offer ({@link LeadershipCardOfferingQuery#isOffered}).
+     *
+     * <p><b>Offerability is not the same as existence.</b> The catalog carries all 42 printed
+     * Leadership cards, but {@code LeadershipCardOfferingQuery} only offers a card whose own
+     * effect variant {@code LeadershipDecider#resolveEffect} can already resolve — the deliberate
+     * "authored so far" gate that lets the catalog run ahead of the milestones. Every Stage III
+     * card is currently outside it (BW11), so a Stage III roster opened over every seated player
+     * awaited answers that {@code legalCommands} could never offer: nobody could act, on any seat,
+     * and the game could not progress at all (rulesEngine#27 deadlock 1, reported live as
+     * ui-browser#68). Filtering the roster down to the seats that can genuinely answer is what
+     * turns "this stage is not authored yet" back into a step that is skipped rather than a game
+     * that ends.
+     *
+     * <p>Excluding a seat that has ALREADY chosen for the stage matters for the same reason, one
+     * step later: a roster that opened for a subset must not re-open for that subset next round
+     * and ask them to choose a second card of the same stage.
+     */
+    public static PSet<PlayerId> awaitingChoiceFor(GameState state, Catalog catalog, Stage stage) {
+        PSet<PlayerId> awaiting = HashTreePSet.empty();
+        for (Player player : state.players().values()) {
+            if (player.eliminated() || hasChosenForStage(player, stage)) {
+                continue;
+            }
+            if (canAnswerStage(catalog, player.faction(), stage)) {
+                awaiting = awaiting.plus(player.id());
+            }
+        }
+        return awaiting;
+    }
+
+    /** Whether {@code faction} has any {@code stage} card the engine currently offers. */
+    private static boolean canAnswerStage(Catalog catalog, Faction faction, Stage stage) {
+        for (Map.Entry<LeadershipCardId, LeadershipCardDef> entry : catalog.leadershipCards().entrySet()) {
+            if (entry.getKey().faction() == faction && entry.getKey().stage() == stage
+                    && LeadershipCardOfferingQuery.isOffered(entry.getValue())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Whether {@code player} already holds a chosen card for {@code stage}. */
+    private static boolean hasChosenForStage(Player player, Stage stage) {
+        for (LeadershipCardId card : player.chosenLeadershipCards()) {
+            if (card.stage() == stage) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * {@code LEAD-BW-030}: whether {@code REGR-BW-107}'s own "Choose Leadership Cards" step needs
-     * to genuinely open a roster right now — Brood War only, and only once for each stage reached
+     * to genuinely open a roster right now — Brood War only, only once for each stage reached
      * (never for the base game, and never a second time for a stage already resolved, including
-     * {@code SET-BW-075}'s own Stage I choice at Setup — {@link #alreadyChosenForStage} reads the
-     * same {@code Player.chosenLeadershipCards} fact regardless of which step originally set it).
+     * {@code SET-BW-075}'s own Stage I choice at Setup), and only when at least one seat could
+     * actually answer it ({@link #awaitingChoiceFor}). The last clause is what skips the step for a
+     * stage whose cards no faction can be offered yet, instead of opening a roster that deadlocks
+     * the game.
      */
     public static boolean needsChoiceThisRegroupingPhase(GameState state, Catalog catalog) {
         if (!state.ruleset().broodWar()) {
             return false;
         }
         Optional<Stage> stage = currentStage(state, catalog);
-        return stage.isPresent() && !alreadyChosenForStage(state, stage.get());
+        return stage.isPresent() && !awaitingChoiceFor(state, catalog, stage.get()).isEmpty();
     }
 
     /**

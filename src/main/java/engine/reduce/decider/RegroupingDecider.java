@@ -122,7 +122,7 @@ final class RegroupingDecider {
             state = Applier.apply(state, advanceToStep5);
 
             Stage stage = LeadershipChoiceQuery.currentStage(state, catalog).orElseThrow();
-            events.addAll(LeadershipDecider.openChoice(state, stage));
+            events.addAll(LeadershipDecider.openChoice(state, catalog, stage));
             return events;
         }
 

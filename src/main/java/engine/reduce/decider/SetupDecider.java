@@ -149,7 +149,7 @@ final class SetupDecider {
             List<Event> step = switch (setupFrame.step()) {
                 case DETERMINE_FIRST_PLAYER -> determineFirstPlayer(current);
                 case ASSEMBLE_EVENT_DECK -> assembleEventDeck(current, catalog);
-                case CHOOSE_STAGE_I_LEADERSHIP_CARDS -> resolveLeadershipChoiceStep(current, setupFrame);
+                case CHOOSE_STAGE_I_LEADERSHIP_CARDS -> resolveLeadershipChoiceStep(current, catalog, setupFrame);
                 case DRAW_PLANETS -> drawPlanets(current, catalog);
                 case PLACE_PLANETS_ROUND_1 ->
                         maybeAdvancePastRound(current, setupFrame, 1, SetupStep.PLACE_PLANETS_ROUND_2);
@@ -325,15 +325,25 @@ final class SetupDecider {
      * {@code Player.chosenLeadershipCards} carries a Stage I entry ({@code LeadershipChoiceQuery
      * .alreadyChosenForStage} — the same derived fact {@code LEAD-BW-030}'s Regrouping-side skip
      * reads, BW3.5), advances the step cursor to {@code SetupStep.DRAW_PLANETS}.
+     *
+     * <p>The step is also advanced when no seat could answer a roster at all ({@code
+     * LeadershipChoiceQuery.awaitingChoiceFor} is empty) — the same guard {@code REGR-BW-107}'s own
+     * Regrouping-side step carries, for the same reason: opening a roster nobody can drain stops
+     * the game dead. Unreachable in practice today (every faction has offerable Stage I cards), so
+     * this changes no real game; it exists so the two step implementations state the same rule.
      */
-    private static List<Event> resolveLeadershipChoiceStep(GameState state, Frame.SetupFrame setupFrame) {
+    private static List<Event> resolveLeadershipChoiceStep(
+            GameState state, Catalog catalog, Frame.SetupFrame setupFrame) {
         if (LeadershipChoiceQuery.alreadyChosenForStage(state, Stage.I)) {
             return List.of(new Event.SetupStepAdvanced(SetupStep.DRAW_PLANETS));
         }
         if (setupFrame.pendingLeadershipChoice().isPresent()) {
             return null;
         }
-        return LeadershipDecider.openChoice(state, Stage.I);
+        if (LeadershipChoiceQuery.awaitingChoiceFor(state, catalog, Stage.I).isEmpty()) {
+            return List.of(new Event.SetupStepAdvanced(SetupStep.DRAW_PLANETS));
+        }
+        return LeadershipDecider.openChoice(state, catalog, Stage.I);
     }
 
     /**

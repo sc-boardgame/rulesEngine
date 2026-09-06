@@ -71,12 +71,15 @@ final class LeadershipDecider {
     }
 
     /**
-     * {@code SET-BW-075}/{@code REGR-BW-107}: opens a fresh roster for {@code stage} — every
-     * non-eliminated seated player.
+     * {@code SET-BW-075}/{@code REGR-BW-107}: opens a fresh roster for {@code stage} — every seat
+     * that can actually answer it ({@code LeadershipChoiceQuery.awaitingChoiceFor}: not eliminated,
+     * not already holding a card for the stage, and holding a faction whose {@code stage} cards the
+     * engine already offers). Callers must not call this with an empty roster; both gate on the
+     * same query first, because a {@code PendingLeadershipChoice} awaiting nobody would sit on the
+     * frame forever with no command able to drain it.
      */
-    static List<Event> openChoice(GameState state, Stage stage) {
-        PSet<PlayerId> awaiting = HashTreePSet.from(
-                state.players().values().stream().filter(p -> !p.eliminated()).map(Player::id).toList());
+    static List<Event> openChoice(GameState state, Catalog catalog, Stage stage) {
+        PSet<PlayerId> awaiting = LeadershipChoiceQuery.awaitingChoiceFor(state, catalog, stage);
         return List.of(new Event.LeadershipChoiceOpened(stage, awaiting));
     }
 

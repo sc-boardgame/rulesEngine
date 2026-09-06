@@ -301,14 +301,6 @@ final class BattleOutcomeDecider {
                     new Rejection.AreaIndexOutOfRange(destinationPlanet, retreat.destAreaIndex(), RuleId.BTL_BG_300));
         }
         AreaDef destArea = destPlanetDef.areas().get(retreat.destAreaIndex());
-        for (UnitId unit : units) {
-            // UnitType never differs under broodWarUnitOverlays() (SET-BW-008).
-            UnitType type = catalog.units().get(unit.type()).type();
-            if (!AreaRestrictionQuery.permitsUnit(destArea, type)) {
-                return new Decider.DecideOutcome.Refused(new Rejection.AreaRestrictsUnitType(
-                        destinationPlanet, retreat.destAreaIndex(), RuleId.UNIT_BW_015));
-            }
-        }
         if (!ConstructionQuery.isFriendlyOrEmptyArea(state, retreat.player(), destinationPlanet, retreat.destAreaIndex())) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.AreaOccupiedByEnemy(destinationPlanet, retreat.destAreaIndex(), RuleId.BTL_BG_300));
@@ -319,10 +311,34 @@ final class BattleOutcomeDecider {
                 state, catalog, retreat.player(), destinationPlanet, retreat.destAreaIndex());
         int capacity = Math.max(0, limit - occupied);
 
+        // RuleId.BTL_BG_310, both of its clauses, applied the same way: "any unit that cannot
+        // retreat is destroyed — e.g. if there is no eligible retreat area, or if the number of
+        // retreating units would exceed the destination area's unit limit."
+        //
+        // The unit-limit clause was already a destroy (the `capacity` count below). The
+        // area-RESTRICTION clause (RuleId.UNIT_BW_015: a ground unit may never occupy a
+        // flying-only area, or vice versa) used to REFUSE the whole command instead — which is a
+        // different rule for the same sentence, and it deadlocked real games. A retreat is
+        // BTL-BG-300's single destination for every retreating unit, so a mixed ground/flying
+        // stack retreating on a Brood War board frequently has NO area that admits all of it: on
+        // hydrax, a Zerg Queen (flying) and a Zergling (ground) retreating together were refused
+        // at every one of the planet's own areas and at every area across every route the player
+        // had a transport on. `RetreatPending` was already on the frame by then, and nothing else
+        // is legal during RESOLVE_RETREATS, so no seat had a single legal command and the game
+        // could not progress (rulesEngine#27 deadlock 3).
+        //
+        // `hasAnyRetreatDestination` — the gate that decides whether a retreat is owed at all
+        // rather than an outright destruction — never applied the restriction either, so the two
+        // now agree: an area the player may retreat INTO is one that is friendly-or-empty, and
+        // which of his units survive the move is BTL-BG-310's question, not a legality question.
+        int placed = 0;
         List<Event> events = new ArrayList<>();
-        for (int i = 0; i < units.size(); i++) {
-            UnitId unit = units.get(i);
-            if (i < capacity) {
+        for (UnitId unit : units) {
+            // UnitType never differs under broodWarUnitOverlays() (SET-BW-008).
+            UnitType type = catalog.units().get(unit.type()).type();
+            boolean admitted = AreaRestrictionQuery.permitsUnit(destArea, type) && placed < capacity;
+            if (admitted) {
+                placed++;
                 events.add(new Event.UnitMoved(unit, destinationPlanet, retreat.destAreaIndex()));
             } else {
                 events.add(new Event.UnitDestroyed(retreat.player(), unit));
