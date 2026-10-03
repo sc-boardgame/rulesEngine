@@ -474,6 +474,35 @@ public final class LeadershipChoiceQuery {
     }
 
     /**
+     * (Khala Devotee, docs/plans/bw10-heroes-stage-two-leadership-plan.md §5 BW10.13) the
+     * seating-order roster of non-eliminated players keeping a Leadership card granting {@code
+     * LeadershipCardEffect.MayRotateOrderStackAtPlanningPhaseEnd} in their play area ({@code
+     * RuleId.LEAD_BW_050}'s "stays in play for the rest of the game") — read by {@code
+     * PlanningDecider}/{@code EventCardDecider} the instant the Planning Phase's last other
+     * end-of-phase choice resolves. Reads {@code leadershipCardsInPlayArea}, like {@link
+     * #hasStarOrderTokenGranted}, since this is an ongoing capability of a card kept in play.
+     * Always empty for a base-game game.
+     */
+    public static List<PlayerId> orderStackRotationRoster(GameState state, Catalog catalog) {
+        List<PlayerId> roster = new ArrayList<>();
+        for (PlayerId playerId : RoundQuery.seatingOrder(state)) {
+            Player p = state.players().get(playerId);
+            if (p == null || p.eliminated()) {
+                continue;
+            }
+            for (LeadershipCardId cardId : p.leadershipCardsInPlayArea()) {
+                LeadershipCardDef def = catalog.leadershipCards().get(cardId);
+                if (def != null && !def.effects().isEmpty()
+                        && def.effects().get(0) instanceof LeadershipCardEffect.MayRotateOrderStackAtPlanningPhaseEnd) {
+                    roster.add(playerId);
+                    break;
+                }
+            }
+        }
+        return roster;
+    }
+
+    /**
      * (Tactical Mastery, docs/plans/bw10-heroes-stage-two-leadership-plan.md §5 BW10.12) how many
      * special conquest-point tokens {@code player} still owes placing right now: his chosen card's
      * printed count, less the tokens he has already placed, capped by how many areas could still
@@ -566,6 +595,30 @@ public final class LeadershipChoiceQuery {
             LeadershipCardDef def = catalog.leadershipCards().get(cardId);
             if (def != null && !def.effects().isEmpty()
                     && def.effects().get(0) instanceof LeadershipCardEffect.GrantsStarOrderToken) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * (Make Do With Little, docs/plans/bw10-heroes-stage-two-leadership-plan.md §5 BW10.11) whether
+     * {@code player}'s Leadership cards kept in his play area include one granting {@code
+     * LeadershipCardEffect.GrantsFreeWorkerOrTransportPerBuildAndDoublesResearchAndSupplyModules} —
+     * {@code RuleId.LEAD_BW_050}'s "a card reading 'Place in your play area' stays in play for the
+     * rest of the game", so the grant is read live off {@code leadershipCardsInPlayArea} membership,
+     * mirroring {@link #hasStarOrderTokenGranted}. Read by {@code BuildDecider}'s free worker/transport
+     * commands and {@code ModuleQuery#effectiveModuleCount}.
+     */
+    public static boolean hasMakeDoWithLittle(GameState state, Catalog catalog, PlayerId player) {
+        Player p = state.players().get(player);
+        if (p == null) {
+            return false;
+        }
+        for (LeadershipCardId cardId : p.leadershipCardsInPlayArea()) {
+            LeadershipCardDef def = catalog.leadershipCards().get(cardId);
+            if (def != null && !def.effects().isEmpty() && def.effects().get(0)
+                    instanceof LeadershipCardEffect.GrantsFreeWorkerOrTransportPerBuildAndDoublesResearchAndSupplyModules) {
                 return true;
             }
         }

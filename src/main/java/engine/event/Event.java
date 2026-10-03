@@ -288,6 +288,17 @@ public sealed interface Event {
     }
 
     /**
+     * (Make Do With Little, BW10.11, {@code RuleId.LEAD_BW_050}) {@code order}'s owner claimed this
+     * Build order's one free worker or transport — always immediately followed, in the same
+     * decision, by the {@link WorkersBuilt} (count 1) or {@link TransportBuilt} it pays for, with
+     * empty {@code payments}/{@code tokensSpent}. {@code Applier} marks {@code
+     * Frame.BuildFrame.freeBuildUsed}. The view projector redacts this to {@code
+     * RedactedEvent.FreeBuildClaimed(owner)} for every viewer.
+     */
+    record FreeBuildClaimed(OrderId order) implements Event {
+    }
+
+    /**
      * {@code order}'s owner built {@code transport} on {@code route} ({@code RuleId.BLD_BG_090}/
      * {@code BLD_BG_100}) while {@code Frame.BuildFrame} sits at {@link BuildStep#UNITS}, paying
      * via {@code payments}. {@code decide} mints {@code transport}'s id (the next unused index
@@ -1134,6 +1145,31 @@ public sealed interface Event {
      * roster's last entry.
      */
     record UnexpectedActionDeclined(PlayerId player) implements Event {
+    }
+
+    /**
+     * (Khala Devotee, BW10.13) The Planning Phase's ordinary placements and any Unexpected Action
+     * choices are all done, and at least one player keeps Khala Devotee in his play area: {@code
+     * decide} pauses the Planning Phase on {@code pendingOrderStackRotationChoices} — the
+     * seating-order roster of those holders — instead of opening {@link ExecutionPhaseBegan}.
+     * {@code Applier} installs the roster onto the still-open {@code Frame.PlanningFrame}, changing
+     * no other field. Never emitted with an empty roster. Fully public.
+     */
+    record OrderStackRotationChoicesOpened(PSet<PlayerId> pendingOrderStackRotationChoices) implements Event {
+    }
+
+    /**
+     * (Khala Devotee, BW10.13, {@code PLAN-BG-080}) {@code player} moved the bottom order token of
+     * {@code planet}'s order stack to its top. {@code Applier} removes {@code planet}'s first
+     * {@code GameState.orderStacks} entry and appends it, then removes {@code player} from the
+     * roster. Fully public — the backs of a stack's tokens, and so their order, are visible to
+     * everyone ({@code PLAN-BG-060}); no token's face is revealed.
+     */
+    record OrderStackRotated(PlayerId player, PlanetId planet) implements Event {
+    }
+
+    /** {@code player} declined Khala Devotee's rotation this round; {@code Applier} only removes him from the roster. */
+    record OrderStackRotationDeclined(PlayerId player) implements Event {
     }
 
     /**

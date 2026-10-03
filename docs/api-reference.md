@@ -1102,6 +1102,16 @@
 > (`installations()` gains a fourth entry, `CatalogFixtures.CEREBRATE_TOKEN`) bumps
 > `CatalogExporter.CATALOG_SCHEMA_VERSION` 64→65.
 >
+> **BW10.10 — Hasten The End.** One new `LeadershipCardEffect` variant, `DrawsEventCards(int count)`
+> (§9.2) — "Draw the top 4 cards from the Event deck." Resolved entirely at reveal: no new command,
+> event, rejection or frame field. `ChooseLeadershipCard`'s reveal emits one ordinary
+> `EventCardDrawn` per card (§5), top of the deck first, capped at the deck's remaining size (the
+> Event deck is never reshuffled, `SET-BG-070`). The cards are filed `DrawnUnread` exactly like an
+> Execution-Phase Event-card draw, so they are read (`EventCardsRevealedToOwner`) and playable at
+> the same Regrouping Phase's own Step 9. A draw that reaches a new stage's cards changes
+> `LeadershipChoiceQuery.currentStage` for later Regrouping Phases only; the Step 5 in progress
+> closes normally. `CatalogExporter.CATALOG_SCHEMA_VERSION` 65→66 (the new variant, plus Hasten
+> The End's own catalog entry populating its `effects` field).
 >
 > **BW10.12 — Tactical Mastery.** One new `LeadershipCardEffect` variant,
 > `PlacesConquestPointTokensAtResolution(int tokens)` (§9.2) — "Take the 2 special conquest point
@@ -1119,7 +1129,7 @@
 > `RegroupingQuery.conquestPointValue` (printed value + tokens): Step 6's tally (`REGR-BG-110`) and
 > the `CONQUEST_POINT` Special Victory filter (Kerrigan's *A New Power Rising*). `WIN-BG-030`'s
 > "most areas controlled" tiebreaker counts areas, not points, so it is unaffected. Catalog content
-> bumps `CatalogExporter.CATALOG_SCHEMA_VERSION` 65→66.
+> bumps `CatalogExporter.CATALOG_SCHEMA_VERSION` 68→69.
 >
 > **Step 7 skirmish-pipeline refactor, Part 2** (standalone, between BW10.9 and BW11 —
 > `docs/plans/refactor-skirmish-pipeline-plan.md`). The only contract change since BW10.9, and the
@@ -1134,7 +1144,40 @@
 > `awaitingRechargeChoice`. Where the notes above describe those facets or that no-op, §5.9 and
 > §8.2 are authoritative.
 >
-> The rest of the expansion (BW10.10, BW10.11, BW10.13…BW14) is not yet implemented — commands/fields for it are noted
+> **BW10.13 — Khala Devotee** (`docs/plans/bw10-heroes-stage-two-leadership-plan.md` §5 BW10.13,
+> Decision D10) — "At the end of each Planning Phase, you may choose an order stack. Take the
+> bottom order token from that stack and place it on the top." A new marker effect,
+> `LeadershipCardEffect.MayRotateOrderStackAtPlanningPhaseEnd`, on the card's own catalog entry
+> (`CATALOG_SCHEMA_VERSION` 66→67). The Planning Phase gains a last end-of-phase step: once every
+> ordinary placement *and* every Unexpected Action choice is done, `decide` opens
+> `Event.OrderStackRotationChoicesOpened` (a new `Frame.PlanningFrame.pendingOrderStackRotationChoices`
+> roster, §8.2) instead of `ExecutionPhaseBegan` whenever a player keeps the card in his play area.
+> Two new commands, `Command.RotateOrderStack`/`DeclineOrderStackRotation` (§3.2), two new events,
+> `Event.OrderStackRotated`/`OrderStackRotationDeclined` (§5.2), and one new rejection,
+> `Rejection.NoOrderStackOnPlanet`. All fully public: a stack's token backs and order are visible
+> to everyone (`PLAN-BG-060`) and no token's face is revealed.
+>
+> **BW10.11 — Make Do With Little.** One new marker `LeadershipCardEffect` variant,
+> `GrantsFreeWorkerOrTransportPerBuildAndDoublesResearchAndSupplyModules()` (§9.2) — "Each time you
+> execute a Build order, you may build 1 free worker or transport. Each of your R&D and Supply
+> modules are treated as 2 modules of the same type." Both halves are read live off
+> `Player.leadershipCardsInPlayArea` (`LeadershipChoiceQuery.hasMakeDoWithLittle`). The free build
+> is two new commands (§3.4) `BuildFreeWorker(player, order)`/`BuildFreeTransport(player, order,
+> route)` — `BuildWorkers`/`BuildTransport`'s own `UNITS`-step, friendly-base, route and
+> component-limit checks at no cost — two new rejections (§4) `NoFreeBuildGranted`/
+> `FreeBuildAlreadyUsed`, one new event (§5.3) `FreeBuildClaimed(order)` (redacted to
+> `FreeBuildClaimed(owner)`) always followed by an unpaid `WorkersBuilt`/`TransportBuilt`, and one new
+> trailing `Frame.BuildFrame.freeBuildUsed` (§8.2; the 9-arg legacy constructor defaults it to
+> `false`). The module doubling (Decision D9) is a new derived read,
+> `ModuleQuery.effectiveModuleCount`, at the two sites a module's *ability* is read — the Supply
+> unit-build-limit bump (`MOD-BG-020`; `ConstructionQuery.unitBuildLimit` now takes `state`/`catalog`)
+> and the R&D special-order allowance (`MOD-BG-030`/`SPO-BW-035`'s `SpecialOrderQuery.poolCapacity`)
+> — while `Player.moduleCounts`, `MOD-BG-010`'s module-space cap and the component limits keep the
+> raw count. Citation-only gap-fix alongside: a Brood War `ModuleSpaceExhausted` now cites
+> `MOD-BW-110` (the Brood War sheets' larger module-space cap every module type shares) instead of
+> `MOD-BG-010`. Catalog content bumps `CatalogExporter.CATALOG_SCHEMA_VERSION` 67→68.
+>
+> The rest of the expansion (BW10.14…BW14) is not yet implemented — commands/fields for it are noted
 > where relevant. Rule IDs like `PLAN-BG-040` reference [`rules.md`](rules.md).
 >
 > **Keeping this current:** this document has no build-time check keeping it honest — nothing
@@ -1269,6 +1312,8 @@ flow stack) every command is refused with `Rejection.GameOver`.
 | `DeclinePreemptiveAction` | `(PlayerId player)` | (M11.6) Declines the above — only closes your own roster entry; the card itself is untouched (available again next Planning Phase). | `NoPlanningPhaseChoiceOwed` |
 | `UseUnexpectedAction` | `(PlayerId player, EventCardId card, OrderType type, boolean special, PlanetId planet)` | (M11.6) End-of-Planning-Phase: mirrors `UsePreemptiveAction` for Unexpected Action, checked instead against `Frame.PlanningFrame.pendingUnexpectedActionChoices` (populated the instant `pending` empties, pausing `Event.ExecutionPhaseBegan` until the roster clears). Opens `Event.ExecutionPhaseBegan` in the same command if this closes the roster's last entry. | `NoPlanningPhaseChoiceOwed`, `WrongEventCardEffectCommand`, `NoFriendlyPresence`, `OrderTypeExhausted`, `InsufficientResearchModules` |
 | `DeclineUnexpectedAction` | `(PlayerId player)` | (M11.6) Declines the above; likewise may open `Event.ExecutionPhaseBegan` if this was the roster's last entry. | `NoPlanningPhaseChoiceOwed` |
+| `RotateOrderStack` | `(PlayerId player, PlanetId planet)` | (Brood War, BW10.13, Khala Devotee) End-of-Planning-Phase, after every Unexpected Action choice: moves `planet`'s bottom order token to the top (`PLAN-BG-080`). Any stack qualifies, whoever's tokens it holds; a one-token stack is a legal no-op. Legal only while you're on `Frame.PlanningFrame.pendingOrderStackRotationChoices`. Opens `Event.ExecutionPhaseBegan` in the same command if this closes the roster's last entry. | `WrongPhase`, `NoPlanningPhaseChoiceOwed`, `NoOrderStackOnPlanet` |
+| `DeclineOrderStackRotation` | `(PlayerId player)` | (Brood War, BW10.13) Declines the above; likewise may open `Event.ExecutionPhaseBegan`. | `WrongPhase`, `NoPlanningPhaseChoiceOwed` |
 
 **Special orders (`SPO-BG-*`, M10.4; Brood War's Special Order Pool, `SPO-BW-*`, BW5.1/5.2):**
 `special = true` claims one of `player`'s special-token pool for `type`
@@ -1370,9 +1415,11 @@ independently, so both may appear on the same offered candidate.
 | `BuildTransport` | `(PlayerId player, OrderId order, RouteId route, Payment payment, boolean useSpecialDiscount)` | `UNITS` | Build one transport on `route`. Refused with `NoFriendlyBase` under the same `BLD-BG-040` condition as `BuildWorkers` above (gap-fix). | `WrongBuildStep`, `NoFriendlyBase`, `RouteNotConnected`, `TransportAlreadyOnRoute`, `TransportComponentLimitExceeded`, payment rejections |
 | `BuildUnit` | `(PlayerId player, OrderId order, UnitDefId unit, int areaIndex, Payment payment, Set<UnitId> destroys, boolean useSpecialDiscount)` | `UNITS` | Build one `unit` in `areaIndex`. One per command; bounded by the unit build limit (+1 on a special order, `SPO-BG-050`), `areaIndex`'s own printed unit limit (`BLD-BG-110`, read net of this same command's own `destroys`, if any), and `unit`'s own printed physical figure count (`UNIT-BG-050`, gap-fix — a second, independent supply cap read net of nothing, since a tech-required unit's `destroys` is always a different `UnitDefId` than the type being built). `destroys` is empty for an ordinary unit; for a tech-required unit (Zerg Guardian / Protoss Archon, `BLG-BG-070`/`090`) it names exactly the friendly units of the required type in `areaIndex` destroyed as the build's additional cost, atomic with construction, and is buildable with no friendly base at all (`BLG-BG-080`). A named unit must predate this Build order (`BLG-BG-090`'s own "existing" — gap-fix): one built earlier by another `BuildUnit` within this same order is refused even though it's currently on the planet, tracked via `Frame.BuildFrame.builtThisOrder`. An *ordinary* `unit` (no unlock of its own) still requires a friendly base (`BLD-BG-040`) even when `UNITS` is only reachable via another unit type's tech-required-unit unlock — refused with `NoFriendlyBase` otherwise (gap-fix). `legalCommands` pre-fills a canonical `destroys` set, so a client can submit the offered command verbatim. | `WrongBuildStep`, `NoFriendlyBase`, `UnitBuildLimitExceeded`, `UnitTypeNotUnlocked`, `AreaOccupiedByEnemy`, `AreaUnitLimitExceeded`, `UnitComponentLimitExceeded`, `InvalidTechRequiredUnitDestroyCost`, payment rejections |
 | `BuildBase` | `(PlayerId player, OrderId order, int areaIndex, Payment payment, boolean useSpecialDiscount)` | `BASE` | Build one base (area must hold a friendly unit; ≤1 base per planet; once per order). | `WrongBuildStep`, `NoFriendlyUnitInArea`, `BaseAlreadyOnPlanet`, `BaseAlreadyBuiltThisOrder`, `AreaOccupiedByEnemy`, `BaseComponentLimitExceeded`, payment rejections |
+| `BuildFreeWorker` | `(PlayerId player, OrderId order)` | `UNITS` | Brood War, Make Do With Little (BW10.11): build one worker **for free** — "each time you execute a Build order, you may build 1 free worker or transport." Once per Build order across both free-build commands (`Frame.BuildFrame.freeBuildUsed`); otherwise `BuildWorkers`' own friendly-base and component-limit checks with `count = 1`. Emits `FreeBuildClaimed` then an unpaid `WorkersBuilt`. | `WrongBuildStep`, `NoFreeBuildGranted`, `FreeBuildAlreadyUsed`, `NoFriendlyBase`, `WorkerComponentLimitExceeded` |
+| `BuildFreeTransport` | `(PlayerId player, OrderId order, RouteId route)` | `UNITS` | Brood War, Make Do With Little (BW10.11): the transport half of `BuildFreeWorker`'s "1 free worker or transport" — `BuildTransport`'s own checks, at no cost. Emits `FreeBuildClaimed` then an unpaid `TransportBuilt`. | `WrongBuildStep`, `NoFreeBuildGranted`, `FreeBuildAlreadyUsed`, `NoFriendlyBase`, `RouteNotConnected`, `TransportAlreadyOnRoute`, `TransportComponentLimitExceeded` |
 | `PurchaseBuildingOrModule` | `(PlayerId player, OrderId order, Upgrade upgrade, Payment payment, boolean useSpecialDiscount)` | `UPGRADES` | Purchase one building level **or** one module (≤1 of each per order). Applies to all of `player`'s bases. | `WrongBuildStep`, `BuildingAlreadyPurchasedThisOrder`, `ModuleAlreadyPurchasedThisOrder`, `BuildingLevelSkipped`, `ModuleSpaceExhausted`, `ModuleComponentLimitExceeded`, `WrongRaceUpgrade`, `ComponentNotAvailableUnderRuleset`, payment rejections |
 | ↳ `Upgrade.Building` | `(BuildingDefId id)` | | Names a building level. Must belong to `player`'s own race (`BLG-BG-010`) — else `WrongRaceUpgrade` — be reachable under the game's own `Ruleset` (BW1) — else `ComponentNotAvailableUnderRuleset` — and be exactly one level above the player's current level on that track (`BLG-BG-030`/`040`) — skipping a level is refused with `BuildingLevelSkipped`. | — |
-| ↳ `Upgrade.Module` | `(ModuleDefId id)` | | Names a module. Must belong to `player`'s own race (`MOD-BG-010`) — else `WrongRaceUpgrade`, including a same-race key the catalog has no entry for at all (e.g. Zerg naming a Supply module, `MOD-BG-020`). Combined module count (every type) must stay under the player's own `FactionSheetQuery.of(catalog, faction, ruleset.broodWar()).moduleSpaceLimit()` (`MOD-BG-010`, M10.3; BW1 moved this off `Catalog` onto `FactionSheetDef`) — else `ModuleSpaceExhausted`. That specific module type's own printed physical component count is a second, narrower cap (`UNIT-BG-050`, gap-fix) — else `ModuleComponentLimitExceeded`. | — |
+| ↳ `Upgrade.Module` | `(ModuleDefId id)` | | Names a module. Must belong to `player`'s own race (`MOD-BG-010`) — else `WrongRaceUpgrade`, including a same-race key the catalog has no entry for at all (e.g. Zerg naming a Supply module, `MOD-BG-020`). Combined module count (every type) must stay under the player's own `FactionSheetQuery.of(catalog, faction, ruleset.broodWar()).moduleSpaceLimit()` (`MOD-BG-010`, M10.3; BW1 moved this off `Catalog` onto `FactionSheetDef`) — else `ModuleSpaceExhausted`, citing `MOD-BW-110` under Brood War (whose larger sheets every module type, new or core, shares). That specific module type's own printed physical component count is a second, narrower cap (`UNIT-BG-050`, gap-fix) — else `ModuleComponentLimitExceeded`. | — |
 
 ### 3.5 Mobilize order — Move Units (`MOB-BG-*`) — while a `MobilizeFrame` is open
 
@@ -1793,7 +1840,8 @@ for brevity). Group by theme:
 | `NoFriendlyBase` | `(PlanetId planet)` | Executing a revealed Research order needs a friendly **base** (not just presence) on `planet` (`RCH-BG-010`) — an execution precondition, not a placement one. Reused for `BuildWorkers`/`BuildTransport`/an ordinary `BuildUnit` (`BLD-BG-040`, gap-fix): `Frame.BuildFrame` can reach `BuildStep.UNITS` with no base at all when a tech-required-unit unlock is owned (`BLG-BG-080`), but that base-less exception only ever covers building the specific unlocked unit itself. |
 | `InsufficientResearchModules` | `(int owned)` | Placing a special order (M10.4): the number of special orders already placed this round (any type) isn't strictly less than `owned` R&D modules (`SPO-BG-020`). |
 | `PreemptiveActionChoicePending` | `()` | (M11.6) `PlaceOrder` while `Frame.PlanningFrame.pendingPreemptiveActionChoices` is still nonempty — ordinary placement is paused until every holder resolves his own choice first. |
-| `NoPlanningPhaseChoiceOwed` | `()` | (M11.6) `UsePreemptiveAction`/`DeclinePreemptiveAction`/`UseUnexpectedAction`/`DeclineUnexpectedAction` submitted by a player not currently on the relevant `Frame.PlanningFrame` roster. |
+| `NoPlanningPhaseChoiceOwed` | `()` | (M11.6) `UsePreemptiveAction`/`DeclinePreemptiveAction`/`UseUnexpectedAction`/`DeclineUnexpectedAction` (and, BW10.13, `RotateOrderStack`/`DeclineOrderStackRotation`) submitted by a player not currently on the relevant `Frame.PlanningFrame` roster. |
+| `NoOrderStackOnPlanet` | `(PlanetId planet)` | (Brood War, BW10.13) `RotateOrderStack` named a `planet` with no order stack — there's no bottom token to move. |
 | `WrongEventCardEffectCommand` | `(EventCardId card)` | (M11.6) The named `card` isn't currently one of your own `InPlayArea` cards carrying the effect the command expects (`UsePreemptiveAction`/`UseUnexpectedAction`/`UseDoubleTime`). |
 
 **Execution reveal/resolve**
@@ -1828,7 +1876,7 @@ for brevity). Group by theme:
 | `ModuleAlreadyPurchasedThisOrder` | `()` | ≤1 module per order. |
 | `BuildingLevelSkipped` | `(BuildingType track, int currentLevel, int attemptedLevel, rule)` | Building purchase skipped a level — must be exactly one above the current level on that track (`BLG-BG-030`/`040`, M10.1). |
 | `InvalidTechRequiredUnitDestroyCost` | `(UnitDefId requiredType, int requiredCount, rule)` | A tech-required unit build's `destroys` set didn't name exactly `requiredCount` friendly units of `requiredType` in the area (`BLG-BG-090`, M10.1) — including naming one built earlier in this same Build order (gap-fix: `BLG-BG-090`'s "existing" excludes it, even though it's currently on the planet). |
-| `ModuleSpaceExhausted` | `(int limit, rule)` | Module purchase would exceed your race's combined Faction-Sheet module-space cap (`MOD-BG-010`, M10.3). |
+| `ModuleSpaceExhausted` | `(int limit, rule)` | Module purchase would exceed your race's combined Faction-Sheet module-space cap (`MOD-BG-010`, M10.3; `MOD-BW-110` under Brood War). |
 | `WrongRaceUpgrade` | `(Race attempted, Race playerRace, rule)` | `PurchaseBuildingOrModule` named a building/module belonging to a race other than your own — each race's buildings/modules occupy that race's own Faction Sheet (`BLG-BG-010`/`MOD-BG-010`). Also `PlayEventCard`'s `GainUnitsChoice` naming a unit-gift branch belonging to a race other than your own — the branch disambiguates the printed effect per race, it isn't a choice among races (`REGR-BG-140`). |
 | `ComponentNotAvailableUnderRuleset` | `(rule)` | (BW1) `PurchaseBuildingOrModule` named a building not reachable under the game's own `Ruleset` — a base game naming a Brood-War-only building, or a Brood War game naming a base-game-only one (`SET-BW-006`/`007`'s revision lists; `ComponentAvailability.reachableUnder`). |
 | `WorkerComponentLimitExceeded` | `(int limit, rule)` | `BuildWorkers` (or an Event card's worker gift) would push your total worker count past your race's printed physical component count (`UNIT-BG-050`, gap-fix). |
@@ -1839,6 +1887,8 @@ for brevity). Group by theme:
 | `NotASpecialOrder` | `()` | `useSpecialDiscount = true` on a construction/purchase command whose order's capability resolution doesn't count as special (`SPO-BG-060`, M10.4; widened BW5.1 to `SpecialOrderQuery.executesAsSpecial` — a strategic-area-promoted ordinary order qualifies too). |
 | `SpecialDiscountAlreadyUsed` | `()` | This special order's own one-resource discount was already claimed by an earlier command this order (`SPO-BG-060`, M10.4). |
 | `SpecialOrderPoolExhausted` | `(int poolSize, int poolCapacity, rule)` | Brood War (`EXEC-BW-055`/`SPO-BW-035`, BW5.2): `ExecuteOrder` named a genuinely gold order executed off a planet where its owner doesn't control a strategic area, but his Special Order Pool already holds `poolSize` tokens against a capacity of only `poolCapacity` (built R&D modules plus strategic areas controlled). His only legal follow-up is `TakeEventCardOption`. |
+| `NoFreeBuildGranted` | `(rule)` | Brood War, Make Do With Little (BW10.11): `BuildFreeWorker`/`BuildFreeTransport` from a player whose play area holds no Make Do With Little (`LEAD-BW-050`). |
+| `FreeBuildAlreadyUsed` | `(rule)` | Brood War, Make Do With Little (BW10.11): this Build order's one free worker or transport was already claimed (`Frame.BuildFrame.freeBuildUsed`, `LEAD-BW-050`). |
 | `NoStarOrderTokenGranted` | `(rule)` | Brood War, Decision D13 (BW5.3, Finding G1): `PlaceOrder` named `OrderType.STAR`, but the player's own kept-in-play-area Leadership cards don't include The Sons Of Korhal. |
 | `StarOrderTypeChoiceRequired` | `(rule)` | Brood War, Decision D13 (BW5.3): `ExecuteOrder` named a `STAR` order but left `starEffectiveType` empty — mandatory, since a Star order's effective type is never fixed by the token itself. |
 
@@ -1986,7 +2036,7 @@ for brevity). Group by theme:
 | `NoLeadershipChoicePending` | `()` | `ChooseLeadershipCard` submitted with no `PendingLeadershipChoice` open at all. |
 | `NotAwaitingLeadershipChoice` | `(PlayerId player)` | `player` isn't (or is no longer) on the open roster's `awaiting` set. |
 | `WrongLeadershipCardFactionOrStage` | `(PlayerId player, LeadershipCardId card)` | `card` isn't one of `player`'s own faction's cards, or its stage doesn't match the roster currently resolving. |
-| `LeadershipCardEffectNotYetAvailable` | `(LeadershipCardId card)` | `card`'s own mechanic isn't authored yet (`LeadershipCardOfferingQuery.isOffered`) — every Stage I card returns `true` as of BW5.3, every Hero-trait Stage II card as of BW10.1, Cerebrate Doggath as of BW10.9, Tactical Mastery as of BW10.12; the remaining non-hero Stage II cards and every Stage III card (BW11) don't yet. |
+| `LeadershipCardEffectNotYetAvailable` | `(LeadershipCardId card)` | `card`'s own mechanic isn't authored yet (`LeadershipCardOfferingQuery.isOffered`) — every Stage I card returns `true` as of BW5.3, every Hero-trait Stage II card as of BW10.1, Cerebrate Doggath as of BW10.9, Hasten The End as of BW10.10, Make Do With Little as of BW10.11, Tactical Mastery as of BW10.12 and Khala Devotee as of BW10.13; every Stage III card (BW11) doesn't yet. |
 | `IllegalLeadershipCardResolution` | `(LeadershipCardId card)` | `resolution` was present for a card whose effect needs none, or didn't fit the one that does (wrong planet count/duplicate/unreachable planet, an unseated `newFirstPlayer`, a token total not summing to Storage Facilities' own `atGameStart`). |
 | `OrderRevealReactionPending` | `()` | `ExecuteOrder`/`TakeEventCardOption` while `Frame.ExecutionFrame.pendingOrderRevealReactions` is still nonempty. |
 | `NoOrderRevealReactionPending` | `(PlayerId player)` | `DeclineOrderRevealReaction`/`UseConclaveFleetReaction`/`UseMaelstromReaction` submitted by a player not currently on that roster. |
@@ -2078,6 +2128,9 @@ never sent to clients). Events that override it are flagged **[rng]** below.
 | `PreemptiveActionDeclined` | `(PlayerId player)` | (M11.6) `player` declined; only his roster entry closes. |
 | `UnexpectedActionUsed` | `(PlayerId player, EventCardId card, OrderId order, PlanetId planet)` | (M11.6) Mirrors `PreemptiveActionUsed` for the close-of-phase grant. |
 | `UnexpectedActionDeclined` | `(PlayerId player)` | (M11.6) Mirrors `PreemptiveActionDeclined`. |
+| `OrderStackRotationChoicesOpened` | `(PSet<PlayerId> pendingOrderStackRotationChoices)` | (Brood War, BW10.13, Khala Devotee) Every ordinary placement and Unexpected Action choice is done and at least one player keeps Khala Devotee in his play area — pauses before `ExecutionPhaseBegan` until the roster clears. Never emitted with an empty roster. Fully public. |
+| `OrderStackRotated` | `(PlayerId player, PlanetId planet)` | (Brood War, BW10.13, `PLAN-BG-080`) `planet`'s bottom order token moved to the top of its stack; `player` leaves the roster. Fully public. |
+| `OrderStackRotationDeclined` | `(PlayerId player)` | (Brood War, BW10.13) `player` declined the rotation; only his roster entry closes. |
 | `RegroupingPhaseBegan` | `(PVector<PlayerId> pendingStrategyChoices, PVector<PlayerId> pendingResourceTokenChoices)` | Execution ended; Regrouping begins. `pendingStrategyChoices` (M11.2) names every player who owes a pre-Step-1 Industrial/Progressive/Specialized Strategy choice — empty in the common case, in which Steps 1–7 run immediately. `pendingResourceTokenChoices` (Brood War, BW3.10, Storage Facilities): its own holder, if he'd be granted at least one resource token this Regrouping Phase (read live, before Step 4 retrieves workers) — resolved via `Command.ChooseRegroupingResourceTokens`. The Overmind's own recurring conquest-point grant (BW4.4, `LeadershipCardEffect.PlacesInstallationAfterStartingUnitsAndGrantsConquestPointWhileInPlay`) is automatic, not a choice, so it needs no roster field of its own — a `ConquestPointsGained(holder, 1)` simply rides alongside this event whenever the holder's installation is still on the board, read against the pre-Step-1 snapshot so this same phase's own Step 1 destruction can never retroactively cancel it. No-arg/1-arg convenience constructors still exist (empty roster(s)). |
 
 ### 5.2 Execution — reveal / resolve / turn
@@ -2088,7 +2141,7 @@ never sent to clients). Events that override it are flagged **[rng]** below.
 | `OrderReturned` | `(OrderId order, PlanetId planet, boolean toSpecialOrderPool)` | Token returns to the play area. `toSpecialOrderPool` (Brood War, `SPO-BW-035`/`SPO-BW-037`, BW5.2): `true` when this return installs the token into `Player.specialOrderPool` instead — a genuinely gold order, genuinely executed, off a planet where its owner doesn't control a strategic area. A 2-arg convenience constructor defaults `false` for every call site that can never route to the pool (the Event-card option, an eliminated player's forced return). |
 | `ExecutionTurnAdvanced` | `(PlayerId next)` | Execution cursor moves to `next`. |
 | `StarOrderTreatedAsSpecial` | `(OrderId order)` | Brood War, Decision D13 (BW5.3): `order`'s owner chose, via `ExecuteOrder.starTreatAsSpecial`, to treat his Star order as special for this execution — folds onto `Frame.ExecutionFrame.starTreatedAsSpecial`, read back by `SpecialOrderQuery.executesAsSpecial`'s third disjunct. Emitted only ahead of the dispatched effective-type event(s), never on its own. Fully public. |
-| `EventCardDrawn` | `(PlayerId player, EventCardId card)` | `player` drew `card` (opaque even to `player` — see redaction). |
+| `EventCardDrawn` | `(PlayerId player, EventCardId card)` | `player` drew `card` (opaque even to `player` — see redaction). Emitted by the Execution Phase's Event-card option, by Event-card effects, and (BW10.10) four at a time by Hasten The End's reveal. |
 | `DoubleTimeUsed` | `(PlayerId player, EventCardId card, OrderId order)` | (M11.6) `player` discarded his play-area Double Time `card` immediately before resolving `order` — every worker on his Resource cards returns to his Worker Pool. |
 
 ### 5.3 Build construction
@@ -2099,6 +2152,7 @@ never sent to clients). Events that override it are flagged **[rng]** below.
 | `BuildStepAdvanced` | `(OrderId order, BuildStep step)` | Build sub-step cursor advanced. |
 | `WorkersBuilt` | `(OrderId order, int count, Map<ResourceCardId,CardPayment> payments, boolean discountUsed, Map<ResourceType,Integer> tokensSpent)` | Built `count` workers. |
 | `TransportBuilt` | `(OrderId order, TransportId transport, RouteId route, Map<ResourceCardId,CardPayment> payments, boolean discountUsed, Map<ResourceType,Integer> tokensSpent)` | Built a transport. |
+| `FreeBuildClaimed` | `(OrderId order)` | Brood War, Make Do With Little (BW10.11): this Build order's one free worker or transport was claimed — sets `BuildFrame.freeBuildUsed`; always followed by the unpaid `WorkersBuilt` (count 1) or `TransportBuilt` it pays for. Redacted to `FreeBuildClaimed(PlayerId owner)`. |
 | `UnitBuilt` | `(OrderId order, UnitId unit, PlanetId planet, int areaIndex, int unitsBuiltThisOrder, Map<ResourceCardId,CardPayment> payments, boolean discountUsed, Map<ResourceType,Integer> tokensSpent)` | Built a unit; `unitsBuiltThisOrder` is the running tally. |
 | `BaseBuilt` | `(OrderId order, BaseId base, PlanetId planet, int areaIndex, Map<ResourceCardId,CardPayment> payments, boolean discountUsed, Map<ResourceType,Integer> tokensSpent)` | Built a base. |
 | `BuildingPurchased` | `(OrderId order, BuildingDefId building, BuildingType track, int level, Map<ResourceCardId,CardPayment> payments, boolean discountUsed, Map<ResourceType,Integer> tokensSpent)` | Purchased a building level. |
@@ -2481,9 +2535,9 @@ eliminated seats, so it is stored, not recomputed.
 | `SetupFrame` | `(SetupStep step, Optional<PendingBaseDecision> pendingBaseDecision, PVector<PlayerId> pendingZAxisRoutePlacement, Optional<PendingLeadershipChoice> pendingLeadershipChoice, Optional<PendingInstallationDecision> pendingInstallationDecision)` | Setup's 11-step cursor (Brood War); first frame any game holds. `pendingLeadershipChoice` (BW3, `SET-BW-075`): the open "Choose Stage I Leadership Cards" roster, if any — see §8.2's own `PendingLeadershipChoice` entry below. `pendingInstallationDecision` (BW4.4, The Overmind/Warp Gate): the one player, if any, who must place his installation token before Setup can proceed to the next seat's own `PlaceStartingForces` turn. Extra fields empty outside their step. |
 | ↳ `PendingBaseDecision` | `(PlayerId player, PlanetId planet)` | `player` placed `planet`, owes a base decision. |
 | ↳ `PendingInstallationDecision` | `(PlayerId player, InstallationDefId installation)` | (BW4.4/BW10.9) `player` owes placement of his `installation` token (`INST-BW-010`…`050`) — mandatory, no decline branch. Shared field shape between `SetupFrame` (The Overmind/Warp Gate, opened once starting forces are placed) and `RegroupingFrame` (Cerebrate Doggath, BW10.9, opened at reveal — see that frame's own row below). |
-| `PlanningFrame` | `(PVector<PlayerId> pending, PSet<PlayerId> pendingPreemptiveActionChoices, PSet<PlayerId> pendingUnexpectedActionChoices, PSet<PlayerId> usedDefendOrderThisPhase)` | Flat repeating cycle of whose turn to place an order. `pendingPreemptiveActionChoices` (M11.6, populated at phase-open): players still owing a Preemptive Action choice — ordinary `PlaceOrder` is paused until empty. `pendingUnexpectedActionChoices` (M11.6, populated the instant `pending` empties): players still owing an Unexpected Action choice — `ExecutionPhaseBegan` is paused until empty. `usedDefendOrderThisPhase` (Brood War, `DEF-BW-050`, BW6): players who have already resolved their one Defend order this Planning Phase — a Defend order never becomes a `state.orders()` entry, so this is its own per-phase tally, cleared implicitly every round (a fresh `PlanningFrame` is always constructed via the shorter constructors). All three empty in the common case. |
+| `PlanningFrame` | `(PVector<PlayerId> pending, PSet<PlayerId> pendingPreemptiveActionChoices, PSet<PlayerId> pendingUnexpectedActionChoices, PSet<PlayerId> usedDefendOrderThisPhase, PSet<PlayerId> pendingOrderStackRotationChoices)` | Flat repeating cycle of whose turn to place an order. `pendingPreemptiveActionChoices` (M11.6, populated at phase-open): players still owing a Preemptive Action choice — ordinary `PlaceOrder` is paused until empty. `pendingUnexpectedActionChoices` (M11.6, populated the instant `pending` empties): players still owing an Unexpected Action choice — `ExecutionPhaseBegan` is paused until empty. `usedDefendOrderThisPhase` (Brood War, `DEF-BW-050`, BW6): players who have already resolved their one Defend order this Planning Phase — a Defend order never becomes a `state.orders()` entry, so this is its own per-phase tally, cleared implicitly every round (a fresh `PlanningFrame` is always constructed via the shorter constructors). `pendingOrderStackRotationChoices` (Brood War, BW10.13, Khala Devotee, populated once `pendingUnexpectedActionChoices` has drained): players still owing the optional end-of-Planning stack rotation — `ExecutionPhaseBegan` is paused until empty. All empty in the common case. |
 | `ExecutionFrame` | `(PlayerId current, Optional<OrderId> revealed, PSet<PlayerId> pendingOrderRevealReactions, boolean starTreatedAsSpecial, PSet<CardId> rechargeDepletedThisPhase, PSet<PlayerId> maelstromBlockers)` | `current`'s turn; `revealed` = the order awaiting resolution (empty ⇒ must `RevealOrder`). `pendingOrderRevealReactions` (BW3, Decision D12): players with a live reaction to the just-revealed order (Conclave Fleet or, BW9.14, Maelstrom; Mobilize reveals only) — `ExecuteOrder`/`TakeEventCardOption` are paused until it drains. Empty in the common case. `starTreatedAsSpecial` (Decision D13, BW5.3): whether the Star order named by `revealed` was executed with `starTreatAsSpecial` — read by `SpecialOrderQuery.executesAsSpecial`'s third disjunct; always `false` except for the whole duration of such an execution. `rechargeDepletedThisPhase` (Brood War, BW8.5, `KEY-BW-270`): the play-area Technology cards whose `Ability.GrantsRecharge` has already returned a matching discarded card to hand once this Action (Execution) Phase. Unlike the two fields before it, this one spans the *whole* phase, not just the order currently mid-execution — every producer that reconstructs this frame for an unrelated reason (a fresh reveal, a turn advance) threads it through unchanged; it only starts empty when `ExecutionPhaseBegan` mints a fresh frame for the next round. `maelstromBlockers` (BW9.14, Decision D8): players who've played Maelstrom against the order named by `revealed` — `MobilizeDecider` refuses that order's own moves into any area holding a listed player's Dark Archon, recomputed live. Scoped to one order's resolution exactly like `pendingOrderRevealReactions`; empty in the common case. |
-| `BuildFrame` | `(BuildStep step, OrderId order, PlanetId planet, int unitsBuilt, boolean baseBuilt, boolean buildingPurchased, boolean modulePurchased, boolean specialDiscountUsed, PSet<UnitId> builtThisOrder)` | Build order sub-step cursor + per-order tallies. `specialDiscountUsed` (M10.4, `SPO-BG-060`): whether this special order's one-resource discount has already been claimed — always `false` for an ordinary order. `builtThisOrder` (`BLG-BG-090`, gap-fix): the `UnitId`s of every unit built so far this order — a tech-required unit's destroy-cost may only name a unit that predates the order, and `state.units()` alone can't tell a unit built earlier in this same order from one that was already there. Always empty for an ordinary build. |
+| `BuildFrame` | `(BuildStep step, OrderId order, PlanetId planet, int unitsBuilt, boolean baseBuilt, boolean buildingPurchased, boolean modulePurchased, boolean specialDiscountUsed, PSet<UnitId> builtThisOrder, boolean freeBuildUsed)` | Build order sub-step cursor + per-order tallies. `freeBuildUsed` (BW10.11, Make Do With Little): whether this order's one free worker or transport was already claimed; the 9-arg legacy constructor defaults it to `false`. `specialDiscountUsed` (M10.4, `SPO-BG-060`): whether this special order's one-resource discount has already been claimed — always `false` for an ordinary order. `builtThisOrder` (`BLG-BG-090`, gap-fix): the `UnitId`s of every unit built so far this order — a tech-required unit's destroy-cost may only name a unit that predates the order, and `state.units()` alone can't tell a unit built earlier in this same order from one that was already there. Always empty for an ordinary build. |
 | `RegroupingFrame` | `(RegroupingStep step, PSet<PlayerId> owesDiscard, PSet<PlayerId> pendingStrategyChoices, Optional<PendingLeadershipChoice> pendingLeadershipChoice, PSet<PlayerId> pendingResourceTokenChoices, PSet<PlayerId> pendingUndepleteChoices, PSet<PlayerId> pendingWarpGateRelocationChoices, PSet<PlayerId> pendingHeroPlacements, PSet<PlayerId> pendingFreeHeroResearch, PSet<PlayerId> pendingHeroRespawn, PSet<PlayerId> pendingCombatDeckSearch, Optional<PendingInstallationDecision> pendingInstallationDecision)` | Regrouping's 11-step cursor (Brood War). `owesDiscard` (Step 9, `REGR-BG-180`): players still over their hand limit — the one field reset to empty on every `RegroupingStepAdvanced` (repopulated from scratch at Step 9); every other pending-* field below carries over verbatim across step transitions (BW10.1 fix, extended to `pendingInstallationDecision` by a BW10.9 gap-fix to the same step-advance fold). `pendingStrategyChoices` (M11.2, pre-Step-1): players still owing an Industrial/Progressive/Specialized Strategy choice. `pendingLeadershipChoice` (BW3, `REGR-BW-107`, a new Step 5): the open "Choose Leadership Cards" roster for the current stage, if any — see below. `pendingResourceTokenChoices` (BW3, Storage Facilities, opened at phase-begin): the card's own holder, if he'd be granted at least one token this Regrouping Phase. `pendingUndepleteChoices` (BW3, Riches Of Aiur, opened the instant Step 9 opens): the card's own holder, if he owns an eligible `PARTIALLY_DEPLETED` card. `pendingWarpGateRelocationChoices` (BW4.4, Warp Gate, opened alongside `pendingUndepleteChoices`): the card's own holder, if his installation is still on the board with at least one unit sharing its area. `pendingHeroPlacements` (BW10.1, `HERO-BW-020`/`040`, opened by a Hero-trait card's own reveal at Step 5, well before Step 9): every player whose hero-granting card's reveal found him at least one legal area — drained by `Command.PlaceHero` (§3.10). `pendingFreeHeroResearch` (BW10.6, `HERO-BW-030`, Sarah Kerrigan, opened by `Command.PlaceHero`'s own tail the instant her hero actually takes the field): drained by `Command.ResearchFreeHeroTechnology`/`DeclineFreeHeroTechnology` (§3.14). `pendingHeroRespawn` (BW10.7, `HERO-BW-030`, Torrasque, opened alongside `pendingWarpGateRelocationChoices`): every player whose hero grants a respawn clause, whose hero is currently absent, and who has a legal respawn area right now — drained by `Command.RespawnHero`/`DeclineHeroRespawn` (§3.10). `pendingCombatDeckSearch` (BW10.8, `HERO-BW-030`, The Norad II, opened by `Command.PlaceHero`'s own tail the instant he actually takes the field, same juncture as `pendingFreeHeroResearch`): drained by `Command.SearchCombatDeck` (§3.15). `pendingInstallationDecision` (BW10.9, Cerebrate Doggath, opened by the card's own reveal at Step 5, well before Step 9, same juncture as `pendingHeroPlacements`): drained by `Command.PlaceInstallation` (§3.10) — the same `Frame.PendingInstallationDecision` shape `Frame.SetupFrame` already carries for The Overmind/Warp Gate. Step 10 gates on `pendingHeroPlacements`, `pendingFreeHeroResearch`, `pendingHeroRespawn`, `pendingCombatDeckSearch`, and `pendingInstallationDecision` all draining, exactly like `pendingUndepleteChoices`/`pendingWarpGateRelocationChoices` already do. All eleven empty outside their own step/reason. |
 | ↳ `PendingLeadershipChoice` | `(Stage stage, PMap<PlayerId,LeadershipCardId> committed, PSet<PlayerId> awaiting, PSet<PlayerId> deferred, PMap<PlayerId,LeadershipCardResolution> resolutions)` | (BW3, Decision D3) The "Choose Leadership Cards" mechanism, shared verbatim between `SetupFrame`/`RegroupingFrame`. `committed`/`resolutions` are stored-and-redacted — see §7's own bullet. `deferred` is Subtle Planning's (BW11) own seam, built now, always empty until that Event card lands. |
 | ↳ `LeadershipCardResolution` | sealed: `SelectsStartingPlanetsAndReassignsFirstPlayer(Optional<PVector<PlanetDefId>> chosenPlanets, Optional<PlayerId> newFirstPlayer)` \| `GrantsResourceTokensChoice(Map<ResourceType,Integer> tokens)` | (BW3, `engine.state`, not `engine.command`) The extra choice `Command.ChooseLeadershipCard` needs for a card whose effect requires one — Emperor Arcturus I (both fields optional) or Storage Facilities' mandatory game-start grant. Lives in `engine.state` rather than alongside `EventCardResolution` because it must persist on `PendingLeadershipChoice` from commit until reveal, possibly a different player's later command. |
@@ -3299,17 +3353,28 @@ branch (throwing) is unreachable in practice, not a real runtime risk.
   Planning-Phase schedule ahead of the ordinary clockwise cycle
   (`LeadershipChoiceQuery.cerebrateFreeOrderGrantHolder`, read at `RegroupingDecider`'s own Step
   10) — one genuine extra order, not counted against `Catalog.ordersPerRound`'s four.
+- `DrawsEventCards(int count)` — (BW10.10) Hasten The End: a one-time draw resolved at reveal —
+  one `Event.EventCardDrawn` per card, top of the Event deck first, capped at the deck's remaining
+  size; the cards are read and playable at the same Regrouping Phase's own Step 9. `count` is 4.
+
+- `GrantsFreeWorkerOrTransportPerBuildAndDoublesResearchAndSupplyModules()` — (BW10.11) Make Do
+  With Little: a marker effect only, like `GrantsStarOrderToken`. Membership in
+  `Player.leadershipCardsInPlayArea` is the grant (`LeadershipChoiceQuery.hasMakeDoWithLittle`):
+  `Command.BuildFreeWorker`/`BuildFreeTransport` (§3.4) once per Build order, and
+  `ModuleQuery.effectiveModuleCount` doubling R&D and Supply wherever a module's ability is read.
+
 - `PlacesConquestPointTokensAtResolution(int tokens)` — (BW10.12) Tactical Mastery: `tokens` (2)
   special conquest-point tokens owed the instant the card resolves, placed one at a time by
   `Command.PlaceConquestPointToken` (§3.16) into areas that don't already provide conquest points,
   before the same phase's Step 6. Each makes its area provide 1 extra conquest point
   (`RegroupingQuery.conquestPointValue`).
 
+
 Every Stage I card and every Hero-trait Stage II card now carries a real `LeadershipCardEffect`
 (BW5.3 closed the last Stage I gap, The Sons Of Korhal; BW10.1 closed all seven heroes; BW10.9
-closed Cerebrate Doggath; BW10.12 closed Tactical Mastery) — only the remaining non-hero Stage II
-cards and all twelve Stage III cards still carry real printed data but an empty `effects` list,
-awaiting BW10.10/BW10.11/BW10.13/BW11.
+closed Cerebrate Doggath; BW10.10 closed Hasten The End; BW10.11 closed Make Do With Little;
+BW10.12 closed Tactical Mastery; BW10.13 closed Khala Devotee) — only the twelve Stage III cards
+still carry real printed data but an empty `effects` list, awaiting BW11.
 
 ### 9.3 Catalog enums
 
@@ -3331,10 +3396,16 @@ TASSADAR (P) 8 · ALDARIS (P) 7 — every faction 1 transport; hand limit 6 (8 f
 ### 9.4 JSON export — `CatalogExporter`
 
 `public static String toJson(Catalog)` renders the catalog as pretty JSON; `CATALOG_SCHEMA_VERSION`
-is currently **66** (every bump from 42 onward is narrated inline in the "Scope / status" blockquote
-above, alongside the milestone that caused it, rather than continued here). 66 was BW10.12's own
-jump from 65: the new `LeadershipCardEffect.PlacesConquestPointTokensAtResolution` variant plus
-Tactical Mastery's own catalog entry populating its `effects` field. 65 was BW10.9's own
+is currently **69** (every bump from 42 onward is narrated inline in the "Scope / status" blockquote
+above, alongside the milestone that caused it, rather than continued here). 69 was BW10.12's own
+jump from 68: the new `LeadershipCardEffect.PlacesConquestPointTokensAtResolution` variant plus
+Tactical Mastery's own catalog entry populating its `effects` field. 68 was BW10.11's own
+jump from 67: the new marker `LeadershipCardEffect.GrantsFreeWorkerOrTransportPerBuildAndDoublesResearchAndSupplyModules`
+on Make Do With Little's own entry. 67 was BW10.13's own
+jump from 66: the new `LeadershipCardEffect.MayRotateOrderStackAtPlanningPhaseEnd` variant on Khala
+Devotee's own catalog entry. 66 was BW10.10's own
+jump from 65: the new `LeadershipCardEffect.DrawsEventCards` variant plus Hasten The End's own
+catalog entry populating its `effects` field. 65 was BW10.9's own
 jump from 64: the new `LeadershipCardEffect.PlacesInstallationAtResolutionAndGrantsFreeOrderWhileInPlay`
 variant plus real content — a fourth `installations()` entry, `CatalogFixtures.CEREBRATE_TOKEN`,
 and Cerebrate Doggath's own catalog entry populating its new `effects` field. 64 was BW10.8's own

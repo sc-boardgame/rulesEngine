@@ -45,6 +45,7 @@ public final class EventRedactor {
                     advanced.order().owner(), advanced.step());
             case Event.WorkersBuilt built -> new RedactedEvent.WorkersBuilt(
                     built.order().owner(), built.count(), built.payments(), built.tokensSpent());
+            case Event.FreeBuildClaimed claimed -> new RedactedEvent.FreeBuildClaimed(claimed.order().owner());
             case Event.TransportBuilt built -> new RedactedEvent.TransportBuilt(
                     built.order().owner(), built.transport(), built.route(), built.payments(), built.tokensSpent());
             case Event.UnitBuilt built -> new RedactedEvent.UnitBuilt(
@@ -206,6 +207,12 @@ public final class EventRedactor {
                     used.player(), used.card(), used.planet());
             case Event.UnexpectedActionDeclined declined ->
                     new RedactedEvent.UnexpectedActionDeclined(declined.player());
+            case Event.OrderStackRotationChoicesOpened opened -> new RedactedEvent.OrderStackRotationChoicesOpened(
+                    opened.pendingOrderStackRotationChoices());
+            case Event.OrderStackRotated rotated ->
+                    new RedactedEvent.OrderStackRotated(rotated.player(), rotated.planet());
+            case Event.OrderStackRotationDeclined declined ->
+                    new RedactedEvent.OrderStackRotationDeclined(declined.player());
             case Event.DoubleTimeUsed used -> new RedactedEvent.DoubleTimeUsed(
                     used.player(), used.card(), used.order());
             case Event.EventCardDiscardedBySaboteur discarded -> new RedactedEvent.EventCardDiscardedBySaboteur(

@@ -144,12 +144,21 @@ public sealed interface Frame extends Serializable {
      * stack). Always empty for a base-game game. Cleared implicitly every round: {@code
      * RegroupingDecider}'s Step 10 always constructs a fresh {@code PlanningFrame} via the shorter
      * constructors below.
+     *
+     * <p>{@code pendingOrderStackRotationChoices} (Khala Devotee, BW10.13): the seating-order
+     * roster of players keeping Khala Devotee in their play area, opened by {@code
+     * Event.OrderStackRotationChoicesOpened} at the very end of the Planning Phase, after every
+     * ordinary placement <em>and</em> after {@code pendingUnexpectedActionChoices} has drained, so
+     * the rotation sees the round's final stacks. {@code Command.RotateOrderStack}/{@code
+     * DeclineOrderStackRotation} each open {@code Event.ExecutionPhaseBegan} once removing their own
+     * player leaves the roster empty. Always empty for a base-game game.
      */
     record PlanningFrame(
             PVector<PlayerId> pending,
             PSet<PlayerId> pendingPreemptiveActionChoices,
             PSet<PlayerId> pendingUnexpectedActionChoices,
-            PSet<PlayerId> usedDefendOrderThisPhase) implements Frame {
+            PSet<PlayerId> usedDefendOrderThisPhase,
+            PSet<PlayerId> pendingOrderStackRotationChoices) implements Frame {
 
         /** Every roster starts empty. */
         public PlanningFrame(PVector<PlayerId> pending) {
@@ -161,28 +170,49 @@ public sealed interface Frame extends Serializable {
             this(pending, pendingPreemptiveActionChoices, HashTreePSet.empty(), HashTreePSet.empty());
         }
 
+        /** {@code pendingOrderStackRotationChoices} starts empty (BW10.13's pre-existing four-field shape). */
+        public PlanningFrame(
+                PVector<PlayerId> pending,
+                PSet<PlayerId> pendingPreemptiveActionChoices,
+                PSet<PlayerId> pendingUnexpectedActionChoices,
+                PSet<PlayerId> usedDefendOrderThisPhase) {
+            this(pending, pendingPreemptiveActionChoices, pendingUnexpectedActionChoices, usedDefendOrderThisPhase,
+                    HashTreePSet.empty());
+        }
+
         /** {@code this} with {@code pending} replaced — every other field carried over verbatim. */
         public PlanningFrame withPending(PVector<PlayerId> pending) {
             return new PlanningFrame(
-                    pending, pendingPreemptiveActionChoices, pendingUnexpectedActionChoices, usedDefendOrderThisPhase);
+                    pending, pendingPreemptiveActionChoices, pendingUnexpectedActionChoices, usedDefendOrderThisPhase,
+                    pendingOrderStackRotationChoices);
         }
 
         /** {@code this} with {@code pendingPreemptiveActionChoices} replaced — every other field carried over verbatim. */
         public PlanningFrame withPendingPreemptiveActionChoices(PSet<PlayerId> pendingPreemptiveActionChoices) {
             return new PlanningFrame(
-                    pending, pendingPreemptiveActionChoices, pendingUnexpectedActionChoices, usedDefendOrderThisPhase);
+                    pending, pendingPreemptiveActionChoices, pendingUnexpectedActionChoices, usedDefendOrderThisPhase,
+                    pendingOrderStackRotationChoices);
         }
 
         /** {@code this} with {@code pendingUnexpectedActionChoices} replaced — every other field carried over verbatim. */
         public PlanningFrame withPendingUnexpectedActionChoices(PSet<PlayerId> pendingUnexpectedActionChoices) {
             return new PlanningFrame(
-                    pending, pendingPreemptiveActionChoices, pendingUnexpectedActionChoices, usedDefendOrderThisPhase);
+                    pending, pendingPreemptiveActionChoices, pendingUnexpectedActionChoices, usedDefendOrderThisPhase,
+                    pendingOrderStackRotationChoices);
+        }
+
+        /** {@code this} with {@code pendingOrderStackRotationChoices} replaced — every other field carried over verbatim. */
+        public PlanningFrame withPendingOrderStackRotationChoices(PSet<PlayerId> pendingOrderStackRotationChoices) {
+            return new PlanningFrame(
+                    pending, pendingPreemptiveActionChoices, pendingUnexpectedActionChoices, usedDefendOrderThisPhase,
+                    pendingOrderStackRotationChoices);
         }
 
         /** {@code this} with {@code usedDefendOrderThisPhase} replaced — every other field carried over verbatim. */
         public PlanningFrame withUsedDefendOrderThisPhase(PSet<PlayerId> usedDefendOrderThisPhase) {
             return new PlanningFrame(
-                    pending, pendingPreemptiveActionChoices, pendingUnexpectedActionChoices, usedDefendOrderThisPhase);
+                    pending, pendingPreemptiveActionChoices, pendingUnexpectedActionChoices, usedDefendOrderThisPhase,
+                    pendingOrderStackRotationChoices);
         }
     }
 
@@ -378,6 +408,11 @@ public sealed interface Frame extends Serializable {
      * set is what tells {@code BuildDecider} a candidate fails that test, since {@code
      * state.units()} alone can't distinguish a unit built earlier in this same order from one that
      * predates it. Always empty for an ordinary (non-tech-required) build.
+     *
+     * <p>{@code freeBuildUsed} (Make Do With Little, BW10.11, {@code RuleId.LEAD_BW_050}): whether
+     * this order's one free worker or transport has already been claimed ({@code
+     * Event.FreeBuildClaimed}) — legal at most once per Build order. Always {@code false} for a
+     * player without the card in his play area.
      */
     record BuildFrame(
             BuildStep step,
@@ -388,8 +423,18 @@ public sealed interface Frame extends Serializable {
             boolean buildingPurchased,
             boolean modulePurchased,
             boolean specialDiscountUsed,
-            PSet<UnitId> builtThisOrder
+            PSet<UnitId> builtThisOrder,
+            boolean freeBuildUsed
     ) implements Frame {
+
+        /** {@code freeBuildUsed} starts {@code false} — legacy constructor from before BW10.11. */
+        public BuildFrame(
+                BuildStep step, OrderId order, PlanetId planet, int unitsBuilt, boolean baseBuilt,
+                boolean buildingPurchased, boolean modulePurchased, boolean specialDiscountUsed,
+                PSet<UnitId> builtThisOrder) {
+            this(step, order, planet, unitsBuilt, baseBuilt, buildingPurchased, modulePurchased,
+                    specialDiscountUsed, builtThisOrder, false);
+        }
     }
 
     /**

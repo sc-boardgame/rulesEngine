@@ -967,10 +967,80 @@ the two orderings this creates: the drawn cards are playable at Step 8 of the *s
 Phase, and a draw that flips the deck's top card into a new stage correctly moves
 `LeadershipChoiceQuery.currentStage` for the *next* phase without re-opening the one in progress.
 
+#### As implemented (BW10.10)
+
+Shipped as planned; no new command, event, rejection or frame field.
+
+- **Catalog**: a new `LeadershipCardEffect.DrawsEventCards(int count)` variant; Hasten The End's
+  own entry carries `DrawsEventCards(4)` instead of an empty `effects` list.
+  `LeadershipCardOfferingQuery.isResolvable` and `LeadershipDecider#resolveEffect` gain their
+  paired case (F2).
+- **Resolution**: `LeadershipDecider.resolveDrawsEventCards` emits one `Event.EventCardDrawn` per
+  card off the top of the reveal-time working state's deck, capped at `eventDeck().size()`
+  (`SET-BG-070`: the deck is never reshuffled, so a short deck yields what it holds). Since
+  `LeadershipDecider` already resolves cards against a working state folded clockwise
+  (`LEAD-BW-040`), the draws see every earlier card's own resolution.
+- **The two orderings**: the cards land `DrawnUnread`, so the same cascade that closes Step 5
+  reveals them at Step 9 (`EventCardsRevealedToOwner`) and they are playable in this same
+  Regrouping Phase. A draw into a new stage moves `currentStage` immediately, but nothing in the
+  cascade re-reads it before the next Regrouping Phase's own Step 5 check, so the step in progress
+  is never re-opened.
+- **Tests**: `LeadershipDeciderHastenTheEndTest` covers the authored effect and offering, the
+  four-card draw in deck order, the short-deck cap, Step 9 playability in the same phase, and the
+  stage flip.
+- `CatalogExporter.CATALOG_SCHEMA_VERSION` bumped 65→66; `catalog.golden.json` regenerated.
+  `docs/api-reference.md` updated: a BW10.10 paragraph in the "Scope / status" blockquote, the
+  `EventCardDrawn` row, the `LeadershipCardEffectNotYetAvailable` row, a §9.2 bullet, and §9.4's
+  schema-version history.
+
 ### BW10.11 — Make Do With Little
 
 D9's `effectiveModuleCount` query and its two consumer sites; the free-worker-or-transport per
 Build order as a `BuildFrame` flag plus a free-build command path.
+
+#### As implemented (BW10.11)
+
+Shipped as planned, with one extra consumer site and a citation-only gap-fix alongside.
+
+- **Catalog**: a new marker `LeadershipCardEffect` variant,
+  `GrantsFreeWorkerOrTransportPerBuildAndDoublesResearchAndSupplyModules()`, replaces Make Do With
+  Little's previously-empty `effects` list. Like The Sons Of Korhal's `GrantsStarOrderToken`, it
+  resolves to no event at reveal; the grant is `Player.leadershipCardsInPlayArea` membership itself
+  (`LEAD-BW-050`), read by the new `LeadershipChoiceQuery.hasMakeDoWithLittle`.
+- **The free build**: two commands rather than a flag on `BuildWorkers`/`BuildTransport`, so no
+  existing command shape changes — `Command.BuildFreeWorker(player, order)` and
+  `Command.BuildFreeTransport(player, order, route)`. Each runs its paid sibling's own
+  `UNITS`-step, friendly-base (`BLD-BG-040`), route (`BLD-BG-090`/`100`) and component-limit
+  (`UNIT-BG-050`) checks, behind a shared `freeBuildPrecondition` (`Rejection.NoFreeBuildGranted`/
+  `FreeBuildAlreadyUsed`, both citing `LEAD-BW-050`). Each emits a new `Event.FreeBuildClaimed(order)`
+  (sets the new trailing `Frame.BuildFrame.freeBuildUsed`) followed by the ordinary
+  `WorkersBuilt`/`TransportBuilt` with empty `payments`/`tokensSpent`, so clients render the free
+  piece exactly like a paid one. A 9-arg legacy `BuildFrame` constructor defaults the flag to
+  `false`; every `BuildApplier`/`LeadershipApplier` reconstruction threads it through, so it
+  survives step advances and later purchases in the same order. Workers are never counted against
+  the unit build limit, so "free worker" needs no `unitsBuilt` interaction.
+- **D9's module doubling**: `ModuleQuery.effectiveModuleCount(state, catalog, player, type)` (a new
+  query class) doubles `SUPPLY`/`RESEARCH_AND_DEVELOPMENT` for the card's holder. Consumers: the
+  two planned sites — `ConstructionQuery.unitBuildLimit` (`MOD-BG-020`; its signature gains
+  `state`/`catalog`) and `SpecialOrderQuery.poolCapacity` (`MOD-BG-030`/`SPO-BW-035`) — plus
+  `PlanningDecider`'s base-game-only R&D placement gate (`SPO-BG-020`), for consistency; it can never
+  fire for a real holder, since the card only exists under Brood War. `Player.moduleCounts`,
+  `MOD-BG-010`'s space cap and `ComponentLimitQuery` keep the raw count.
+- **`MOD-BW-110` citation gap-fix**: the umbrella rule was already enforced since BW7 (the three
+  new module types are catalog entries reachable only under Brood War, and share the Brood War
+  sheets' larger `moduleSpaceLimit`) but never cited. `BuildDecider.classifyModulePurchase` now
+  cites `RuleId.MOD_BW_110` on a Brood War `ModuleSpaceExhausted`, `MOD-BG-010` otherwise.
+- **Tests**: `LeadershipDeciderMakeDoWithLittleTest` (offering, reveal keeps it in the play area,
+  free worker and free transport accepted, second claim refused, no-card refusal, ordinary
+  construction rules still apply, `legalCommands` offers it only while unclaimed, the doubled
+  module reads at both consumer sites, and the `MOD-BW-110` refusal); an `ApplierTest` fold for
+  `FreeBuildClaimed` surviving a step advance; a `GameStateSerializationTest` round trip for the new
+  `BuildFrame` field. `RuleCoverageReportTest` gains `MOD-BW-110` and `LEAD-BW-050`.
+- `CatalogExporter.CATALOG_SCHEMA_VERSION` bumped 67→68 (after BW10.10/BW10.13 landed first); `catalog.golden.json` and
+  `docs/data/wire-manifest.json` regenerated. `docs/api-reference.md` updated: a BW10.11 paragraph
+  in the intro blockquote, the two new §3.4 command rows, the two new rejections, the
+  `FreeBuildClaimed` event row, the `BuildFrame` row, the `Upgrade.Module`/`ModuleSpaceExhausted`
+  rows' `MOD-BW-110` note, the new §9.2 bullet, and §9.4's schema-version history.
 
 ### BW10.12 — Tactical Mastery
 
@@ -1038,6 +1108,28 @@ own text and one timing decision the plan left open.
 
 End-of-Planning-Phase pending decision, draining before any order is revealed;
 `Command.RotateOrderStack(player, planet)` over any stack (D10); `Event.OrderStackRotated`.
+
+#### As implemented (BW10.13)
+
+- **`LeadershipCardEffect.MayRotateOrderStackAtPlanningPhaseEnd`**, a marker effect: no resolution
+  at reveal. The holder is read off `Player.leadershipCardsInPlayArea` (`LEAD-BW-050`, the Sons Of
+  Korhal precedent for an ongoing play-area capability) by
+  `LeadershipChoiceQuery.orderStackRotationRoster`.
+- **Sequenced after Unexpected Action, not alongside it.** Both are "end of the Planning Phase"
+  windows; the rotation runs last so it sees the round's final stacks (including any Unexpected
+  Action bonus order). `PlanningDecider.orderStackRotationOrExecution` is the one shared tail, used by
+  `planningTurnTail` (no Unexpected Action holders) and `EventCardDecider.closePlanningPhaseIfReady`
+  (the Unexpected Action roster just drained). It opens
+  `Event.OrderStackRotationChoicesOpened` onto a new `Frame.PlanningFrame.pendingOrderStackRotationChoices`
+  roster, or begins Execution directly when nobody holds the card.
+- **A decline command was added** alongside `Command.RotateOrderStack` — the card says "may", and
+  the roster has to drain either way: `Command.DeclineOrderStackRotation` /
+  `Event.OrderStackRotationDeclined`, the Unexpected Action roster's own use/decline shape.
+- `Event.OrderStackRotated(player, planet)` carries no `OrderId`: the rotation is a mechanical
+  bottom-to-top move the `Applier` folds, and the stack's back-side order is public anyway
+  (`PLAN-BG-060`). A planet with no stack is refused with a new `Rejection.NoOrderStackOnPlanet`
+  (`PLAN-BG-050`); a one-token stack is a legal no-op (D10).
+- Tests: `KhalaDevoteeTest`.
 
 ### BW10.14 — Close-out
 

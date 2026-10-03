@@ -135,6 +135,33 @@ final class PlanningApplier {
                 frame.pendingUnexpectedActionChoices().minus(event.player())));
     }
 
+    /** (Khala Devotee, BW10.13) Installs the end-of-Planning rotation roster onto the open {@code PlanningFrame}. */
+    static GameState applyOrderStackRotationChoicesOpened(
+            GameState state, Event.OrderStackRotationChoicesOpened event) {
+        return withPlanningFrame(state,
+                frame -> frame.withPendingOrderStackRotationChoices(event.pendingOrderStackRotationChoices()));
+    }
+
+    /**
+     * {@code RuleId.PLAN_BG_080} (Khala Devotee, BW10.13): moves {@code event.planet()}'s bottom
+     * order token (its stack's first entry) to the top (appended last), and removes the player
+     * from the rotation roster.
+     */
+    static GameState applyOrderStackRotated(GameState state, Event.OrderStackRotated event) {
+        PVector<OrderId> orderStack = state.orderStacks().get(event.planet());
+        PVector<OrderId> rotated = orderStack.minus(0).plus(orderStack.get(0));
+        GameState afterRotation =
+                Applier.withOrderStacks(state, state.orderStacks().plus(event.planet(), rotated));
+        return withPlanningFrame(afterRotation, frame -> frame.withPendingOrderStackRotationChoices(
+                frame.pendingOrderStackRotationChoices().minus(event.player())));
+    }
+
+    /** Removes a player from the pending Khala Devotee rotation roster. */
+    static GameState applyOrderStackRotationDeclined(GameState state, Event.OrderStackRotationDeclined event) {
+        return withPlanningFrame(state, frame -> frame.withPendingOrderStackRotationChoices(
+                frame.pendingOrderStackRotationChoices().minus(event.player())));
+    }
+
     /**
      * Installs an order on its planet's stack without affecting the Planning schedule.
      */

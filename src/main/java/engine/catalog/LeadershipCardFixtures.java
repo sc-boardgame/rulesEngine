@@ -255,8 +255,8 @@ final class LeadershipCardFixtures {
      * 040}/{@code 050} placement procedure — each hero's own bespoke trailing clauses (front-line
      * combat bonuses, free research, deck search, respawn, alternate placement) are authored by the
      * later BW10 sub-milestone that owns them, not here. Of the five non-hero cards, Cerebrate
-     * Doggath (BW10.9) and Tactical Mastery (BW10.12) are now authored; the others are not yet;
-     * transcribed for their printed data alone.
+     * Doggath (BW10.9), Hasten The End (BW10.10), Make Do With Little (BW10.11), Tactical Mastery
+     * (BW10.12) and Khala Devotee (BW10.13) are now authored; transcribed for their printed data alone.
      */
     private static List<LeadershipCardDef> stageII(Faction faction) {
         return switch (faction) {
@@ -288,7 +288,8 @@ final class LeadershipCardFixtures {
                                     INFESTED_TERRAN, abilities(usesMajorCombatCardValues()), abilities(sacrifice()),
                                     Optional.of("Psionic Storm and Cloaking"), false, false)),
                     laterStageCard(faction, Stage.II, "Hasten The End",
-                            "Draw the top 4 cards from the Event deck.", false, false));
+                            "Draw the top 4 cards from the Event deck.", false, false,
+                            new LeadershipCardEffect.DrawsEventCards(4)));
             case RAYNOR -> List.of(
                     laterStageCard(faction, Stage.II, "Jim Raynor",
                             "Hero: Place a Vulture with a hero token underneath it in any friendly area. "
@@ -305,7 +306,8 @@ final class LeadershipCardFixtures {
                                     + "free worker or transport. Each of your “Research and "
                                     + "Development” and “Supply” modules are treated as 2 "
                                     + "modules of the same type.",
-                            false, true));
+                            false, true,
+                            new LeadershipCardEffect.GrantsFreeWorkerOrTransportPerBuildAndDoublesResearchAndSupplyModules()));
             case MENGSK -> List.of(
                     laterStageCard(faction, Stage.II, "The Norad II",
                             "Hero: Place a Battlecruiser with a hero token underneath it in any friendly "
@@ -327,7 +329,8 @@ final class LeadershipCardFixtures {
                             "Place in your play area. At the end of each Planning Phase, you may choose an "
                                     + "order stack. Take the bottom order token from that stack and place it "
                                     + "on the top.",
-                            false, true),
+                            false, true,
+                            new LeadershipCardEffect.MayRotateOrderStackAtPlanningPhaseEnd()),
                     laterStageCard(faction, Stage.II, "Fenix",
                             "Hero: Place a dragoon with a hero token underneath it in any friendly area or "
                                     + "on your “Conclave Fleet” Leadership card (if you selected it). "

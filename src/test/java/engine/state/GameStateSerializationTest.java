@@ -609,6 +609,28 @@ class GameStateSerializationTest {
         assertEquals(withStack, restored);
     }
 
+    /** {@code Frame.BuildFrame.freeBuildUsed} (Make Do With Little, BW10.11): every new state shape gets this treatment. */
+    @Test
+    void buildFrameWithFreeBuildUsedRoundTripsThroughSerialization() {
+        GameState original = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansBuildFrameOpen(BuildStep.UNITS);
+        Frame.BuildFrame frame = (Frame.BuildFrame) original.flow().stack().get(0);
+        Frame.BuildFrame withFreeBuildUsed = new Frame.BuildFrame(
+                frame.step(), frame.order(), frame.planet(), frame.unitsBuilt(), frame.baseBuilt(),
+                frame.buildingPurchased(), frame.modulePurchased(), frame.specialDiscountUsed(),
+                frame.builtThisOrder(), true);
+        Flow flow = original.flow();
+        GameState withStack = new GameState(
+                new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), flow.stack().with(0, withFreeBuildUsed)),
+                original.rng(), original.ruleset(), original.players(), original.planets(), original.routes(),
+                original.units(), original.orders(), original.orderStacks(), original.bases(), original.installations(), original.transports(),
+                original.resourceCards(), original.eventCards(), original.eventDeck(), original.guardTokens(), original.conquestPointTokens());
+
+        GameState restored = roundTrip(withStack);
+
+        assertNotSame(withStack, restored);
+        assertEquals(withStack, restored);
+    }
+
     /** {@code Frame.BattleFrame} (M7.3): every new state shape gets this treatment. */
     @Test
     void twoPlayerExecutionPhaseWithABattleFrameOpenRoundTripsThroughSerialization() {

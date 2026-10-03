@@ -248,7 +248,7 @@ class EventCardDeciderPlanningAndMetaTest {
                 .build();
 
         DecideOutcome outcome =
-                EventCardDecider.decideDeclineUnexpectedAction(state, new Command.DeclineUnexpectedAction(KERRIGAN));
+                EventCardDecider.decideDeclineUnexpectedAction(state, CATALOG, new Command.DeclineUnexpectedAction(KERRIGAN));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(

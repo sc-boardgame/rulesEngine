@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 66,
+  "schemaVersion": 69,
   "cards": [
     {
       "kind": "Standard",
@@ -16251,7 +16251,11 @@
       "specialVictoryTrait": false,
       "heroTrait": false,
       "keepInPlayArea": true,
-      "effects": []
+      "effects": [
+        {
+          "kind": "MayRotateOrderStackAtPlanningPhaseEnd"
+        }
+      ]
     },
     {
       "id": {
@@ -16478,7 +16482,12 @@
       "specialVictoryTrait": false,
       "heroTrait": false,
       "keepInPlayArea": false,
-      "effects": []
+      "effects": [
+        {
+          "kind": "DrawsEventCards",
+          "count": 4
+        }
+      ]
     },
     {
       "id": {
@@ -17026,7 +17035,11 @@
       "specialVictoryTrait": false,
       "heroTrait": false,
       "keepInPlayArea": true,
-      "effects": []
+      "effects": [
+        {
+          "kind": "GrantsFreeWorkerOrTransportPerBuildAndDoublesResearchAndSupplyModules"
+        }
+      ]
     },
     {
       "id": {

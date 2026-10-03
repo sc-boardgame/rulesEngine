@@ -80,6 +80,13 @@ public final class LeadershipCardOfferingQuery {
             // ongoing free-order grant is a RegroupingDecider Step 10 schedule-construction change,
             // never routed through this switch again.
             case LeadershipCardEffect.PlacesInstallationAtResolutionAndGrantsFreeOrderWhileInPlay ignored -> true;
+            // BW10.10 (Hasten The End): a one-time draw resolved entirely at reveal
+            // (LeadershipDecider#resolveEffect emits the Event.EventCardDrawn events); nothing is
+            // ever routed through this switch again.
+            case LeadershipCardEffect.DrawsEventCards ignored -> true;
+            // BW10.13 (Khala Devotee): no resolution at reveal; the end-of-Planning rotation choice
+            // opens from PlanningDecider's own phase-close tail, never through this switch again.
+            case LeadershipCardEffect.MayRotateOrderStackAtPlanningPhaseEnd ignored -> true;
             // BW10.12 (Tactical Mastery): placement is owed from the instant the card resolves
             // (LeadershipDecider#resolveEffect emits Event.ConquestPointTokenPlacementPending) and
             // drained by Command.PlaceConquestPointToken; the ongoing conquest-point overlay is read
@@ -91,6 +98,11 @@ public final class LeadershipCardOfferingQuery {
             // each hero's own bespoke trailing clauses arrive with the later sub-milestone that
             // authors them, never widening this gate further.
             case LeadershipCardEffect.GrantsHero ignored -> true;
+            // BW10.11 (Make Do With Little, D9): a marker effect only — both ongoing halves (the
+            // free worker/transport per Build order, the doubled R&D/Supply modules) are read off
+            // Player.leadershipCardsInPlayArea at their own call sites, never through this switch.
+            case LeadershipCardEffect.GrantsFreeWorkerOrTransportPerBuildAndDoublesResearchAndSupplyModules ignored ->
+                    true;
             default -> false;
         };
     }

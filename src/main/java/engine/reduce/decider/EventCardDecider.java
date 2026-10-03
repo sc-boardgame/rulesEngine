@@ -1357,7 +1357,7 @@ final class EventCardDecider {
         OrderId order = PlanningDecider.nextOrderId(state, command.player(), command.type(), command.special());
         List<Event> events = new ArrayList<>();
         events.add(new Event.UnexpectedActionUsed(command.player(), command.card(), order, command.planet()));
-        events.addAll(closePlanningPhaseIfReady(state, command.player()));
+        events.addAll(closePlanningPhaseIfReady(state, catalog, command.player()));
         return new Decider.DecideOutcome.Decided(events);
     }
 
@@ -1366,7 +1366,7 @@ final class EventCardDecider {
      * likewise followed by {@code Event.ExecutionPhaseBegan} if this was the roster's last entry.
      */
     static Decider.DecideOutcome decideDeclineUnexpectedAction(
-            GameState state, Command.DeclineUnexpectedAction command) {
+            GameState state, Catalog catalog, Command.DeclineUnexpectedAction command) {
         Optional<Rejection> precondition = planningRosterPrecondition(
                 state, command.player(), Frame.PlanningFrame::pendingUnexpectedActionChoices);
         if (precondition.isPresent()) {
@@ -1374,20 +1374,22 @@ final class EventCardDecider {
         }
         List<Event> events = new ArrayList<>();
         events.add(new Event.UnexpectedActionDeclined(command.player()));
-        events.addAll(closePlanningPhaseIfReady(state, command.player()));
+        events.addAll(closePlanningPhaseIfReady(state, catalog, command.player()));
         return new Decider.DecideOutcome.Decided(events);
     }
 
     /**
      * {@code RuleId.RND_BG_020}: whether resolving {@code player}'s own Unexpected Action choice
      * just emptied {@code Frame.PlanningFrame.pendingUnexpectedActionChoices} — if so, the
-     * Execution Phase opens in this same command, mirroring {@code PlanningDecider.decidePlaceOrder}'s
+     * Planning Phase moves on to its last end-of-phase step in this same command ({@code
+     * PlanningDecider.orderStackRotationOrExecution}: Khala Devotee's rotation roster if anyone
+     * holds it, else the Execution Phase), mirroring {@code PlanningDecider.decidePlaceOrder}'s
      * own no-holders-at-all case.
      */
-    private static List<Event> closePlanningPhaseIfReady(GameState state, PlayerId player) {
+    private static List<Event> closePlanningPhaseIfReady(GameState state, Catalog catalog, PlayerId player) {
         Frame.PlanningFrame frame = (Frame.PlanningFrame) state.flow().stack().get(0);
         if (frame.pendingUnexpectedActionChoices().minus(player).isEmpty()) {
-            return List.of(new Event.ExecutionPhaseBegan(state.flow().firstPlayer()));
+            return PlanningDecider.orderStackRotationOrExecution(state, catalog);
         }
         return List.of();
     }

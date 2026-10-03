@@ -182,6 +182,44 @@ public sealed interface LeadershipCardEffect extends Serializable {
     }
 
     /**
+     * (Hasten The End, docs/plans/bw10-heroes-stage-two-leadership-plan.md §5 BW10.10) "Draw the
+     * top 4 cards from the Event deck" — a one-time card ({@code LEAD-BW-050}), resolved entirely
+     * at reveal: {@code engine.reduce.decider.LeadershipDecider#resolveEffect} emits one ordinary,
+     * context-free {@code Event.EventCardDrawn} per card (Finding F6), capped at the deck's
+     * remaining size, so each drawn card is filed {@code DrawnUnread} exactly as an Execution-Phase
+     * Event-card draw would be ({@code EXEC-BG-060}) and is read and playable at the same
+     * Regrouping Phase's own Step 9 ({@code REGR-BG-140}). No new event, command or roster.
+     */
+    record DrawsEventCards(int count) implements LeadershipCardEffect {
+    }
+
+    /**
+     * (Khala Devotee, docs/plans/bw10-heroes-stage-two-leadership-plan.md §5 BW10.13, Decision D10)
+     * "Place in your play area. At the end of each Planning Phase, you may choose an order stack.
+     * Take the bottom order token from that stack and place it on the top." — no resolution at
+     * reveal time; the card's holder is read off {@code Player.leadershipCardsInPlayArea} by {@code
+     * engine.query.LeadershipChoiceQuery#orderStackRotationRoster} the instant each Planning Phase
+     * closes, which opens {@code Frame.PlanningFrame.pendingOrderStackRotationChoices}. Any order
+     * stack qualifies, whoever's tokens it holds (D10).
+     */
+    record MayRotateOrderStackAtPlanningPhaseEnd() implements LeadershipCardEffect {
+    }
+
+    /**
+     * (Make Do With Little, docs/plans/bw10-heroes-stage-two-leadership-plan.md §5 BW10.11,
+     * Decision D9) "Place in your play area. Each time you execute a Build order, you may build 1
+     * free worker or transport. Each of your 'Research and Development' and 'Supply' modules are
+     * treated as 2 modules of the same type" — a marker effect only, like {@link
+     * GrantsStarOrderToken}: both halves are ongoing grants read straight off {@code
+     * Player.leadershipCardsInPlayArea} membership at their own call sites ({@code
+     * engine.query.LeadershipChoiceQuery#hasMakeDoWithLittle}, {@code
+     * engine.query.ModuleQuery#effectiveModuleCount}), never resolved through {@code
+     * LeadershipDecider#resolveEffect} at reveal.
+     */
+    record GrantsFreeWorkerOrTransportPerBuildAndDoublesResearchAndSupplyModules() implements LeadershipCardEffect {
+    }
+
+    /**
      * (Tactical Mastery, docs/plans/bw10-heroes-stage-two-leadership-plan.md §5 BW10.12, Decision
      * D8) "Place in your play area. Take the 2 special conquest point tokens and place them in any 2
      * areas not already containing conquest points. An area containing 1 of these tokens is

@@ -548,6 +548,27 @@ public sealed interface Command {
     }
 
     /**
+     * (Make Do With Little, BW10.11, {@code RuleId.LEAD_BW_050}) {@code player} claims his Build
+     * {@code order}'s one free worker — "Each time you execute a Build order, you may build 1 free
+     * worker or transport." Same {@code Frame.BuildFrame}/{@link engine.state.BuildStep#UNITS}/
+     * friendly-base ({@code BLD-BG-040}) and worker component-limit preconditions as {@link
+     * BuildWorkers}, at no cost; legal only while the card is in {@code player}'s play area and
+     * this order's free build ({@code Frame.BuildFrame.freeBuildUsed}) is still unclaimed.
+     */
+    record BuildFreeWorker(PlayerId player, OrderId order) implements Command {
+    }
+
+    /**
+     * (Make Do With Little, BW10.11, {@code RuleId.LEAD_BW_050}) {@code player} claims his Build
+     * {@code order}'s one free transport on {@code route} — the transport half of {@link
+     * BuildFreeWorker}'s "1 free worker or transport". Same route ({@code BLD-BG-090}/{@code
+     * BLD-BG-100}), friendly-base and transport component-limit preconditions as {@link
+     * BuildTransport}, at no cost.
+     */
+    record BuildFreeTransport(PlayerId player, OrderId order, RouteId route) implements Command {
+    }
+
+    /**
      * {@code player} builds one {@code unit} in {@code areaIndex} of the order's active planet
      * ({@code BLD-BG-110}: up to {@code RuleId.UNIT_BG_030}'s unit build limit across however many
      * {@code BuildUnit} commands this order issues, into a friendly-or-empty area), paying via
@@ -1505,6 +1526,25 @@ public sealed interface Command {
      * Event.ExecutionPhaseBegan} in the same command if this was the roster's last entry.
      */
     record DeclineUnexpectedAction(PlayerId player) implements Command {
+    }
+
+    /**
+     * (Khala Devotee, BW10.13) {@code player} — still on the open {@code
+     * Frame.PlanningFrame.pendingOrderStackRotationChoices} roster — takes the bottom order token of
+     * {@code planet}'s order stack and places it on top ({@code PLAN-BG-080}). Any non-empty stack
+     * qualifies, whoever's tokens it holds; a one-token stack is a legal no-op (Decision D10).
+     * Opens {@code Event.ExecutionPhaseBegan} in the same command if this was the roster's last
+     * entry.
+     */
+    record RotateOrderStack(PlayerId player, PlanetId planet) implements Command {
+    }
+
+    /**
+     * {@code player} — still on the open {@code Frame.PlanningFrame.pendingOrderStackRotationChoices}
+     * roster — declines Khala Devotee's optional end-of-Planning rotation this round; likewise opens
+     * {@code Event.ExecutionPhaseBegan} if this was the roster's last entry.
+     */
+    record DeclineOrderStackRotation(PlayerId player) implements Command {
     }
 
     /**

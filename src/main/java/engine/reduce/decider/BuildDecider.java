@@ -23,6 +23,7 @@ import engine.query.CatalogAvailabilityQuery;
 import engine.query.ComponentLimitQuery;
 import engine.query.ConstructionQuery;
 import engine.query.FactionSheetQuery;
+import engine.query.LeadershipChoiceQuery;
 import engine.query.OrderPlacementQuery;
 import engine.query.ResourcePaymentQuery;
 import engine.query.ResourcePaymentQuery.CardPayment;
@@ -173,6 +174,97 @@ final class BuildDecider {
     }
 
     /**
+     * (Make Do With Little, BW10.11, {@code RuleId.LEAD_BW_050}) one free worker: {@link
+     * #decideBuildWorkers}' own Build-frame, friendly-base ({@code RuleId.BLD_BG_040}) and worker
+     * component-limit ({@code RuleId.UNIT_BG_050}) checks for a count of one, gated by {@link
+     * #freeBuildPrecondition} instead of a payment. Emits {@code Event.FreeBuildClaimed} then an
+     * unpaid {@code Event.WorkersBuilt}.
+     */
+    static Decider.DecideOutcome decideBuildFreeWorker(GameState state, Catalog catalog, Command.BuildFreeWorker build) {
+        Optional<Rejection> precondition =
+                buildFramePrecondition(state, build.player(), build.order(), BuildStep.UNITS);
+        if (precondition.isPresent()) {
+            return new Decider.DecideOutcome.Refused(precondition.get());
+        }
+        Frame.BuildFrame frame = (Frame.BuildFrame) state.flow().stack().get(0);
+        Optional<Rejection> freePrecondition = freeBuildPrecondition(state, catalog, build.player(), frame);
+        if (freePrecondition.isPresent()) {
+            return new Decider.DecideOutcome.Refused(freePrecondition.get());
+        }
+        if (!OrderPlacementQuery.hasFriendlyBase(state, build.player(), frame.planet())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.NoFriendlyBase(frame.planet(), RuleId.BLD_BG_040));
+        }
+        Player workerPlayer = state.players().get(build.player());
+        int workerLimit = ComponentLimitQuery.workerComponentLimit(catalog, workerPlayer);
+        if (ComponentLimitQuery.workersInPlay(workerPlayer) + 1 > workerLimit) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.WorkerComponentLimitExceeded(workerLimit, RuleId.UNIT_BG_050));
+        }
+        return new Decider.DecideOutcome.Decided(List.of(
+                new Event.FreeBuildClaimed(build.order()),
+                new Event.WorkersBuilt(build.order(), 1, Map.of(), false, Map.of())));
+    }
+
+    /**
+     * (Make Do With Little, BW10.11, {@code RuleId.LEAD_BW_050}) one free transport on {@code
+     * route}: {@link #decideBuildTransport}'s own Build-frame, friendly-base, route ({@code
+     * RuleId.BLD_BG_090}/{@code BLD_BG_100}) and transport component-limit checks, gated by {@link
+     * #freeBuildPrecondition} instead of a payment. Emits {@code Event.FreeBuildClaimed} then an
+     * unpaid {@code Event.TransportBuilt}.
+     */
+    static Decider.DecideOutcome decideBuildFreeTransport(
+            GameState state, Catalog catalog, Command.BuildFreeTransport build) {
+        Optional<Rejection> precondition =
+                buildFramePrecondition(state, build.player(), build.order(), BuildStep.UNITS);
+        if (precondition.isPresent()) {
+            return new Decider.DecideOutcome.Refused(precondition.get());
+        }
+        Frame.BuildFrame frame = (Frame.BuildFrame) state.flow().stack().get(0);
+        Optional<Rejection> freePrecondition = freeBuildPrecondition(state, catalog, build.player(), frame);
+        if (freePrecondition.isPresent()) {
+            return new Decider.DecideOutcome.Refused(freePrecondition.get());
+        }
+        if (!OrderPlacementQuery.hasFriendlyBase(state, build.player(), frame.planet())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.NoFriendlyBase(frame.planet(), RuleId.BLD_BG_040));
+        }
+        if (!ConstructionQuery.routeConnectsToPlanet(state, build.route(), frame.planet())) {
+            return new Decider.DecideOutcome.Refused(new Rejection.RouteNotConnected(build.route(), RuleId.BLD_BG_090));
+        }
+        if (ConstructionQuery.hasOwnTransportOnRoute(state, build.player(), build.route())) {
+            return new Decider.DecideOutcome.Refused(new Rejection.TransportAlreadyOnRoute(build.route(), RuleId.BLD_BG_100));
+        }
+        Player transportPlayer = state.players().get(build.player());
+        int transportLimit = ComponentLimitQuery.transportComponentLimit(catalog, transportPlayer);
+        if (ComponentLimitQuery.transportsInPlay(state, build.player()) + 1 > transportLimit) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.TransportComponentLimitExceeded(transportLimit, RuleId.UNIT_BG_050));
+        }
+        TransportId id = new TransportId(build.player(), nextTransportIndex(state, build.player()));
+        return new Decider.DecideOutcome.Decided(List.of(
+                new Event.FreeBuildClaimed(build.order()),
+                new Event.TransportBuilt(build.order(), id, build.route(), Map.of(), false, Map.of())));
+    }
+
+    /**
+     * (Make Do With Little, BW10.11, {@code RuleId.LEAD_BW_050}) {@code player} must have the card
+     * in his play area ({@code LeadershipChoiceQuery.hasMakeDoWithLittle}, else {@code
+     * Rejection.NoFreeBuildGranted}) and this Build order's one free build must still be unclaimed
+     * ({@code frame.freeBuildUsed()}, else {@code Rejection.FreeBuildAlreadyUsed}).
+     */
+    private static Optional<Rejection> freeBuildPrecondition(
+            GameState state, Catalog catalog, PlayerId player, Frame.BuildFrame frame) {
+        if (!LeadershipChoiceQuery.hasMakeDoWithLittle(state, catalog, player)) {
+            return Optional.of(new Rejection.NoFreeBuildGranted(RuleId.LEAD_BW_050));
+        }
+        if (frame.freeBuildUsed()) {
+            return Optional.of(new Rejection.FreeBuildAlreadyUsed(RuleId.LEAD_BW_050));
+        }
+        return Optional.empty();
+    }
+
+    /**
      * {@code RuleId.UNIT_BG_040}: {@code build.unit()} must be unlocked by a building {@code
      * build.player()} has constructed, or by a {@code TechRequiredUnitUnlock} he owns
      * ({@code RuleId.BLG_BG_070}); {@code RuleId.BLD_BG_110}: the target area must be
@@ -211,7 +303,7 @@ final class BuildDecider {
                     new Rejection.UnitTypeNotUnlocked(build.unit(), RuleId.UNIT_BG_040));
         }
         Player player = state.players().get(build.player());
-        int limit = ConstructionQuery.unitBuildLimit(player, SpecialOrderQuery.executesAsSpecial(state, catalog, frame.order(), frame.planet()));
+        int limit = ConstructionQuery.unitBuildLimit(state, catalog, player, SpecialOrderQuery.executesAsSpecial(state, catalog, frame.order(), frame.planet()));
         if (frame.unitsBuilt() + 1 > limit) {
             return new Decider.DecideOutcome.Refused(new Rejection.UnitBuildLimitExceeded(limit, RuleId.UNIT_BG_030));
         }
@@ -504,10 +596,14 @@ final class BuildDecider {
             return new ModulePurchaseLegality.Failed(
                     new Rejection.ComponentNotAvailableUnderRuleset(RuleId.SET_BW_007));
         }
+        // RuleId.MOD_BW_110: under Brood War the three new module types occupy module spaces like
+        // any other (MOD-BG-010), and the Brood War Faction Sheets' own larger moduleSpaceLimit is
+        // the cap every module type shares — so a Brood War refusal cites MOD-BW-110.
         int limit = FactionSheetQuery.of(catalog, player.faction(), state.ruleset().broodWar()).moduleSpaceLimit();
         int builtModules = player.moduleCounts().values().stream().mapToInt(Integer::intValue).sum();
         if (builtModules + 1 > limit) {
-            return new ModulePurchaseLegality.Failed(new Rejection.ModuleSpaceExhausted(limit, RuleId.MOD_BG_010));
+            RuleId spaceRule = state.ruleset().broodWar() ? RuleId.MOD_BW_110 : RuleId.MOD_BG_010;
+            return new ModulePurchaseLegality.Failed(new Rejection.ModuleSpaceExhausted(limit, spaceRule));
         }
         int componentLimit = ComponentLimitQuery.moduleComponentLimit(catalog, id);
         if (ComponentLimitQuery.modulesInPlay(player, id.type()) + 1 > componentLimit) {

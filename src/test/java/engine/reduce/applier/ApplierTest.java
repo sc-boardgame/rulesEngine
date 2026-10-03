@@ -602,6 +602,26 @@ class ApplierTest {
         assertTrue(frame.specialDiscountUsed());
     }
 
+    /**
+     * Make Do With Little (BW10.11, {@code RuleId.LEAD_BW_050}): {@code Event.FreeBuildClaimed} marks
+     * the open {@code Frame.BuildFrame.freeBuildUsed}, which then survives a step advance.
+     */
+    @Test
+    void freeBuildClaimedMarksTheFrameAndSurvivesAStepAdvance() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansBuildFrameOpen(BuildStep.UNITS);
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3);
+        Frame.BuildFrame before = (Frame.BuildFrame) state.flow().stack().get(0);
+
+        GameState next = Applier.apply(state, new Event.FreeBuildClaimed(order));
+
+        Frame.BuildFrame frame = assertInstanceOf(Frame.BuildFrame.class, next.flow().stack().get(0));
+        assertEquals(new Frame.BuildFrame(before.step(), before.order(), before.planet(), before.unitsBuilt(),
+                before.baseBuilt(), before.buildingPurchased(), before.modulePurchased(),
+                before.specialDiscountUsed(), before.builtThisOrder(), true), frame);
+        GameState advanced = Applier.apply(next, new Event.BuildStepAdvanced(order, BuildStep.UPGRADES));
+        assertTrue(((Frame.BuildFrame) advanced.flow().stack().get(0)).freeBuildUsed());
+    }
+
     /** {@code RuleId.BLD_BG_090}: folds the payment and installs the new {@code Transport} on {@code route}. */
     @Test
     void transportBuiltPaysAndAddsTheTransport() {

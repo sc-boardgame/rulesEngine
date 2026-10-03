@@ -343,6 +343,8 @@ public final class Decider {
             case Command.PassBuildStep pass -> BuildDecider.decidePassBuildStep(state, catalog, pass);
             case Command.BuildWorkers build -> BuildDecider.decideBuildWorkers(state, catalog, build);
             case Command.BuildTransport build -> BuildDecider.decideBuildTransport(state, catalog, build);
+            case Command.BuildFreeWorker build -> BuildDecider.decideBuildFreeWorker(state, catalog, build);
+            case Command.BuildFreeTransport build -> BuildDecider.decideBuildFreeTransport(state, catalog, build);
             case Command.BuildUnit build -> BuildDecider.decideBuildUnit(state, catalog, build);
             case Command.BuildBase build -> BuildDecider.decideBuildBase(state, catalog, build);
             case Command.PurchaseBuildingOrModule purchase ->
@@ -436,7 +438,10 @@ public final class Decider {
                     EventCardDecider.decideDeclinePreemptiveAction(state, decline);
             case Command.UseUnexpectedAction use -> EventCardDecider.decideUseUnexpectedAction(state, catalog, use);
             case Command.DeclineUnexpectedAction decline ->
-                    EventCardDecider.decideDeclineUnexpectedAction(state, decline);
+                    EventCardDecider.decideDeclineUnexpectedAction(state, catalog, decline);
+            case Command.RotateOrderStack rotate -> PlanningDecider.decideRotateOrderStack(state, rotate);
+            case Command.DeclineOrderStackRotation decline ->
+                    PlanningDecider.decideDeclineOrderStackRotation(state, decline);
             case Command.UseDoubleTime use -> EventCardDecider.decideUseDoubleTime(state, catalog, use);
         };
     }

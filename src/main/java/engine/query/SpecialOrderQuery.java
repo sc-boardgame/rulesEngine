@@ -46,12 +46,12 @@ public final class SpecialOrderQuery {
      * {@code RuleId.SPO_BW_035}/{@code SPO_BW_037}: {@code player}'s current Special Order Pool
      * capacity — his built R&D modules plus the count of strategic areas he controls, galaxy-wide
      * (an area count, not a planet count — {@code bw_planets.csv} confirms at most one strategic
-     * area per planet today, but {@code SPO-BW-037}'s own printed text says "areas").
+     * area per planet today, but {@code SPO-BW-037}'s own printed text says "areas"). R&D modules
+     * are read through {@link ModuleQuery#effectiveModuleCount} (BW10.11: Make Do With Little
+     * counts each as two).
      */
     public static int poolCapacity(GameState state, Catalog catalog, PlayerId player) {
-        Player p = state.players().get(player);
-        Integer builtModules = p.moduleCounts().get(ModuleType.RESEARCH_AND_DEVELOPMENT);
-        int rdModules = builtModules == null ? 0 : builtModules;
+        int rdModules = ModuleQuery.effectiveModuleCount(state, catalog, player, ModuleType.RESEARCH_AND_DEVELOPMENT);
         int strategicAreas = 0;
         for (PlanetDef def : catalog.planets().values()) {
             PlanetId planet = new PlanetId(def.id().name());

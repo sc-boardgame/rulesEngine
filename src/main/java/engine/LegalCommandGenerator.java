@@ -144,6 +144,8 @@ final class LegalCommandGenerator {
         legal.addAll(legalPassBuildSteps(state, player));
         legal.addAll(legalBuildWorkers(state, player));
         legal.addAll(legalBuildTransport(state, player));
+        legal.addAll(legalBuildFreeWorker(state, player));
+        legal.addAll(legalBuildFreeTransport(state, player));
         legal.addAll(legalBuildUnit(state, player));
         legal.addAll(legalBuildBase(state, player));
         legal.addAll(legalPurchaseBuildingOrModule(state, player));
@@ -220,6 +222,8 @@ final class LegalCommandGenerator {
         legal.addAll(legalDeclinePreemptiveAction(state, player));
         legal.addAll(legalUseUnexpectedAction(state, player));
         legal.addAll(legalDeclineUnexpectedAction(state, player));
+        legal.addAll(legalRotateOrderStack(state, player));
+        legal.addAll(legalDeclineOrderStackRotation(state, player));
         legal.addAll(legalUseDoubleTime(state, player));
         return legal;
     }
@@ -824,6 +828,39 @@ final class LegalCommandGenerator {
                 if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
                     legal.add(candidate);
                 }
+            }
+        }
+        return legal;
+    }
+
+    /** Make Do With Little (BW10.11): the one free worker, if {@code decide} accepts it. */
+    private List<Command> legalBuildFreeWorker(GameState state, PlayerId player) {
+        Optional<Frame.BuildFrame> frameOpt = openBuildFrame(state, player, BuildStep.UNITS);
+        if (frameOpt.isEmpty()) {
+            return List.of();
+        }
+        Command candidate = new Command.BuildFreeWorker(player, frameOpt.get().order());
+        if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+            return List.of(candidate);
+        }
+        return List.of();
+    }
+
+    /** Make Do With Little (BW10.11): the one free transport, on every route {@code decide} accepts, in index order. */
+    private List<Command> legalBuildFreeTransport(GameState state, PlayerId player) {
+        Optional<Frame.BuildFrame> frameOpt = openBuildFrame(state, player, BuildStep.UNITS);
+        if (frameOpt.isEmpty()) {
+            return List.of();
+        }
+        Frame.BuildFrame frame = frameOpt.get();
+        List<RouteId> routes = state.routes().keySet().stream()
+                .sorted(Comparator.comparingInt(RouteId::index))
+                .toList();
+        List<Command> legal = new ArrayList<>();
+        for (RouteId route : routes) {
+            Command candidate = new Command.BuildFreeTransport(player, frame.order(), route);
+            if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                legal.add(candidate);
             }
         }
         return legal;
@@ -3651,6 +3688,39 @@ final class LegalCommandGenerator {
             return List.of();
         }
         Command candidate = new Command.DeclineUnexpectedAction(player);
+        return Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided ? List.of(candidate) : List.of();
+    }
+
+    /**
+     * (Khala Devotee, BW10.13) One candidate per planet currently carrying an order stack, tried
+     * only while {@code player} is on the open rotation roster — any stack qualifies (Decision D10).
+     */
+    private List<Command> legalRotateOrderStack(GameState state, PlayerId player) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.PlanningFrame frame)
+                || !frame.pendingOrderStackRotationChoices().contains(player)) {
+            return List.of();
+        }
+        List<Command> legal = new ArrayList<>();
+        List<PlanetId> planets = new ArrayList<>(state.orderStacks().keySet());
+        planets.sort(Comparator.comparing(PlanetId::name));
+        for (PlanetId planet : planets) {
+            Command candidate = new Command.RotateOrderStack(player, planet);
+            if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                legal.add(candidate);
+            }
+        }
+        return legal;
+    }
+
+    /** (Khala Devotee) Mirrors {@link #legalDeclineUnexpectedAction} for the rotation roster. */
+    private List<Command> legalDeclineOrderStackRotation(GameState state, PlayerId player) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.PlanningFrame frame)
+                || !frame.pendingOrderStackRotationChoices().contains(player)) {
+            return List.of();
+        }
+        Command candidate = new Command.DeclineOrderStackRotation(player);
         return Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided ? List.of(candidate) : List.of();
     }
 
