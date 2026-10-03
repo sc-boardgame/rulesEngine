@@ -1088,7 +1088,33 @@ class GameStateSerializationTest {
     }
 
     /**
-     * {@code Frame.BattleFrame.pending} (M9.3, {@code BTL-BG-210}; {@code RuleId.KEY_BW_240}; F13):
+     * {@code Frame.BattleFrame.triggeredCollateralDamage} ({@code RuleId.KEY_BW_240}): a queue of
+     * Collateral Damage triggers waiting for the end of the Resolve Skirmishes step round-trips,
+     * order and duplicates included (one front line can hold two grants).
+     */
+    @Test
+    void battleFrameWithTriggeredCollateralDamageRoundTripsThroughSerialization() {
+        PlayerId attacker = new PlayerId("attacker");
+        PlayerId defender = new PlayerId("defender");
+        OrderId order = new OrderId(attacker, OrderType.MOBILIZE, false, 0);
+        TriggeredCollateralDamage attackerTrigger = new TriggeredCollateralDamage(1, BattleSide.ATTACKER);
+        GameState original = new GameStateBuilder()
+                .firstPlayer(attacker)
+                .turnOrder(attacker, defender)
+                .planet(new PlanetId("abaddon"), 2)
+                .stack(new Frame.BattleFrame(BattleStep.RESOLVE_SKIRMISHES, order, new PlanetId("abaddon"), 0, attacker, defender)
+                        .withTriggeredCollateralDamage(TreePVector.from(java.util.List.of(
+                                new TriggeredCollateralDamage(0, BattleSide.DEFENDER), attackerTrigger, attackerTrigger))))
+                .build();
+
+        GameState restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+    }
+
+    /**
+     * {@code Frame.BattleFrame.pending} (M9.3, {@code BTL-BG-210}; F13):
      * a present {@code PendingBattleDecision.SkirmishResolution} parked on a {@code
      * PendingBattleDecision.AbilityPause} round-trips, for every {@code Kind} — the one slot that
      * replaced the three per-keyword {@code Optional<BattleSide>} facets each of which used to need

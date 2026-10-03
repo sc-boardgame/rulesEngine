@@ -33,6 +33,7 @@ import engine.state.Player;
 import engine.state.PlayerId;
 import engine.state.ResourceCardId;
 import engine.state.Skirmish;
+import engine.state.TriggeredCollateralDamage;
 import engine.state.TriggeredSplash;
 import engine.state.UnitId;
 import engine.state.WorkerPool;
@@ -675,7 +676,7 @@ class BattleApplierTest {
     }
 
     /**
-     * {@code RuleId.KEY_BW_240}/F13: the other three ability pauses fold into the same single slot,
+     * F13/D4: the other ability pauses fold into the same single slot,
      * each tagged with its own {@code Kind} — the fact {@code
      * engine.reduce.decider.SkirmishResolutionDecider} reads to know which command settles the pause
      * and which stage to resume at, and {@code engine.LegalCommandGenerator} reads to know which
@@ -686,11 +687,6 @@ class BattleApplierTest {
         GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen();
         OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 3);
 
-        assertEquals(
-                Optional.of(new PendingBattleDecision.AbilityPause(
-                        PendingBattleDecision.AbilityPause.Kind.COLLATERAL_DAMAGE, BattleSide.DEFENDER, 1)),
-                pendingAbilityPause(Applier.apply(
-                        state, new Event.CollateralDamageChoiceAwaited(order, 0, BattleSide.DEFENDER, 1))));
         assertEquals(
                 Optional.of(new PendingBattleDecision.AbilityPause(
                         PendingBattleDecision.AbilityPause.Kind.FORCED_DESTROY, BattleSide.ATTACKER, 0)),
@@ -717,14 +713,43 @@ class BattleApplierTest {
         GameState afterSpawnBroodling = Applier.apply(
                 state, new Event.EndOfDestroyUnitsCasualtyAwaited(order, 0, BattleSide.ATTACKER, 0));
 
-        GameState afterCollateralDamage = Applier.apply(
-                afterSpawnBroodling, new Event.CollateralDamageChoiceAwaited(order, 0, BattleSide.ATTACKER, 1));
+        GameState afterForcedDestroy = Applier.apply(
+                afterSpawnBroodling, new Event.ForcedDestroyChoiceAwaited(order, 0, BattleSide.ATTACKER, 1));
 
         assertEquals(
                 Optional.of(new PendingBattleDecision.AbilityPause(
-                        PendingBattleDecision.AbilityPause.Kind.COLLATERAL_DAMAGE, BattleSide.ATTACKER, 1)),
-                pendingAbilityPause(afterCollateralDamage),
+                        PendingBattleDecision.AbilityPause.Kind.FORCED_DESTROY, BattleSide.ATTACKER, 1)),
+                pendingAbilityPause(afterForcedDestroy),
                 "the Spawn Broodling pause is gone, not carried alongside");
+    }
+
+    /**
+     * {@code RuleId.KEY_BW_240}: {@code Event.CollateralDamageTriggered} appends to the battle's
+     * Collateral Damage queue without parking the skirmish, and {@code
+     * Event.CollateralDamageResolved} removes exactly that one entry again.
+     */
+    @Test
+    void collateralDamageTriggeredAppendsAndResolvedRemovesTheEntry() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen();
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 3);
+        TriggeredCollateralDamage first = new TriggeredCollateralDamage(0, BattleSide.DEFENDER);
+        TriggeredCollateralDamage second = new TriggeredCollateralDamage(1, BattleSide.ATTACKER);
+
+        GameState triggered = Applier.applyAll(state, List.of(
+                new Event.CollateralDamageTriggered(order, first),
+                new Event.CollateralDamageTriggered(order, second)));
+
+        Frame.BattleFrame triggeredFrame = (Frame.BattleFrame) triggered.flow().stack().get(0);
+        assertEquals(TreePVector.from(List.of(first, second)), triggeredFrame.triggeredCollateralDamage());
+        assertEquals(
+                ((Frame.BattleFrame) state.flow().stack().get(0)).pending(), triggeredFrame.pending(),
+                "a trigger never parks the skirmish");
+
+        GameState resolved = Applier.apply(triggered, new Event.CollateralDamageResolved(order, first));
+
+        assertEquals(
+                TreePVector.singleton(second),
+                ((Frame.BattleFrame) resolved.flow().stack().get(0)).triggeredCollateralDamage());
     }
 
     /**

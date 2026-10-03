@@ -401,8 +401,10 @@ public final class EventRedactor {
                     fulfilled.skirmishIndex(), fulfilled.side());
             case Event.EndOfDestroyUnitsCasualtyAwaited awaited -> new RedactedEvent.EndOfDestroyUnitsCasualtyAwaited(
                     awaited.skirmishIndex(), awaited.abilityOwner());
-            case Event.CollateralDamageChoiceAwaited awaited -> new RedactedEvent.CollateralDamageChoiceAwaited(
-                    awaited.skirmishIndex(), awaited.side());
+            case Event.CollateralDamageTriggered triggered -> new RedactedEvent.CollateralDamageTriggered(
+                    triggered.triggered().skirmishIndex(), triggered.triggered().side());
+            case Event.CollateralDamageResolved resolved -> new RedactedEvent.CollateralDamageResolved(
+                    resolved.resolved().skirmishIndex(), resolved.resolved().side());
             case Event.ForcedDestroyChoiceAwaited awaited -> new RedactedEvent.ForcedDestroyChoiceAwaited(
                     awaited.skirmishIndex(), awaited.abilityOwner());
             case Event.PreValueForcedDestroyChoiceAwaited awaited ->

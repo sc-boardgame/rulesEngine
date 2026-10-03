@@ -25,6 +25,7 @@ import engine.state.OrderId;
 import engine.state.PendingBattleDecision;
 import engine.state.PlayerId;
 import engine.state.Skirmish;
+import engine.state.TriggeredCollateralDamage;
 import engine.state.TriggeredSplash;
 import engine.state.UnitId;
 import java.util.ArrayList;
@@ -758,9 +759,9 @@ final class SkirmishPipeline {
      * attacker's before defender's ({@code RuleId.BTL_BG_220}: no more specific rule governs this
      * pair, unlike {@code RuleId.KEY_BG_060}'s own Cancel-specific instance of the same principle).
      *
-     * <p>A Spawn Broodling, Collateral Damage or forced-destroy trigger parks this skirmish awaiting
-     * {@code Command.ChooseEndOfDestroyUnitsCasualty}/{@code ChooseCollateralDamageTarget}/{@code
-     * ChooseForcedDestroyTarget}, publishing the index of the ability that paused; the resuming
+     * <p>A Spawn Broodling or forced-destroy trigger parks this skirmish awaiting
+     * {@code Command.ChooseEndOfDestroyUnitsCasualty}/{@code ChooseForcedDestroyTarget},
+     * publishing the index of the ability that paused; the resuming
      * command re-enters at {@link Cursor#afterAbility}, so this side's remaining abilities run
      * before the handoff to the defender and, after his, to {@link #offerRecharge}.
      *
@@ -772,7 +773,9 @@ final class SkirmishPipeline {
      * destroy/splash-credit secondary clause. {@code Ability.NukeExtraCasualties}: if the card-playing
      * side's own front-line unit survived, immediately emits {@link Event.ExtraCasualtiesScheduled}
      * rather than destroying anything itself — this event, not a local accumulator, is what survives
-     * a possible pause on a later side in the very same call.
+     * a possible pause on a later side in the very same call. Collateral Damage is recorded the same
+     * way ({@link Event.CollateralDamageTriggered}) and never pauses here: its owner chooses only
+     * once every skirmish has resolved ({@code docs/reference/Ambiguous_rules_HQ_revised.pdf}).
      */
     private static StageResult resolveEndOfDestroyUnitsAbilities(Ctx ctx, BattleSide side, int fromIndex) {
         Set<UnitId> destroyed = destroyedUnitsSoFar(ctx.events);
@@ -841,14 +844,15 @@ final class SkirmishPipeline {
                     destroyed.add(ownFrontLine);
                 }
             } else if (ability instanceof Ability.GrantsCollateralDamage grantsCollateralDamage) {
+                // Recorded, never paused on: the owner's choice waits until every skirmish has
+                // resolved (docs/reference/Ambiguous_rules_HQ_revised.pdf, "Collateral Damage
+                // Timing"), where survival and candidates are checked again.
                 if (!SkirmishResolutionDecider.isDestroyed(ctx.state, destroyed, ownFrontLine)
                         && SkirmishResolutionDecider.collateralDamageConditionsHold(
                                 ctx.state, ctx.catalog, ctx.frame, ctx.skirmish, side, grantsCollateralDamage,
-                                revealedFinalHealth(ctx, side), revealedFinalHealth(ctx, opposing(side)))
-                        && !SkirmishResolutionDecider.collateralDamageCandidates(ctx.state, ctx.frame, side).isEmpty()) {
-                    ctx.events.add(new Event.CollateralDamageChoiceAwaited(
-                            ctx.order, ctx.skirmishIndex, side, index));
-                    return StageResult.PAUSED;
+                                revealedFinalHealth(ctx, side), revealedFinalHealth(ctx, opposing(side)))) {
+                    ctx.events.add(new Event.CollateralDamageTriggered(
+                            ctx.order, new TriggeredCollateralDamage(ctx.skirmishIndex, side)));
                 }
             } else if (ability instanceof Ability.MindControlsOpponentFrontLine) {
                 if (!SkirmishResolutionDecider.isDestroyed(ctx.state, destroyed, opposingFrontLine)

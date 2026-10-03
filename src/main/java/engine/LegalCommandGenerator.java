@@ -77,6 +77,7 @@ import engine.state.RouteEndpoint;
 import engine.state.RouteId;
 import engine.state.Skirmish;
 import engine.state.SpecialResearchCapability;
+import engine.state.TriggeredCollateralDamage;
 import engine.state.TriggeredSplash;
 import engine.catalog.Side;
 import engine.state.Transport;
@@ -1916,11 +1917,12 @@ final class LegalCommandGenerator {
     }
 
     /**
-     * {@code RuleId.KEY_BW_240} (Collateral Damage): all three {@code CollateralDamageChoice}
-     * variants are tried as candidates, for {@code player} — the ability owner's own controller,
-     * named by the open {@code Frame.BattleFrame.pending}'s own {@code
-     * awaitingCollateralDamageChoice} — the same "small enumerable pool, let decide filter" shape
-     * {@link #legalChooseEndOfDestroyUnitsCasualties} already uses.
+     * {@code RuleId.KEY_BW_240} (Collateral Damage): once every skirmish has resolved, all three
+     * {@code CollateralDamageChoice} variants are tried as candidates for the next due {@code
+     * Frame.BattleFrame.triggeredCollateralDamage} entry ({@code
+     * BattleQuery.nextCollateralDamageEntry}), for {@code player} only when he controls that
+     * entry's own side — the same "small enumerable pool, let decide filter" shape {@link
+     * #legalChooseEndOfDestroyUnitsCasualties} already uses.
      */
     private List<Command> legalChooseCollateralDamageTargets(GameState state, PlayerId player) {
         Optional<Frame.BattleFrame> frameOpt = openBattleFrame(state);
@@ -1928,13 +1930,11 @@ final class LegalCommandGenerator {
             return List.of();
         }
         Frame.BattleFrame frame = frameOpt.get();
-        Optional<PendingBattleDecision.AbilityPause> pauseOpt =
-                abilityPause(frame, PendingBattleDecision.AbilityPause.Kind.COLLATERAL_DAMAGE);
-        if (pauseOpt.isEmpty()) {
+        Optional<TriggeredCollateralDamage> next = BattleQuery.nextCollateralDamageEntry(frame);
+        if (next.isEmpty()) {
             return List.of();
         }
-        PendingBattleDecision.SkirmishResolution pending = frame.resolvingSkirmish().get();
-        BattleSide side = pauseOpt.get().side();
+        BattleSide side = next.get().side();
         PlayerId expected = side == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
         if (!player.equals(expected)) {
             return List.of();
@@ -1944,7 +1944,8 @@ final class LegalCommandGenerator {
         for (CollateralDamageChoice choice : List.of(
                 new CollateralDamageChoice.DestroyBase(), new CollateralDamageChoice.DestroyInstallation(),
                 new CollateralDamageChoice.DestroyAllWorkers())) {
-            Command command = new Command.ChooseCollateralDamageTarget(player, frame.order(), pending.skirmishIndex(), choice);
+            Command command = new Command.ChooseCollateralDamageTarget(
+                    player, frame.order(), next.get().skirmishIndex(), choice);
             if (Decider.decide(state, catalog, command) instanceof DecideOutcome.Decided) {
                 legal.add(command);
             }

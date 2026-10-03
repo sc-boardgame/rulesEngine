@@ -24,6 +24,7 @@ import engine.state.PlanetId;
 import engine.state.Player;
 import engine.state.PlayerId;
 import engine.state.Rng;
+import engine.state.TriggeredCollateralDamage;
 import engine.state.TriggeredSplash;
 import engine.state.UnitId;
 import java.util.ArrayList;
@@ -162,7 +163,9 @@ final class BattleDecider {
      * values, so at most one matches per call). {@code RESOLVE_SKIRMISHES} with every skirmish
      * resolved ({@code BattleQuery.unresolvedSkirmishIndices} vacuously empty when {@code
      * frame.skirmishes()} itself is empty too, covering an undefended contested area with no
-     * special case) advances into {@code RESOLVE_SPLASH_DAMAGE} ({@code BTL-BG-240}); that step
+     * special case) first settles every triggered Collateral Damage grant ({@code KEY-BW-240},
+     * {@link #autoTransitionCollateralDamage}), then advances into {@code RESOLVE_SPLASH_DAMAGE}
+     * ({@code BTL-BG-240}); that step
      * itself hands off to {@link #autoTransitionSplash}. {@code RESOLVE_RETREATS} with {@code
      * pending} empty — true when {@link BattleOutcomeDecider#concludeBattleOutcome} never set a
      * retreat (no retreat owed, or one forced by destruction instead), once {@link
@@ -175,6 +178,10 @@ final class BattleDecider {
      */
     static List<Event> autoTransition(GameState state, Catalog catalog, Frame.BattleFrame frame) {
         if (frame.step() == BattleStep.RESOLVE_SKIRMISHES && BattleQuery.unresolvedSkirmishIndices(frame).isEmpty()) {
+            Optional<TriggeredCollateralDamage> collateral = BattleQuery.nextCollateralDamageEntry(frame);
+            if (collateral.isPresent()) {
+                return autoTransitionCollateralDamage(state, frame, collateral.get());
+            }
             return List.of(new Event.BattleStepAdvanced(BattleStep.RESOLVE_SPLASH_DAMAGE));
         }
         if (frame.step() == BattleStep.RESOLVE_SPLASH_DAMAGE) {
@@ -184,6 +191,22 @@ final class BattleDecider {
             return BattleOutcomeDecider.concludeBattle(state, catalog, frame, new ArrayList<>());
         }
         return List.of();
+    }
+
+    /**
+     * {@code RuleId.KEY_BW_240} (end of Step 7): {@code entry} is the next triggered Collateral
+     * Damage grant due ({@code BattleQuery.nextCollateralDamageEntry}). Per {@code
+     * docs/reference/Ambiguous_rules_HQ_revised.pdf} it is only now, with every skirmish resolved,
+     * checked for: if its front-line unit was destroyed during the step, or nothing is left in the
+     * area to destroy, it fizzles ({@link Event.CollateralDamageResolved} alone); otherwise this
+     * returns no events at all — its owner owes {@code Command.ChooseCollateralDamageTarget}.
+     */
+    private static List<Event> autoTransitionCollateralDamage(
+            GameState state, Frame.BattleFrame frame, TriggeredCollateralDamage entry) {
+        if (SkirmishResolutionDecider.collateralDamageStillDue(state, frame, entry)) {
+            return List.of();
+        }
+        return List.of(new Event.CollateralDamageResolved(frame.order(), entry));
     }
 
     /**

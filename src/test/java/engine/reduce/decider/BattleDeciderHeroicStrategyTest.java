@@ -39,6 +39,7 @@ import engine.state.PlayerId;
 import engine.state.ResourceCardId;
 import engine.state.Skirmish;
 import engine.state.UnitId;
+import engine.state.TriggeredCollateralDamage;
 import engine.state.WorkerPool;
 import java.util.List;
 import java.util.Optional;
@@ -164,9 +165,17 @@ class BattleDeciderHeroicStrategyTest {
     }
 
     private static boolean collateralDamageAwaited(List<Event> events, BattleSide side) {
-        return events.stream().anyMatch(event ->
-                event instanceof Event.CollateralDamageChoiceAwaited awaited && awaited.side() == side);
+        return collateralDamageTriggers(events, side) > 0;
     }
+
+    private static long collateralDamageTriggers(List<Event> events, BattleSide side) {
+        return events.stream().filter(event ->
+                event instanceof Event.CollateralDamageTriggered triggered && triggered.triggered().side() == side)
+                .count();
+    }
+
+    private static final Event TRIGGERED_IN_SKIRMISH_0 =
+            new Event.CollateralDamageTriggered(ORDER, new TriggeredCollateralDamage(0, BattleSide.ATTACKER));
 
     // -- the catalog entry --
 
@@ -194,8 +203,8 @@ class BattleDeciderHeroicStrategyTest {
 
     /**
      * {@code RuleId.KEY_BW_240}: an 8-health Ultralisk against a 5-health Marine leads by exactly
-     * 3, survives (6 attack < 8), and its holder's Heroic Strategy pauses for a Collateral Damage
-     * choice against the defender's base.
+     * 3, survives (6 attack < 8), and its holder's Heroic Strategy triggers Collateral Damage. The
+     * choice itself waits until every skirmish has resolved, so the skirmish still resolves.
      */
     @Test
     void aHealthLeadOfExactlyThreeGrantsCollateralDamage() {
@@ -209,8 +218,8 @@ class BattleDeciderHeroicStrategyTest {
         assertEquals(8, revealed.attacker().finalHealth());
         assertEquals(5, revealed.defender().finalHealth());
         assertTrue(decided.events().contains(new Event.UnitDestroyed(DEFENDER, MARINE)), decided.events().toString());
-        assertEquals(new Event.CollateralDamageChoiceAwaited(ORDER, 0, BattleSide.ATTACKER, 0),
-                decided.events().get(decided.events().size() - 1), "RuleId.KEY_BW_240: " + RuleId.KEY_BW_240);
+        assertTrue(decided.events().contains(TRIGGERED_IN_SKIRMISH_0), "RuleId.KEY_BW_240: " + decided.events());
+        assertTrue(decided.events().stream().anyMatch(Event.SkirmishResolved.class::isInstance), decided.events().toString());
     }
 
     /** A lead of only 2 (8 vs 6) with an ordinary front line grants nothing; the skirmish resolves straight through. */
@@ -280,35 +289,32 @@ class BattleDeciderHeroicStrategyTest {
 
         DecideOutcome.Decided decided = resolve(state);
 
-        assertEquals(new Event.CollateralDamageChoiceAwaited(ORDER, 0, BattleSide.ATTACKER, 0),
-                decided.events().get(decided.events().size() - 1), decided.events().toString());
+        assertTrue(decided.events().contains(TRIGGERED_IN_SKIRMISH_0), decided.events().toString());
     }
 
-    // -- resuming after an earlier pause --
+    // -- two grants on one front line --
 
     /**
-     * Collateral Damage from Improved Flyer attack pauses first (ability 0); after the base is
-     * destroyed the pipeline resumes in a new command, where this call never ran the reveal and
-     * the Marine is already gone. Heroic Strategy (ability 1) must read the stored revealed health
-     * (Guardian 8 vs Marine 4, a lead of 4) and pause again for the defender's workers.
+     * Improved Flyer attack (ability 0) and Heroic Strategy (ability 1) both grant Collateral
+     * Damage to the Guardian. Neither pauses the skirmish any more, so both are recorded in the
+     * same call: Heroic Strategy reads the revealed health (Guardian 8 vs Marine 4, a lead of 4).
      */
     @Test
-    void theHealthLeadIsReadFromStateWhenResumingAfterAnEarlierPause() {
-        List<Event> afterBaseChosen = resolveImprovedFlyerAttackThenChooseBase(TERRAN_6_4);
+    void bothGrantsTriggerWhenTheHealthLeadHolds() {
+        List<Event> events = resolveImprovedFlyerAttackWithHeroicStrategy(TERRAN_6_4);
 
-        assertEquals(new Event.CollateralDamageChoiceAwaited(ORDER, 0, BattleSide.ATTACKER, 1),
-                afterBaseChosen.get(afterBaseChosen.size() - 1), afterBaseChosen.toString());
+        assertEquals(2, collateralDamageTriggers(events, BattleSide.ATTACKER), events.toString());
     }
 
-    /** The same resume against a 6-health Marine (lead of 2): Heroic Strategy's grant stays silent. */
+    /** The same skirmish against a 6-health Marine (lead of 2): only Improved Flyer attack triggers. */
     @Test
-    void aResumedCheckWithoutTheLeadGrantsNothing() {
-        List<Event> afterBaseChosen = resolveImprovedFlyerAttackThenChooseBase(TERRAN_6_6);
+    void onlyTheUnconditionalGrantTriggersWithoutTheLead() {
+        List<Event> events = resolveImprovedFlyerAttackWithHeroicStrategy(TERRAN_6_6);
 
-        assertTrue(!collateralDamageAwaited(afterBaseChosen, BattleSide.ATTACKER), afterBaseChosen.toString());
+        assertEquals(1, collateralDamageTriggers(events, BattleSide.ATTACKER), events.toString());
     }
 
-    private static List<Event> resolveImprovedFlyerAttackThenChooseBase(CardId defenderCard) {
+    private static List<Event> resolveImprovedFlyerAttackWithHeroicStrategy(CardId defenderCard) {
         ResourceCardId.AreaResourceCardId areaCard = new ResourceCardId.AreaResourceCardId(PLANET, 0);
         GameState state = battle(
                         skirmish(GUARDIAN, improvedFlyerAttack(), MARINE, defenderCard),
@@ -316,14 +322,7 @@ class BattleDeciderHeroicStrategyTest {
                 .unit(MARINE, PLANET, 0)
                 .eventCard(HEROIC_STRATEGY, new EventCardLocation.InPlayArea(ATTACKER))
                 .build();
-        DecideOutcome.Decided first = resolve(state);
-        assertEquals(new Event.CollateralDamageChoiceAwaited(ORDER, 0, BattleSide.ATTACKER, 0),
-                first.events().get(first.events().size() - 1), first.events().toString());
-        GameState paused = Applier.applyAll(state, first.events());
-
-        return assertInstanceOf(DecideOutcome.Decided.class, Decider.decide(paused, CATALOG,
-                        new Command.ChooseCollateralDamageTarget(ATTACKER, ORDER, 0, new CollateralDamageChoice.DestroyBase())))
-                .events();
+        return resolve(state).events();
     }
 
     // -- REGR-BG-145 --

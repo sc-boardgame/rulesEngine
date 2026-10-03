@@ -12,6 +12,7 @@ import engine.catalog.TechnologyOutcome;
 import engine.catalog.UnitDef;
 import engine.catalog.UnitIconSet;
 import engine.state.BattleSide;
+import engine.state.BattleStep;
 import engine.state.CardId;
 import engine.state.CombatCardSlot;
 import engine.state.Frame;
@@ -22,6 +23,7 @@ import engine.state.PlanetId;
 import engine.state.Player;
 import engine.state.PlayerId;
 import engine.state.Skirmish;
+import engine.state.TriggeredCollateralDamage;
 import engine.state.TriggeredSplash;
 import engine.state.Unit;
 import engine.state.UnitId;
@@ -376,6 +378,38 @@ public final class BattleQuery {
             }
         }
         return unresolved;
+    }
+
+    /**
+     * {@code RuleId.KEY_BW_240}: whether the Resolve Skirmishes step has reached the point where
+     * triggered Collateral Damage is settled — every skirmish resolved and no skirmish resolution
+     * still open. Per {@code docs/reference/Ambiguous_rules_HQ_revised.pdf}, Collateral Damage is
+     * checked for and triggered only after <em>all</em> skirmishes are resolved.
+     */
+    public static boolean collateralDamageDue(Frame.BattleFrame frame) {
+        return frame.step() == BattleStep.RESOLVE_SKIRMISHES && frame.pending().isEmpty()
+                && unresolvedSkirmishIndices(frame).isEmpty();
+    }
+
+    /**
+     * {@code RuleId.KEY_BW_240}/{@code RuleId.BTL_BG_220}: the {@code
+     * Frame.BattleFrame.triggeredCollateralDamage} entry to settle next, or empty once none remain
+     * or while {@link #collateralDamageDue} does not yet hold. All of these resolve "at the same
+     * time during combat", so the attacker's entries come before the defender's; within one side,
+     * accumulation order (the order the skirmishes resolved in).
+     */
+    public static Optional<TriggeredCollateralDamage> nextCollateralDamageEntry(Frame.BattleFrame frame) {
+        if (!collateralDamageDue(frame)) {
+            return Optional.empty();
+        }
+        for (BattleSide side : List.of(BattleSide.ATTACKER, BattleSide.DEFENDER)) {
+            for (TriggeredCollateralDamage entry : frame.triggeredCollateralDamage()) {
+                if (entry.side() == side) {
+                    return Optional.of(entry);
+                }
+            }
+        }
+        return Optional.empty();
     }
 
     /**

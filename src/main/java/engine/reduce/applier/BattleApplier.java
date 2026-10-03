@@ -509,12 +509,21 @@ final class BattleApplier {
     }
 
     /**
-     * {@code RuleId.KEY_BW_240}: installs the side awaiting a Collateral Damage choice.
+     * {@code RuleId.KEY_BW_240}: appends a triggered Collateral Damage grant to the battle's queue,
+     * to be settled once every skirmish has resolved.
      */
-    static GameState applyCollateralDamageChoiceAwaited(GameState state, Event.CollateralDamageChoiceAwaited event) {
-        return applyAbilityPause(
-                state, event.skirmishIndex(), PendingBattleDecision.AbilityPause.Kind.COLLATERAL_DAMAGE,
-                event.side(), event.abilityIndex());
+    static GameState applyCollateralDamageTriggered(GameState state, Event.CollateralDamageTriggered event) {
+        return replaceBattleFrame(state, frame ->
+                frame.withTriggeredCollateralDamage(frame.triggeredCollateralDamage().plus(event.triggered())));
+    }
+
+    /**
+     * {@code RuleId.KEY_BW_240}: removes a settled Collateral Damage entry from the battle's queue.
+     * Whatever it destroyed already folded from the events {@code decide} emitted before it.
+     */
+    static GameState applyCollateralDamageResolved(GameState state, Event.CollateralDamageResolved event) {
+        return replaceBattleFrame(state, frame ->
+                frame.withTriggeredCollateralDamage(frame.triggeredCollateralDamage().minus(event.resolved())));
     }
 
     /**

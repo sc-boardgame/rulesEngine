@@ -41,6 +41,7 @@ import engine.state.PendingBattleDecision;
 import engine.state.PlayerId;
 import engine.state.ResourceCardId;
 import engine.state.Skirmish;
+import engine.state.TriggeredCollateralDamage;
 import engine.state.Unit;
 import engine.state.UnitId;
 import java.util.ArrayList;
@@ -829,14 +830,32 @@ final class SkirmishResolutionDecider {
     }
 
     /**
-     * {@code RuleId.KEY_BW_240} (Collateral Damage): {@code choose.player()} must be {@code side}'s
-     * own controller — the ability's own owner, named by the open {@code
-     * Frame.BattleFrame.pending}'s own {@link
-     * PendingBattleDecision.AbilityPause.Kind#COLLATERAL_DAMAGE} pause — unlike {@code
+     * {@code RuleId.KEY_BW_240}, checked once every skirmish has resolved ({@code
+     * docs/reference/Ambiguous_rules_HQ_revised.pdf}, "Collateral Damage Timing"): whether {@code
+     * entry} still owes its owner a choice — its front-line unit was not destroyed at any point
+     * during the Resolve Skirmishes step (it is still in play; a later withdrawal or retreat does
+     * not matter, the printed text triggers "even if the unit is later forced to retreat or
+     * withdraw"), and {@link #collateralDamageCandidates} is non-empty right now (an earlier entry
+     * may already have destroyed the only enemy base, installation or workers).
+     */
+    static boolean collateralDamageStillDue(GameState state, Frame.BattleFrame frame, TriggeredCollateralDamage entry) {
+        Skirmish skirmish = frame.skirmishes().get(entry.skirmishIndex());
+        UnitId frontLine = entry.side() == BattleSide.ATTACKER ? skirmish.attackerUnit() : skirmish.defenderUnit();
+        return state.units().containsKey(frontLine)
+                && !collateralDamageCandidates(state, frame, entry.side()).isEmpty();
+    }
+
+    /**
+     * {@code RuleId.KEY_BW_240} (Collateral Damage): only once every skirmish has resolved, {@code
+     * choose.skirmishIndex()} must name the skirmish of the next due {@code
+     * Frame.BattleFrame.triggeredCollateralDamage} entry ({@code
+     * BattleQuery.nextCollateralDamageEntry}), and {@code choose.player()} must be that entry's own
+     * side's controller — the grant's owner chooses, unlike {@code
      * Command.ChooseEndOfDestroyUnitsCasualty}'s opponent-chooses shape. {@code choose.choice()}
      * must be one of {@link #collateralDamageCandidates}'s own freshly recomputed set. Destroys the
-     * named base/installation/worker set, then hands back to the pipeline exactly as {@link
-     * #decideChooseEndOfDestroyUnitsCasualty} does.
+     * named base/installation/worker set and settles the entry ({@link
+     * Event.CollateralDamageResolved}); {@code BattleDecider.autoTransition} then moves on to the
+     * next entry, or to Step 8.
      */
     static Decider.DecideOutcome decideChooseCollateralDamageTarget(
             GameState state, Catalog catalog, Command.ChooseCollateralDamageTarget choose) {
@@ -844,13 +863,13 @@ final class SkirmishResolutionDecider {
         if (!(turn instanceof BattleDecider.FrameTurn.Ready(Frame.BattleFrame frame))) {
             return ((BattleDecider.FrameTurn.Refused) turn).outcome();
         }
-        Optional<PendingBattleDecision.AbilityPause> pauseOpt = abilityPause(
-                frame, choose.skirmishIndex(), PendingBattleDecision.AbilityPause.Kind.COLLATERAL_DAMAGE);
-        if (pauseOpt.isEmpty()) {
+        Optional<TriggeredCollateralDamage> next = BattleQuery.nextCollateralDamageEntry(frame);
+        if (next.isEmpty() || next.get().skirmishIndex() != choose.skirmishIndex()
+                || !collateralDamageStillDue(state, frame, next.get())) {
             return new Decider.DecideOutcome.Refused(new Rejection.NoCollateralDamageChoicePending(RuleId.KEY_BW_240));
         }
-        PendingBattleDecision.AbilityPause pause = pauseOpt.get();
-        BattleSide side = pause.side();
+        TriggeredCollateralDamage entry = next.get();
+        BattleSide side = entry.side();
         PlayerId expected = side == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
         if (!choose.player().equals(expected)) {
             return new Decider.DecideOutcome.Refused(
@@ -864,28 +883,26 @@ final class SkirmishResolutionDecider {
         }
 
         PlayerId opposingController = side == BattleSide.ATTACKER ? frame.defender() : frame.attacker();
-        Skirmish skirmish = frame.skirmishes().get(choose.skirmishIndex());
-        SkirmishPipeline.Ctx ctx = contextFor(
-                state, catalog, frame, choose.order(), choose.skirmishIndex(), skirmish, new ArrayList<>());
+        List<Event> events = new ArrayList<>();
         switch (choose.choice()) {
             case CollateralDamageChoice.DestroyBase ignored -> {
                 Base base = ConstructionQuery.enemyBaseInArea(state, expected, frame.planet(), frame.areaIndex())
                         .orElseThrow();
-                ctx.events.add(new Event.BaseDestroyed(base.id().owner(), base.id()));
+                events.add(new Event.BaseDestroyed(base.id().owner(), base.id()));
             }
             case CollateralDamageChoice.DestroyInstallation ignored -> {
                 Installation installation = ConstructionQuery
                         .enemyInstallationInArea(state, expected, frame.planet(), frame.areaIndex()).orElseThrow();
-                ctx.events.add(new Event.InstallationDestroyed(installation.id().owner(), installation.id()));
+                events.add(new Event.InstallationDestroyed(installation.id().owner(), installation.id()));
             }
             case CollateralDamageChoice.DestroyAllWorkers ignored -> {
                 ResourceCardId.AreaResourceCardId card =
                         new ResourceCardId.AreaResourceCardId(frame.planet(), frame.areaIndex());
-                ctx.events.add(new Event.WorkersDestroyedOnResourceCard(opposingController, card));
+                events.add(new Event.WorkersDestroyedOnResourceCard(opposingController, card));
             }
         }
-        return new Decider.DecideOutcome.Decided(SkirmishPipeline.resolveFrom(ctx, SkirmishPipeline.Cursor.afterAbility(
-                SkirmishPipeline.Stage.END_OF_DESTROY_UNITS, side, pause.abilityIndex())));
+        events.add(new Event.CollateralDamageResolved(frame.order(), entry));
+        return new Decider.DecideOutcome.Decided(events);
     }
 
     /**

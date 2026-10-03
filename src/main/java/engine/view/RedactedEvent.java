@@ -1235,14 +1235,23 @@ public sealed interface RedactedEvent {
      * event's own type already tells it which keyword paused. It exists solely as {@code
      * engine.reduce.decider.SkirmishPipeline.Cursor}'s resume position, so putting it on the wire
      * would oblige every client to carry a field it can only ignore. The same reasoning applies to
-     * {@link CollateralDamageChoiceAwaited}, {@link ForcedDestroyChoiceAwaited} and {@link
-     * PreValueForcedDestroyChoiceAwaited}.
+     * {@link ForcedDestroyChoiceAwaited} and {@link PreValueForcedDestroyChoiceAwaited}.
      */
     record EndOfDestroyUnitsCasualtyAwaited(int skirmishIndex, BattleSide abilityOwner) implements RedactedEvent {
     }
 
-    /** {@code RuleId.KEY_BW_240}: whose Collateral Damage grant triggered a choice is public; {@code abilityIndex} is dropped, see {@link EndOfDestroyUnitsCasualtyAwaited}. */
-    record CollateralDamageChoiceAwaited(int skirmishIndex, BattleSide side) implements RedactedEvent {
+    /**
+     * {@code RuleId.KEY_BW_240}: whose Collateral Damage grant triggered, in which skirmish, is
+     * public. The owner's choice is deferred until every skirmish has resolved.
+     */
+    record CollateralDamageTriggered(int skirmishIndex, BattleSide side) implements RedactedEvent {
+    }
+
+    /**
+     * {@code RuleId.KEY_BW_240}: a triggered Collateral Damage entry being settled (chosen, or
+     * fizzled) at the end of the Resolve Skirmishes step is public.
+     */
+    record CollateralDamageResolved(int skirmishIndex, BattleSide side) implements RedactedEvent {
     }
 
     /** F13 (BW8.6): whose end-of-Destroy-Units forced-destroy grant triggered a choice is public; {@code abilityIndex} is dropped, see {@link EndOfDestroyUnitsCasualtyAwaited}. */

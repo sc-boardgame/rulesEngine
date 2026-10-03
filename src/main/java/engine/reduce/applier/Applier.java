@@ -149,8 +149,10 @@ public final class Applier {
                     BattleApplier.applyCancelReplacementFulfilled(state, fulfilled);
             case Event.EndOfDestroyUnitsCasualtyAwaited awaited ->
                     BattleApplier.applyEndOfDestroyUnitsCasualtyAwaited(state, awaited);
-            case Event.CollateralDamageChoiceAwaited awaited ->
-                    BattleApplier.applyCollateralDamageChoiceAwaited(state, awaited);
+            case Event.CollateralDamageTriggered triggered ->
+                    BattleApplier.applyCollateralDamageTriggered(state, triggered);
+            case Event.CollateralDamageResolved resolved ->
+                    BattleApplier.applyCollateralDamageResolved(state, resolved);
             case Event.ForcedDestroyChoiceAwaited awaited ->
                     BattleApplier.applyForcedDestroyChoiceAwaited(state, awaited);
             case Event.PreValueForcedDestroyChoiceAwaited awaited ->

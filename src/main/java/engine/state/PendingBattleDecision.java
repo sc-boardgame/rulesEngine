@@ -164,8 +164,10 @@ public sealed interface PendingBattleDecision extends Serializable {
      * holding one of each.
      *
      * <p>{@code side} is the ability's own owner (not necessarily the player who chooses — Spawn
-     * Broodling and the forced destroys are answered by the <em>opposing</em> side, Collateral
-     * Damage by the owner himself).
+     * Broodling and the forced destroys are answered by the <em>opposing</em> side). Collateral
+     * Damage ({@code KEY-BW-240}) is deliberately not a {@code Kind}: it never parks a skirmish,
+     * since its choice waits until every skirmish has resolved — see {@code
+     * Frame.BattleFrame.triggeredCollateralDamage}.
      *
      * <p>{@code abilityIndex} is the position, within {@code side}'s own currently-active ability
      * list for the relevant hook point, of the ability that paused. The pipeline resumes at {@code
@@ -184,8 +186,6 @@ public sealed interface PendingBattleDecision extends Serializable {
             PRE_VALUE_FORCED_DESTROY,
             /** {@code BTL-BG-210}: Spawn Broodling — the opposing side chooses the casualty. */
             SPAWN_BROODLING,
-            /** {@code RuleId.KEY_BW_240} (BW8.3): Collateral Damage — the ability's own owner chooses. */
-            COLLATERAL_DAMAGE,
             /** F13 (BW8.6): an end-of-Destroy-Units forced destroy — the opposing side chooses, battle-wide pool. */
             FORCED_DESTROY
         }

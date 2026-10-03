@@ -40,6 +40,7 @@ import engine.state.RouteEndpoint;
 import engine.state.RouteId;
 import engine.state.SetupStep;
 import engine.state.TransportId;
+import engine.state.TriggeredCollateralDamage;
 import engine.state.TriggeredSplash;
 import engine.state.UnitId;
 import engine.state.VictoryResolution;
@@ -2920,14 +2921,31 @@ public sealed interface Event {
     }
 
     /**
-     * {@code RuleId.KEY_BW_240} (Collateral Damage, {@code BTL-BW-205}): the open {@code
-     * Frame.BattleFrame}'s skirmish at {@code skirmishIndex} has a surviving front-line unit whose
-     * card grants Collateral Damage — {@code side}'s own controller owes {@code
-     * Command.ChooseCollateralDamageTarget}. Mirrors {@link EndOfDestroyUnitsCasualtyAwaited}'s
-     * own shape — including its {@code abilityIndex} — but {@code side}, not its opponent, is the
-     * one who chooses.
+     * {@code RuleId.KEY_BW_240} (Collateral Damage, {@code BTL-BW-205}): {@code triggered.side()}'s
+     * front-line unit in the skirmish at {@code triggered.skirmishIndex()} survived that skirmish's
+     * Destroy Units step with an active Collateral Damage grant whose own conditions hold, so the
+     * trigger is appended to the open {@code Frame.BattleFrame.triggeredCollateralDamage}. Nothing
+     * is chosen yet: per {@code docs/reference/Ambiguous_rules_HQ_revised.pdf} ("Collateral Damage
+     * Timing"), the owner's choice waits until every skirmish of the battle has resolved — see
+     * {@link CollateralDamageResolved}. Emitted the moment the skirmish's own abilities run (like
+     * {@link ExtraCasualtiesScheduled}) so it survives a later pause within that same skirmish.
      */
-    record CollateralDamageChoiceAwaited(OrderId order, int skirmishIndex, BattleSide side, int abilityIndex)
+    record CollateralDamageTriggered(OrderId order, TriggeredCollateralDamage triggered)
+            implements Event {
+    }
+
+    /**
+     * {@code RuleId.KEY_BW_240} (end of the Resolve Skirmishes step): {@code resolved} — the open
+     * {@code Frame.BattleFrame.triggeredCollateralDamage} entry {@code decide} determined comes next
+     * ({@code engine.query.BattleQuery.nextCollateralDamageEntry}: the attacker's before the
+     * defender's, {@code BTL-BG-220}) — is settled and removed from that queue. When its owner chose
+     * via {@code Command.ChooseCollateralDamageTarget}, {@code decide} emitted the destruction
+     * ({@link BaseDestroyed}, {@link InstallationDestroyed} or {@link WorkersDestroyedOnResourceCard})
+     * just before it; a bare {@code CollateralDamageResolved} means the trigger fizzled — its front
+     * line did not survive the whole step, or no enemy base, installation or worker was left in the
+     * area to destroy.
+     */
+    record CollateralDamageResolved(OrderId order, TriggeredCollateralDamage resolved)
             implements Event {
     }
 
