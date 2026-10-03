@@ -474,6 +474,35 @@ public final class LeadershipChoiceQuery {
     }
 
     /**
+     * (Khala Devotee, docs/plans/bw10-heroes-stage-two-leadership-plan.md §5 BW10.13) the
+     * seating-order roster of non-eliminated players keeping a Leadership card granting {@code
+     * LeadershipCardEffect.MayRotateOrderStackAtPlanningPhaseEnd} in their play area ({@code
+     * RuleId.LEAD_BW_050}'s "stays in play for the rest of the game") — read by {@code
+     * PlanningDecider}/{@code EventCardDecider} the instant the Planning Phase's last other
+     * end-of-phase choice resolves. Reads {@code leadershipCardsInPlayArea}, like {@link
+     * #hasStarOrderTokenGranted}, since this is an ongoing capability of a card kept in play.
+     * Always empty for a base-game game.
+     */
+    public static List<PlayerId> orderStackRotationRoster(GameState state, Catalog catalog) {
+        List<PlayerId> roster = new ArrayList<>();
+        for (PlayerId playerId : RoundQuery.seatingOrder(state)) {
+            Player p = state.players().get(playerId);
+            if (p == null || p.eliminated()) {
+                continue;
+            }
+            for (LeadershipCardId cardId : p.leadershipCardsInPlayArea()) {
+                LeadershipCardDef def = catalog.leadershipCards().get(cardId);
+                if (def != null && !def.effects().isEmpty()
+                        && def.effects().get(0) instanceof LeadershipCardEffect.MayRotateOrderStackAtPlanningPhaseEnd) {
+                    roster.add(playerId);
+                    break;
+                }
+            }
+        }
+        return roster;
+    }
+
+    /**
      * (The Sons Of Korhal, docs/brood-war-plan.md §3 Decision D13, BW5.3) whether {@code player}'s
      * Leadership cards kept in his play area include one granting {@code
      * LeadershipCardEffect.GrantsStarOrderToken} — Finding G1's own "printed component count vs.

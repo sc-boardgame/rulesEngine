@@ -434,7 +434,10 @@ public final class Decider {
                     EventCardDecider.decideDeclinePreemptiveAction(state, decline);
             case Command.UseUnexpectedAction use -> EventCardDecider.decideUseUnexpectedAction(state, catalog, use);
             case Command.DeclineUnexpectedAction decline ->
-                    EventCardDecider.decideDeclineUnexpectedAction(state, decline);
+                    EventCardDecider.decideDeclineUnexpectedAction(state, catalog, decline);
+            case Command.RotateOrderStack rotate -> PlanningDecider.decideRotateOrderStack(state, rotate);
+            case Command.DeclineOrderStackRotation decline ->
+                    PlanningDecider.decideDeclineOrderStackRotation(state, decline);
             case Command.UseDoubleTime use -> EventCardDecider.decideUseDoubleTime(state, catalog, use);
         };
     }

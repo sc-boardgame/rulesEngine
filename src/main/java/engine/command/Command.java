@@ -1497,6 +1497,25 @@ public sealed interface Command {
     }
 
     /**
+     * (Khala Devotee, BW10.13) {@code player} — still on the open {@code
+     * Frame.PlanningFrame.pendingOrderStackRotationChoices} roster — takes the bottom order token of
+     * {@code planet}'s order stack and places it on top ({@code PLAN-BG-080}). Any non-empty stack
+     * qualifies, whoever's tokens it holds; a one-token stack is a legal no-op (Decision D10).
+     * Opens {@code Event.ExecutionPhaseBegan} in the same command if this was the roster's last
+     * entry.
+     */
+    record RotateOrderStack(PlayerId player, PlanetId planet) implements Command {
+    }
+
+    /**
+     * {@code player} — still on the open {@code Frame.PlanningFrame.pendingOrderStackRotationChoices}
+     * roster — declines Khala Devotee's optional end-of-Planning rotation this round; likewise opens
+     * {@code Event.ExecutionPhaseBegan} if this was the roster's last entry.
+     */
+    record DeclineOrderStackRotation(PlayerId player) implements Command {
+    }
+
+    /**
      * (Double Time) {@code player} — {@code Frame.ExecutionFrame.current}, with {@code
      * order} currently revealed for him ({@code RuleId.EXEC_BG_030}) — discards {@code card}, his
      * own currently {@code EventCardLocation.InPlayArea} Double Time card, immediately before

@@ -219,6 +219,8 @@ final class LegalCommandGenerator {
         legal.addAll(legalDeclinePreemptiveAction(state, player));
         legal.addAll(legalUseUnexpectedAction(state, player));
         legal.addAll(legalDeclineUnexpectedAction(state, player));
+        legal.addAll(legalRotateOrderStack(state, player));
+        legal.addAll(legalDeclineOrderStackRotation(state, player));
         legal.addAll(legalUseDoubleTime(state, player));
         return legal;
     }
@@ -3621,6 +3623,39 @@ final class LegalCommandGenerator {
             return List.of();
         }
         Command candidate = new Command.DeclineUnexpectedAction(player);
+        return Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided ? List.of(candidate) : List.of();
+    }
+
+    /**
+     * (Khala Devotee, BW10.13) One candidate per planet currently carrying an order stack, tried
+     * only while {@code player} is on the open rotation roster — any stack qualifies (Decision D10).
+     */
+    private List<Command> legalRotateOrderStack(GameState state, PlayerId player) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.PlanningFrame frame)
+                || !frame.pendingOrderStackRotationChoices().contains(player)) {
+            return List.of();
+        }
+        List<Command> legal = new ArrayList<>();
+        List<PlanetId> planets = new ArrayList<>(state.orderStacks().keySet());
+        planets.sort(Comparator.comparing(PlanetId::name));
+        for (PlanetId planet : planets) {
+            Command candidate = new Command.RotateOrderStack(player, planet);
+            if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                legal.add(candidate);
+            }
+        }
+        return legal;
+    }
+
+    /** (Khala Devotee) Mirrors {@link #legalDeclineUnexpectedAction} for the rotation roster. */
+    private List<Command> legalDeclineOrderStackRotation(GameState state, PlayerId player) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.PlanningFrame frame)
+                || !frame.pendingOrderStackRotationChoices().contains(player)) {
+            return List.of();
+        }
+        Command candidate = new Command.DeclineOrderStackRotation(player);
         return Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided ? List.of(candidate) : List.of();
     }
 

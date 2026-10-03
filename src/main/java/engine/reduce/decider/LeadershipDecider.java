@@ -304,6 +304,11 @@ final class LeadershipDecider {
                     List.of(new Event.InstallationDecisionPending(player, grant.installation()));
             // BW10.10 (Hasten The End, LEAD-BW-050): a one-time draw, resolved right here.
             case LeadershipCardEffect.DrawsEventCards draw -> resolveDrawsEventCards(state, player, draw);
+            // BW10.13 (Khala Devotee): no resolution event at reveal — the card sits in the play
+            // area (LEAD-BW-050) and its holder is read off Player.leadershipCardsInPlayArea by
+            // PlanningDecider's own end-of-Planning tail (LeadershipChoiceQuery
+            // .orderStackRotationRoster), never through this switch again.
+            case LeadershipCardEffect.MayRotateOrderStackAtPlanningPhaseEnd ignored -> List.of();
             // BW10.1 (the seven Hero-trait Stage II cards, HERO-BW-020/040): opens Frame
             // .RegroupingFrame.pendingHeroPlacements for player if he has a legal area to place the
             // granted figure right now (LeadershipChoiceQuery.hasLegalHeroPlacement), else the hero

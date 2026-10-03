@@ -563,7 +563,11 @@ class RuleCoverageReportTest {
             // profiles — a hero "functions as a normal unit of its type ... plus any abilities
             // granted by its Leadership card" (front-line Gains, Fenix's matching extension,
             // Command.UseHeroStartOfBattleAbility for Raynor/Zeratul's own Step-2 clauses).
-            "HERO-BW-030");
+            "HERO-BW-030",
+            // BW10.13 (Khala Devotee): a "Place in your play area" card keeps granting its ability
+            // every round (LEAD-BW-050) — the end-of-Planning rotation roster is read off
+            // Player.leadershipCardsInPlayArea and refuses a player not on it.
+            "LEAD-BW-050");
 
     @Test
     void m3ThroughM104AreImplementedAndTestedAndNothingElseIsYet() {

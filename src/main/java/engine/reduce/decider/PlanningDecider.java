@@ -117,9 +117,82 @@ final class PlanningDecider {
         }
         List<PlayerId> unexpectedActionRoster = EventCardDecider.unexpectedActionRoster(state, catalog);
         if (unexpectedActionRoster.isEmpty()) {
-            return List.of(new Event.ExecutionPhaseBegan(state.flow().firstPlayer()));
+            return orderStackRotationOrExecution(state, catalog);
         }
         return List.of(new Event.PlanningPhaseCloseChoicesOpened(HashTreePSet.from(unexpectedActionRoster)));
+    }
+
+    /**
+     * {@code RuleId.RND_BG_020}: the Planning Phase's last end-of-phase step, reached once every
+     * ordinary placement and every Unexpected Action choice is done — opens Khala Devotee's
+     * rotation roster ({@code Event.OrderStackRotationChoicesOpened}, BW10.13) if anyone keeps the
+     * card in his play area, else begins the Execution Phase directly. Sequenced after Unexpected
+     * Action so the rotation sees the round's final stacks.
+     */
+    static List<Event> orderStackRotationOrExecution(GameState state, Catalog catalog) {
+        List<PlayerId> rotationRoster = LeadershipChoiceQuery.orderStackRotationRoster(state, catalog);
+        if (rotationRoster.isEmpty()) {
+            return List.of(new Event.ExecutionPhaseBegan(state.flow().firstPlayer()));
+        }
+        return List.of(new Event.OrderStackRotationChoicesOpened(HashTreePSet.from(rotationRoster)));
+    }
+
+    /**
+     * (Khala Devotee, BW10.13, Decision D10) {@code rotate.player()} — still on the open {@code
+     * Frame.PlanningFrame.pendingOrderStackRotationChoices} roster ({@code RuleId.LEAD_BW_050}: the
+     * card stays in his play area and keeps granting this every round) — moves {@code
+     * rotate.planet()}'s bottom order token to its top ({@code RuleId.PLAN_BG_080}'s own
+     * bottom/top ordering). Any stack qualifies; a one-token stack is a legal no-op. Refused if
+     * {@code rotate.planet()} has no order stack at all ({@code RuleId.PLAN_BG_050}). Begins the
+     * Execution Phase in the same command when this empties the roster.
+     */
+    static Decider.DecideOutcome decideRotateOrderStack(GameState state, Command.RotateOrderStack rotate) {
+        Optional<Rejection> precondition = orderStackRotationPrecondition(state, rotate.player());
+        if (precondition.isPresent()) {
+            return new Decider.DecideOutcome.Refused(precondition.get());
+        }
+        PVector<OrderId> orderStack = state.orderStacks().get(rotate.planet());
+        if (orderStack == null || orderStack.isEmpty()) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.NoOrderStackOnPlanet(rotate.planet(), RuleId.PLAN_BG_050));
+        }
+        List<Event> events = new ArrayList<>();
+        events.add(new Event.OrderStackRotated(rotate.player(), rotate.planet()));
+        events.addAll(executionIfRotationRosterDrains(state, rotate.player()));
+        return new Decider.DecideOutcome.Decided(events);
+    }
+
+    /** (Khala Devotee, BW10.13) Mirrors {@link #decideRotateOrderStack} for declining the optional rotation. */
+    static Decider.DecideOutcome decideDeclineOrderStackRotation(
+            GameState state, Command.DeclineOrderStackRotation decline) {
+        Optional<Rejection> precondition = orderStackRotationPrecondition(state, decline.player());
+        if (precondition.isPresent()) {
+            return new Decider.DecideOutcome.Refused(precondition.get());
+        }
+        List<Event> events = new ArrayList<>();
+        events.add(new Event.OrderStackRotationDeclined(decline.player()));
+        events.addAll(executionIfRotationRosterDrains(state, decline.player()));
+        return new Decider.DecideOutcome.Decided(events);
+    }
+
+    private static Optional<Rejection> orderStackRotationPrecondition(GameState state, PlayerId player) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.PlanningFrame planningFrame)) {
+            return Optional.of(new Rejection.WrongPhase(RuleId.RND_BG_030));
+        }
+        if (!planningFrame.pendingOrderStackRotationChoices().contains(player)) {
+            return Optional.of(new Rejection.NoPlanningPhaseChoiceOwed(RuleId.LEAD_BW_050));
+        }
+        return Optional.empty();
+    }
+
+    /** {@code RuleId.RND_BG_020}: Execution begins once removing {@code player} empties the rotation roster. */
+    private static List<Event> executionIfRotationRosterDrains(GameState state, PlayerId player) {
+        Frame.PlanningFrame frame = (Frame.PlanningFrame) state.flow().stack().get(0);
+        if (frame.pendingOrderStackRotationChoices().minus(player).isEmpty()) {
+            return List.of(new Event.ExecutionPhaseBegan(state.flow().firstPlayer()));
+        }
+        return List.of();
     }
 
     /**

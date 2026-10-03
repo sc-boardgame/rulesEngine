@@ -236,6 +236,11 @@ public final class Applier {
             case Event.UnexpectedActionUsed used -> PlanningApplier.applyUnexpectedActionUsed(state, used);
             case Event.UnexpectedActionDeclined declined ->
                     PlanningApplier.applyUnexpectedActionDeclined(state, declined);
+            case Event.OrderStackRotationChoicesOpened opened ->
+                    PlanningApplier.applyOrderStackRotationChoicesOpened(state, opened);
+            case Event.OrderStackRotated rotated -> PlanningApplier.applyOrderStackRotated(state, rotated);
+            case Event.OrderStackRotationDeclined declined ->
+                    PlanningApplier.applyOrderStackRotationDeclined(state, declined);
             case Event.PlayerEliminated eliminated -> applyPlayerEliminated(state, eliminated);
             case Event.SetupStepAdvanced advanced -> SetupApplier.applySetupStepAdvanced(state, advanced);
             case Event.FirstPlayerDetermined determined ->

@@ -255,8 +255,8 @@ final class LeadershipCardFixtures {
      * 040}/{@code 050} placement procedure — each hero's own bespoke trailing clauses (front-line
      * combat bonuses, free research, deck search, respawn, alternate placement) are authored by the
      * later BW10 sub-milestone that owns them, not here. Of the five non-hero cards, Cerebrate
-     * Doggath is now authored (BW10.9); the other four are not yet (BW10.10–BW10.13); transcribed
-     * for their printed data alone.
+     * Doggath (BW10.9), Hasten The End (BW10.10) and Khala Devotee (BW10.13) are now authored; the
+     * other two are not yet (BW10.11–BW10.12); transcribed for their printed data alone.
      */
     private static List<LeadershipCardDef> stageII(Faction faction) {
         return switch (faction) {
@@ -328,7 +328,8 @@ final class LeadershipCardFixtures {
                             "Place in your play area. At the end of each Planning Phase, you may choose an "
                                     + "order stack. Take the bottom order token from that stack and place it "
                                     + "on the top.",
-                            false, true),
+                            false, true,
+                            new LeadershipCardEffect.MayRotateOrderStackAtPlanningPhaseEnd()),
                     laterStageCard(faction, Stage.II, "Fenix",
                             "Hero: Place a dragoon with a hero token underneath it in any friendly area or "
                                     + "on your “Conclave Fleet” Leadership card (if you selected it). "

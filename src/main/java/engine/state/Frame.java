@@ -144,12 +144,21 @@ public sealed interface Frame extends Serializable {
      * stack). Always empty for a base-game game. Cleared implicitly every round: {@code
      * RegroupingDecider}'s Step 10 always constructs a fresh {@code PlanningFrame} via the shorter
      * constructors below.
+     *
+     * <p>{@code pendingOrderStackRotationChoices} (Khala Devotee, BW10.13): the seating-order
+     * roster of players keeping Khala Devotee in their play area, opened by {@code
+     * Event.OrderStackRotationChoicesOpened} at the very end of the Planning Phase, after every
+     * ordinary placement <em>and</em> after {@code pendingUnexpectedActionChoices} has drained, so
+     * the rotation sees the round's final stacks. {@code Command.RotateOrderStack}/{@code
+     * DeclineOrderStackRotation} each open {@code Event.ExecutionPhaseBegan} once removing their own
+     * player leaves the roster empty. Always empty for a base-game game.
      */
     record PlanningFrame(
             PVector<PlayerId> pending,
             PSet<PlayerId> pendingPreemptiveActionChoices,
             PSet<PlayerId> pendingUnexpectedActionChoices,
-            PSet<PlayerId> usedDefendOrderThisPhase) implements Frame {
+            PSet<PlayerId> usedDefendOrderThisPhase,
+            PSet<PlayerId> pendingOrderStackRotationChoices) implements Frame {
 
         /** Every roster starts empty. */
         public PlanningFrame(PVector<PlayerId> pending) {
@@ -161,28 +170,49 @@ public sealed interface Frame extends Serializable {
             this(pending, pendingPreemptiveActionChoices, HashTreePSet.empty(), HashTreePSet.empty());
         }
 
+        /** {@code pendingOrderStackRotationChoices} starts empty (BW10.13's pre-existing four-field shape). */
+        public PlanningFrame(
+                PVector<PlayerId> pending,
+                PSet<PlayerId> pendingPreemptiveActionChoices,
+                PSet<PlayerId> pendingUnexpectedActionChoices,
+                PSet<PlayerId> usedDefendOrderThisPhase) {
+            this(pending, pendingPreemptiveActionChoices, pendingUnexpectedActionChoices, usedDefendOrderThisPhase,
+                    HashTreePSet.empty());
+        }
+
         /** {@code this} with {@code pending} replaced — every other field carried over verbatim. */
         public PlanningFrame withPending(PVector<PlayerId> pending) {
             return new PlanningFrame(
-                    pending, pendingPreemptiveActionChoices, pendingUnexpectedActionChoices, usedDefendOrderThisPhase);
+                    pending, pendingPreemptiveActionChoices, pendingUnexpectedActionChoices, usedDefendOrderThisPhase,
+                    pendingOrderStackRotationChoices);
         }
 
         /** {@code this} with {@code pendingPreemptiveActionChoices} replaced — every other field carried over verbatim. */
         public PlanningFrame withPendingPreemptiveActionChoices(PSet<PlayerId> pendingPreemptiveActionChoices) {
             return new PlanningFrame(
-                    pending, pendingPreemptiveActionChoices, pendingUnexpectedActionChoices, usedDefendOrderThisPhase);
+                    pending, pendingPreemptiveActionChoices, pendingUnexpectedActionChoices, usedDefendOrderThisPhase,
+                    pendingOrderStackRotationChoices);
         }
 
         /** {@code this} with {@code pendingUnexpectedActionChoices} replaced — every other field carried over verbatim. */
         public PlanningFrame withPendingUnexpectedActionChoices(PSet<PlayerId> pendingUnexpectedActionChoices) {
             return new PlanningFrame(
-                    pending, pendingPreemptiveActionChoices, pendingUnexpectedActionChoices, usedDefendOrderThisPhase);
+                    pending, pendingPreemptiveActionChoices, pendingUnexpectedActionChoices, usedDefendOrderThisPhase,
+                    pendingOrderStackRotationChoices);
+        }
+
+        /** {@code this} with {@code pendingOrderStackRotationChoices} replaced — every other field carried over verbatim. */
+        public PlanningFrame withPendingOrderStackRotationChoices(PSet<PlayerId> pendingOrderStackRotationChoices) {
+            return new PlanningFrame(
+                    pending, pendingPreemptiveActionChoices, pendingUnexpectedActionChoices, usedDefendOrderThisPhase,
+                    pendingOrderStackRotationChoices);
         }
 
         /** {@code this} with {@code usedDefendOrderThisPhase} replaced — every other field carried over verbatim. */
         public PlanningFrame withUsedDefendOrderThisPhase(PSet<PlayerId> usedDefendOrderThisPhase) {
             return new PlanningFrame(
-                    pending, pendingPreemptiveActionChoices, pendingUnexpectedActionChoices, usedDefendOrderThisPhase);
+                    pending, pendingPreemptiveActionChoices, pendingUnexpectedActionChoices, usedDefendOrderThisPhase,
+                    pendingOrderStackRotationChoices);
         }
     }
 

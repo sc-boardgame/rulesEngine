@@ -467,6 +467,13 @@ public sealed interface Rejection {
     }
 
     /**
+     * (Khala Devotee, BW10.13) {@code Command.RotateOrderStack} named a {@code planet} with no
+     * order stack on it — there is no bottom token to move.
+     */
+    record NoOrderStackOnPlanet(PlanetId planet, RuleId rule) implements Rejection {
+    }
+
+    /**
      * The command's own {@code card} is not currently one of {@code player}'s own {@code
      * EventCardLocation.InPlayArea} cards carrying the effect the command expects ({@code
      * Command.UsePreemptiveAction}/{@code UseUnexpectedAction}/{@code UseDoubleTime}) — mirrors

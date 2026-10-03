@@ -1136,6 +1136,31 @@ public sealed interface Event {
     }
 
     /**
+     * (Khala Devotee, BW10.13) The Planning Phase's ordinary placements and any Unexpected Action
+     * choices are all done, and at least one player keeps Khala Devotee in his play area: {@code
+     * decide} pauses the Planning Phase on {@code pendingOrderStackRotationChoices} — the
+     * seating-order roster of those holders — instead of opening {@link ExecutionPhaseBegan}.
+     * {@code Applier} installs the roster onto the still-open {@code Frame.PlanningFrame}, changing
+     * no other field. Never emitted with an empty roster. Fully public.
+     */
+    record OrderStackRotationChoicesOpened(PSet<PlayerId> pendingOrderStackRotationChoices) implements Event {
+    }
+
+    /**
+     * (Khala Devotee, BW10.13, {@code PLAN-BG-080}) {@code player} moved the bottom order token of
+     * {@code planet}'s order stack to its top. {@code Applier} removes {@code planet}'s first
+     * {@code GameState.orderStacks} entry and appends it, then removes {@code player} from the
+     * roster. Fully public — the backs of a stack's tokens, and so their order, are visible to
+     * everyone ({@code PLAN-BG-060}); no token's face is revealed.
+     */
+    record OrderStackRotated(PlayerId player, PlanetId planet) implements Event {
+    }
+
+    /** {@code player} declined Khala Devotee's rotation this round; {@code Applier} only removes him from the roster. */
+    record OrderStackRotationDeclined(PlayerId player) implements Event {
+    }
+
+    /**
      * (Double Time) {@code player} — {@code Frame.ExecutionFrame.current}, with {@code
      * order} currently revealed for him — discards {@code card} immediately before resolving {@code
      * order}: every worker on one of his Resource cards ({@code WorkerPool.working}) returns to his

@@ -1010,6 +1010,28 @@ objective evaluator.
 End-of-Planning-Phase pending decision, draining before any order is revealed;
 `Command.RotateOrderStack(player, planet)` over any stack (D10); `Event.OrderStackRotated`.
 
+#### As implemented (BW10.13)
+
+- **`LeadershipCardEffect.MayRotateOrderStackAtPlanningPhaseEnd`**, a marker effect: no resolution
+  at reveal. The holder is read off `Player.leadershipCardsInPlayArea` (`LEAD-BW-050`, the Sons Of
+  Korhal precedent for an ongoing play-area capability) by
+  `LeadershipChoiceQuery.orderStackRotationRoster`.
+- **Sequenced after Unexpected Action, not alongside it.** Both are "end of the Planning Phase"
+  windows; the rotation runs last so it sees the round's final stacks (including any Unexpected
+  Action bonus order). `PlanningDecider.orderStackRotationOrExecution` is the one shared tail, used by
+  `planningTurnTail` (no Unexpected Action holders) and `EventCardDecider.closePlanningPhaseIfReady`
+  (the Unexpected Action roster just drained). It opens
+  `Event.OrderStackRotationChoicesOpened` onto a new `Frame.PlanningFrame.pendingOrderStackRotationChoices`
+  roster, or begins Execution directly when nobody holds the card.
+- **A decline command was added** alongside `Command.RotateOrderStack` — the card says "may", and
+  the roster has to drain either way: `Command.DeclineOrderStackRotation` /
+  `Event.OrderStackRotationDeclined`, the Unexpected Action roster's own use/decline shape.
+- `Event.OrderStackRotated(player, planet)` carries no `OrderId`: the rotation is a mechanical
+  bottom-to-top move the `Applier` folds, and the stack's back-side order is public anyway
+  (`PLAN-BG-060`). A planet with no stack is refused with a new `Rejection.NoOrderStackOnPlanet`
+  (`PLAN-BG-050`); a one-token stack is a legal no-op (D10).
+- Tests: `KhalaDevoteeTest`.
+
 ### BW10.14 — Close-out
 
 - **Completeness gate:** all 12 Stage II cards `isOffered`, for all six factions, with no card

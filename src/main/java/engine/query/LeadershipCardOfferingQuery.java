@@ -84,6 +84,9 @@ public final class LeadershipCardOfferingQuery {
             // (LeadershipDecider#resolveEffect emits the Event.EventCardDrawn events); nothing is
             // ever routed through this switch again.
             case LeadershipCardEffect.DrawsEventCards ignored -> true;
+            // BW10.13 (Khala Devotee): no resolution at reveal; the end-of-Planning rotation choice
+            // opens from PlanningDecider's own phase-close tail, never through this switch again.
+            case LeadershipCardEffect.MayRotateOrderStackAtPlanningPhaseEnd ignored -> true;
             // BW10.1 (the seven Hero-trait Stage II cards, HERO-BW-010/020/040/050): the shared
             // gain procedure resolves at reveal (LeadershipDecider#resolveEffect opens
             // Frame.RegroupingFrame.pendingHeroPlacements or emits Event.HeroPlacementImpossible);

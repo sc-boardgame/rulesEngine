@@ -607,6 +607,21 @@ public sealed interface RedactedEvent {
     record UnexpectedActionDeclined(PlayerId player) implements RedactedEvent {
     }
 
+    /** (Khala Devotee) whose end-of-Planning rotation choice the phase waits on is always public. */
+    record OrderStackRotationChoicesOpened(PSet<PlayerId> pendingOrderStackRotationChoices) implements RedactedEvent {
+    }
+
+    /**
+     * (Khala Devotee) a stack's bottom token moved to its top — fully public: token backs and
+     * stack order are visible to everyone ({@code PLAN-BG-060}), no face is revealed.
+     */
+    record OrderStackRotated(PlayerId player, PlanetId planet) implements RedactedEvent {
+    }
+
+    /** (Khala Devotee) declining the rotation is fully public. */
+    record OrderStackRotationDeclined(PlayerId player) implements RedactedEvent {
+    }
+
     /**
      * Double Time is fully public — {@code order} already public knowledge, and discarding an
      * InPlayArea card is always visible.

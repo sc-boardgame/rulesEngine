@@ -194,6 +194,18 @@ public sealed interface LeadershipCardEffect extends Serializable {
     }
 
     /**
+     * (Khala Devotee, docs/plans/bw10-heroes-stage-two-leadership-plan.md §5 BW10.13, Decision D10)
+     * "Place in your play area. At the end of each Planning Phase, you may choose an order stack.
+     * Take the bottom order token from that stack and place it on the top." — no resolution at
+     * reveal time; the card's holder is read off {@code Player.leadershipCardsInPlayArea} by {@code
+     * engine.query.LeadershipChoiceQuery#orderStackRotationRoster} the instant each Planning Phase
+     * closes, which opens {@code Frame.PlanningFrame.pendingOrderStackRotationChoices}. Any order
+     * stack qualifies, whoever's tokens it holds (D10).
+     */
+    record MayRotateOrderStackAtPlanningPhaseEnd() implements LeadershipCardEffect {
+    }
+
+    /**
      * ({@code RuleId.LEAD_BW_080}, docs/plans/bw10-heroes-stage-two-leadership-plan.md Decisions
      * D1/D4) "Hero: Place a {@code figure} with a hero token underneath it in any friendly area" —
      * {@code RuleId.HERO_BW_010}'s own "a hero is a normal unit of a particular type with a hero
