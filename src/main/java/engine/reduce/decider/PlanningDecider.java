@@ -8,6 +8,7 @@ import engine.command.Rejection;
 import engine.event.Event;
 import engine.query.ConstructionQuery;
 import engine.query.EventCardTurnQuery;
+import engine.query.ExecutionTurnQuery;
 import engine.query.FactionSheetQuery;
 import engine.query.LeadershipChoiceQuery;
 import engine.query.ModuleQuery;
@@ -130,7 +131,7 @@ final class PlanningDecider {
     static List<Event> orderStackRotationOrExecution(GameState state, Catalog catalog) {
         List<PlayerId> rotationRoster = LeadershipChoiceQuery.orderStackRotationRoster(state, catalog);
         if (rotationRoster.isEmpty()) {
-            return List.of(new Event.ExecutionPhaseBegan(state.flow().firstPlayer()));
+            return List.of(new Event.ExecutionPhaseBegan(ExecutionTurnQuery.firstTurn(state)));
         }
         return List.of(new Event.OrderStackRotationChoicesOpened(HashTreePSet.from(rotationRoster)));
     }
@@ -188,7 +189,7 @@ final class PlanningDecider {
     private static List<Event> executionIfRotationRosterDrains(GameState state, PlayerId player) {
         Frame.PlanningFrame frame = (Frame.PlanningFrame) state.flow().stack().get(0);
         if (frame.pendingOrderStackRotationChoices().minus(player).isEmpty()) {
-            return List.of(new Event.ExecutionPhaseBegan(state.flow().firstPlayer()));
+            return List.of(new Event.ExecutionPhaseBegan(ExecutionTurnQuery.firstTurn(state)));
         }
         return List.of();
     }

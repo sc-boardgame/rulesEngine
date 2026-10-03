@@ -14,7 +14,6 @@ import engine.reduce.applier.Applier;
 import engine.rules.RuleId;
 import engine.state.ArmedLeadershipEffect;
 import engine.state.Base;
-import engine.state.EventCardId;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.LeadershipCardId;
@@ -575,13 +574,17 @@ public final class Decider {
                     state = Applier.apply(state, advanced);
                 }
             } else {
-                EventCardId card = state.eventDeck().get(0);
                 PlayerId next = ExecutionTurnQuery.nextTurn(state, current, Optional.empty());
-                Event.EventCardDrawn drawn = new Event.EventCardDrawn(current, card);
+                // RuleId.SET_BG_070: the Event deck is never reshuffled, so a draw from an empty deck draws
+                // nothing and the rest of the action still happens (as Hasten The End already reads it).
+                if (!state.eventDeck().isEmpty()) {
+                    Event.EventCardDrawn drawn = new Event.EventCardDrawn(current, state.eventDeck().get(0));
+                    result.add(drawn);
+                    state = Applier.apply(state, drawn);
+                }
                 Event.ExecutionTurnAdvanced advanced = new Event.ExecutionTurnAdvanced(next);
-                result.add(drawn);
                 result.add(advanced);
-                state = Applier.apply(Applier.apply(state, drawn), advanced);
+                state = Applier.apply(state, advanced);
             }
         }
         return result;

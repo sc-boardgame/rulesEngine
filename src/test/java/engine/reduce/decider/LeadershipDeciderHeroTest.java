@@ -376,6 +376,114 @@ class LeadershipDeciderHeroTest {
         assertEquals(Optional.of(TORRASQUE), hero.heroFrom());
     }
 
+    // -- Making room: a full area takes the hero once one of the player's own units there goes --
+
+    /** Abaddon area 0 (limit 3) full with the player's own zerglings, an unbuilt Ultralisk left. */
+    private static GameState pendingHeroPlacementIntoAFullArea() {
+        return new GameStateBuilder()
+                .broodWar(true)
+                .firstPlayer(OVERMIND_PLAYER)
+                .turnOrder(OVERMIND_PLAYER)
+                .player(withChosenCard(PlaytestFixtures.minimalPlayer(OVERMIND_PLAYER, Faction.OVERMIND), TORRASQUE))
+                .planet(ABADDON, 2)
+                .unit(new UnitId(OVERMIND_PLAYER, CatalogFixtures.ZERG_ZERGLING, 0), ABADDON, 0)
+                .unit(new UnitId(OVERMIND_PLAYER, CatalogFixtures.ZERG_ZERGLING, 1), ABADDON, 0)
+                .unit(new UnitId(OVERMIND_PLAYER, CatalogFixtures.ZERG_ZERGLING, 2), ABADDON, 0)
+                .unit(new UnitId(OVERMIND_PLAYER, CatalogFixtures.ZERG_ZERGLING, 3), ABADDON, 1)
+                .stack(new Frame.RegroupingFrame(
+                        RegroupingStep.DISCARD_COMBAT_CARDS, HashTreePSet.empty(), HashTreePSet.empty(),
+                        Optional.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                        HashTreePSet.singleton(OVERMIND_PLAYER)))
+                .build();
+    }
+
+    /**
+     * {@code RuleId.HERO_BW_020} (Timo's ruling of 2026-10-03): a player may always destroy one of
+     * his own units to place his hero, so a full friendly area takes the hero once one of his
+     * units there is destroyed for it.
+     */
+    @Test
+    void placingInAFullAreaByDestroyingAnOwnUnitThereIsAccepted() {
+        GameState state = pendingHeroPlacementIntoAFullArea();
+        UnitId zergling = new UnitId(OVERMIND_PLAYER, CatalogFixtures.ZERG_ZERGLING, 1);
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.PlaceHero(
+                OVERMIND_PLAYER, TORRASQUE, ABADDON, 0, Optional.of(zergling)));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        UnitId heroId = new UnitId(OVERMIND_PLAYER, CatalogFixtures.ZERG_ULTRALISK, 0);
+        assertTrue(decided.events().contains(new Event.HeroPlaced(
+                OVERMIND_PLAYER, heroId, TORRASQUE, ABADDON, 0, Optional.of(zergling))));
+        GameState next = Applier.applyAll(state, decided.events());
+        assertTrue(next.units().get(zergling) == null);
+        assertEquals(Optional.of(TORRASQUE), next.units().get(heroId).heroFrom());
+    }
+
+    /** {@code RuleId.HERO_BW_020}: only a unit in the full area itself makes room there. */
+    @Test
+    void destroyingAnOwnUnitOutsideTheFullAreaIsRefused() {
+        GameState state = pendingHeroPlacementIntoAFullArea();
+        UnitId elsewhere = new UnitId(OVERMIND_PLAYER, CatalogFixtures.ZERG_ZERGLING, 3);
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.PlaceHero(
+                OVERMIND_PLAYER, TORRASQUE, ABADDON, 0, Optional.of(elsewhere)));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(
+                new Rejection.IllegalLeadershipCardResolution(TORRASQUE, RuleId.HERO_BW_050), refused.rejection());
+    }
+
+    /** {@code RuleId.HERO_BW_020}: with room already there, nothing may be destroyed for it. */
+    @Test
+    void destroyingAnOwnUnitWhereThereIsRoomAlreadyIsRefused() {
+        GameState state = pendingHeroPlacementIntoAFullArea();
+        UnitId zergling = new UnitId(OVERMIND_PLAYER, CatalogFixtures.ZERG_ZERGLING, 3);
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.PlaceHero(
+                OVERMIND_PLAYER, TORRASQUE, ABADDON, 1, Optional.of(zergling)));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(
+                new Rejection.IllegalLeadershipCardResolution(TORRASQUE, RuleId.HERO_BW_050), refused.rejection());
+    }
+
+    /**
+     * {@code RuleId.HERO_BW_040}: an open placement that other Regrouping choices left with no
+     * friendly area at all lapses, rather than holding Step 10 open with nothing to answer it.
+     */
+    @Test
+    void anOpenPlacementLeftWithNoFriendlyAreaLapses() {
+        GameState state = new GameStateBuilder()
+                .broodWar(true)
+                .firstPlayer(OVERMIND_PLAYER)
+                .turnOrder(OVERMIND_PLAYER)
+                .player(withChosenCard(PlaytestFixtures.minimalPlayer(OVERMIND_PLAYER, Faction.OVERMIND), TORRASQUE))
+                .planet(ABADDON, 2)
+                .stack(new Frame.RegroupingFrame(
+                        RegroupingStep.DISCARD_COMBAT_CARDS, HashTreePSet.empty(), HashTreePSet.empty(),
+                        Optional.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                        HashTreePSet.singleton(OVERMIND_PLAYER)))
+                .build();
+
+        var events = RegroupingDecider.resolveStepConclusions(state, CATALOG);
+
+        assertTrue(events.contains(new Event.HeroPlacementImpossible(OVERMIND_PLAYER, TORRASQUE)), events::toString);
+        GameState lapsed = Applier.apply(state, new Event.HeroPlacementImpossible(OVERMIND_PLAYER, TORRASQUE));
+        assertTrue(((Frame.RegroupingFrame) lapsed.flow().stack().get(0)).pendingHeroPlacements().isEmpty());
+    }
+
+    /**
+     * {@code RuleId.HERO_BW_020}: Torrasque's respawn (Step 9) never offers a hero that still
+     * awaits its first placement — respawning it would put the hero on the board before its own
+     * placement, which then has nowhere left to go.
+     */
+    @Test
+    void aHeroStillAwaitingItsFirstPlacementIsNotOfferedARespawn() {
+        GameState state = pendingHeroPlacement();
+
+        assertTrue(engine.query.LeadershipChoiceQuery.pendingHeroRespawnRoster(state, CATALOG).isEmpty());
+    }
+
     private static Player withChosenCard(Player player, LeadershipCardId card) {
         return new Player(
                 player.id(), player.faction(), player.conquestPoints(), player.workerPool(),

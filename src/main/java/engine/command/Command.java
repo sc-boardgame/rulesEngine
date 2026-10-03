@@ -301,9 +301,10 @@ public sealed interface Command {
      * .pendingHeroPlacements} roster his own Hero-trait {@code card}'s reveal just opened — places
      * a figure of {@code card}'s own {@code LeadershipCardEffect.GrantsHero#figure} in {@code
      * areaIndex} of {@code planet}, any friendly area, obeying {@code UNIT-BW-015}'s ground/flying
-     * restriction and the ordinary area unit limit. {@code destroyedForFigure}, present only when
-     * {@code player} has no unbuilt figure of that type left ({@code HERO-BW-050}), names one of
-     * his own already-in-play units of that type to destroy to free the figure for the hero.
+     * restriction and the ordinary area unit limit. {@code destroyedForFigure} names one of his
+     * own units to destroy so the hero can be placed: one of that type, anywhere, when he has no
+     * unbuilt figure of it left ({@code HERO-BW-050}), or one in that area when it is full, to make
+     * room (Timo's ruling of 2026-10-03; {@code LeadershipChoiceQuery#heroGainFit}).
      */
     record PlaceHero(
             PlayerId player, LeadershipCardId card, PlanetId planet, int areaIndex,

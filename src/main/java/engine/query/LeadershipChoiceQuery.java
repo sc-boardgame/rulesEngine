@@ -29,6 +29,7 @@ import engine.state.PlayerId;
 import engine.state.ResourceCard;
 import engine.state.ResourceCardId;
 import engine.state.Unit;
+import engine.state.UnitId;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -689,38 +690,16 @@ public final class LeadershipChoiceQuery {
      * ({@code RuleId.HERO_BW_040}, docs/plans/bw10-heroes-stage-two-leadership-plan.md Decision D2)
      * whether {@code player} has at least one legal area to place a figure of {@code figure} in
      * right now: a friendly area ({@code CORE-BG-030}) obeying {@code UNIT-BW-015}'s ground/flying
-     * restriction and with room under {@code UNIT-BG-010}'s area unit limit for one more unit — and
-     * {@code player} can actually supply the figure, either an unbuilt one ({@code
-     * ComponentLimitQuery#unitsInPlay} below {@code ComponentLimitQuery#unitComponentLimit}) or,
-     * failing that, an already-in-play figure of the same type to destroy for it ({@code
-     * HERO-BW-050}'s fallback). Judged live, at the instant the granting card resolves ({@code
-     * LeadershipDecider#resolveEffect}) — {@code decide}'s own job, never re-derived by {@code
-     * Applier}.
+     * restriction where {@link #heroGainFit} finds the figure fits: room under {@code UNIT-BG-010}'s
+     * area unit limit, made if need be by destroying one of his own units there, and a figure to
+     * place, unbuilt or {@code HERO-BW-050}'s destroy-a-friendly fallback. Judged live, at the
+     * instant the granting card resolves ({@code LeadershipDecider#resolveEffect}), and again by
+     * {@code RegroupingDecider} while the placement stays open, since other Regrouping choices can
+     * move units in the meantime — {@code decide}'s own job, never re-derived by {@code Applier}.
      */
     public static boolean hasLegalHeroPlacement(GameState state, Catalog catalog, PlayerId player, UnitDefId figure) {
-        boolean hasUnbuilt = ComponentLimitQuery.unitsInPlay(state, player, figure)
-                < ComponentLimitQuery.unitComponentLimit(catalog, figure);
-        boolean hasFriendlyToDestroy = state.units().values().stream().anyMatch(unit ->
-                unit.id().owner().equals(player) && unit.id().type().equals(figure) && unit.inArea().isPresent());
-        if (!hasUnbuilt && !hasFriendlyToDestroy) {
-            return false;
-        }
-        UnitType type = catalog.units().get(figure).type();
-        for (PlanetId planet : GalaxyPlacementQuery.placedPlanets(state)) {
-            PlanetDef def = catalog.planets().get(new PlanetDefId(planet.name()));
-            for (int area = 0; area < def.areaCount(); area++) {
-                if (!ConstructionQuery.isFriendlyArea(state, player, planet, area)
-                        || !AreaRestrictionQuery.permitsUnit(def.areas().get(area), type)) {
-                    continue;
-                }
-                int limit = def.unitLimitPerArea().get(area);
-                int projected = ConstructionQuery.effectiveUnitCountInArea(state, catalog, player, planet, area) + 1;
-                if (projected <= limit) {
-                    return true;
-                }
-            }
-        }
-        return false;
+        return hasLegalHeroArea(state, catalog, player, figure,
+                (planet, area) -> ConstructionQuery.isFriendlyArea(state, player, planet, area));
     }
 
     /**
@@ -752,35 +731,111 @@ public final class LeadershipChoiceQuery {
     /**
      * (BW10.7, Torrasque, Decision D6) whether {@code player} has at least one legal area to
      * respawn a figure of {@code figure} in right now: {@link #isBaseOrOvermindInstallationArea}
-     * obeying {@code UNIT-BW-015}'s ground/flying restriction and {@code UNIT-BG-010}'s area unit
-     * limit, and a figure to place there (unbuilt, or {@code HERO-BW-050}'s destroy-a-friendly
-     * fallback) — the same shape {@link #hasLegalHeroPlacement} uses for the original gain, with a
+     * obeying {@code UNIT-BW-015}'s ground/flying restriction where {@link #heroGainFit} finds the
+     * figure fits — the same shape {@link #hasLegalHeroPlacement} uses for the original gain, with a
      * narrower area predicate.
      */
     public static boolean hasLegalHeroRespawnArea(GameState state, Catalog catalog, PlayerId player, UnitDefId figure) {
-        boolean hasUnbuilt = ComponentLimitQuery.unitsInPlay(state, player, figure)
-                < ComponentLimitQuery.unitComponentLimit(catalog, figure);
-        boolean hasFriendlyToDestroy = state.units().values().stream().anyMatch(unit ->
-                unit.id().owner().equals(player) && unit.id().type().equals(figure) && unit.inArea().isPresent());
-        if (!hasUnbuilt && !hasFriendlyToDestroy) {
-            return false;
-        }
+        return hasLegalHeroArea(state, catalog, player, figure,
+                (planet, area) -> isBaseOrOvermindInstallationArea(state, catalog, player, planet, area));
+    }
+
+    /** Where a hero may go: {@link #hasLegalHeroPlacement}'s friendly areas, or Torrasque's base areas. */
+    @FunctionalInterface
+    public interface HeroAreaPredicate {
+        boolean test(PlanetId planet, int areaIndex);
+    }
+
+    private static boolean hasLegalHeroArea(
+            GameState state, Catalog catalog, PlayerId player, UnitDefId figure, HeroAreaPredicate eligible) {
         UnitType type = catalog.units().get(figure).type();
         for (PlanetId planet : GalaxyPlacementQuery.placedPlanets(state)) {
             PlanetDef def = catalog.planets().get(new PlanetDefId(planet.name()));
             for (int area = 0; area < def.areaCount(); area++) {
-                if (!isBaseOrOvermindInstallationArea(state, catalog, player, planet, area)
-                        || !AreaRestrictionQuery.permitsUnit(def.areas().get(area), type)) {
+                if (!eligible.test(planet, area) || !AreaRestrictionQuery.permitsUnit(def.areas().get(area), type)) {
                     continue;
                 }
-                int limit = def.unitLimitPerArea().get(area);
-                int projected = ConstructionQuery.effectiveUnitCountInArea(state, catalog, player, planet, area) + 1;
-                if (projected <= limit) {
-                    return true;
+                for (Optional<UnitId> destroyed : heroDestroyCandidates(state, player, figure, planet, area)) {
+                    if (heroGainFit(state, catalog, player, figure, planet, area, destroyed) == HeroGainFit.FITS) {
+                        return true;
+                    }
                 }
             }
         }
         return false;
+    }
+
+    /**
+     * Why a hero's figure does or does not fit into {@code planet}/{@code areaIndex} once {@code
+     * destroyed} (if present) is gone — the supply and room half of gaining a hero, shared by
+     * {@code Command.PlaceHero}, {@code Command.RespawnHero} and the queries that decide whether
+     * either is still possible. The area's own eligibility (friendly, or holding a base) and its
+     * ground/flying restriction are the caller's.
+     */
+    public enum HeroGainFit {
+        FITS,
+        /** {@code UNIT-BG-010}: the area has no room, even after {@code destroyed} goes. */
+        AREA_FULL,
+        /** {@code HERO-BW-050}: no unbuilt figure is left, and no figure of the type was named to destroy. */
+        NO_UNBUILT_FIGURE,
+        /** The unit named to destroy is not one this gain may destroy. */
+        ILLEGAL_DESTROY
+    }
+
+    /**
+     * ({@code HERO-BW-020}/{@code 050}, and Timo's ruling of 2026-10-03) a hero always takes one
+     * figure and one place in its area, and the player may destroy one of his own units to supply
+     * either: with no unbuilt figure left, a unit of the figure's own type anywhere ({@code
+     * HERO-BW-050}); with the area full, any of his own units in that area, to make room. One unit
+     * can do both when it is of the figure's type and in the area. Destroying a unit neither need
+     * calls for is refused, so a gain never destroys more than it must.
+     */
+    public static HeroGainFit heroGainFit(GameState state, Catalog catalog, PlayerId player, UnitDefId figure,
+                                         PlanetId planet, int areaIndex, Optional<UnitId> destroyed) {
+        boolean hasUnbuilt = ComponentLimitQuery.unitsInPlay(state, player, figure)
+                < ComponentLimitQuery.unitComponentLimit(catalog, figure);
+        int limit = catalog.planets().get(new PlanetDefId(planet.name())).unitLimitPerArea().get(areaIndex);
+        boolean roomAlready =
+                ConstructionQuery.effectiveUnitCountInArea(state, catalog, player, planet, areaIndex) + 1 <= limit;
+        if (destroyed.isEmpty()) {
+            if (!hasUnbuilt) {
+                return HeroGainFit.NO_UNBUILT_FIGURE;
+            }
+            return roomAlready ? HeroGainFit.FITS : HeroGainFit.AREA_FULL;
+        }
+        Unit unit = state.units().get(destroyed.get());
+        if (unit == null || !unit.id().owner().equals(player) || unit.inArea().isEmpty()) {
+            return HeroGainFit.ILLEGAL_DESTROY;
+        }
+        boolean inTarget = UnitLocationQuery.isInArea(unit, planet, areaIndex);
+        if (!hasUnbuilt && !unit.id().type().equals(figure)) {
+            return HeroGainFit.ILLEGAL_DESTROY;
+        }
+        if (hasUnbuilt && (roomAlready || !inTarget)) {
+            return HeroGainFit.ILLEGAL_DESTROY;
+        }
+        int afterDestroy = Math.max(0, ConstructionQuery.unitCountInArea(state, planet, areaIndex) - (inTarget ? 1 : 0)
+                - ConstructionQuery.assistModuleDiscount(state, catalog, player, planet, areaIndex));
+        return afterDestroy + 1 <= limit ? HeroGainFit.FITS : HeroGainFit.AREA_FULL;
+    }
+
+    /**
+     * Every unit {@link #heroGainFit} could accept as {@code destroyed} for this area, plus "none":
+     * with an unbuilt figure left, his own units in the area (room); without one, his own figures
+     * of the type anywhere (supply). One canonical list, so {@code legalCommands} offers each real
+     * choice once.
+     */
+    public static List<Optional<UnitId>> heroDestroyCandidates(
+            GameState state, PlayerId player, UnitDefId figure, PlanetId planet, int areaIndex) {
+        List<Optional<UnitId>> candidates = new ArrayList<>();
+        candidates.add(Optional.empty());
+        state.units().values().stream()
+                .filter(unit -> unit.id().owner().equals(player) && unit.inArea().isPresent())
+                .filter(unit -> unit.id().type().equals(figure) || UnitLocationQuery.isInArea(unit, planet, areaIndex))
+                .map(Unit::id)
+                .sorted(Comparator.comparing((UnitId id) -> id.type().key()).thenComparingInt(UnitId::index))
+                .forEach(id -> candidates.add(Optional.of(id)));
+        return candidates;
     }
 
     /**
@@ -790,11 +845,20 @@ public final class LeadershipChoiceQuery {
      * grants a respawning hero ({@code LeadershipCardEffect.GrantsHero#respawnsAtEndOfRegrouping}),
      * that hero currently absent from {@code state.units()} ({@code Unit#heroFrom} names his own
      * card), and {@link #hasLegalHeroRespawnArea} finds a legal area right now — a holder whose
-     * hero is still alive, or with nothing eligible, is never asked a meaningless choice.
+     * hero is still alive, whose hero still awaits its first placement, or with nothing eligible,
+     * is never asked a meaningless choice.
      */
     public static List<PlayerId> pendingHeroRespawnRoster(GameState state, Catalog catalog) {
         List<PlayerId> roster = new ArrayList<>();
+        PSet<PlayerId> stillPlacing = !state.flow().stack().isEmpty()
+                && state.flow().stack().get(0) instanceof Frame.RegroupingFrame frame
+                ? frame.pendingHeroPlacements() : HashTreePSet.empty();
         for (Player player : state.players().values()) {
+            // A hero still owed its first placement was never gained, so there is nothing to
+            // respawn: respawning it here would place it twice (HERO-BW-020).
+            if (stillPlacing.contains(player.id())) {
+                continue;
+            }
             Optional<LeadershipCardId> respawning = heroCardWhere(
                     state, catalog, player.id(), LeadershipCardEffect.GrantsHero::respawnsAtEndOfRegrouping);
             if (respawning.isEmpty()) {

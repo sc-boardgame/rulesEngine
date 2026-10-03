@@ -80,6 +80,18 @@ public final class ExecutionTurnQuery {
     }
 
     /**
+     * {@code RuleId.EXEC_BG_010}/{@code RuleId.EXEC_BG_080}: who takes the Execution Phase's first
+     * turn — the first player, unless he has no orders at all (eliminated, say, or he placed none),
+     * in which case his turn is skipped like any other and it passes clockwise as {@link #nextTurn}
+     * would. Without the skip an orderless first player held a turn he could never take, and nobody
+     * was offered anything.
+     */
+    public static PlayerId firstTurn(GameState state) {
+        PlayerId first = state.flow().firstPlayer();
+        return hasRemainingOrders(state, first) ? first : nextTurn(state, first, Optional.empty());
+    }
+
+    /**
      * {@code RuleId.KEY_BW_270}: the {@code Frame.ExecutionFrame} for the order currently
      * mid-execution, found by scanning {@code state.flow().stack()} rather than assuming a fixed
      * depth — a {@code Frame.BuildFrame}/{@code MobilizeFrame}/{@code ResearchFrame}/{@code

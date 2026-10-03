@@ -1566,7 +1566,9 @@ public sealed interface Event {
      * resolved, and {@code decide} found him no legal area to place the granted figure in — no
      * roster entry opens, and {@code player} gains no hero this game. Emitted so a client can
      * render "no hero gained" without recomputing the legality itself
-     * (docs/architecture.md §3.1's event-expressiveness bar). {@code Applier} folds nothing.
+     * (docs/architecture.md §3.1's event-expressiveness bar). Also emitted by {@code
+     * RegroupingDecider} when an open placement loses its last legal area before it is made; then
+     * {@code Applier} drains {@code player} from {@code Frame.RegroupingFrame.pendingHeroPlacements}.
      */
     record HeroPlacementImpossible(PlayerId player, LeadershipCardId card) implements Event {
     }
@@ -1576,8 +1578,8 @@ public sealed interface Event {
      * unit}, of {@code card}'s own {@code LeadershipCardEffect.GrantsHero#figure} — in {@code
      * areaIndex} of {@code planet}. {@code decide} mints {@code unit}'s id ({@code
      * BuildDecider#nextUnitIndex}) and sets its {@code Unit#heroFrom} to {@code card}. {@code
-     * destroyedForFigure}, present only when {@code HERO-BW-050}'s fallback applied (no unbuilt
-     * figure of that type remained), names the already-in-play unit destroyed to free the figure —
+     * destroyedForFigure}, when present, names the player's own unit destroyed to free the figure
+     * ({@code HERO-BW-050}) or to make room in a full area —
      * {@code Applier} removes it (if present) before minting the hero, the same "one rule, two
      * co-produced facts" bundling {@link UnitBuilt}'s own payment fields already use, rather than a
      * separate {@link UnitDestroyed}: nothing else ever consumes the destruction independent of the

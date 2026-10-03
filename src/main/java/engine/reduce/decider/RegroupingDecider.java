@@ -7,6 +7,8 @@ import engine.command.Rejection;
 import engine.event.Event;
 import engine.query.ConstructionQuery;
 import engine.query.EventCardTurnQuery;
+import engine.state.LeadershipCardId;
+import engine.catalog.UnitDefId;
 import engine.query.LeadershipChoiceQuery;
 import engine.query.RegroupingQuery;
 import engine.query.RegroupingQuery.RoutePlanets;
@@ -243,9 +245,30 @@ final class RegroupingDecider {
         GameState current = state;
 
         PVector<Frame> stack = current.flow().stack();
-        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.RegroupingFrame frame)) {
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.RegroupingFrame openFrame)) {
             return events;
         }
+
+        // HERO-BW-040: a hero placement opened at reveal stays open while other Regrouping choices
+        // (Warp Gate relocation, Event cards) move units, and one of them can leave the player no
+        // friendly area the hero fits in even by destroying his own units. He then cannot gain the
+        // hero, exactly as if that had been so at reveal; an open placement nobody can answer
+        // would hold Step 10 forever.
+        List<Event> lapsed = new ArrayList<>();
+        for (PlayerId player : RoundQuery.seatingOrder(current)) {
+            if (!openFrame.pendingHeroPlacements().contains(player)) {
+                continue;
+            }
+            LeadershipCardId card = LeadershipChoiceQuery.heroCardWhere(current, catalog, player, grant -> true)
+                    .orElseThrow();
+            UnitDefId figure = LeadershipChoiceQuery.heroGrant(catalog, card).orElseThrow().figure();
+            if (!LeadershipChoiceQuery.hasLegalHeroPlacement(current, catalog, player, figure)) {
+                lapsed.add(new Event.HeroPlacementImpossible(player, card));
+            }
+        }
+        events.addAll(lapsed);
+        current = Applier.applyAll(current, lapsed);
+        Frame.RegroupingFrame frame = (Frame.RegroupingFrame) current.flow().stack().get(0);
 
         // BW10.12 (Tactical Mastery): a card that resolved with special conquest-point tokens still
         // owed holds the cascade here, before Step 6 — "an area containing 1 of these tokens is

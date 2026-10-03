@@ -12,7 +12,6 @@ import engine.query.ResourcePaymentQuery.CardPayment;
 import engine.query.SpecialOrderQuery;
 import engine.rules.RuleId;
 import engine.state.CardId;
-import engine.state.EventCardId;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.OrderId;
@@ -180,10 +179,14 @@ final class ResearchDecider {
                     yield new Decider.DecideOutcome.Refused(new Rejection.InvalidTechCardChoice(RuleId.SPO_BG_110));
                 }
                 // RuleId.SPO_BG_100: draw one additional Event card.
-                EventCardId card = state.eventDeck().get(0);
-                yield new Decider.DecideOutcome.Decided(List.of(
-                        new Event.EventCardDrawn(choose.player(), card),
-                        new Event.OrderReturned(choose.order(), frame.planet(), toSpecialOrderPool)));
+                List<Event> drawn = new ArrayList<>();
+                // RuleId.SET_BG_070: the Event deck is never reshuffled, so a draw from an empty deck draws
+                // nothing and the rest of the action still happens (as Hasten The End already reads it).
+                if (!state.eventDeck().isEmpty()) {
+                    drawn.add(new Event.EventCardDrawn(choose.player(), state.eventDeck().get(0)));
+                }
+                drawn.add(new Event.OrderReturned(choose.order(), frame.planet(), toSpecialOrderPool));
+                yield new Decider.DecideOutcome.Decided(drawn);
             }
             case TECH_CARD_TO_HAND -> {
                 if (frame.purchasedCombatDeckCards().isEmpty()) {

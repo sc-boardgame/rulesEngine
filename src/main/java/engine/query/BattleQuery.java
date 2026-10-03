@@ -261,9 +261,15 @@ public final class BattleQuery {
                 .toList();
     }
 
-    /** {@code CBT-BG-070}: every one of {@code controller}'s own units in the contested area participates somehow. */
+    /**
+     * {@code CBT-BG-070}: every one of {@code controller}'s own units in the contested area
+     * participates somehow. With no skirmish at all there is nothing to support, so nothing is
+     * owed: a start-of-battle ability can destroy one side's last unit (a hero's forced destroy,
+     * say) before skirmishes are established, and the battle then runs through its steps with no
+     * skirmish to its outcome ({@code CBT-BG-030}), the other side's units left where they stand.
+     */
     public static boolean supportAssignmentComplete(GameState state, Frame.BattleFrame frame, PlayerId controller) {
-        return unassignedSupportCandidates(state, frame, controller).isEmpty();
+        return frame.skirmishes().isEmpty() || unassignedSupportCandidates(state, frame, controller).isEmpty();
     }
 
     /**

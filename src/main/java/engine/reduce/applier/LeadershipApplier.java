@@ -290,9 +290,18 @@ final class LeadershipApplier {
                 state, frame.withPendingHeroPlacements(frame.pendingHeroPlacements().plus(event.player())));
     }
 
-    /** (BW10.1, Decision D2) purely informational — no roster entry ever opened, nothing to fold. */
+    /**
+     * (BW10.1, Decision D2) at reveal, purely informational — no roster entry was ever opened.
+     * When {@code RegroupingDecider} finds an open placement has become impossible ({@code
+     * HERO-BW-040}), drains {@code event.player()} from {@code pendingHeroPlacements}.
+     */
     static GameState applyHeroPlacementImpossible(GameState state, Event.HeroPlacementImpossible event) {
-        return state;
+        if (state.flow().stack().isEmpty() || !(state.flow().stack().get(0) instanceof Frame.RegroupingFrame frame)
+                || !frame.pendingHeroPlacements().contains(event.player())) {
+            return state;
+        }
+        return withRegroupingFrame(state, frame.withPendingHeroPlacements(
+                frame.pendingHeroPlacements().minus(event.player())));
     }
 
     /**

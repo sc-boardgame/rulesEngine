@@ -174,10 +174,14 @@ final class EventCardDecider {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.WrongStrategyChoiceCommand(command.card(), RuleId.REGR_BG_010));
         }
-        EventCardId drawn = state.eventDeck().get(0);
-        return new Decider.DecideOutcome.Decided(List.of(
-                new Event.EventCardDrawn(command.player(), drawn),
-                new Event.StrategyChoiceResolved(command.player())));
+        List<Event> events = new ArrayList<>();
+        // RuleId.SET_BG_070: the Event deck is never reshuffled, so a draw from an empty deck draws
+        // nothing and the rest of the action still happens (as Hasten The End already reads it).
+        if (!state.eventDeck().isEmpty()) {
+            events.add(new Event.EventCardDrawn(command.player(), state.eventDeck().get(0)));
+        }
+        events.add(new Event.StrategyChoiceResolved(command.player()));
+        return new Decider.DecideOutcome.Decided(events);
     }
 
     /**
@@ -654,6 +658,9 @@ final class EventCardDecider {
      */
     private static Decider.DecideOutcome resolveDiscardsOpponentsEventCard(
             GameState state, PlayerId player, EventCardId card, EventCardResolution resolution) {
+        if (resolution == null && !anyOpponentsInPlayAreaCard(state, player)) {
+            return new Decider.DecideOutcome.Decided(List.of());
+        }
         Optional<EventCardLocation.InPlayArea> target = opponentsInPlayAreaTarget(state, player, resolution);
         if (target.isEmpty()) {
             return new Decider.DecideOutcome.Refused(new Rejection.IllegalEventCardResolution(card, RuleId.REGR_BG_140));
@@ -673,12 +680,27 @@ final class EventCardDecider {
     private static Decider.DecideOutcome resolveStealsAndExecutesOpponentsEventCard(
             GameState state, Catalog catalog, PlayerId player, EventCardId card, EventCardResolution resolution,
             Map<EventCardId, EventCardResolution> resolutions) {
+        if (resolution == null && !anyOpponentsInPlayAreaCard(state, player)) {
+            return new Decider.DecideOutcome.Decided(List.of());
+        }
         Optional<EventCardLocation.InPlayArea> target = opponentsInPlayAreaTarget(state, player, resolution);
         if (target.isEmpty()) {
             return new Decider.DecideOutcome.Refused(new Rejection.IllegalEventCardResolution(card, RuleId.REGR_BG_140));
         }
         EventCardId targetCard = ((EventCardResolution.ChooseOpponentsEventCardChoice) resolution).card();
         return resolveCard(state, catalog, player, targetCard, resolutions);
+    }
+
+    /**
+     * Whether any card sits in a play area other than {@code player}'s. When none does, Saboteur and
+     * Informant have nothing to name and execute without effect, taking no resolution
+     * ({@code RuleId.REGR_BG_140}); otherwise a card drawn for immediate execution (Accelerated
+     * Progress) could never be resolved and Step 8 would never close.
+     */
+    private static boolean anyOpponentsInPlayAreaCard(GameState state, PlayerId player) {
+        return state.eventCards().values().stream()
+                .anyMatch(c -> c.location() instanceof EventCardLocation.InPlayArea inPlayArea
+                        && !inPlayArea.player().equals(player));
     }
 
     /**
@@ -709,13 +731,14 @@ final class EventCardDecider {
      * atomic command would force a caller to either guess or leak {@code state.eventDeck()}'s hidden
      * order. {@code Command.ResolveDrawnEventCard} is the only legal way to finish executing it, once
      * {@code Event.EventCardDrawnForImmediateExecution} has actually revealed it to {@code player}.
-     * Refused ({@code Rejection.EventDeckExhausted}) rather than throwing if the deck has run dry —
-     * no base-game mechanic ever reshuffles it, so this is presently unreachable in practice, but a
-     * bounds check costs nothing and a thrown exception would violate {@code decide}'s own purity.
+     * With the deck run dry it draws nothing and has no effect ({@code RuleId.SET_BG_070}: the deck
+     * is never reshuffled, so a draw from an empty deck draws nothing, the reading every other draw
+     * takes). Random playouts do reach an empty deck, and refusing here would leave a chained
+     * Accelerated Progress, drawn for immediate execution, with no legal resolution at all.
      */
     private static Decider.DecideOutcome resolveDrawsAndExecutesTopEventCard(GameState state, PlayerId player) {
         if (state.eventDeck().isEmpty()) {
-            return new Decider.DecideOutcome.Refused(new Rejection.EventDeckExhausted(RuleId.REGR_BG_140));
+            return new Decider.DecideOutcome.Decided(List.of());
         }
         EventCardId drawn = state.eventDeck().get(0);
         return new Decider.DecideOutcome.Decided(

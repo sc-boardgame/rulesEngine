@@ -67,6 +67,8 @@ class LeadershipDeciderCerebrateDoggathTest {
                 .player(PlaytestFixtures.minimalPlayer(OVERMIND_PLAYER, Faction.OVERMIND))
                 .planet(ABADDON, 2)
                 .base(new BaseId(OVERMIND_PLAYER, 0), ABADDON, 0)
+                // A friendly area without a base, so the token has somewhere to go (INST-BW-010).
+                .unit(new engine.state.UnitId(OVERMIND_PLAYER, CatalogFixtures.ZERG_ZERGLING, 0), ABADDON, 1)
                 .stack(new Frame.RegroupingFrame(
                         RegroupingStep.CHOOSE_LEADERSHIP_CARDS, HashTreePSet.empty(), HashTreePSet.empty(),
                         Optional.of(new PendingLeadershipChoice(Stage.II, HashTreePSet.singleton(OVERMIND_PLAYER)))))

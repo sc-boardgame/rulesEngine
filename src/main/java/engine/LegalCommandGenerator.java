@@ -394,15 +394,20 @@ final class LegalCommandGenerator {
 
     /**
      * {@code RuleId.INST_BW_010}…{@code 050} (The Overmind, Warp Gate, BW4.4): while {@code player}
-     * currently owes {@code Frame.SetupFrame.pendingInstallationDecision}, tries every area of
-     * every placed planet — unlike {@link #legalPlaceBases}, "any friendly area" isn't scoped to
-     * one particular planet.
+     * currently owes a {@code pendingInstallationDecision} — on the {@code Frame.SetupFrame}, or on
+     * the {@code Frame.RegroupingFrame} for a card resolved mid-game (Cerebrate Doggath, BW10.9) —
+     * tries every area of every placed planet. Unlike {@link #legalPlaceBases}, "any friendly area"
+     * isn't scoped to one particular planet.
      */
     private List<Command> legalPlaceInstallations(GameState state, PlayerId player) {
         PVector<Frame> stack = state.flow().stack();
-        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.SetupFrame setupFrame)
-                || setupFrame.pendingInstallationDecision().isEmpty()
-                || !setupFrame.pendingInstallationDecision().get().player().equals(player)) {
+        Optional<Frame.PendingInstallationDecision> pending = stack.isEmpty() ? Optional.empty()
+                : switch (stack.get(0)) {
+                    case Frame.SetupFrame setupFrame -> setupFrame.pendingInstallationDecision();
+                    case Frame.RegroupingFrame regroupingFrame -> regroupingFrame.pendingInstallationDecision();
+                    default -> Optional.empty();
+                };
+        if (pending.isEmpty() || !pending.get().player().equals(player)) {
             return List.of();
         }
         List<Command> legal = new ArrayList<>();
@@ -2512,6 +2517,37 @@ final class LegalCommandGenerator {
                 }
             }
         }
+        // RuleId.REGR_BG_160: a player holding three or more "The End Draws Near" cards must name
+        // exactly that set, which the singles and pairs above never reach; without this he is
+        // offered nothing and Step 8 can never close. The full cross product of every card's
+        // resolutions grows too fast to enumerate, so, like the construction commands' canonical
+        // payments, this offers a canonical subset: every card takes the conquest point, or exactly
+        // one of them executes another card (with each nested resolution) while the rest take the
+        // point. Any other combination can still be composed and submitted.
+        List<EventCardId> mandatory = EventCardTurnQuery.mandatoryCards(state, catalog, player);
+        if (mandatory.size() > 2) {
+            Map<EventCardId, EventCardResolution> allPoints = new LinkedHashMap<>();
+            for (EventCardId id : mandatory) {
+                allPoints.put(id, new EventCardResolution.GainConquestPointChoice());
+            }
+            List<Map<EventCardId, EventCardResolution>> combos = new ArrayList<>();
+            combos.add(allPoints);
+            for (EventCardId id : mandatory) {
+                for (Map<EventCardId, EventCardResolution> own : resolutionsByCard.get(id)) {
+                    if (own.get(id) instanceof EventCardResolution.ExecuteAnotherEventCardChoice) {
+                        Map<EventCardId, EventCardResolution> merged = new LinkedHashMap<>(allPoints);
+                        merged.putAll(own);
+                        combos.add(merged);
+                    }
+                }
+            }
+            for (Map<EventCardId, EventCardResolution> resolutions : combos) {
+                Command candidate = new Command.PlayEventCard(player, TreePVector.from(mandatory), resolutions);
+                if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                    legal.add(candidate);
+                }
+            }
+        }
         return legal;
     }
 
@@ -2567,8 +2603,13 @@ final class LegalCommandGenerator {
             // out to need none) — the same one-bit "does the top card need a resolution" exposure
             // this design already had before any recursion was added, not a new leak.
             if (effect instanceof EventCardEffect.StealsAndExecutesOpponentsEventCard) {
+                List<EventCardResolution> targets = opponentsEventCardChoices(afterExecuted, player);
+                if (targets.isEmpty()) {
+                    // Nothing to steal: it executes without effect, taking no resolution.
+                    return List.of(Map.of());
+                }
                 List<Map<EventCardId, EventCardResolution>> combos = new ArrayList<>();
-                for (EventCardResolution choice : opponentsEventCardChoices(afterExecuted, player)) {
+                for (EventCardResolution choice : targets) {
                     EventCardId target = ((EventCardResolution.ChooseOpponentsEventCardChoice) choice).card();
                     for (Map<EventCardId, EventCardResolution> nested :
                             recursiveEventCardResolutions(afterExecuted, player, target)) {
@@ -3487,10 +3528,9 @@ final class LegalCommandGenerator {
     /**
      * (BW10.1, {@code HERO-BW-020}/{@code 040}/{@code 050}) for {@code player} still on the open
      * {@code Frame.RegroupingFrame.pendingHeroPlacements} roster, tries placing his own granted
-     * figure in every area of every placed planet — with no destroy target if an unbuilt figure
-     * remains, else once per eligible already-in-play figure of the same type ({@code
-     * HERO-BW-050}'s fallback) — one canonical candidate per legal (area, fallback) combination,
-     * not every possible pairing.
+     * figure in every area of every placed planet, with each unit {@code
+     * LeadershipChoiceQuery#heroDestroyCandidates} names to destroy for a figure ({@code
+     * HERO-BW-050}) or for room — one canonical candidate per legal (area, destroyed) combination.
      */
     private List<Command> legalPlaceHero(GameState state, PlayerId player) {
         PVector<Frame> stack = state.flow().stack();
@@ -3504,23 +3544,11 @@ final class LegalCommandGenerator {
         }
         LeadershipCardId card = heroCard.get();
         UnitDefId figure = LeadershipChoiceQuery.heroGrant(catalog, card).orElseThrow().figure();
-        boolean hasUnbuilt = ComponentLimitQuery.unitsInPlay(state, player, figure)
-                < ComponentLimitQuery.unitComponentLimit(catalog, figure);
-        List<Optional<UnitId>> destroyOptions = new ArrayList<>();
-        if (hasUnbuilt) {
-            destroyOptions.add(Optional.empty());
-        } else {
-            for (Unit unit : state.units().values()) {
-                if (unit.id().owner().equals(player) && unit.id().type().equals(figure) && unit.inArea().isPresent()) {
-                    destroyOptions.add(Optional.of(unit.id()));
-                }
-            }
-        }
         List<Command> legal = new ArrayList<>();
         for (PlanetId planet : GalaxyPlacementQuery.placedPlanets(state)) {
             PlanetDef def = catalog.planets().get(new PlanetDefId(planet.name()));
             for (int area = 0; area < def.areaCount(); area++) {
-                for (Optional<UnitId> destroy : destroyOptions) {
+                for (Optional<UnitId> destroy : LeadershipChoiceQuery.heroDestroyCandidates(state, player, figure, planet, area)) {
                     Command candidate = new Command.PlaceHero(player, card, planet, area, destroy);
                     if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
                         legal.add(candidate);
@@ -3550,23 +3578,11 @@ final class LegalCommandGenerator {
             return List.of();
         }
         UnitDefId figure = grant.get().figure();
-        boolean hasUnbuilt = ComponentLimitQuery.unitsInPlay(state, player, figure)
-                < ComponentLimitQuery.unitComponentLimit(catalog, figure);
-        List<Optional<UnitId>> destroyOptions = new ArrayList<>();
-        if (hasUnbuilt) {
-            destroyOptions.add(Optional.empty());
-        } else {
-            for (Unit unit : state.units().values()) {
-                if (unit.id().owner().equals(player) && unit.id().type().equals(figure) && unit.inArea().isPresent()) {
-                    destroyOptions.add(Optional.of(unit.id()));
-                }
-            }
-        }
         List<Command> legal = new ArrayList<>();
         for (PlanetId planet : GalaxyPlacementQuery.placedPlanets(state)) {
             PlanetDef def = catalog.planets().get(new PlanetDefId(planet.name()));
             for (int area = 0; area < def.areaCount(); area++) {
-                for (Optional<UnitId> destroy : destroyOptions) {
+                for (Optional<UnitId> destroy : LeadershipChoiceQuery.heroDestroyCandidates(state, player, figure, planet, area)) {
                     Command candidate = new Command.RespawnHero(player, planet, area, destroy);
                     if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
                         legal.add(candidate);
