@@ -1617,6 +1617,42 @@ class GameStateSerializationTest {
         assertEquals(java.util.Optional.of(pending), frame.pendingAdaptiveDraw());
     }
 
+    /**
+     * BW11 Terran Stage III: {@code Frame.RegroupingFrame.pendingFreeUnitPlacement} (Scorched
+     * Earth Policy) and both {@code Frame.PendingPsiDisruptor} stages (Psi-Disruptor, {@code
+     * RuleId.BTL_BG_300}) round-trip populated.
+     */
+    @Test
+    void regroupingFrameWithTerranStageThreeDecisionsRoundTripsThroughSerialization() {
+        PlayerId player1 = new PlayerId("player1");
+        PlayerId player2 = new PlayerId("player2");
+        LeadershipCardId scorchedEarth = new LeadershipCardId(Faction.MENGSK, Stage.III, 0);
+        LeadershipCardId psiDisruptor = new LeadershipCardId(Faction.RAYNOR, Stage.III, 0);
+        Frame.PendingFreeUnitPlacement placement = new Frame.PendingFreeUnitPlacement(player1, scorchedEarth, 2);
+        Frame.PendingPsiDisruptor choosing = new Frame.PendingPsiDisruptor.ChoosingPlanet(player1, psiDisruptor);
+        Frame.PendingPsiDisruptor retreating = new Frame.PendingPsiDisruptor.Retreating(
+                player1, psiDisruptor, new PlanetId("abaddon"), TreePVector.singleton(player2));
+
+        for (Frame.PendingPsiDisruptor psi : List.of(choosing, retreating)) {
+            GameState original = new GameStateBuilder()
+                    .broodWar(true)
+                    .firstPlayer(player1)
+                    .turnOrder(player1, player2)
+                    .stack(new Frame.RegroupingFrame(RegroupingStep.CHOOSE_LEADERSHIP_CARDS)
+                            .withPendingFreeUnitPlacement(java.util.Optional.of(placement))
+                            .withPendingPsiDisruptor(java.util.Optional.of(psi)))
+                    .build();
+
+            GameState restored = roundTrip(original);
+
+            assertNotSame(original, restored);
+            assertEquals(original, restored);
+            Frame.RegroupingFrame frame = (Frame.RegroupingFrame) restored.flow().stack().get(0);
+            assertEquals(java.util.Optional.of(placement), frame.pendingFreeUnitPlacement());
+            assertEquals(java.util.Optional.of(psi), frame.pendingPsiDisruptor());
+        }
+    }
+
     @Test
     void restoredStateIsNotAliasedToTheOriginal() {
         // Resource card ownership uses java.util.Optional under a serialization proxy

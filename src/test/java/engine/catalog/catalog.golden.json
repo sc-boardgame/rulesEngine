@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 70,
+  "schemaVersion": 71,
   "cards": [
     {
       "kind": "Standard",
@@ -16699,7 +16699,32 @@
       "specialVictoryTrait": false,
       "heroTrait": false,
       "keepInPlayArea": true,
-      "effects": []
+      "effects": [
+        {
+          "kind": "PlacesFreeUnitsAndGrantsPlayAreaAbilities",
+          "eligibleUnits": [
+            "terran_battlecruiser",
+            "terran_siege_tank"
+          ],
+          "count": 2,
+          "playAreaAbilities": [
+            {
+              "kind": "GrantsCollateralDamage",
+              "conditions": [
+                {
+                  "kind": "OwnFrontLineIs",
+                  "units": {
+                    "kind": "Specific",
+                    "units": [
+                      "terran_battlecruiser"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
     },
     {
       "id": {
@@ -16717,7 +16742,15 @@
       "specialVictoryTrait": false,
       "heroTrait": false,
       "keepInPlayArea": false,
-      "effects": []
+      "effects": [
+        {
+          "kind": "MayExecuteRevealedOrdersAsSpecialNextActionPhase",
+          "asType": "BUILD"
+        },
+        {
+          "kind": "GrantsTopLevelBuildings"
+        }
+      ]
     },
     {
       "id": {
@@ -17075,7 +17108,11 @@
       "specialVictoryTrait": false,
       "heroTrait": false,
       "keepInPlayArea": false,
-      "effects": []
+      "effects": [
+        {
+          "kind": "ForcesOpponentsToRetreatFromChosenPlanet"
+        }
+      ]
     },
     {
       "id": {
@@ -17093,7 +17130,12 @@
       "specialVictoryTrait": false,
       "heroTrait": false,
       "keepInPlayArea": false,
-      "effects": []
+      "effects": [
+        {
+          "kind": "OpponentsLoseConquestPoints",
+          "amount": 2
+        }
+      ]
     },
     {
       "id": {

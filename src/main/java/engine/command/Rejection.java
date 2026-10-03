@@ -602,6 +602,35 @@ public sealed interface Rejection {
     }
 
     /**
+     * (BW11, Scorched Earth Policy) {@code Command.PlaceFreeLeadershipUnit} was submitted by a
+     * player who owes no free unit placement right now.
+     */
+    record NoFreeUnitPlacementPending(PlayerId player, RuleId rule) implements Rejection {
+    }
+
+    /** (BW11, Scorched Earth Policy) {@code unit} is not one of the types the card lets its holder place. */
+    record IllegalFreeUnitType(UnitDefId unit, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * (BW11, Psi-Disruptor) {@code Command.ChoosePsiDisruptorPlanet}/{@code RetreatFromPsiDisruptor}
+     * was submitted by a player the card's open decision isn't waiting on.
+     */
+    record NoPsiDisruptorDecisionPending(PlayerId player, RuleId rule) implements Rejection {
+    }
+
+    /** (BW11, Psi-Disruptor) the chosen {@code planet} holds no unit the card's holder controls. */
+    record NoFriendlyUnitOnPlanet(PlanetId planet, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * (BW11, Psi-Disruptor, {@code BTL-BG-300}) {@code Command.RetreatFromPsiDisruptor#units} must
+     * list exactly the retreating player's units on the chosen planet, each once.
+     */
+    record PsiDisruptorRetreatUnitsMismatch(PlanetId planet, RuleId rule) implements Rejection {
+    }
+
+    /**
      * ({@code HERO-BW-030}, BW10.7, Torrasque) {@code Command.RespawnHero}/{@code
      * DeclineHeroRespawn} was submitted by a player who doesn't currently owe a hero respawn choice
      * — either his hero grants no respawn clause, his hero is still in play, {@code

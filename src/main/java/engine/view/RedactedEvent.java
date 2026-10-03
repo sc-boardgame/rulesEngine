@@ -329,6 +329,48 @@ public sealed interface RedactedEvent {
             implements RedactedEvent {
     }
 
+    // ---- BW11: Terran Stage III Leadership cards ----
+
+    /** (BW11) conquest points are always public. */
+    record ConquestPointsLost(PlayerId player, int amount) implements RedactedEvent {
+    }
+
+    /** (BW11) a player's buildings are public. */
+    record BuildingsGrantedByLeadershipCard(PlayerId player, LeadershipCardId card, PMap<BuildingType, Integer> buildingLevels) implements RedactedEvent {
+    }
+
+    /** (BW11) whose turn it is to place free units is public. */
+    record FreeUnitPlacementPending(PlayerId player, LeadershipCardId card, int remaining) implements RedactedEvent {
+    }
+
+    /** (BW11) a unit entering the board is public. */
+    record FreeLeadershipUnitPlaced(PlayerId player, LeadershipCardId card, UnitId unit, PlanetId planet, int areaIndex) implements RedactedEvent {
+    }
+
+    /** (BW11) the end of a free unit placement is public. */
+    record FreeUnitPlacementEnded(PlayerId player, LeadershipCardId card, int unplaced) implements RedactedEvent {
+    }
+
+    /** (BW11) a pending Psi-Disruptor planet choice is public. */
+    record PsiDisruptorPlanetChoicePending(PlayerId player, LeadershipCardId card) implements RedactedEvent {
+    }
+
+    /** (BW11) a Psi-Disruptor with no legal planet is public. */
+    record PsiDisruptorImpossible(PlayerId player, LeadershipCardId card) implements RedactedEvent {
+    }
+
+    /** (BW11) the Psi-Disruptor's planet and retreat order are public. */
+    record PsiDisruptorPlanetChosen(PlayerId player, PlanetId planet, PVector<PlayerId> retreatQueue) implements RedactedEvent {
+    }
+
+    /** (BW11) a finished Psi-Disruptor retreat is public. */
+    record PsiDisruptorRetreatResolved(PlayerId player) implements RedactedEvent {
+    }
+
+    /** (BW11) the Psi-Disruptor finishing is public. */
+    record PsiDisruptorResolved(PlayerId player) implements RedactedEvent {
+    }
+
     /** (BW10.1, {@code HERO-BW-020}/{@code 040}) whose turn to place a hero is always public. */
     record HeroPlacementPending(PlayerId player, LeadershipCardId card) implements RedactedEvent {
     }

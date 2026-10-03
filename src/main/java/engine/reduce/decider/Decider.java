@@ -345,6 +345,12 @@ public final class Decider {
             case Command.DeclineWarpGateRelocation decline ->
                     LeadershipDecider.decideDeclineWarpGateRelocation(state, decline);
             case Command.PlaceHero placeHero -> LeadershipDecider.decidePlaceHero(state, catalog, placeHero);
+            case Command.PlaceFreeLeadershipUnit place ->
+                    TerranLeadershipDecider.decidePlaceFreeLeadershipUnit(state, catalog, place);
+            case Command.ChoosePsiDisruptorPlanet choose ->
+                    TerranLeadershipDecider.decideChoosePsiDisruptorPlanet(state, catalog, choose);
+            case Command.RetreatFromPsiDisruptor retreat ->
+                    TerranLeadershipDecider.decideRetreatFromPsiDisruptor(state, catalog, retreat);
             case Command.RespawnHero respawn -> LeadershipDecider.decideRespawnHero(state, catalog, respawn);
             case Command.DeclineHeroRespawn decline -> LeadershipDecider.decideDeclineHeroRespawn(state, decline);
             case Command.ChooseHeroRetaliationTarget choose ->

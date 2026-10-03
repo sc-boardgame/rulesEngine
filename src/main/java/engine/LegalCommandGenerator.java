@@ -38,6 +38,7 @@ import engine.query.ResourcePaymentQuery;
 import engine.query.ResourcePaymentQuery.PaymentOutcome;
 import engine.query.SetupQuery;
 import engine.query.SpecialOrderQuery;
+import engine.query.TerranLeadershipQuery;
 import engine.query.UnitDefQuery;
 import engine.query.UnitLocationQuery;
 import engine.query.UnitQuery;
@@ -204,6 +205,9 @@ final class LegalCommandGenerator {
         legal.addAll(legalUseWarpGateRelocation(state, player));
         legal.addAll(legalDeclineWarpGateRelocation(state, player));
         legal.addAll(legalPlaceHero(state, player));
+        legal.addAll(legalPlaceFreeLeadershipUnits(state, player));
+        legal.addAll(legalChoosePsiDisruptorPlanets(state, player));
+        legal.addAll(legalRetreatsFromPsiDisruptor(state, player));
         legal.addAll(legalRespawnHero(state, player));
         legal.addAll(legalDeclineHeroRespawn(state, player));
         legal.addAll(legalResearchFreeHeroTechnology(state, player));
@@ -3220,6 +3224,78 @@ final class LegalCommandGenerator {
     private List<Command> legalDeclineWarpGateRelocation(GameState state, PlayerId player) {
         Command command = new Command.DeclineWarpGateRelocation(player);
         return Decider.decide(state, catalog, command) instanceof DecideOutcome.Decided ? List.of(command) : List.of();
+    }
+
+    /**
+     * (BW11, Scorched Earth Policy) every eligible unit type × placed planet × area, filtered by
+     * {@code decide}, while {@code player} owes a free placement.
+     */
+    private List<Command> legalPlaceFreeLeadershipUnits(GameState state, PlayerId player) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.RegroupingFrame frame)
+                || frame.pendingFreeUnitPlacement().isEmpty()
+                || !frame.pendingFreeUnitPlacement().get().player().equals(player)) {
+            return List.of();
+        }
+        var effect = TerranLeadershipQuery.freeUnitEffect(catalog, frame.pendingFreeUnitPlacement().get().card());
+        List<PlanetId> planets = GalaxyPlacementQuery.placedPlanets(state).stream()
+                .sorted(Comparator.comparing(PlanetId::name)).toList();
+        List<Command> legal = new ArrayList<>();
+        for (UnitDefId unit : effect.eligibleUnits()) {
+            for (PlanetId planet : planets) {
+                PlanetDef def = catalog.planets().get(new PlanetDefId(planet.name()));
+                for (int area = 0; area < def.areaCount(); area++) {
+                    Command candidate = new Command.PlaceFreeLeadershipUnit(player, unit, planet, area);
+                    if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                        legal.add(candidate);
+                    }
+                }
+            }
+        }
+        return legal;
+    }
+
+    /** (BW11, Psi-Disruptor) every planet holding a unit {@code player} controls, while he owes the planet choice. */
+    private List<Command> legalChoosePsiDisruptorPlanets(GameState state, PlayerId player) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.RegroupingFrame frame)
+                || !(frame.pendingPsiDisruptor().orElse(null) instanceof Frame.PendingPsiDisruptor.ChoosingPlanet choosing)
+                || !choosing.player().equals(player)) {
+            return List.of();
+        }
+        List<Command> legal = new ArrayList<>();
+        for (PlanetId planet : TerranLeadershipQuery.planetsWithControlledUnits(state, player)) {
+            Command candidate = new Command.ChoosePsiDisruptorPlanet(player, planet);
+            if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                legal.add(candidate);
+            }
+        }
+        return legal;
+    }
+
+    /**
+     * (BW11, Psi-Disruptor, {@code BTL-BG-300}) one candidate per legal destination, naming every
+     * unit {@code player} controls on the chosen planet in id order — the same "one canonical
+     * ordering" {@link #legalRetreats} offers rather than every permutation.
+     */
+    private List<Command> legalRetreatsFromPsiDisruptor(GameState state, PlayerId player) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.RegroupingFrame frame)
+                || !(frame.pendingPsiDisruptor().orElse(null) instanceof Frame.PendingPsiDisruptor.Retreating retreating)
+                || retreating.retreatQueue().isEmpty() || !retreating.retreatQueue().get(0).equals(player)) {
+            return List.of();
+        }
+        List<UnitId> units = TerranLeadershipQuery.unitsControlledOnPlanet(state, player, retreating.planet());
+        List<Command> legal = new ArrayList<>();
+        for (TerranLeadershipQuery.RetreatDestination destination
+                : TerranLeadershipQuery.psiDisruptorRetreatDestinations(state, catalog, player, retreating.planet())) {
+            Command candidate =
+                    new Command.RetreatFromPsiDisruptor(player, units, destination.route(), destination.areaIndex());
+            if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                legal.add(candidate);
+            }
+        }
+        return legal;
     }
 
     /**

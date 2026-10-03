@@ -1434,6 +1434,93 @@ public sealed interface Event {
     record WarpGateRelocationDeclined(PlayerId player) implements Event {
     }
 
+    // ---- BW11: Terran Stage III Leadership cards ----
+
+    /**
+     * (BW11, To The Bitter End, {@code LEAD-BW-050}) {@code player} loses {@code amount} conquest
+     * points — {@code decide} already capped it at his current total, so a total never goes
+     * negative. Fully public, like {@link ConquestPointsGained}.
+     */
+    record ConquestPointsLost(PlayerId player, int amount) implements Event {
+    }
+
+    /**
+     * (BW11, Terran Civilization, {@code LEAD-BW-050}) "Build a free level 3 Barracks, Factory and
+     * Starport": installs {@code buildingLevels} as {@code player}'s whole {@code
+     * Player.buildingLevels} map — {@code decide} raised each of the three tracks to its highest
+     * printed level available under the ruleset, skipping {@code BLG-BG-040}'s one-level-at-a-time
+     * progression and every cost. Fully public, like {@link BuildingPurchased}.
+     */
+    record BuildingsGrantedByLeadershipCard(PlayerId player, LeadershipCardId card, PMap<BuildingType, Integer> buildingLevels) implements Event {
+    }
+
+    /**
+     * (BW11, Scorched Earth Policy) {@code player}'s {@code card} just resolved and he owes {@code
+     * remaining} free unit placements: opens {@code Frame.RegroupingFrame.pendingFreeUnitPlacement},
+     * drained by {@link FreeLeadershipUnitPlaced}/{@link FreeUnitPlacementEnded}. Only emitted
+     * when at least one placement is legal right now. Fully public.
+     */
+    record FreeUnitPlacementPending(PlayerId player, LeadershipCardId card, int remaining) implements Event {
+    }
+
+    /**
+     * (BW11, Scorched Earth Policy) {@code player} places the free {@code unit} — id minted by
+     * {@code decide} — in {@code areaIndex} of {@code planet}, and owes one placement fewer. Fully
+     * public.
+     */
+    record FreeLeadershipUnitPlaced(PlayerId player, LeadershipCardId card, UnitId unit, PlanetId planet, int areaIndex) implements Event {
+    }
+
+    /**
+     * (BW11, Scorched Earth Policy) {@code player}'s free unit placement is over — every unit
+     * placed ({@code unplaced == 0}), or no legal placement left for the remaining {@code unplaced}
+     * (forfeited, the same "spent, not refused" treatment {@link HeroPlacementImpossible} gives).
+     * Clears {@code Frame.RegroupingFrame.pendingFreeUnitPlacement}. Fully public.
+     */
+    record FreeUnitPlacementEnded(PlayerId player, LeadershipCardId card, int unplaced) implements Event {
+    }
+
+    /**
+     * (BW11, Psi-Disruptor) {@code player}'s {@code card} just resolved and he controls at least one
+     * unit somewhere: opens {@code Frame.RegroupingFrame.pendingPsiDisruptor} as {@code
+     * Frame.PendingPsiDisruptor.ChoosingPlanet}. Fully public.
+     */
+    record PsiDisruptorPlanetChoicePending(PlayerId player, LeadershipCardId card) implements Event {
+    }
+
+    /**
+     * (BW11, Psi-Disruptor) {@code player}'s {@code card} just resolved but he controls no unit
+     * anywhere, so no planet qualifies — the card is spent with no effect. {@code Applier} folds
+     * nothing. Fully public.
+     */
+    record PsiDisruptorImpossible(PlayerId player, LeadershipCardId card) implements Event {
+    }
+
+    /**
+     * (BW11, Psi-Disruptor) {@code player} chose {@code planet}; {@code retreatQueue} is every
+     * opponent controlling a unit there, seating order from the first player — {@code decide}
+     * computed it. Moves {@code Frame.RegroupingFrame.pendingPsiDisruptor} to {@code
+     * Frame.PendingPsiDisruptor.Retreating}. Fully public.
+     */
+    record PsiDisruptorPlanetChosen(PlayerId player, PlanetId planet, PVector<PlayerId> retreatQueue) implements Event {
+    }
+
+    /**
+     * (BW11, Psi-Disruptor, {@code BTL-BG-300}/{@code 310}) {@code player}'s forced retreat is
+     * done — the {@code UnitMoved}/{@code UnitDestroyed} events before this carried it out. Pops him
+     * off the head of {@code Frame.PendingPsiDisruptor.Retreating#retreatQueue}. Fully public.
+     */
+    record PsiDisruptorRetreatResolved(PlayerId player) implements Event {
+    }
+
+    /**
+     * (BW11, Psi-Disruptor) every opponent has retreated: clears {@code
+     * Frame.RegroupingFrame.pendingPsiDisruptor}, letting the Regrouping Phase continue to Step 6.
+     * Fully public.
+     */
+    record PsiDisruptorResolved(PlayerId player) implements Event {
+    }
+
     /**
      * ({@code HERO-BW-020}/{@code 040}, docs/plans/bw10-heroes-stage-two-leadership-plan.md
      * Decision D1/D2) {@code player}'s own Hero-trait {@code card} just resolved, and {@code decide}

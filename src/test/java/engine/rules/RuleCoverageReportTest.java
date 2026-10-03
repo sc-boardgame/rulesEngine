@@ -579,6 +579,9 @@ class RuleCoverageReportTest {
             // "take effect immediately" — its special conquest-point tokens are placed before Step 6.
             // BW11 (docs/plans/bw11-zerg-stage-three-leadership-plan.md): the Zerg Stage III cards
             // — one-time effects that resolve at reveal or arm for a later phase (LEAD-BW-050).
+            // BW11 Terran Stage III (docs/plans/bw11-terran-stage-three-leadership-plan.md): the
+            // same split — To The Bitter End/Psi-Disruptor resolve at once, Terran Civilization arms
+            // its order clause, Scorched Earth Policy stays in the play area (LEAD-BW-050).
             "LEAD-BW-050");
 
     @Test

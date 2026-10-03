@@ -298,6 +298,42 @@ public sealed interface Command {
     }
 
     /**
+     * (BW11, Scorched Earth Policy, {@code LEAD-BW-050}) {@code player} — named by the open {@code
+     * Frame.RegroupingFrame.pendingFreeUnitPlacement} his own card's reveal opened — places one free
+     * {@code unit} (one of the card's own {@code
+     * LeadershipCardEffect.PlacesFreeUnitsAndGrantsPlayAreaAbilities#eligibleUnits}) in {@code
+     * areaIndex} of {@code planet}, any friendly area, obeying {@code UNIT-BW-015}'s ground/flying
+     * restriction, the area unit limit and the component limit. One command per unit; the decision
+     * closes once every placement is made or none is legal any more.
+     */
+    record PlaceFreeLeadershipUnit(PlayerId player, UnitDefId unit, PlanetId planet, int areaIndex)
+            implements Command {
+    }
+
+    /**
+     * (BW11, Psi-Disruptor) {@code player} — the card's own holder, named by the open {@code
+     * Frame.RegroupingFrame.pendingPsiDisruptor} — chooses {@code planet}, which must hold at least
+     * one unit he controls. Every opponent with units there then retreats in turn, starting with the
+     * first player ({@code Command.RetreatFromPsiDisruptor}).
+     */
+    record ChoosePsiDisruptorPlanet(PlayerId player, PlanetId planet) implements Command {
+    }
+
+    /**
+     * (BW11, Psi-Disruptor, {@code BTL-BG-300}/{@code 310}) {@code player} — the head of the open
+     * {@code Frame.PendingPsiDisruptor.Retreating#retreatQueue} — retreats every unit he controls on
+     * the chosen planet to {@code destAreaIndex} of the planet across {@code route}, a navigation
+     * route touching the chosen planet that carries one of his own transports; the destination must
+     * be friendly or empty. {@code units} must list exactly those units, in the order he wants them
+     * admitted: as many as the destination admits (ground/flying restriction, area unit limit)
+     * retreat, the rest are destroyed. A player with no such destination never acts — his units are
+     * destroyed automatically.
+     */
+    record RetreatFromPsiDisruptor(PlayerId player, List<UnitId> units, RouteId route, int destAreaIndex)
+            implements Command {
+    }
+
+    /**
      * ({@code HERO-BW-030}, BW10.7, Torrasque, docs/plans/bw10-heroes-stage-two-leadership-plan.md
      * Decision D6) {@code player} — named by the open {@code Frame.RegroupingFrame
      * .pendingHeroRespawn} roster {@code RegroupingDecider} opens the instant Step 9 begins — places

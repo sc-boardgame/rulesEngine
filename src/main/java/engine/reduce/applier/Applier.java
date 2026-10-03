@@ -282,6 +282,16 @@ public final class Applier {
                     LeadershipApplier.applyUnitsMovedFromLeadershipCard(state, moved);
             case Event.UnitBuiltOntoLeadershipCard built ->
                     LeadershipApplier.applyUnitBuiltOntoLeadershipCard(state, built);
+            case Event.ConquestPointsLost conquestPointsLost -> TerranLeadershipApplier.applyConquestPointsLost(state, conquestPointsLost);
+            case Event.BuildingsGrantedByLeadershipCard buildingsGrantedByLeadershipCard -> TerranLeadershipApplier.applyBuildingsGrantedByLeadershipCard(state, buildingsGrantedByLeadershipCard);
+            case Event.FreeUnitPlacementPending freeUnitPlacementPending -> TerranLeadershipApplier.applyFreeUnitPlacementPending(state, freeUnitPlacementPending);
+            case Event.FreeLeadershipUnitPlaced freeLeadershipUnitPlaced -> TerranLeadershipApplier.applyFreeLeadershipUnitPlaced(state, freeLeadershipUnitPlaced);
+            case Event.FreeUnitPlacementEnded freeUnitPlacementEnded -> TerranLeadershipApplier.applyFreeUnitPlacementEnded(state, freeUnitPlacementEnded);
+            case Event.PsiDisruptorPlanetChoicePending psiDisruptorPlanetChoicePending -> TerranLeadershipApplier.applyPsiDisruptorPlanetChoicePending(state, psiDisruptorPlanetChoicePending);
+            case Event.PsiDisruptorImpossible psiDisruptorImpossible -> TerranLeadershipApplier.applyPsiDisruptorImpossible(state, psiDisruptorImpossible);
+            case Event.PsiDisruptorPlanetChosen psiDisruptorPlanetChosen -> TerranLeadershipApplier.applyPsiDisruptorPlanetChosen(state, psiDisruptorPlanetChosen);
+            case Event.PsiDisruptorRetreatResolved psiDisruptorRetreatResolved -> TerranLeadershipApplier.applyPsiDisruptorRetreatResolved(state, psiDisruptorRetreatResolved);
+            case Event.PsiDisruptorResolved psiDisruptorResolved -> TerranLeadershipApplier.applyPsiDisruptorResolved(state, psiDisruptorResolved);
             case Event.HeroPlacementPending pending -> LeadershipApplier.applyHeroPlacementPending(state, pending);
             case Event.HeroPlacementImpossible impossible ->
                     LeadershipApplier.applyHeroPlacementImpossible(state, impossible);

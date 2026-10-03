@@ -111,6 +111,12 @@ public final class LeadershipCardOfferingQuery {
             case LeadershipCardEffect.ExecutesBuildOrderOnAnyPlanetThenRetrievesWorkers ignored -> true;
             case LeadershipCardEffect.CapsOpponentOrdersOnChosenPlanetNextPlanningPhase ignored -> true;
             case LeadershipCardEffect.MayExecuteRevealedOrdersAsSpecialNextActionPhase ignored -> true;
+            // BW11 (Terran Stage III): Terran Civilization, To The Bitter End, Scorched Earth
+            // Policy, Psi-Disruptor — each resolves at reveal via TerranLeadershipDecider.
+            case LeadershipCardEffect.GrantsTopLevelBuildings ignored -> true;
+            case LeadershipCardEffect.OpponentsLoseConquestPoints ignored -> true;
+            case LeadershipCardEffect.PlacesFreeUnitsAndGrantsPlayAreaAbilities ignored -> true;
+            case LeadershipCardEffect.ForcesOpponentsToRetreatFromChosenPlanet ignored -> true;
             default -> false;
         };
     }

@@ -332,4 +332,43 @@ public sealed interface LeadershipCardEffect extends Serializable {
     record MayExecuteRevealedOrdersAsSpecialNextActionPhase(OrderType asType)
             implements LeadershipCardEffect {
     }
+
+    /**
+     * (Terran Civilization, BW11, docs/plans/bw11-terran-stage-three-leadership-plan.md) "Build a
+     * free level 3 Barracks, Factory and Starport" — resolved at reveal: each of the holder's race's
+     * three building tracks is raised to its highest printed level reachable under the ruleset
+     * ({@code Event.BuildingsGrantedByLeadershipCard}). The card's order clause is a second effect,
+     * {@link MayExecuteRevealedOrdersAsSpecialNextActionPhase} with {@code BUILD}, listed first.
+     */
+    record GrantsTopLevelBuildings() implements LeadershipCardEffect {
+    }
+
+    /**
+     * (To The Bitter End, BW11) "Each opponent loses {@code amount} conquest points." — resolved
+     * at reveal; a total never drops below zero.
+     */
+    record OpponentsLoseConquestPoints(int amount) implements LeadershipCardEffect {
+    }
+
+    /**
+     * (Scorched Earth Policy, BW11) "Place {@code count} free [{@code eligibleUnits}, any mix] in any
+     * friendly area(s). Place in your play area. [{@code playAreaAbilities}]" — the placement opens
+     * {@code Frame.RegroupingFrame.pendingFreeUnitPlacement} at reveal; the card then stays in the
+     * play area ({@code LEAD-BW-050}) and {@code playAreaAbilities} pool into its holder's battles
+     * through {@code BattleQuery#playAreaAbilitiesFor}, exactly like a play-area Technology card's.
+     */
+    record PlacesFreeUnitsAndGrantsPlayAreaAbilities(
+            PVector<UnitDefId> eligibleUnits, int count, PVector<Ability> playAreaAbilities)
+            implements LeadershipCardEffect {
+    }
+
+    /**
+     * (Psi-Disruptor, BW11) "Choose a planet with at least 1 friendly unit on it. All opposing units
+     * on the planet must immediately retreat (starting with the first player) to adjacent
+     * planet(s). Any units that are unable to retreat are destroyed." — opens {@code
+     * Frame.RegroupingFrame.pendingPsiDisruptor} at reveal; each retreat follows {@code
+     * BTL-BG-300}/{@code 310} minus the same-planet option (see {@code Command.RetreatFromPsiDisruptor}).
+     */
+    record ForcesOpponentsToRetreatFromChosenPlanet() implements LeadershipCardEffect {
+    }
 }

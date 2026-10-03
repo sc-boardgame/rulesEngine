@@ -107,6 +107,16 @@ public final class EventRedactor {
             case Event.UnitBuiltOntoLeadershipCard built -> new RedactedEvent.UnitBuiltOntoLeadershipCard(
                     built.order().owner(), built.unit(), built.card(), built.unitsBuiltThisOrder(),
                     built.payments(), built.tokensSpent());
+            case Event.ConquestPointsLost conquestPointsLost -> new RedactedEvent.ConquestPointsLost(conquestPointsLost.player(), conquestPointsLost.amount());
+            case Event.BuildingsGrantedByLeadershipCard buildingsGrantedByLeadershipCard -> new RedactedEvent.BuildingsGrantedByLeadershipCard(buildingsGrantedByLeadershipCard.player(), buildingsGrantedByLeadershipCard.card(), buildingsGrantedByLeadershipCard.buildingLevels());
+            case Event.FreeUnitPlacementPending freeUnitPlacementPending -> new RedactedEvent.FreeUnitPlacementPending(freeUnitPlacementPending.player(), freeUnitPlacementPending.card(), freeUnitPlacementPending.remaining());
+            case Event.FreeLeadershipUnitPlaced freeLeadershipUnitPlaced -> new RedactedEvent.FreeLeadershipUnitPlaced(freeLeadershipUnitPlaced.player(), freeLeadershipUnitPlaced.card(), freeLeadershipUnitPlaced.unit(), freeLeadershipUnitPlaced.planet(), freeLeadershipUnitPlaced.areaIndex());
+            case Event.FreeUnitPlacementEnded freeUnitPlacementEnded -> new RedactedEvent.FreeUnitPlacementEnded(freeUnitPlacementEnded.player(), freeUnitPlacementEnded.card(), freeUnitPlacementEnded.unplaced());
+            case Event.PsiDisruptorPlanetChoicePending psiDisruptorPlanetChoicePending -> new RedactedEvent.PsiDisruptorPlanetChoicePending(psiDisruptorPlanetChoicePending.player(), psiDisruptorPlanetChoicePending.card());
+            case Event.PsiDisruptorImpossible psiDisruptorImpossible -> new RedactedEvent.PsiDisruptorImpossible(psiDisruptorImpossible.player(), psiDisruptorImpossible.card());
+            case Event.PsiDisruptorPlanetChosen psiDisruptorPlanetChosen -> new RedactedEvent.PsiDisruptorPlanetChosen(psiDisruptorPlanetChosen.player(), psiDisruptorPlanetChosen.planet(), psiDisruptorPlanetChosen.retreatQueue());
+            case Event.PsiDisruptorRetreatResolved psiDisruptorRetreatResolved -> new RedactedEvent.PsiDisruptorRetreatResolved(psiDisruptorRetreatResolved.player());
+            case Event.PsiDisruptorResolved psiDisruptorResolved -> new RedactedEvent.PsiDisruptorResolved(psiDisruptorResolved.player());
             case Event.HeroPlacementPending pending ->
                     new RedactedEvent.HeroPlacementPending(pending.player(), pending.card());
             case Event.HeroPlacementImpossible impossible ->

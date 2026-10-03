@@ -297,10 +297,22 @@ final class LeadershipDecider {
     private static List<Event> resolveEffect(
             GameState state, Catalog catalog, PlayerId player, LeadershipCardId cardId, LeadershipCardDef def,
             Optional<LeadershipCardResolution> resolution) {
-        if (def.effects().isEmpty()) {
-            return List.of();
+        // BW11 (Terran Civilization): a card printing two independent clauses lists one effect per
+        // clause, resolved in printed-list order, each against the board the earlier one left.
+        List<Event> events = new ArrayList<>();
+        GameState working = state;
+        for (LeadershipCardEffect effect : def.effects()) {
+            List<Event> resolved = resolveSingleEffect(working, catalog, player, cardId, effect, resolution);
+            events.addAll(resolved);
+            working = Applier.applyAll(working, resolved);
         }
-        LeadershipCardEffect effect = def.effects().get(0);
+        return events;
+    }
+
+    /** One {@link LeadershipCardEffect} of {@code cardId}'s, resolved — see {@link #resolveEffect}. */
+    private static List<Event> resolveSingleEffect(
+            GameState state, Catalog catalog, PlayerId player, LeadershipCardId cardId, LeadershipCardEffect effect,
+            Optional<LeadershipCardResolution> resolution) {
         return switch (effect) {
             // BW3.8 (Endless Hunger, Orbital Platform): no trailing event at all — choosing the
             // card already recorded it in Player.chosenLeadershipCards (this same command's own
@@ -415,6 +427,16 @@ final class LeadershipDecider {
             case LeadershipCardEffect.MayExecuteRevealedOrdersAsSpecialNextActionPhase ignored -> List.of(
                     new Event.LeadershipCardArmed(player, cardId, new ArmedLeadershipEffect(
                             ArmedLeadershipEffect.Window.NEXT_ACTION_PHASE, HashTreePSet.empty())));
+            // BW11 (Terran Stage III: Terran Civilization, To The Bitter End, Scorched Earth Policy,
+            // Psi-Disruptor) — docs/plans/bw11-terran-stage-three-leadership-plan.md.
+            case LeadershipCardEffect.GrantsTopLevelBuildings ignored ->
+                    TerranLeadershipDecider.resolveGrantsTopLevelBuildings(state, catalog, player, cardId);
+            case LeadershipCardEffect.OpponentsLoseConquestPoints loss ->
+                    TerranLeadershipDecider.resolveOpponentsLoseConquestPoints(state, player, loss);
+            case LeadershipCardEffect.PlacesFreeUnitsAndGrantsPlayAreaAbilities grant ->
+                    TerranLeadershipDecider.resolvePlacesFreeUnits(state, catalog, player, cardId, grant);
+            case LeadershipCardEffect.ForcesOpponentsToRetreatFromChosenPlanet ignored ->
+                    TerranLeadershipDecider.resolveForcesOpponentsToRetreat(state, player, cardId);
             default -> throw new IllegalStateException(
                     "LeadershipCardEffect resolution not yet authored (unreachable via LeadershipCardOfferingQuery): "
                             + effect);

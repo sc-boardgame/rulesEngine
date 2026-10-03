@@ -3,6 +3,8 @@ package engine.query;
 import engine.catalog.Ability;
 import engine.catalog.CardDef;
 import engine.catalog.Catalog;
+import engine.catalog.LeadershipCardDef;
+import engine.catalog.LeadershipCardEffect;
 import engine.catalog.ModuleDef;
 import engine.catalog.ModuleDefId;
 import engine.catalog.SplashRestriction;
@@ -14,6 +16,7 @@ import engine.state.CardId;
 import engine.state.CombatCardSlot;
 import engine.state.Frame;
 import engine.state.GameState;
+import engine.state.LeadershipCardId;
 import engine.state.ModuleType;
 import engine.state.PlanetId;
 import engine.state.Player;
@@ -168,6 +171,15 @@ public final class BattleQuery {
             ModuleDef def = catalog.modules().get(new ModuleDefId(controller.faction().race(), entry.getKey()));
             if (def != null) {
                 abilities.addAll(def.abilities());
+            }
+        }
+        // BW11 (Scorched Earth Policy): a play-area Leadership card's own standing abilities merge in
+        // exactly like a play-area Technology card's.
+        for (LeadershipCardId card : controller.leadershipCardsInPlayArea()) {
+            LeadershipCardDef def = catalog.leadershipCards().get(card);
+            if (def != null && !def.effects().isEmpty()
+                    && def.effects().get(0) instanceof LeadershipCardEffect.PlacesFreeUnitsAndGrantsPlayAreaAbilities grant) {
+                abilities.addAll(grant.playAreaAbilities());
             }
         }
         return TreePVector.from(abilities);

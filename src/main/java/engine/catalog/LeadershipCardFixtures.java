@@ -4,9 +4,11 @@ import static engine.catalog.AbilityFixtures.abilities;
 import static engine.catalog.AbilityFixtures.extendsCombatCardMatching;
 import static engine.catalog.AbilityFixtures.forcesOpponentToDestroyMatchingUnit;
 import static engine.catalog.AbilityFixtures.gain;
+import static engine.catalog.AbilityFixtures.grantsCollateralDamage;
 import static engine.catalog.AbilityFixtures.grantsBattleWideBonus;
 import static engine.catalog.AbilityFixtures.matchingType;
 import static engine.catalog.AbilityFixtures.onDestructionDestroyEnemyOnPlanet;
+import static engine.catalog.AbilityFixtures.ownFrontLineIs;
 import static engine.catalog.AbilityFixtures.ownFrontLineIsHero;
 import static engine.catalog.AbilityFixtures.sacrifice;
 import static engine.catalog.AbilityFixtures.usesMajorCombatCardValues;
@@ -51,6 +53,7 @@ final class LeadershipCardFixtures {
     private static final UnitDefId DARK_TEMPLAR = new UnitDefId("protoss_dark_templar");
     private static final UnitDefId ULTRALISK = new UnitDefId("zerg_ultralisk");
     private static final UnitDefId BATTLECRUISER = new UnitDefId("terran_battlecruiser");
+    private static final UnitDefId SIEGE_TANK = new UnitDefId("terran_siege_tank");
     private static final UnitDefId CARRIER = new UnitDefId("protoss_carrier");
     private static final UnitDefId HIGH_TEMPLAR = new UnitDefId("protoss_high_templar");
 
@@ -370,7 +373,8 @@ final class LeadershipCardFixtures {
 
     /**
      * Each faction's two Stage III cards — printed data for all twelve; the Zerg factions' four
-     * (Overmind, Kerrigan) carry their BW11 effects, the rest are left empty until authored.
+     * (Overmind, Kerrigan) and the Terran factions' four (Raynor, Mengsk) carry their BW11 effects,
+     * the rest are left empty until authored.
      */
     private static List<LeadershipCardDef> stageIII(Faction faction) {
         return switch (faction) {
@@ -402,21 +406,28 @@ final class LeadershipCardFixtures {
                                     + "planet must immediately retreat (starting with the first player) to "
                                     + "adjacent planet(s). Any units that area unable to retreat are "
                                     + "destroyed.",
-                            false, false),
+                            false, false,
+                            new LeadershipCardEffect.ForcesOpponentsToRetreatFromChosenPlanet()),
                     laterStageCard(faction, Stage.III, "To The Bitter End",
-                            "Each opponent loses 2 conquest points.", false, false));
+                            "Each opponent loses 2 conquest points.", false, false,
+                            new LeadershipCardEffect.OpponentsLoseConquestPoints(2)));
             case MENGSK -> List.of(
                     laterStageCard(faction, Stage.III, "Scorched Earth Policy",
                             "Place 2 free Battlecruisers or Siege Tanks in any friendly area(s). Place in "
                                     + "your play area. When you have a front-line Battlecruiser in a skirmish, "
                                     + "gain Collateral Damage.",
-                            false, true),
+                            false, true,
+                            new LeadershipCardEffect.PlacesFreeUnitsAndGrantsPlayAreaAbilities(
+                                    TreePVector.from(List.of(BATTLECRUISER, SIEGE_TANK)), 2,
+                                    abilities(grantsCollateralDamage(ownFrontLineIs(BATTLECRUISER))))),
                     laterStageCard(faction, Stage.III, "Terran Civilization",
                             "Build a free level 3 Barracks, Factory and Starport. Each time you reveal an "
                                     + "order during the next Action Phase, you may execute it as if it were a "
                                     + "special (gold) Build order. Then place it back in your pile of unused "
                                     + "order tokens.",
-                            false, false));
+                            false, false,
+                            new LeadershipCardEffect.MayExecuteRevealedOrdersAsSpecialNextActionPhase(OrderType.BUILD),
+                            new LeadershipCardEffect.GrantsTopLevelBuildings()));
             case ALDARIS -> List.of(
                     laterStageCard(faction, Stage.III, "The Will Of The Conclave",
                             "During the next Planning Phase, you may place 2 orders each time you would "
