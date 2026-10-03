@@ -182,6 +182,18 @@ public sealed interface LeadershipCardEffect extends Serializable {
     }
 
     /**
+     * (Hasten The End, docs/plans/bw10-heroes-stage-two-leadership-plan.md §5 BW10.10) "Draw the
+     * top 4 cards from the Event deck" — a one-time card ({@code LEAD-BW-050}), resolved entirely
+     * at reveal: {@code engine.reduce.decider.LeadershipDecider#resolveEffect} emits one ordinary,
+     * context-free {@code Event.EventCardDrawn} per card (Finding F6), capped at the deck's
+     * remaining size, so each drawn card is filed {@code DrawnUnread} exactly as an Execution-Phase
+     * Event-card draw would be ({@code EXEC-BG-060}) and is read and playable at the same
+     * Regrouping Phase's own Step 9 ({@code REGR-BG-140}). No new event, command or roster.
+     */
+    record DrawsEventCards(int count) implements LeadershipCardEffect {
+    }
+
+    /**
      * ({@code RuleId.LEAD_BW_080}, docs/plans/bw10-heroes-stage-two-leadership-plan.md Decisions
      * D1/D4) "Hero: Place a {@code figure} with a hero token underneath it in any friendly area" —
      * {@code RuleId.HERO_BW_010}'s own "a hero is a normal unit of a particular type with a hero

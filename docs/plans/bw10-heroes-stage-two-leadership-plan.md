@@ -967,6 +967,32 @@ the two orderings this creates: the drawn cards are playable at Step 8 of the *s
 Phase, and a draw that flips the deck's top card into a new stage correctly moves
 `LeadershipChoiceQuery.currentStage` for the *next* phase without re-opening the one in progress.
 
+#### As implemented (BW10.10)
+
+Shipped as planned; no new command, event, rejection or frame field.
+
+- **Catalog**: a new `LeadershipCardEffect.DrawsEventCards(int count)` variant; Hasten The End's
+  own entry carries `DrawsEventCards(4)` instead of an empty `effects` list.
+  `LeadershipCardOfferingQuery.isResolvable` and `LeadershipDecider#resolveEffect` gain their
+  paired case (F2).
+- **Resolution**: `LeadershipDecider.resolveDrawsEventCards` emits one `Event.EventCardDrawn` per
+  card off the top of the reveal-time working state's deck, capped at `eventDeck().size()`
+  (`SET-BG-070`: the deck is never reshuffled, so a short deck yields what it holds). Since
+  `LeadershipDecider` already resolves cards against a working state folded clockwise
+  (`LEAD-BW-040`), the draws see every earlier card's own resolution.
+- **The two orderings**: the cards land `DrawnUnread`, so the same cascade that closes Step 5
+  reveals them at Step 9 (`EventCardsRevealedToOwner`) and they are playable in this same
+  Regrouping Phase. A draw into a new stage moves `currentStage` immediately, but nothing in the
+  cascade re-reads it before the next Regrouping Phase's own Step 5 check, so the step in progress
+  is never re-opened.
+- **Tests**: `LeadershipDeciderHastenTheEndTest` covers the authored effect and offering, the
+  four-card draw in deck order, the short-deck cap, Step 9 playability in the same phase, and the
+  stage flip.
+- `CatalogExporter.CATALOG_SCHEMA_VERSION` bumped 65→66; `catalog.golden.json` regenerated.
+  `docs/api-reference.md` updated: a BW10.10 paragraph in the "Scope / status" blockquote, the
+  `EventCardDrawn` row, the `LeadershipCardEffectNotYetAvailable` row, a §9.2 bullet, and §9.4's
+  schema-version history.
+
 ### BW10.11 — Make Do With Little
 
 D9's `effectiveModuleCount` query and its two consumer sites; the free-worker-or-transport per

@@ -288,7 +288,8 @@ final class LeadershipCardFixtures {
                                     INFESTED_TERRAN, abilities(usesMajorCombatCardValues()), abilities(sacrifice()),
                                     Optional.of("Psionic Storm and Cloaking"), false, false)),
                     laterStageCard(faction, Stage.II, "Hasten The End",
-                            "Draw the top 4 cards from the Event deck.", false, false));
+                            "Draw the top 4 cards from the Event deck.", false, false,
+                            new LeadershipCardEffect.DrawsEventCards(4)));
             case RAYNOR -> List.of(
                     laterStageCard(faction, Stage.II, "Jim Raynor",
                             "Hero: Place a Vulture with a hero token underneath it in any friendly area. "

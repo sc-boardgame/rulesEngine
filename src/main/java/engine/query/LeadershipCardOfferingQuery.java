@@ -80,6 +80,10 @@ public final class LeadershipCardOfferingQuery {
             // ongoing free-order grant is a RegroupingDecider Step 10 schedule-construction change,
             // never routed through this switch again.
             case LeadershipCardEffect.PlacesInstallationAtResolutionAndGrantsFreeOrderWhileInPlay ignored -> true;
+            // BW10.10 (Hasten The End): a one-time draw resolved entirely at reveal
+            // (LeadershipDecider#resolveEffect emits the Event.EventCardDrawn events); nothing is
+            // ever routed through this switch again.
+            case LeadershipCardEffect.DrawsEventCards ignored -> true;
             // BW10.1 (the seven Hero-trait Stage II cards, HERO-BW-010/020/040/050): the shared
             // gain procedure resolves at reveal (LeadershipDecider#resolveEffect opens
             // Frame.RegroupingFrame.pendingHeroPlacements or emits Event.HeroPlacementImpossible);

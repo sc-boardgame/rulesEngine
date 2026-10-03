@@ -1102,6 +1102,17 @@
 > (`installations()` gains a fourth entry, `CatalogFixtures.CEREBRATE_TOKEN`) bumps
 > `CatalogExporter.CATALOG_SCHEMA_VERSION` 64→65.
 >
+> **BW10.10 — Hasten The End.** One new `LeadershipCardEffect` variant, `DrawsEventCards(int count)`
+> (§9.2) — "Draw the top 4 cards from the Event deck." Resolved entirely at reveal: no new command,
+> event, rejection or frame field. `ChooseLeadershipCard`'s reveal emits one ordinary
+> `EventCardDrawn` per card (§5), top of the deck first, capped at the deck's remaining size (the
+> Event deck is never reshuffled, `SET-BG-070`). The cards are filed `DrawnUnread` exactly like an
+> Execution-Phase Event-card draw, so they are read (`EventCardsRevealedToOwner`) and playable at
+> the same Regrouping Phase's own Step 9. A draw that reaches a new stage's cards changes
+> `LeadershipChoiceQuery.currentStage` for later Regrouping Phases only; the Step 5 in progress
+> closes normally. `CatalogExporter.CATALOG_SCHEMA_VERSION` 65→66 (the new variant, plus Hasten
+> The End's own catalog entry populating its `effects` field).
+>
 > **Step 7 skirmish-pipeline refactor, Part 2** (standalone, between BW10.9 and BW11 —
 > `docs/plans/refactor-skirmish-pipeline-plan.md`). The only contract change since BW10.9, and the
 > one place where the per-milestone notes above are now out of date: `PendingBattleDecision
@@ -1954,7 +1965,7 @@ for brevity). Group by theme:
 | `NoLeadershipChoicePending` | `()` | `ChooseLeadershipCard` submitted with no `PendingLeadershipChoice` open at all. |
 | `NotAwaitingLeadershipChoice` | `(PlayerId player)` | `player` isn't (or is no longer) on the open roster's `awaiting` set. |
 | `WrongLeadershipCardFactionOrStage` | `(PlayerId player, LeadershipCardId card)` | `card` isn't one of `player`'s own faction's cards, or its stage doesn't match the roster currently resolving. |
-| `LeadershipCardEffectNotYetAvailable` | `(LeadershipCardId card)` | `card`'s own mechanic isn't authored yet (`LeadershipCardOfferingQuery.isOffered`) — every Stage I card returns `true` as of BW5.3, every Hero-trait Stage II card as of BW10.1; the five non-hero Stage II cards (BW10.9–BW10.13) and every Stage III card (BW11) don't yet. |
+| `LeadershipCardEffectNotYetAvailable` | `(LeadershipCardId card)` | `card`'s own mechanic isn't authored yet (`LeadershipCardOfferingQuery.isOffered`) — every Stage I card returns `true` as of BW5.3, every Hero-trait Stage II card as of BW10.1, Cerebrate Doggath as of BW10.9 and Hasten The End as of BW10.10; the three remaining non-hero Stage II cards (BW10.11–BW10.13) and every Stage III card (BW11) don't yet. |
 | `IllegalLeadershipCardResolution` | `(LeadershipCardId card)` | `resolution` was present for a card whose effect needs none, or didn't fit the one that does (wrong planet count/duplicate/unreachable planet, an unseated `newFirstPlayer`, a token total not summing to Storage Facilities' own `atGameStart`). |
 | `OrderRevealReactionPending` | `()` | `ExecuteOrder`/`TakeEventCardOption` while `Frame.ExecutionFrame.pendingOrderRevealReactions` is still nonempty. |
 | `NoOrderRevealReactionPending` | `(PlayerId player)` | `DeclineOrderRevealReaction`/`UseConclaveFleetReaction`/`UseMaelstromReaction` submitted by a player not currently on that roster. |
@@ -2054,7 +2065,7 @@ never sent to clients). Events that override it are flagged **[rng]** below.
 | `OrderReturned` | `(OrderId order, PlanetId planet, boolean toSpecialOrderPool)` | Token returns to the play area. `toSpecialOrderPool` (Brood War, `SPO-BW-035`/`SPO-BW-037`, BW5.2): `true` when this return installs the token into `Player.specialOrderPool` instead — a genuinely gold order, genuinely executed, off a planet where its owner doesn't control a strategic area. A 2-arg convenience constructor defaults `false` for every call site that can never route to the pool (the Event-card option, an eliminated player's forced return). |
 | `ExecutionTurnAdvanced` | `(PlayerId next)` | Execution cursor moves to `next`. |
 | `StarOrderTreatedAsSpecial` | `(OrderId order)` | Brood War, Decision D13 (BW5.3): `order`'s owner chose, via `ExecuteOrder.starTreatAsSpecial`, to treat his Star order as special for this execution — folds onto `Frame.ExecutionFrame.starTreatedAsSpecial`, read back by `SpecialOrderQuery.executesAsSpecial`'s third disjunct. Emitted only ahead of the dispatched effective-type event(s), never on its own. Fully public. |
-| `EventCardDrawn` | `(PlayerId player, EventCardId card)` | `player` drew `card` (opaque even to `player` — see redaction). |
+| `EventCardDrawn` | `(PlayerId player, EventCardId card)` | `player` drew `card` (opaque even to `player` — see redaction). Emitted by the Execution Phase's Event-card option, by Event-card effects, and (BW10.10) four at a time by Hasten The End's reveal. |
 | `DoubleTimeUsed` | `(PlayerId player, EventCardId card, OrderId order)` | (M11.6) `player` discarded his play-area Double Time `card` immediately before resolving `order` — every worker on his Resource cards returns to his Worker Pool. |
 
 ### 5.3 Build construction
@@ -3254,11 +3265,15 @@ branch (throwing) is unreachable in practice, not a real runtime risk.
   Planning-Phase schedule ahead of the ordinary clockwise cycle
   (`LeadershipChoiceQuery.cerebrateFreeOrderGrantHolder`, read at `RegroupingDecider`'s own Step
   10) — one genuine extra order, not counted against `Catalog.ordersPerRound`'s four.
+- `DrawsEventCards(int count)` — (BW10.10) Hasten The End: a one-time draw resolved at reveal —
+  one `Event.EventCardDrawn` per card, top of the Event deck first, capped at the deck's remaining
+  size; the cards are read and playable at the same Regrouping Phase's own Step 9. `count` is 4.
 
 Every Stage I card and every Hero-trait Stage II card now carries a real `LeadershipCardEffect`
 (BW5.3 closed the last Stage I gap, The Sons Of Korhal; BW10.1 closed all seven heroes; BW10.9
-closed Cerebrate Doggath) — only the four remaining non-hero Stage II cards and all twelve Stage
-III cards still carry real printed data but an empty `effects` list, awaiting BW10.10–BW10.13/BW11.
+closed Cerebrate Doggath; BW10.10 closed Hasten The End) — only the three remaining non-hero Stage
+II cards and all twelve Stage III cards still carry real printed data but an empty `effects` list,
+awaiting BW10.11–BW10.13/BW11.
 
 ### 9.3 Catalog enums
 
@@ -3280,8 +3295,10 @@ TASSADAR (P) 8 · ALDARIS (P) 7 — every faction 1 transport; hand limit 6 (8 f
 ### 9.4 JSON export — `CatalogExporter`
 
 `public static String toJson(Catalog)` renders the catalog as pretty JSON; `CATALOG_SCHEMA_VERSION`
-is currently **65** (every bump from 42 onward is narrated inline in the "Scope / status" blockquote
-above, alongside the milestone that caused it, rather than continued here). 65 was BW10.9's own
+is currently **66** (every bump from 42 onward is narrated inline in the "Scope / status" blockquote
+above, alongside the milestone that caused it, rather than continued here). 66 was BW10.10's own
+jump from 65: the new `LeadershipCardEffect.DrawsEventCards` variant plus Hasten The End's own
+catalog entry populating its `effects` field. 65 was BW10.9's own
 jump from 64: the new `LeadershipCardEffect.PlacesInstallationAtResolutionAndGrantsFreeOrderWhileInPlay`
 variant plus real content — a fourth `installations()` entry, `CatalogFixtures.CEREBRATE_TOKEN`,
 and Cerebrate Doggath's own catalog entry populating its new `effects` field. 64 was BW10.8's own

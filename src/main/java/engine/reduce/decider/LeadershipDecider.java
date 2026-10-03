@@ -302,6 +302,8 @@ final class LeadershipDecider {
             // RegroupingDecider's own Step 10 schedule construction, never through this switch again.
             case LeadershipCardEffect.PlacesInstallationAtResolutionAndGrantsFreeOrderWhileInPlay grant ->
                     List.of(new Event.InstallationDecisionPending(player, grant.installation()));
+            // BW10.10 (Hasten The End, LEAD-BW-050): a one-time draw, resolved right here.
+            case LeadershipCardEffect.DrawsEventCards draw -> resolveDrawsEventCards(state, player, draw);
             // BW10.1 (the seven Hero-trait Stage II cards, HERO-BW-020/040): opens Frame
             // .RegroupingFrame.pendingHeroPlacements for player if he has a legal area to place the
             // granted figure right now (LeadershipChoiceQuery.hasLegalHeroPlacement), else the hero
@@ -312,6 +314,27 @@ final class LeadershipDecider {
                     "LeadershipCardEffect resolution not yet authored (unreachable via LeadershipCardOfferingQuery): "
                             + effect);
         };
+    }
+
+    /**
+     * (Hasten The End) "Draw the top {@code count} cards from the Event deck": one context-free
+     * {@link Event.EventCardDrawn} per card, top first, each filed {@code DrawnUnread} for {@code
+     * player} ({@code RuleId.EXEC_BG_060}) — the same shape the Execution Phase's Event-card option
+     * and every other draw already use (Finding F6), so the cards are read and playable at this
+     * same Regrouping Phase's own Step 9 ({@code RuleId.REGR_BG_140}). The Event deck is never
+     * reshuffled ({@code RuleId.SET_BG_070}), so a deck holding fewer than {@code count} cards
+     * yields only what it holds. Whatever card the draws leave on top decides {@code
+     * LeadershipChoiceQuery.currentStage} from then on, but only for a later Regrouping Phase: this
+     * one's own Step 5 is already open and closes the way it always does.
+     */
+    private static List<Event> resolveDrawsEventCards(
+            GameState state, PlayerId player, LeadershipCardEffect.DrawsEventCards draw) {
+        int drawn = Math.min(draw.count(), state.eventDeck().size());
+        List<Event> events = new ArrayList<>(drawn);
+        for (int i = 0; i < drawn; i++) {
+            events.add(new Event.EventCardDrawn(player, state.eventDeck().get(i)));
+        }
+        return events;
     }
 
     private static List<Event> resolveEmperorArcturusI(
