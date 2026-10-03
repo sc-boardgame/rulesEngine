@@ -193,7 +193,8 @@ public final class CatalogFixtures {
                 broodWarUnitOverlays(),
                 installations(),
                 LeadershipCardFixtures.leadershipCards(),
-                GUARD_TOKEN_COMPONENT_LIMIT
+                GUARD_TOKEN_COMPONENT_LIMIT,
+                GalaxyFixtures.broodWarEventDeckRemovalCounts()
         );
     }
 

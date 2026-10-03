@@ -245,4 +245,19 @@ final class GalaxyFixtures {
                 6, 0
         );
     }
+
+    /**
+     * {@code SET-BW-065}'s printed player-count → cards-removed-per-Stage-I/II-group table, which
+     * supersedes {@link #eventDeckRemovalCounts()} under a Brood War ruleset — real rules text. Six
+     * players remove 3 from each group, exactly the three Brood War designs each of those groups gains.
+     */
+    static Map<Integer, Integer> broodWarEventDeckRemovalCounts() {
+        return Map.of(
+                2, 19,
+                3, 15,
+                4, 11,
+                5, 7,
+                6, 3
+        );
+    }
 }

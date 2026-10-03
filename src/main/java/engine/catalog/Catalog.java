@@ -39,7 +39,9 @@ import org.pcollections.PVector;
  *
  * <p>{@code factionCardPool} is each {@link Faction}'s full Combat+Technology card pool ({@code
  * SET-BG-090} partitions this by {@link CardDef}'s sealed type at split time); {@code
- * eventDeckRemovalCounts} is {@code SET-BG-060}'s player-count → cards-removed-per-stage table. A
+ * eventDeckRemovalCounts} is {@code SET-BG-060}'s player-count → cards-removed-per-stage table;
+ * {@code broodWarEventDeckRemovalCounts} is {@code SET-BW-065}'s table, which supersedes it under a
+ * Brood War ruleset (BW11 — the Brood War Event cards it assumes are now in {@code eventCards}). A
  * {@code PlayerId} resolves to its {@link Faction} via {@code engine.state.Player#faction()}.
  *
  * <p>{@code factionSheets}/{@code broodWarFactionSheets} ({@code SET-BW-008}, docs/brood-war-plan.md
@@ -99,6 +101,40 @@ public record Catalog(
         Map<UnitDefId, UnitDef> broodWarUnitOverlays,
         Map<InstallationDefId, InstallationDef> installations,
         Map<LeadershipCardId, LeadershipCardDef> leadershipCards,
-        int guardTokenComponentLimit
+        int guardTokenComponentLimit,
+        Map<Integer, Integer> broodWarEventDeckRemovalCounts
 ) {
+
+    /**
+     * The pre-BW11 shape: {@code broodWarEventDeckRemovalCounts} defaults to {@code SET-BW-065}'s
+     * printed table, which is rules text rather than component data and so never varies between
+     * catalogs.
+     */
+    public Catalog(
+            Map<CardId, CardDef> cards,
+            Map<UnitDefId, UnitDef> units,
+            Map<PlanetDefId, PlanetDef> planets,
+            Map<BuildingDefId, BuildingDef> buildings,
+            Map<Race, WorkerDef> workers,
+            Map<Race, TransportDef> transports,
+            Map<Race, BaseDef> bases,
+            Map<ModuleDefId, ModuleDef> modules,
+            Map<ResourceCardId.AreaResourceCardId, ResourceCardDef> resourceCards,
+            PVector<ResourceCardDef> permanentResources,
+            Map<EventCardId, EventCardDef> eventCards,
+            int ordersPerRound,
+            Map<Faction, PVector<CardId>> factionCardPool,
+            Map<Integer, Integer> eventDeckRemovalCounts,
+            Map<Faction, SpecialVictoryObjective> specialVictoryObjectives,
+            Map<Faction, FactionSheetDef> factionSheets,
+            Map<Faction, FactionSheetDef> broodWarFactionSheets,
+            Map<UnitDefId, UnitDef> broodWarUnitOverlays,
+            Map<InstallationDefId, InstallationDef> installations,
+            Map<LeadershipCardId, LeadershipCardDef> leadershipCards,
+            int guardTokenComponentLimit) {
+        this(cards, units, planets, buildings, workers, transports, bases, modules, resourceCards,
+                permanentResources, eventCards, ordersPerRound, factionCardPool, eventDeckRemovalCounts,
+                specialVictoryObjectives, factionSheets, broodWarFactionSheets, broodWarUnitOverlays, installations,
+                leadershipCards, guardTokenComponentLimit, GalaxyFixtures.broodWarEventDeckRemovalCounts());
+    }
 }

@@ -9,7 +9,8 @@ import org.pcollections.PVector;
 import org.pcollections.TreePVector;
 
 /**
- * The full 70-card real base-game Event deck ({@code docs/data/event_cards.ods}), transcribed
+ * The full 70-card real base-game Event deck ({@code docs/data/event_cards.ods}) plus the seven
+ * Brood War designs ({@code docs/data/bw_event_cards.ods}, {@code SET-BW-009}), transcribed
  * from the user's own source material rather than researched from memory — 25 Stage I, 25 Stage
  * II, 20 Stage III, matching {@code SET-BG-060}'s "up to 20 removed per stage" table exactly.
  * Pulled out of
@@ -33,7 +34,21 @@ final class EventCardFixtures {
      */
     private record EventCardSpec(
             String name, int count, boolean keepInPlayArea, EventCardKind kind, String cardText,
-            PVector<Ability> abilities, boolean strategy, PVector<EventCardEffect> effects) {
+            PVector<Ability> abilities, boolean strategy, PVector<EventCardEffect> effects,
+            ComponentAvailability availability) {
+
+        /** A base-game design: shuffled into the Event deck under either ruleset ({@code SET-BW-009}). */
+        EventCardSpec(
+                String name, int count, boolean keepInPlayArea, EventCardKind kind, String cardText,
+                PVector<Ability> abilities, boolean strategy, PVector<EventCardEffect> effects) {
+            this(name, count, keepInPlayArea, kind, cardText, abilities, strategy, effects, ComponentAvailability.BOTH);
+        }
+
+        /** {@code this}, marked as one of the seven Brood War designs ({@code SET-BW-009}). */
+        EventCardSpec broodWarOnly() {
+            return new EventCardSpec(name, count, keepInPlayArea, kind, cardText, abilities, strategy, effects,
+                    ComponentAvailability.BROOD_WAR_ONLY);
+        }
     }
 
     private static EventCardSpec event(String name, int count, boolean keepInPlayArea, String cardText, Ability... abilities) {
@@ -223,8 +238,51 @@ final class EventCardFixtures {
     );
 
     /**
-     * The full 70-card real Event deck pool, keyed by {@link EventCardId} — the state id type,
-     * following the same "no duplicate-shape key" reasoning {@code Catalog.resourceCards} follows,
+     * {@code SET-BW-009}'s seven Brood War designs ({@code docs/data/bw_event_cards.ods}: 3 Stage I,
+     * 3 Stage II, 1 Stage III), shuffled into the matching Stage groups under a Brood War ruleset
+     * only. Their printed text is transcribed now (BW11's shared seam); each design's own {@link
+     * EventCardEffect} lands with its own BW11 sub-milestone, and until then executing it resolves
+     * with no immediate effect — {@code EventCardDecider#resolveEffect}'s own no-effect fallthrough,
+     * the same one every battle-modifier design already takes. {@code keepInPlayArea} follows the
+     * printed "Place in your play area" ({@code RuleId.REGR_BG_150}); Heroic Strategy is the one
+     * Strategy design ({@code RuleId.REGR_BG_145}). Xel'Naga Artifact is spelled with a plain
+     * apostrophe, as every other printed name in this file is.
+     */
+    private static final List<EventCardSpec> BROOD_WAR_STAGE_I_EVENT_CARDS = List.of(
+            event("Desperate Measures", 1, true,
+                    "Place in your play area. After revealing a special order during the Action Phase, you may discard this card to execute it and place it back in your pile of unused order tokens (instead of in your special order pool).")
+                    .broodWarOnly(),
+            event("Encrypted Data Chip", 1, false,
+                    "Receive 1 mineral or 1 gas resource token. You may then immediately purchase one of the following technologies for free: \u201cParasite\u201d, \u201cCloaking Field\u201d, or \u201cRestoration\u201d.")
+                    .broodWarOnly(),
+            event("Subtle Planning", 1, true,
+                    "Place in your play area. During the \u201cChoose Leadership cards\u201d step of the Regrouping Phase, you may discard this card to choose your Leadership card after all other players have revealed theirs.")
+                    .broodWarOnly()
+    );
+
+    /** See {@link #BROOD_WAR_STAGE_I_EVENT_CARDS}. */
+    private static final List<EventCardSpec> BROOD_WAR_STAGE_II_EVENT_CARDS = List.of(
+            event("Fortified Position", 1, false,
+                    "Immediately execute a Defend order, then place it back in your pile of unused order tokens.")
+                    .broodWarOnly(),
+            strategy("Heroic Strategy", 1,
+                    "Strategy: Place in your play area: Gain Collateral Damage in skirmishes where you exceed your opponent\u2019s health by 3 or more, or you have a front-line hero unit. You must discard this card if you execute another Strategy Event card.")
+                    .broodWarOnly(),
+            event("Xel'Naga Artifact", 1, false,
+                    "Receive 2 mineral and 1 gas resource tokens. You may then immediately purchase one of the following technologies for free: \u201cConsume\u201d, \u201cDefensive Matrix\u201d, or \u201cMaelstrom\u201d.")
+                    .broodWarOnly()
+    );
+
+    /** See {@link #BROOD_WAR_STAGE_I_EVENT_CARDS}. */
+    private static final List<EventCardSpec> BROOD_WAR_STAGE_III_EVENT_CARDS = List.of(
+            event("Inspiring Leadership", 1, false,
+                    "Immediately select and execute one of your unused Stage II Leadership cards.")
+                    .broodWarOnly()
+    );
+
+    /**
+     * The full 77-card real Event deck pool (70 base-game, 7 Brood War), keyed by {@link
+     * EventCardId} — the state id type, following the same "no duplicate-shape key" reasoning {@code Catalog.resourceCards} follows,
      * since an Event card's id already names one fixed, printed physical card.
      * {@code EventCardKind.END_DRAWS_NEAR} reflects this real data: only one printed card needs
      * both {@code REGR-BG-160}'s "must be played" and {@code
@@ -234,18 +292,29 @@ final class EventCardFixtures {
     static Map<EventCardId, EventCardDef> eventCards() {
         Map<EventCardId, EventCardDef> cards = new LinkedHashMap<>();
         int nextId = 1;
-        for (Stage stage : List.of(Stage.I, Stage.II, Stage.III)) {
-            List<EventCardSpec> specs = switch (stage) {
-                case I -> STAGE_I_EVENT_CARDS;
-                case II -> STAGE_II_EVENT_CARDS;
-                case III -> STAGE_III_EVENT_CARDS;
-            };
-            for (EventCardSpec spec : specs) {
-                for (int i = 0; i < spec.count(); i++) {
-                    EventCardId id = new EventCardId(nextId++);
-                    cards.put(id, new EventCardDef(
-                            spec.name(), spec.kind(), stage, spec.keepInPlayArea(), spec.cardText(), spec.abilities(),
-                            spec.strategy(), spec.effects()));
+        // Base-game designs first, then the Brood War designs: every base-game card keeps the id it
+        // had before BW11 appended the seven new ones (ids 71..77), so recorded games and fixtures
+        // naming a base-game card by id stay valid.
+        for (boolean broodWar : List.of(false, true)) {
+            for (Stage stage : List.of(Stage.I, Stage.II, Stage.III)) {
+                List<EventCardSpec> specs = broodWar
+                        ? switch (stage) {
+                            case I -> BROOD_WAR_STAGE_I_EVENT_CARDS;
+                            case II -> BROOD_WAR_STAGE_II_EVENT_CARDS;
+                            case III -> BROOD_WAR_STAGE_III_EVENT_CARDS;
+                        }
+                        : switch (stage) {
+                            case I -> STAGE_I_EVENT_CARDS;
+                            case II -> STAGE_II_EVENT_CARDS;
+                            case III -> STAGE_III_EVENT_CARDS;
+                        };
+                for (EventCardSpec spec : specs) {
+                    for (int i = 0; i < spec.count(); i++) {
+                        EventCardId id = new EventCardId(nextId++);
+                        cards.put(id, new EventCardDef(
+                                spec.name(), spec.kind(), stage, spec.keepInPlayArea(), spec.cardText(),
+                                spec.abilities(), spec.strategy(), spec.effects(), spec.availability()));
+                    }
                 }
             }
         }

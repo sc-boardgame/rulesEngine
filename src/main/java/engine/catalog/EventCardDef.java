@@ -23,6 +23,13 @@ import org.pcollections.PVector;
  * mirrors {@link CardDef}'s own {@code abilities} field: hand-transcribed {@link EventCardEffect}
  * data for every design whose printed effect is a one-shot command-shaped action rather than a
  * battle modifier — empty for the four designs that carry {@code abilities} instead.
+ *
+ * <p>{@code availability} ({@code RuleId.SET_BW_009}, docs/brood-war-plan.md §3 Decision D2a, BW11):
+ * which ruleset's Event deck the card is shuffled into — {@link ComponentAvailability#BOTH} for every
+ * base-game design (Brood War removes none of them), {@link ComponentAvailability#BROOD_WAR_ONLY} for
+ * the seven Brood War designs ({@code docs/data/bw_event_cards.ods}). Read by {@code
+ * engine.reduce.decider.SetupDecider}'s deck assembly through {@code
+ * engine.query.CatalogAvailabilityQuery}, the same filter every other component family uses.
  */
 public record EventCardDef(
         String printedName,
@@ -32,6 +39,15 @@ public record EventCardDef(
         String cardText,
         PVector<Ability> abilities,
         boolean strategy,
-        PVector<EventCardEffect> effects
-) implements Serializable {
+        PVector<EventCardEffect> effects,
+        ComponentAvailability availability
+) implements Serializable, HasAvailability {
+
+    /** A base-game design ({@link ComponentAvailability#BOTH}) — the pre-BW11 eight-field shape. */
+    public EventCardDef(
+            String printedName, EventCardKind kind, Stage stage, boolean keepInPlayArea, String cardText,
+            PVector<Ability> abilities, boolean strategy, PVector<EventCardEffect> effects) {
+        this(printedName, kind, stage, keepInPlayArea, cardText, abilities, strategy, effects,
+                ComponentAvailability.BOTH);
+    }
 }

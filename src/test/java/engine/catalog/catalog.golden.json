@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 72,
+  "schemaVersion": 73,
   "cards": [
     {
       "kind": "Standard",
@@ -13703,7 +13703,8 @@
         }
       ],
       "strategy": false,
-      "effects": []
+      "effects": [],
+      "availability": "BOTH"
     },
     {
       "id": 10,
@@ -13720,7 +13721,8 @@
           "maxTransportsToRelocate": 2,
           "grantedTransportCount": 1
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "id": 11,
@@ -13737,7 +13739,8 @@
         }
       ],
       "strategy": false,
-      "effects": []
+      "effects": [],
+      "availability": "BOTH"
     },
     {
       "id": 12,
@@ -13754,7 +13757,8 @@
         }
       ],
       "strategy": false,
-      "effects": []
+      "effects": [],
+      "availability": "BOTH"
     },
     {
       "id": 13,
@@ -13769,7 +13773,8 @@
         {
           "kind": "SwapsZAxisRouteEndpoints"
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "id": 14,
@@ -13784,7 +13789,8 @@
         {
           "kind": "SwapsZAxisRouteEndpoints"
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "id": 15,
@@ -13799,7 +13805,8 @@
         {
           "kind": "GrantsBonusOrderAtPlanningPhaseOpen"
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "id": 16,
@@ -13816,7 +13823,8 @@
           "maxAreas": 1,
           "optional": false
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "id": 17,
@@ -13833,7 +13841,8 @@
           "maxAreas": 1,
           "optional": false
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "id": 18,
@@ -13848,7 +13857,8 @@
         }
       ],
       "strategy": false,
-      "effects": []
+      "effects": [],
+      "availability": "BOTH"
     },
     {
       "id": 19,
@@ -13863,7 +13873,8 @@
         }
       ],
       "strategy": false,
-      "effects": []
+      "effects": [],
+      "availability": "BOTH"
     },
     {
       "id": 2,
@@ -13878,7 +13889,8 @@
         }
       ],
       "strategy": false,
-      "effects": []
+      "effects": [],
+      "availability": "BOTH"
     },
     {
       "id": 20,
@@ -13919,7 +13931,8 @@
             }
           ]
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "id": 21,
@@ -13960,7 +13973,8 @@
             }
           ]
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "id": 22,
@@ -13976,7 +13990,8 @@
           "kind": "GrantsTechnology",
           "free": false
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "id": 23,
@@ -13992,7 +14007,8 @@
           "kind": "GrantsTechnology",
           "free": false
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "id": 24,
@@ -14008,7 +14024,8 @@
           "kind": "IncreasesEventCardsExecutedPerRegroupingPhase",
           "amount": 1
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "id": 25,
@@ -14024,7 +14041,8 @@
           "kind": "IncreasesEventCardsExecutedPerRegroupingPhase",
           "amount": 1
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "id": 26,
@@ -14039,7 +14057,8 @@
         {
           "kind": "OffersDrawTwoChooseOneFromDeck"
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "id": 27,
@@ -14080,7 +14099,8 @@
             }
           ]
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "id": 28,
@@ -14121,7 +14141,8 @@
             }
           ]
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "id": 29,
@@ -14137,7 +14158,8 @@
           "kind": "GrantsBuildingOrModule",
           "free": true
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "id": 3,
@@ -14157,7 +14179,8 @@
           "kind": "GrantsBonusCombatCardDrawWhenStartingBattle",
           "amount": 1
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "id": 30,
@@ -14174,7 +14197,8 @@
         }
       ],
       "strategy": false,
-      "effects": []
+      "effects": [],
+      "availability": "BOTH"
     },
     {
       "id": 31,
@@ -14191,7 +14215,8 @@
         }
       ],
       "strategy": false,
-      "effects": []
+      "effects": [],
+      "availability": "BOTH"
     },
     {
       "id": 32,
@@ -14211,7 +14236,8 @@
           },
           "conquestPoints": 1
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "id": 33,
@@ -14253,7 +14279,8 @@
           ],
           "transportRouteCount": 2
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "id": 34,
@@ -14295,7 +14322,8 @@
           ],
           "transportRouteCount": 2
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "id": 35,
@@ -14310,7 +14338,8 @@
         {
           "kind": "OffersEventCardDrawAtRegroupingOpen"
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "id": 36,
@@ -14325,7 +14354,8 @@
         {
           "kind": "OffersEventCardDrawAtRegroupingOpen"
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "id": 37,
@@ -14342,7 +14372,8 @@
           "maxAreas": 2,
           "optional": true
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "id": 38,
@@ -14359,7 +14390,8 @@
           "maxAreas": 2,
           "optional": true
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "id": 39,
@@ -14412,7 +14444,8 @@
             }
           ]
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "id": 4,
@@ -14432,7 +14465,8 @@
           "kind": "GrantsBonusCombatCardDrawWhenStartingBattle",
           "amount": 1
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "id": 40,
@@ -14485,7 +14519,8 @@
             }
           ]
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "id": 41,
@@ -14500,7 +14535,8 @@
         }
       ],
       "strategy": false,
-      "effects": []
+      "effects": [],
+      "availability": "BOTH"
     },
     {
       "id": 42,
@@ -14515,7 +14551,8 @@
         }
       ],
       "strategy": false,
-      "effects": []
+      "effects": [],
+      "availability": "BOTH"
     },
     {
       "id": 43,
@@ -14531,7 +14568,8 @@
           "kind": "GrantsWorkersAndOptionallyUndepletesArea",
           "workers": 2
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "id": 44,
@@ -14547,7 +14585,8 @@
           "kind": "GrantsWorkersAndOptionallyUndepletesArea",
           "workers": 2
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "id": 45,
@@ -14562,7 +14601,8 @@
         {
           "kind": "DiscardsOpponentsEventCard"
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "id": 46,
@@ -14577,7 +14617,8 @@
         {
           "kind": "DiscardsOpponentsEventCard"
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "id": 47,
@@ -14593,7 +14634,8 @@
           "kind": "OffersCombatCardRecoveryAtRegroupingOpen",
           "maxCards": 2
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "id": 48,
@@ -14608,7 +14650,8 @@
         {
           "kind": "DestroysTransportsOnChosenRoute"
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "id": 49,
@@ -14623,7 +14666,8 @@
         {
           "kind": "DestroysTransportsOnChosenRoute"
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "id": 5,
@@ -14639,7 +14683,8 @@
           "kind": "GrantsBuildingOrModule",
           "free": false
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "id": 50,
@@ -14654,7 +14699,8 @@
         {
           "kind": "GrantsBonusOrderAtPlanningPhaseClose"
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "id": 51,
@@ -14669,7 +14715,8 @@
         {
           "kind": "DrawsAndExecutesTopEventCard"
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "id": 52,
@@ -14684,7 +14731,8 @@
         {
           "kind": "DrawsAndExecutesTopEventCard"
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "id": 53,
@@ -14699,7 +14747,8 @@
         {
           "kind": "AllowsWorkersRecalledBeforeOrderExecution"
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "id": 54,
@@ -14714,7 +14763,8 @@
         {
           "kind": "AllowsWorkersRecalledBeforeOrderExecution"
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "id": 55,
@@ -14759,7 +14809,8 @@
             }
           ]
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "id": 56,
@@ -14804,7 +14855,8 @@
             }
           ]
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "id": 57,
@@ -14819,7 +14871,8 @@
         {
           "kind": "StealsAndExecutesOpponentsEventCard"
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "id": 58,
@@ -14834,7 +14887,8 @@
         {
           "kind": "StealsAndExecutesOpponentsEventCard"
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "id": 59,
@@ -14851,7 +14905,8 @@
           "maxAreas": 3,
           "optional": true
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "id": 6,
@@ -14867,7 +14922,8 @@
           "kind": "GrantsBuildingOrModule",
           "free": false
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "id": 60,
@@ -14883,7 +14939,8 @@
           "kind": "GrantsConquestPointAndReshufflesIntoDeck",
           "conquestPoints": 1
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "id": 61,
@@ -14899,7 +14956,8 @@
           "kind": "GrantsConquestPointAndReshufflesIntoDeck",
           "conquestPoints": 1
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "id": 62,
@@ -14915,7 +14973,8 @@
           "kind": "GrantsConquestPointAndReshufflesIntoDeck",
           "conquestPoints": 1
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "id": 63,
@@ -14931,7 +14990,8 @@
           "kind": "RelocatesUpToNUnitsToAnyPlanet",
           "maxUnits": 2
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "id": 64,
@@ -14947,7 +15007,8 @@
           "kind": "RelocatesUpToNUnitsToAnyPlanet",
           "maxUnits": 2
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "id": 65,
@@ -14963,7 +15024,8 @@
           "kind": "GrantsTechnology",
           "free": true
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "id": 66,
@@ -14979,7 +15041,8 @@
           "kind": "GrantsTechnology",
           "free": true
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "id": 67,
@@ -14995,7 +15058,8 @@
           "kind": "OffersConquestPointOrExecutesAnotherEventCard",
           "conquestPoints": 1
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "id": 68,
@@ -15011,7 +15075,8 @@
           "kind": "OffersConquestPointOrExecutesAnotherEventCard",
           "conquestPoints": 1
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "id": 69,
@@ -15027,7 +15092,8 @@
           "kind": "OffersConquestPointOrExecutesAnotherEventCard",
           "conquestPoints": 1
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "id": 7,
@@ -15043,7 +15109,8 @@
           "kind": "GrantsBonusCombatCardDrawWhenBattledAgainst",
           "amount": 2
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "id": 70,
@@ -15058,7 +15125,92 @@
         {
           "kind": "IgnoresResearchModuleCapForSpecialOrders"
         }
-      ]
+      ],
+      "availability": "BOTH"
+    },
+    {
+      "id": 71,
+      "printedName": "Desperate Measures",
+      "kind": "NORMAL",
+      "stage": "I",
+      "keepInPlayArea": true,
+      "cardText": "Place in your play area. After revealing a special order during the Action Phase, you may discard this card to execute it and place it back in your pile of unused order tokens (instead of in your special order pool).",
+      "abilities": [],
+      "strategy": false,
+      "effects": [],
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "id": 72,
+      "printedName": "Encrypted Data Chip",
+      "kind": "NORMAL",
+      "stage": "I",
+      "keepInPlayArea": false,
+      "cardText": "Receive 1 mineral or 1 gas resource token. You may then immediately purchase one of the following technologies for free: “Parasite”, “Cloaking Field”, or “Restoration”.",
+      "abilities": [],
+      "strategy": false,
+      "effects": [],
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "id": 73,
+      "printedName": "Subtle Planning",
+      "kind": "NORMAL",
+      "stage": "I",
+      "keepInPlayArea": true,
+      "cardText": "Place in your play area. During the “Choose Leadership cards” step of the Regrouping Phase, you may discard this card to choose your Leadership card after all other players have revealed theirs.",
+      "abilities": [],
+      "strategy": false,
+      "effects": [],
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "id": 74,
+      "printedName": "Fortified Position",
+      "kind": "NORMAL",
+      "stage": "II",
+      "keepInPlayArea": false,
+      "cardText": "Immediately execute a Defend order, then place it back in your pile of unused order tokens.",
+      "abilities": [],
+      "strategy": false,
+      "effects": [],
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "id": 75,
+      "printedName": "Heroic Strategy",
+      "kind": "NORMAL",
+      "stage": "II",
+      "keepInPlayArea": true,
+      "cardText": "Strategy: Place in your play area: Gain Collateral Damage in skirmishes where you exceed your opponent’s health by 3 or more, or you have a front-line hero unit. You must discard this card if you execute another Strategy Event card.",
+      "abilities": [],
+      "strategy": true,
+      "effects": [],
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "id": 76,
+      "printedName": "Xel'Naga Artifact",
+      "kind": "NORMAL",
+      "stage": "II",
+      "keepInPlayArea": false,
+      "cardText": "Receive 2 mineral and 1 gas resource tokens. You may then immediately purchase one of the following technologies for free: “Consume”, “Defensive Matrix”, or “Maelstrom”.",
+      "abilities": [],
+      "strategy": false,
+      "effects": [],
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "id": 77,
+      "printedName": "Inspiring Leadership",
+      "kind": "NORMAL",
+      "stage": "III",
+      "keepInPlayArea": false,
+      "cardText": "Immediately select and execute one of your unused Stage II Leadership cards.",
+      "abilities": [],
+      "strategy": false,
+      "effects": [],
+      "availability": "BROOD_WAR_ONLY"
     },
     {
       "id": 8,
@@ -15074,7 +15226,8 @@
           "kind": "GrantsBonusCombatCardDrawWhenBattledAgainst",
           "amount": 2
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "id": 9,
@@ -15091,7 +15244,8 @@
           "maxTransportsToRelocate": 2,
           "grantedTransportCount": 1
         }
-      ]
+      ],
+      "availability": "BOTH"
     }
   ],
   "ordersPerRound": 4,
@@ -17386,5 +17540,27 @@
       ]
     }
   ],
-  "guardTokenComponentLimit": 12
+  "guardTokenComponentLimit": 12,
+  "broodWarEventDeckRemovalCounts": [
+    {
+      "id": 2,
+      "value": 19
+    },
+    {
+      "id": 3,
+      "value": 15
+    },
+    {
+      "id": 4,
+      "value": 11
+    },
+    {
+      "id": 5,
+      "value": 7
+    },
+    {
+      "id": 6,
+      "value": 3
+    }
+  ]
 }

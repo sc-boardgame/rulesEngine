@@ -191,18 +191,21 @@ final class SetupDecider {
      * implementation detail, not a rule), stacks Stage I on top, Stage II in the middle, Stage III
      * on the bottom, then advances the step cursor to {@code SetupStep.CHOOSE_STAGE_I_LEADERSHIP_CARDS}
      * under Brood War ({@code SET-BW-075}) or straight to {@code DRAW_PLANETS} under the base game.
-     * The removal-count table itself stays {@code SET-BG-060}'s base-game one under Brood War too
-     * (not yet {@code SET-BW-065}'s own numbers) — those assume the real Brood War Event cards are
-     * already in the pool, which they aren't until BW11; using them against today's still-70-card
-     * pool would remove the wrong count relative to what's actually there.
+     * Under Brood War the pool also holds the seven Brood War designs ({@code RuleId.SET_BW_009},
+     * filtered by {@code EventCardDef.availability}) and the removal count is
+     * {@code RuleId.SET_BW_065}'s table instead of {@code SET-BG-060}'s.
      */
     private static List<Event> assembleEventDeck(GameState state, Catalog catalog) {
         int playerCount = state.flow().turnOrder().size();
-        int removalCount = catalog.eventDeckRemovalCounts().getOrDefault(playerCount, 0);
+        // SET-BW-065 supersedes SET-BG-060's table under Brood War.
+        Map<Integer, Integer> removalCounts = state.ruleset().broodWar()
+                ? catalog.broodWarEventDeckRemovalCounts()
+                : catalog.eventDeckRemovalCounts();
+        int removalCount = removalCounts.getOrDefault(playerCount, 0);
 
-        Shuffled<EventCardId> stageI = shuffle(state.rng(), cardsOfStage(catalog, Stage.I));
-        Shuffled<EventCardId> stageII = shuffle(stageI.next(), cardsOfStage(catalog, Stage.II));
-        Shuffled<EventCardId> stageIII = shuffle(stageII.next(), cardsOfStage(catalog, Stage.III));
+        Shuffled<EventCardId> stageI = shuffle(state.rng(), cardsOfStage(state, catalog, Stage.I));
+        Shuffled<EventCardId> stageII = shuffle(stageI.next(), cardsOfStage(state, catalog, Stage.II));
+        Shuffled<EventCardId> stageIII = shuffle(stageII.next(), cardsOfStage(state, catalog, Stage.III));
 
         List<EventCardId> keptStageI = stageI.items().subList(0, stageI.items().size() - removalCount);
         List<EventCardId> keptStageII = stageII.items().subList(0, stageII.items().size() - removalCount);
@@ -219,14 +222,14 @@ final class SetupDecider {
     }
 
     /**
-     * Every {@code EventCardId} of {@code stage} in the catalog, in deterministic id order. No
-     * {@code ComponentAvailability} filter: {@code EventCardDef} carries no such field yet — the
-     * Brood War Event cards are BW11's own content, not yet ingested at all — so this pool is
-     * exactly the 70 base-game cards under either ruleset until then.
+     * Every {@code EventCardId} of {@code stage} reachable under {@code state}'s ruleset ({@code
+     * RuleId.SET_BW_009}: the seven Brood War designs join the deck only under Brood War), in
+     * deterministic id order.
      */
-    private static List<EventCardId> cardsOfStage(Catalog catalog, Stage stage) {
+    private static List<EventCardId> cardsOfStage(GameState state, Catalog catalog, Stage stage) {
         List<EventCardId> ids = new ArrayList<>();
-        for (Map.Entry<EventCardId, EventCardDef> entry : catalog.eventCards().entrySet()) {
+        for (Map.Entry<EventCardId, EventCardDef> entry
+                : CatalogAvailabilityQuery.reachable(state, catalog.eventCards()).entrySet()) {
             if (entry.getValue().stage() == stage) {
                 ids.add(entry.getKey());
             }

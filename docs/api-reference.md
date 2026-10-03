@@ -1216,6 +1216,16 @@
 > `RegroupingFrame.withStep`. `CatalogExporter.CATALOG_SCHEMA_VERSION` 71→72 (real `effects`
 > content on the four cards).
 >
+> **BW11 (Brood War Event cards — shared seam)** (`docs/plans/bw11-brood-war-event-cards-plan.md`,
+> `SET-BW-009`/`SET-BW-065`) — the seven Brood War Event cards join the catalog (ids 71–77, every
+> base-game card keeps its id) with `EventCardDef` gaining a trailing `availability:
+> ComponentAvailability` (`BOTH` for every base-game design, `BROOD_WAR_ONLY` for the seven), and
+> `Catalog` gaining a trailing 22nd component, `broodWarEventDeckRemovalCounts` (§9.1). Under Brood
+> War the Event deck now holds them and removes `SET-BW-065`'s counts instead of `SET-BG-060`'s, so
+> `RedactedEvent.EventDeckAssembled.deckSize` grows accordingly. Their effects land card by card;
+> until a card's own effect is authored, executing it resolves with no immediate effect (its
+> `effects` list is empty). `CATALOG_SCHEMA_VERSION` 72→73.
+>
 > The rest of the expansion (BW10.14…BW14, apart from the BW11 cards above) is not yet implemented — commands/fields for it are noted
 > where relevant. Rule IDs like `PLAN-BG-040` reference [`rules.md`](rules.md).
 >
@@ -3021,10 +3031,10 @@ cannot depend on `query` (§9's own dependency direction) — see its own Javado
 | 8 | `modules` | `Map<ModuleDefId, ModuleDef>` | Per-(race, module-type); not every pair exists (Zerg have no Supply). `ModuleDef` now carries `ComponentAvailability` (BW7.1) — Brood War's `DEFENSIVE`/`ASSIST`/`OFFENSIVE` types are `BROOD_WAR_ONLY`; the Defensive module's own effect (`MOD-BW-120`, BW7.1) is command-gated, the Assist module's (`MOD-BW-130`, BW7.2) and the Offensive module's (`MOD-BW-140`, BW7.3) are both query-gated — none folded into `abilities`. |
 | 9 | `resourceCards` | `Map<ResourceCardId.AreaResourceCardId, ResourceCardDef>` | Planet+area Resource card defs, now including the 6 Brood War planets' own areas (`SET-BW-009`). |
 | 10 | `permanentResources` | `PVector<ResourceCardDef>` | The 2 per-player permanent resources (index-aligned to `PermanentResourceId.index`). |
-| 11 | `eventCards` | `Map<EventCardId, EventCardDef>` | Every Event card (70-card deck). |
+| 11 | `eventCards` | `Map<EventCardId, EventCardDef>` | Every Event card: the 70 base-game designs (ids 1–70, `availability` `BOTH`) plus the 7 Brood War designs (ids 71–77, `BROOD_WAR_ONLY`, `SET-BW-009`). |
 | 12 | `ordersPerRound` | `int` | Orders each player places per round (= 4). |
 | 13 | `factionCardPool` | `Map<Faction, PVector<CardId>>` | Each faction's full Combat+Technology pool. |
-| 14 | `eventDeckRemovalCounts` | `Map<Integer, Integer>` | Player-count → cards removed per stage. |
+| 14 | `eventDeckRemovalCounts` | `Map<Integer, Integer>` | Player-count → cards removed from each of Stage I/II (`SET-BG-060`, base game). |
 | 15 | `specialVictoryObjectives` | `Map<Faction, SpecialVictoryObjective>` | Each of the 5 non-Aldaris factions' printed Special Victory objective (`WIN-BG-040`). No entry for `ALDARIS` — his own Faction Sheet text is entirely `WIN-BG-110`/`WIN-BG-120`'s already-enforced threshold/End-game-Victory exceptions, not a Step 7 objective of his own. |
 | 16 | `factionSheets` | `Map<Faction, FactionSheetDef>` | Each faction's base-game Faction Sheet — order token counts, hand limit, starting roster, module-space cap. |
 | 17 | `broodWarFactionSheets` | `Map<Faction, FactionSheetDef>` | Each faction's Brood War Faction Sheet (`SET-BW-008`) — replaces the core sheet wholesale, not a per-field overlay; `startingUnits`/`startingWorkers`/`startingTransports` are structurally empty/zero here (they move onto the player's Stage I Leadership card, not built until BW3). |
@@ -3032,6 +3042,7 @@ cannot depend on `query` (§9's own dependency direction) — see its own Javado
 | 19 | `installations` | `Map<InstallationDefId, InstallationDef>` | The installation component library (`INST-BW-010`…`050`) — the Infested Command Center (2 per Zerg faction, BW1; as of BW9.15 its own `unlocksUnits` names Infested Terran) plus, as of BW4.4, The Overmind and Warp Gate (1 each, one-per-card by construction, empty `unlocksUnits`), plus, as of BW10.9, the Cerebrate (1, same shape). |
 | 20 | `leadershipCards` | `Map<LeadershipCardId, LeadershipCardDef>` | (BW3) All 42 real cards (6 factions × 3 Stage I + 2 Stage II + 2 Stage III) — every card's printed data is transcribed regardless of whether its mechanic is authored yet; `LeadershipCardDef.effects` is the one field left empty until it is (`engine.query.LeadershipCardOfferingQuery.isOffered` is the read-time gate `Command.ChooseLeadershipCard` checks). That gate also decides whether a stage's roster opens at all: no Stage III card is authored yet, so the Stage III choice is skipped rather than opened (see `Event.LeadershipChoiceOpened`). |
 | 21 | `guardTokenComponentLimit` | `int` | (BW6) The printed physical supply of 12 guard tokens, shared across every player — the same "genuinely separate ruleset-scoped scalar" role `ordersPerRound` already plays. |
+| 22 | `broodWarEventDeckRemovalCounts` | `Map<Integer, Integer>` | (BW11) `SET-BW-065`'s player-count → cards removed from each of Stage I/II, used instead of `eventDeckRemovalCounts` under Brood War (2→19, 3→15, 4→11, 5→7, 6→3). |
 
 ### 9.2 Definition types
 
@@ -3349,7 +3360,9 @@ public record EventCardDef(String printedName, EventCardKind kind, Stage stage,
         boolean keepInPlayArea, String cardText,
         PVector<Ability> abilities,     // M11.1: the 4 battle-modifier designs only; empty elsewhere
         boolean strategy,               // M11.2: true for exactly the 8 Strategy designs
-        PVector<EventCardEffect> effects) // M11.2–: the other 33 designs' typed effect data; empty for the 4 M11.1 ones
+        PVector<EventCardEffect> effects, // M11.2–: the other 33 designs' typed effect data; empty for the 4 M11.1 ones
+        ComponentAvailability availability) // BW11: BOTH for every base-game design, BROOD_WAR_ONLY
+                                              // for the 7 Brood War designs (SET-BW-009)
 
 public record ModuleDef(ModuleDefId id, Cost cost, int componentCount, PVector<Ability> abilities,
         ComponentAvailability availability) // BW7.1: BOTH for every base-game module, BROOD_WAR_ONLY
@@ -3567,8 +3580,10 @@ TASSADAR (P) 8 · ALDARIS (P) 7 — every faction 1 transport; hand limit 6 (8 f
 ### 9.4 JSON export — `CatalogExporter`
 
 `public static String toJson(Catalog)` renders the catalog as pretty JSON; `CATALOG_SCHEMA_VERSION`
-is currently **72** (every bump from 42 onward is narrated inline in the "Scope / status" blockquote
-above, alongside the milestone that caused it, rather than continued here). 72 was BW11's
+is currently **73** (every bump from 42 onward is narrated inline in the "Scope / status" blockquote
+above, alongside the milestone that caused it, rather than continued here). 73 was the BW11 Event-card
+seam's own jump from 72: `EventCardDef.availability`, the 22nd `Catalog` component
+`broodWarEventDeckRemovalCounts`, and the seven Brood War Event cards' catalog entries. 72 was BW11's
 Protoss Stage III jump from 71: the four Protoss `LeadershipCardEffect` variants. 71 was BW11's
 Terran Stage III jump from 70: the four Terran `LeadershipCardEffect` variants on their catalog
 entries. 70 was BW11's own jump from 69: the four Zerg Stage III `LeadershipCardEffect` variants on
