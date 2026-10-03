@@ -1102,6 +1102,25 @@
 > (`installations()` gains a fourth entry, `CatalogFixtures.CEREBRATE_TOKEN`) bumps
 > `CatalogExporter.CATALOG_SCHEMA_VERSION` 64→65.
 >
+>
+> **BW10.12 — Tactical Mastery.** One new `LeadershipCardEffect` variant,
+> `PlacesConquestPointTokensAtResolution(int tokens)` (§9.2) — "Take the 2 special conquest point
+> tokens and place them in any 2 areas not already containing conquest points. An area containing 1
+> of these tokens is considered to provide 1 conquest point." `GameState` gains a 17th field,
+> `conquestPointTokens: PMap<ConquestPointTokenId, ConquestPointToken>` (§8.1, §8.3, §8.6), shaped
+> after `guardTokens`. At reveal the card emits `ConquestPointTokenPlacementPending(player, card,
+> tokens)` (§5.10; the printed 2, capped by how many areas could still take one) and the Regrouping
+> cascade **holds at Step 5** until the debt is paid with one `PlaceConquestPointToken(player,
+> planet, areaIndex)` per token (§3.16), so the tokens already count toward that same phase's Step 6
+> gain. No new frame field: the debt is derived live from the chosen card and the tokens already
+> placed (`LeadershipChoiceQuery.conquestPointTokensOwed`), so `ConquestPointTokenPlacementPending`
+> folds nothing. Two new rejections (§4): `NoConquestPointTokenPlacementPending`,
+> `IllegalConquestPointTokenArea`. Every "provides conquest points" reader goes through one overlay,
+> `RegroupingQuery.conquestPointValue` (printed value + tokens): Step 6's tally (`REGR-BG-110`) and
+> the `CONQUEST_POINT` Special Victory filter (Kerrigan's *A New Power Rising*). `WIN-BG-030`'s
+> "most areas controlled" tiebreaker counts areas, not points, so it is unaffected. Catalog content
+> bumps `CatalogExporter.CATALOG_SCHEMA_VERSION` 65→66.
+>
 > **Step 7 skirmish-pipeline refactor, Part 2** (standalone, between BW10.9 and BW11 —
 > `docs/plans/refactor-skirmish-pipeline-plan.md`). The only contract change since BW10.9, and the
 > one place where the per-milestone notes above are now out of date: `PendingBattleDecision
@@ -1115,7 +1134,7 @@
 > `awaitingRechargeChoice`. Where the notes above describe those facets or that no-op, §5.9 and
 > §8.2 are authoritative.
 >
-> The rest of the expansion (BW10.10…BW14) is not yet implemented — commands/fields for it are noted
+> The rest of the expansion (BW10.10, BW10.11, BW10.13…BW14) is not yet implemented — commands/fields for it are noted
 > where relevant. Rule IDs like `PLAN-BG-040` reference [`rules.md`](rules.md).
 >
 > **Keeping this current:** this document has no build-time check keeping it honest — nothing
@@ -1735,6 +1754,19 @@ regardless of what any one viewer currently sees.
 |---|---|---|---|
 | `SearchCombatDeck` | `(PlayerId player, CardId card)` | Searches `player`'s own `Player.combatCardDrawPile` for `card`, places it in his hand, then reshuffles the remainder (never merging in the discard pile — "your deck" names the draw pile alone). Drains `player` from `pendingCombatDeckSearch`. | `NoCombatDeckSearchPending`, `CardNotInCombatDeckDrawPile` |
 
+### 3.16 Brood War — Tactical Mastery's special conquest-point tokens (BW10.12)
+
+Owed from the instant Tactical Mastery resolves (`ConquestPointTokenPlacementPending`, §5.10) until
+both tokens are on the board, or no area could take another. Legal only while the Regrouping Phase
+sits at `CHOOSE_LEADERSHIP_CARDS` with the reveal already resolved (no `pendingLeadershipChoice`
+left); the cascade holds there for exactly this debt, so the tokens count toward Step 6. Mandatory,
+no decline. The debt is not stored on any frame — read it from `legalCommands` or
+`LeadershipChoiceQuery.conquestPointTokensOwed`.
+
+| Command | Components | What it does | Key rejections |
+|---|---|---|---|
+| `PlaceConquestPointToken` | `(PlayerId player, PlanetId planet, int areaIndex)` | Places one of `player`'s owed tokens in `areaIndex` of `planet`: any area of a placed planet whose printed conquest-point value is `0` and that holds no such token yet — controlled by anyone or no one (Decision D8). Once placed, the token is owner-neutral and permanent: whoever controls the area gains 1 extra conquest point. | `NoConquestPointTokenPlacementPending`, `IllegalConquestPointTokenArea` |
+
 ---
 
 ## 4. Rejections (why a command was refused)
@@ -1954,7 +1986,7 @@ for brevity). Group by theme:
 | `NoLeadershipChoicePending` | `()` | `ChooseLeadershipCard` submitted with no `PendingLeadershipChoice` open at all. |
 | `NotAwaitingLeadershipChoice` | `(PlayerId player)` | `player` isn't (or is no longer) on the open roster's `awaiting` set. |
 | `WrongLeadershipCardFactionOrStage` | `(PlayerId player, LeadershipCardId card)` | `card` isn't one of `player`'s own faction's cards, or its stage doesn't match the roster currently resolving. |
-| `LeadershipCardEffectNotYetAvailable` | `(LeadershipCardId card)` | `card`'s own mechanic isn't authored yet (`LeadershipCardOfferingQuery.isOffered`) — every Stage I card returns `true` as of BW5.3, every Hero-trait Stage II card as of BW10.1; the five non-hero Stage II cards (BW10.9–BW10.13) and every Stage III card (BW11) don't yet. |
+| `LeadershipCardEffectNotYetAvailable` | `(LeadershipCardId card)` | `card`'s own mechanic isn't authored yet (`LeadershipCardOfferingQuery.isOffered`) — every Stage I card returns `true` as of BW5.3, every Hero-trait Stage II card as of BW10.1, Cerebrate Doggath as of BW10.9, Tactical Mastery as of BW10.12; the remaining non-hero Stage II cards and every Stage III card (BW11) don't yet. |
 | `IllegalLeadershipCardResolution` | `(LeadershipCardId card)` | `resolution` was present for a card whose effect needs none, or didn't fit the one that does (wrong planet count/duplicate/unreachable planet, an unseated `newFirstPlayer`, a token total not summing to Storage Facilities' own `atGameStart`). |
 | `OrderRevealReactionPending` | `()` | `ExecuteOrder`/`TakeEventCardOption` while `Frame.ExecutionFrame.pendingOrderRevealReactions` is still nonempty. |
 | `NoOrderRevealReactionPending` | `(PlayerId player)` | `DeclineOrderRevealReaction`/`UseConclaveFleetReaction`/`UseMaelstromReaction` submitted by a player not currently on that roster. |
@@ -1975,6 +2007,8 @@ for brevity). Group by theme:
 | `AreaLacksBaseOrOvermindInstallation` | `(PlanetId planet, int areaIndex, rule)` | _(Brood War, BW10.7, Torrasque)_ `RespawnHero` named an area containing neither one of the player's own bases nor his own Overmind installation — the narrower area set Torrasque's own respawn clause names, in place of `PlaceHero`'s ordinary "any friendly area." |
 | `NoCombatDeckSearchPending` | `(PlayerId player, rule)` | _(Brood War, BW10.8, The Norad II)_ `SearchCombatDeck` submitted by a player not currently on `Frame.RegroupingFrame.pendingCombatDeckSearch` — either his hero grants no such clause, his own draw pile was empty when he was placed, he already resolved it, or the roster isn't open at all right now. |
 | `CardNotInCombatDeckDrawPile` | `(CardId card, rule)` | _(Brood War, BW10.8, The Norad II)_ `SearchCombatDeck` named a card not currently in the player's own `Player.combatCardDrawPile`. |
+| `NoConquestPointTokenPlacementPending` | `(PlayerId player, rule)` | _(Brood War, BW10.12, Tactical Mastery, `LEAD-BW-050`)_ `PlaceConquestPointToken` submitted by a player who owes no token right now — he didn't choose the card, already placed both, or the Regrouping Phase isn't at Step 5 with the reveal resolved. |
+| `IllegalConquestPointTokenArea` | `(PlanetId planet, int areaIndex, rule)` | _(Brood War, BW10.12, Tactical Mastery, `REGR-BG-110`)_ `PlaceConquestPointToken` named an area not on the board (out of range, or a planet not placed), or one that already provides conquest points (a printed value, or a token already there). |
 
 **Brood War — the Defend order & guard tokens (BW6)**
 
@@ -2260,6 +2294,8 @@ Units) — is documented in [§5.5](#55-mobilize--voluntary-destruction) instead
 | `FreeHeroResearchDeclined` | `(PlayerId player)` | (BW10.6) `player` declines the free-research offer. Drains `pendingFreeHeroResearch`, nothing else. |
 | `CombatDeckSearchPending` | `(PlayerId player, LeadershipCardId card)` | (BW10.8, The Norad II) `player`'s hero `card` was just placed (`HeroPlaced`) and at least one card remained in his own `Player.combatCardDrawPile` — opens `Frame.RegroupingFrame.pendingCombatDeckSearch`, drained by `CombatCardSearchedByHero`. Never emitted when the draw pile is empty. |
 | `CombatCardSearchedByHero` | `(PlayerId player, LeadershipCardId card, CardId found, PSet<CardId> hand, PVector<CardId> combatCardDrawPile, Rng rng)` | (BW10.8, The Norad II) `player` searches his own draw pile for `found`, places it in `hand`, then reshuffles the remainder into `combatCardDrawPile` — never merging the discard pile in (unlike `TechnologyGrantedByHeroGain`'s own `COMBAT_DECK` routing). Drains `pendingCombatDeckSearch`. |
+| `ConquestPointTokenPlacementPending` | `(PlayerId player, LeadershipCardId card, int tokens)` | (BW10.12, Tactical Mastery, `LEAD-BW-050`) `player`'s `card` just resolved and he now owes placing `tokens` special conquest-point tokens (the printed 2, capped by how many areas could still take one; not emitted at all when that is 0). Informational: the fold changes nothing, since the debt is derived live. The Regrouping cascade holds at Step 5 until it is paid. |
+| `ConquestPointTokenPlaced` | `(PlayerId player, ConquestPointTokenId token, PlanetId planet, int areaIndex)` | (BW10.12, Tactical Mastery) Adds `token` to `GameState.conquestPointTokens` in `areaIndex` of `planet`; from then on that area provides 1 extra conquest point to whoever controls it. The last owed token releases the cascade into Step 6. |
 | `HeroRetaliationPending` | `(PlayerId player, UnitId hero, PlanetId planet)` | (BW10.5, `HERO-BW-030`) `hero`, owned by `player`, was just destroyed on `planet`, and `HeroRetaliationQuery.candidates` found at least one legal enemy target there — pushes `Frame.HeroRetaliationFrame`, drained by `HeroRetaliationTargetDestroyed`/`HeroRetaliationDeclined`. Appended by `Decider`'s own shared post-processing step after every `decide`/auto-transition batch containing a `UnitDestroyed` naming a hero with `Ability.OnDestructionDestroyEnemyOnPlanet` — not threaded into each individual unit-destruction site. |
 | `HeroRetaliationImpossible` | `(PlayerId player, UnitId hero, PlanetId planet)` | (BW10.5) `hero` died on `planet` with no legal enemy unit/base/installation anywhere there — no frame opens. Purely informational, `Applier` folds nothing, mirrors `HeroPlacementImpossible`. |
 | `HeroRetaliationTargetDestroyed` | `(PlayerId player, HeroRetaliationTarget target)` | (BW10.5) `player` destroys `target` — removes the named unit/base/installation from its own `GameState` map and pops `Frame.HeroRetaliationFrame` in one fold, the same "one rule, two co-produced facts" bundling `HeroPlaced` already uses. |
@@ -2395,7 +2431,8 @@ public record GameState(
         PMap<ResourceCardId.AreaResourceCardId, ResourceCard> resourceCards,
         PMap<EventCardId, EventCard> eventCards,
         PVector<EventCardId> eventDeck,
-        PMap<GuardTokenId, GuardToken> guardTokens
+        PMap<GuardTokenId, GuardToken> guardTokens,
+        PMap<ConquestPointTokenId, ConquestPointToken> conquestPointTokens
 ) implements Serializable
 ```
 
@@ -2417,6 +2454,7 @@ public record GameState(
 | 14 | `eventCards` | `PMap<EventCardId, EventCard>` | Event cards **not** in the deck, with their location. |
 | 15 | `eventDeck` | `PVector<EventCardId>` | Face-down Event draw deck, in draw order (**emptied in redacted views**). |
 | 16 | `guardTokens` | `PMap<GuardTokenId, GuardToken>` | Guard tokens on the board (Brood War, `DEF-BW-040`, BW6) — public, never redacted, like `bases`/`installations`. |
+| 17 | `conquestPointTokens` | `PMap<ConquestPointTokenId, ConquestPointToken>` | Tactical Mastery's special conquest-point tokens on the board (Brood War, BW10.12) — public, never redacted, permanent once placed. |
 
 There is deliberately **no** `activePlayer` field (it's whatever the top of `flow.stack()` names)
 and **no** `phase` field (the bottom-most phase frame in the stack is the phase). New games are
@@ -2572,6 +2610,12 @@ area) — see §3.10/§5.10.
 by `DEF-BW-070`'s loss-of-control cleanup at Regrouping Step 1 (`Event.GuardTokenDiscarded`, §5.5)
 — see §3.11.
 
+`ConquestPointToken(ConquestPointTokenId id, PlanetId planet, int areaIndex)` (Brood War, BW10.12)
+mirrors `GuardToken`, in its own sibling map `GameState.conquestPointTokens` (§8.1). Placed by
+`Event.ConquestPointTokenPlaced` (§5.10), never removed. Its area provides 1 conquest point on top
+of the printed value (`RegroupingQuery.conquestPointValue`) to whoever controls it — the id's owner
+is bookkeeping only. See §3.16.
+
 `sealed interface NavigationRoute extends Serializable` (`RouteId id()`):
 ```java
 record NormalRoute(RouteId id, RouteEndpoint a, RouteEndpoint b)
@@ -2682,6 +2726,7 @@ entities need not store separate owner/type fields).
 | `BaseId` | `(PlayerId owner, int index)` | |
 | `InstallationId` | `(PlayerId owner, InstallationDefId type, int index)` | (Brood War, BW4.1) Mirrors `UnitId`, not `BaseId`: `INST-BW-040` names four distinct installation types, and a player can hold more than one type at once, so `type` is tracked per token. |
 | `GuardTokenId` | `(PlayerId owner, int index)` | (Brood War, BW6) Mirrors `BaseId`: only one kind of guard token exists, unlike `InstallationId`'s extra `type` dimension. The printed physical supply (`Catalog.guardTokenComponentLimit`, 12) is a single shared pool across every player, not a per-owner count. |
+| `ConquestPointTokenId` | `(PlayerId owner, int index)` | (Brood War, BW10.12) Mirrors `GuardTokenId`. `owner` is the player whose Tactical Mastery placed it; the token itself is owner-neutral once on the board. |
 | `TransportId` | `(PlayerId owner, int index)` | |
 | `RouteId` | `(int index)` | Neutral (no owner). |
 | `CardId` | `(int index)` | Combat/Technology card; direct catalog key. |
@@ -3254,11 +3299,17 @@ branch (throwing) is unreachable in practice, not a real runtime risk.
   Planning-Phase schedule ahead of the ordinary clockwise cycle
   (`LeadershipChoiceQuery.cerebrateFreeOrderGrantHolder`, read at `RegroupingDecider`'s own Step
   10) — one genuine extra order, not counted against `Catalog.ordersPerRound`'s four.
+- `PlacesConquestPointTokensAtResolution(int tokens)` — (BW10.12) Tactical Mastery: `tokens` (2)
+  special conquest-point tokens owed the instant the card resolves, placed one at a time by
+  `Command.PlaceConquestPointToken` (§3.16) into areas that don't already provide conquest points,
+  before the same phase's Step 6. Each makes its area provide 1 extra conquest point
+  (`RegroupingQuery.conquestPointValue`).
 
 Every Stage I card and every Hero-trait Stage II card now carries a real `LeadershipCardEffect`
 (BW5.3 closed the last Stage I gap, The Sons Of Korhal; BW10.1 closed all seven heroes; BW10.9
-closed Cerebrate Doggath) — only the four remaining non-hero Stage II cards and all twelve Stage
-III cards still carry real printed data but an empty `effects` list, awaiting BW10.10–BW10.13/BW11.
+closed Cerebrate Doggath; BW10.12 closed Tactical Mastery) — only the remaining non-hero Stage II
+cards and all twelve Stage III cards still carry real printed data but an empty `effects` list,
+awaiting BW10.10/BW10.11/BW10.13/BW11.
 
 ### 9.3 Catalog enums
 
@@ -3280,8 +3331,10 @@ TASSADAR (P) 8 · ALDARIS (P) 7 — every faction 1 transport; hand limit 6 (8 f
 ### 9.4 JSON export — `CatalogExporter`
 
 `public static String toJson(Catalog)` renders the catalog as pretty JSON; `CATALOG_SCHEMA_VERSION`
-is currently **65** (every bump from 42 onward is narrated inline in the "Scope / status" blockquote
-above, alongside the milestone that caused it, rather than continued here). 65 was BW10.9's own
+is currently **66** (every bump from 42 onward is narrated inline in the "Scope / status" blockquote
+above, alongside the milestone that caused it, rather than continued here). 66 was BW10.12's own
+jump from 65: the new `LeadershipCardEffect.PlacesConquestPointTokensAtResolution` variant plus
+Tactical Mastery's own catalog entry populating its `effects` field. 65 was BW10.9's own
 jump from 64: the new `LeadershipCardEffect.PlacesInstallationAtResolutionAndGrantsFreeOrderWhileInPlay`
 variant plus real content — a fourth `installations()` entry, `CatalogFixtures.CEREBRATE_TOKEN`,
 and Cerebrate Doggath's own catalog entry populating its new `effects` field. 64 was BW10.8's own

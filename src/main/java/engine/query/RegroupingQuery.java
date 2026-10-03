@@ -3,6 +3,7 @@ package engine.query;
 import engine.catalog.Catalog;
 import engine.catalog.PlanetDef;
 import engine.state.Base;
+import engine.state.ConquestPointToken;
 import engine.state.GameState;
 import engine.state.Installation;
 import engine.state.NavigationRoute;
@@ -143,9 +144,9 @@ public final class RegroupingQuery {
 
     /**
      * {@code RuleId.REGR_BG_110}: the conquest points {@code player} gains this Step 5 — the sum of
-     * {@code PlanetDef.conquestPointValues} over every area of every catalog-defined planet he
-     * controls ({@link #controlsArea}). Iterates every catalog planet/area pair, not just areas
-     * already touched by state (a fully empty, uncontested area contributes zero either way).
+     * {@link #conquestPointValue} over every area of every catalog-defined planet he controls
+     * ({@link #controlsArea}). Iterates every catalog planet/area pair, not just areas already
+     * touched by state (a fully empty, uncontested area contributes zero either way).
      */
     public static int conquestPointsControlled(GameState state, Catalog catalog, PlayerId player) {
         int total = 0;
@@ -153,11 +154,35 @@ public final class RegroupingQuery {
             PlanetId planet = new PlanetId(def.id().name());
             for (int areaIndex = 0; areaIndex < def.areaCount(); areaIndex++) {
                 if (controlsArea(state, player, planet, areaIndex)) {
-                    total += def.conquestPointValues().get(areaIndex);
+                    total += conquestPointValue(state, def, planet, areaIndex);
                 }
             }
         }
         return total;
+    }
+
+    /**
+     * {@code RuleId.REGR_BG_110}: the conquest points {@code planet}'s area {@code areaIndex}
+     * provides right now — its printed {@code PlanetDef.conquestPointValues} entry plus one per
+     * Tactical Mastery token sitting there (docs/plans/bw10-heroes-stage-two-leadership-plan.md §5
+     * BW10.12, Decision D8: "considered to provide 1 conquest point in addition to any other
+     * resources or benefits"). The one overlay every "provides conquest points" reader goes
+     * through: Step 6's own tally above and {@code WinQuery}'s {@code CONQUEST_POINT} Special
+     * Victory filter.
+     */
+    public static int conquestPointValue(GameState state, PlanetDef def, PlanetId planet, int areaIndex) {
+        return def.conquestPointValues().get(areaIndex) + conquestPointTokenCount(state, planet, areaIndex);
+    }
+
+    /** How many Tactical Mastery tokens ({@code GameState.conquestPointTokens}) sit in this exact area. */
+    public static int conquestPointTokenCount(GameState state, PlanetId planet, int areaIndex) {
+        int count = 0;
+        for (ConquestPointToken token : state.conquestPointTokens().values()) {
+            if (token.planet().equals(planet) && token.areaIndex() == areaIndex) {
+                count++;
+            }
+        }
+        return count;
     }
 
     /**

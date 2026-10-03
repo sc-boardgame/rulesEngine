@@ -474,6 +474,78 @@ public final class LeadershipChoiceQuery {
     }
 
     /**
+     * (Tactical Mastery, docs/plans/bw10-heroes-stage-two-leadership-plan.md §5 BW10.12) how many
+     * special conquest-point tokens {@code player} still owes placing right now: his chosen card's
+     * printed count, less the tokens he has already placed, capped by how many areas could still
+     * legally take one ({@link #isEligibleConquestPointTokenArea}) — an unplaceable token is spent,
+     * not refused, the same reading Decision D2 gives an unplaceable hero. Zero for a player whose
+     * card grants no such tokens. Derived rather than stored: the tokens are permanent, so once
+     * both are on the board this reads zero forever after with no roster to drain.
+     */
+    public static int conquestPointTokensOwed(GameState state, Catalog catalog, PlayerId player) {
+        Optional<LeadershipCardEffect.PlacesConquestPointTokensAtResolution> effect =
+                findEffect(state, catalog, player, LeadershipCardEffect.PlacesConquestPointTokensAtResolution.class);
+        if (effect.isEmpty()) {
+            return 0;
+        }
+        long placed = state.conquestPointTokens().keySet().stream().filter(id -> id.owner().equals(player)).count();
+        int remaining = effect.get().tokens() - (int) placed;
+        if (remaining <= 0) {
+            return 0;
+        }
+        return Math.min(remaining, eligibleConquestPointTokenAreaCount(state, catalog));
+    }
+
+    /**
+     * Every seated player who still owes Tactical Mastery tokens ({@link #conquestPointTokensOwed}),
+     * in seating order. {@code RegroupingDecider} holds the cascade at Step 5 until this is empty,
+     * so the tokens already count toward Step 6's own conquest-point gain ({@code REGR-BG-110}).
+     */
+    public static List<PlayerId> pendingConquestPointTokenRoster(GameState state, Catalog catalog) {
+        List<PlayerId> roster = new ArrayList<>();
+        for (PlayerId player : RoundQuery.seatingOrder(state)) {
+            if (conquestPointTokensOwed(state, catalog, player) > 0) {
+                roster.add(player);
+            }
+        }
+        return roster;
+    }
+
+    /**
+     * (Tactical Mastery, Decision D8) "any 2 areas not already containing conquest points": {@code
+     * planet} is on the board, {@code areaIndex} is one of its areas, that area's printed conquest
+     * point value is {@code 0}, and no special conquest-point token already sits there. Who
+     * controls the area is irrelevant.
+     */
+    public static boolean isEligibleConquestPointTokenArea(
+            GameState state, Catalog catalog, PlanetId planet, int areaIndex) {
+        if (!GalaxyPlacementQuery.placedPlanets(state).contains(planet)) {
+            return false;
+        }
+        PlanetDef def = catalog.planets().get(new PlanetDefId(planet.name()));
+        if (def == null || areaIndex < 0 || areaIndex >= def.areaCount()) {
+            return false;
+        }
+        return RegroupingQuery.conquestPointValue(state, def, planet, areaIndex) == 0;
+    }
+
+    private static int eligibleConquestPointTokenAreaCount(GameState state, Catalog catalog) {
+        int count = 0;
+        for (PlanetId planet : GalaxyPlacementQuery.placedPlanets(state)) {
+            PlanetDef def = catalog.planets().get(new PlanetDefId(planet.name()));
+            if (def == null) {
+                continue;
+            }
+            for (int areaIndex = 0; areaIndex < def.areaCount(); areaIndex++) {
+                if (isEligibleConquestPointTokenArea(state, catalog, planet, areaIndex)) {
+                    count++;
+                }
+            }
+        }
+        return count;
+    }
+
+    /**
      * (The Sons Of Korhal, docs/brood-war-plan.md §3 Decision D13, BW5.3) whether {@code player}'s
      * Leadership cards kept in his play area include one granting {@code
      * LeadershipCardEffect.GrantsStarOrderToken} — Finding G1's own "printed component count vs.

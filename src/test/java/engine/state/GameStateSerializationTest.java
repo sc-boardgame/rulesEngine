@@ -86,7 +86,7 @@ class GameStateSerializationTest {
                 withOnBoardUnit.units().plus(unitId, new Unit(unitId, new UnitLocation.HeldOnLeadershipCard(card))),
                 withOnBoardUnit.orders(), withOnBoardUnit.orderStacks(), withOnBoardUnit.bases(),
                 withOnBoardUnit.installations(), withOnBoardUnit.transports(), withOnBoardUnit.resourceCards(), withOnBoardUnit.eventCards(),
-                withOnBoardUnit.eventDeck(), withOnBoardUnit.guardTokens());
+                withOnBoardUnit.eventDeck(), withOnBoardUnit.guardTokens(), withOnBoardUnit.conquestPointTokens());
 
         GameState restored = roundTrip(original);
 
@@ -170,6 +170,29 @@ class GameStateSerializationTest {
         assertEquals(original, restored);
         assertEquals(
                 new GuardToken(guardTokenId, new PlanetId("abaddon"), 0), restored.guardTokens().get(guardTokenId));
+    }
+
+    /**
+     * {@code ConquestPointToken}/{@code ConquestPointTokenId} (Tactical Mastery, BW10.12): the new
+     * {@code GameState.conquestPointTokens} map, mirroring {@link #guardTokenRoundTripsThroughSerialization}.
+     */
+    @Test
+    void conquestPointTokenRoundTripsThroughSerialization() {
+        PlayerId owner = new PlayerId("owner");
+        ConquestPointTokenId tokenId = new ConquestPointTokenId(owner, 1);
+        GameState original = new GameStateBuilder()
+                .firstPlayer(owner)
+                .turnOrder(owner, new PlayerId("other"))
+                .planet(new PlanetId("bhekar_ro"), 3)
+                .conquestPointToken(tokenId, new PlanetId("bhekar_ro"), 2)
+                .build();
+
+        GameState restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+        assertEquals(
+                new ConquestPointToken(tokenId, new PlanetId("bhekar_ro"), 2), restored.conquestPointTokens().get(tokenId));
     }
 
     /**
@@ -480,7 +503,7 @@ class GameStateSerializationTest {
                 new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), flow.stack().with(0, withAssistModuleUsed)),
                 original.rng(), original.ruleset(), original.players(), original.planets(), original.routes(),
                 original.units(), original.orders(), original.orderStacks(), original.bases(), original.installations(), original.transports(),
-                original.resourceCards(), original.eventCards(), original.eventDeck(), original.guardTokens());
+                original.resourceCards(), original.eventCards(), original.eventDeck(), original.guardTokens(), original.conquestPointTokens());
 
         GameState restored = roundTrip(withStack);
 
@@ -501,7 +524,7 @@ class GameStateSerializationTest {
                 new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), flow.stack().with(0, withOffensiveModuleTransportUsed)),
                 original.rng(), original.ruleset(), original.players(), original.planets(), original.routes(),
                 original.units(), original.orders(), original.orderStacks(), original.bases(), original.installations(), original.transports(),
-                original.resourceCards(), original.eventCards(), original.eventDeck(), original.guardTokens());
+                original.resourceCards(), original.eventCards(), original.eventDeck(), original.guardTokens(), original.conquestPointTokens());
 
         GameState restored = roundTrip(withStack);
 
@@ -578,7 +601,7 @@ class GameStateSerializationTest {
                 new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), flow.stack().with(0, withDiscountUsed)),
                 original.rng(), original.ruleset(), original.players(), original.planets(), original.routes(),
                 original.units(), original.orders(), original.orderStacks(), original.bases(), original.installations(), original.transports(),
-                original.resourceCards(), original.eventCards(), original.eventDeck(), original.guardTokens());
+                original.resourceCards(), original.eventCards(), original.eventDeck(), original.guardTokens(), original.conquestPointTokens());
 
         GameState restored = roundTrip(withStack);
 
@@ -608,7 +631,7 @@ class GameStateSerializationTest {
                 new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), flow.stack().with(0, withDefensiveModuleUsed)),
                 original.rng(), original.ruleset(), original.players(), original.planets(), original.routes(),
                 original.units(), original.orders(), original.orderStacks(), original.bases(), original.installations(), original.transports(),
-                original.resourceCards(), original.eventCards(), original.eventDeck(), original.guardTokens());
+                original.resourceCards(), original.eventCards(), original.eventDeck(), original.guardTokens(), original.conquestPointTokens());
 
         GameState restored = roundTrip(withStack);
 
@@ -631,7 +654,7 @@ class GameStateSerializationTest {
                 new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), flow.stack().with(0, withGuardTokenHealthBonus)),
                 original.rng(), original.ruleset(), original.players(), original.planets(), original.routes(),
                 original.units(), original.orders(), original.orderStacks(), original.bases(), original.installations(), original.transports(),
-                original.resourceCards(), original.eventCards(), original.eventDeck(), original.guardTokens());
+                original.resourceCards(), original.eventCards(), original.eventDeck(), original.guardTokens(), original.conquestPointTokens());
 
         GameState restored = roundTrip(withStack);
 

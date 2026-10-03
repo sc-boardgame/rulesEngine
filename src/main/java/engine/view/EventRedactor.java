@@ -123,6 +123,10 @@ public final class EventRedactor {
                     new RedactedEvent.FreeHeroResearchDeclined(declined.player());
             case Event.CombatDeckSearchPending pending ->
                     new RedactedEvent.CombatDeckSearchPending(pending.player(), pending.card());
+            case Event.ConquestPointTokenPlacementPending pending -> new RedactedEvent.ConquestPointTokenPlacementPending(
+                    pending.player(), pending.card(), pending.tokens());
+            case Event.ConquestPointTokenPlaced placed -> new RedactedEvent.ConquestPointTokenPlaced(
+                    placed.player(), placed.token(), placed.planet(), placed.areaIndex());
             case Event.CombatCardSearchedByHero searched -> new RedactedEvent.CombatCardSearchedByHero(
                     searched.player(), searched.card(),
                     searched.player().equals(viewer) ? Optional.of(searched.found()) : Optional.empty(),

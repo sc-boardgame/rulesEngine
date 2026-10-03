@@ -6759,7 +6759,7 @@ class BattleDeciderTest {
                 withNoDefiler.players().plus(ATTACKER, noWorkers), withNoDefiler.planets(), withNoDefiler.routes(),
                 withNoDefiler.units(), withNoDefiler.orders(), withNoDefiler.orderStacks(), withNoDefiler.bases(),
                 withNoDefiler.installations(), withNoDefiler.transports(), withNoDefiler.resourceCards(), withNoDefiler.eventCards(),
-                withNoDefiler.eventDeck(), withNoDefiler.guardTokens());
+                withNoDefiler.eventDeck(), withNoDefiler.guardTokens(), withNoDefiler.conquestPointTokens());
 
         DecideOutcome outcome = Decider.decide(
                 state, CATALOG, new Command.UseConsume(ATTACKER, ORDER, CONSUME_CARD, Optional.empty()));

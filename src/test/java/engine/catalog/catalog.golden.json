@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 65,
+  "schemaVersion": 66,
   "cards": [
     {
       "kind": "Standard",
@@ -16657,7 +16657,12 @@
       "specialVictoryTrait": false,
       "heroTrait": false,
       "keepInPlayArea": true,
-      "effects": []
+      "effects": [
+        {
+          "kind": "PlacesConquestPointTokensAtResolution",
+          "tokens": 2
+        }
+      ]
     },
     {
       "id": {

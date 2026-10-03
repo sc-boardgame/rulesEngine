@@ -563,7 +563,10 @@ class RuleCoverageReportTest {
             // profiles — a hero "functions as a normal unit of its type ... plus any abilities
             // granted by its Leadership card" (front-line Gains, Fenix's matching extension,
             // Command.UseHeroStartOfBattleAbility for Raynor/Zeratul's own Step-2 clauses).
-            "HERO-BW-030");
+            "HERO-BW-030",
+            // BW10.12 (Tactical Mastery): the first reveal-time resolution to cite LEAD-BW-050's
+            // "take effect immediately" — its special conquest-point tokens are placed before Step 6.
+            "LEAD-BW-050");
 
     @Test
     void m3ThroughM104AreImplementedAndTestedAndNothingElseIsYet() {

@@ -824,7 +824,7 @@ class BattleApplierTest {
         return new GameState(
                 state.flow(), state.rng(), state.ruleset(), state.players().plus(playerId, updated), state.planets(),
                 state.routes(), state.units(), state.orders(), state.orderStacks(), state.bases(), state.installations(), state.transports(),
-                state.resourceCards(), state.eventCards(), state.eventDeck(), state.guardTokens());
+                state.resourceCards(), state.eventCards(), state.eventDeck(), state.guardTokens(), state.conquestPointTokens());
     }
 
     private static GameState withPlayAreaTechnologies(GameState state, PlayerId playerId, PSet<CardId> playAreaTechnologies) {
@@ -836,7 +836,7 @@ class BattleApplierTest {
         return new GameState(
                 state.flow(), state.rng(), state.ruleset(), state.players().plus(playerId, updated), state.planets(),
                 state.routes(), state.units(), state.orders(), state.orderStacks(), state.bases(), state.installations(), state.transports(),
-                state.resourceCards(), state.eventCards(), state.eventDeck(), state.guardTokens());
+                state.resourceCards(), state.eventCards(), state.eventDeck(), state.guardTokens(), state.conquestPointTokens());
     }
 
     private static GameState withWorkerPool(GameState state, PlayerId playerId, WorkerPool pool) {
@@ -848,7 +848,7 @@ class BattleApplierTest {
         return new GameState(
                 state.flow(), state.rng(), state.ruleset(), state.players().plus(playerId, updated), state.planets(),
                 state.routes(), state.units(), state.orders(), state.orderStacks(), state.bases(), state.installations(), state.transports(),
-                state.resourceCards(), state.eventCards(), state.eventDeck(), state.guardTokens());
+                state.resourceCards(), state.eventCards(), state.eventDeck(), state.guardTokens(), state.conquestPointTokens());
     }
 
     // -- M9.5 (BTL-BG-030, Step 2): Event.BattleWideDetectorGranted/PlayAreaTechnologyReturnedToDeck/WorkerDestroyed --
@@ -988,7 +988,7 @@ class BattleApplierTest {
                 state.flow(), state.rng(), state.ruleset(), state.players(), state.planets(),
                 state.routes(), state.units(), state.orders(), state.orderStacks(), state.bases(), state.installations(), state.transports(),
                 state.resourceCards(), state.eventCards().plus(card, new EventCard(card, new EventCardLocation.InPlayArea(playerId))),
-                state.eventDeck(), state.guardTokens());
+                state.eventDeck(), state.guardTokens(), state.conquestPointTokens());
     }
 
     /**
@@ -1252,7 +1252,7 @@ class BattleApplierTest {
                 new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), flow.stack().with(0, frame)),
                 state.rng(), state.ruleset(), state.players(), state.planets(), state.routes(), state.units(),
                 state.orders(), state.orderStacks(), state.bases(), state.installations(), state.transports(), state.resourceCards(),
-                state.eventCards(), state.eventDeck(), state.guardTokens());
+                state.eventCards(), state.eventDeck(), state.guardTokens(), state.conquestPointTokens());
     }
 
     private static GameState replaceBattleFrameSkirmishes(GameState state, PVector<Skirmish> skirmishes) {
@@ -1263,6 +1263,6 @@ class BattleApplierTest {
                 new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), flow.stack().with(0, updated)),
                 state.rng(), state.ruleset(), state.players(), state.planets(), state.routes(), state.units(),
                 state.orders(), state.orderStacks(), state.bases(), state.installations(), state.transports(), state.resourceCards(),
-                state.eventCards(), state.eventDeck(), state.guardTokens());
+                state.eventCards(), state.eventDeck(), state.guardTokens(), state.conquestPointTokens());
     }
 }

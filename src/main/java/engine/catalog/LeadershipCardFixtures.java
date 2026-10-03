@@ -255,8 +255,8 @@ final class LeadershipCardFixtures {
      * 040}/{@code 050} placement procedure — each hero's own bespoke trailing clauses (front-line
      * combat bonuses, free research, deck search, respawn, alternate placement) are authored by the
      * later BW10 sub-milestone that owns them, not here. Of the five non-hero cards, Cerebrate
-     * Doggath is now authored (BW10.9); the other four are not yet (BW10.10–BW10.13); transcribed
-     * for their printed data alone.
+     * Doggath (BW10.9) and Tactical Mastery (BW10.12) are now authored; the others are not yet;
+     * transcribed for their printed data alone.
      */
     private static List<LeadershipCardDef> stageII(Faction faction) {
         return switch (faction) {
@@ -321,7 +321,7 @@ final class LeadershipCardFixtures {
                                     + "them in any 2 areas not already containing conquest points. An area "
                                     + "containing 1 of these tokens is considered to provide 1 conquest point "
                                     + "in addition to any other resources or benefits.",
-                            false, true));
+                            false, true, new LeadershipCardEffect.PlacesConquestPointTokensAtResolution(2)));
             case ALDARIS -> List.of(
                     laterStageCard(faction, Stage.II, "Khala Devotee",
                             "Place in your play area. At the end of each Planning Phase, you may choose an "

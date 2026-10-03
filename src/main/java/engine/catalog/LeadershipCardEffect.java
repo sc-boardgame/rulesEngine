@@ -182,6 +182,23 @@ public sealed interface LeadershipCardEffect extends Serializable {
     }
 
     /**
+     * (Tactical Mastery, docs/plans/bw10-heroes-stage-two-leadership-plan.md §5 BW10.12, Decision
+     * D8) "Place in your play area. Take the 2 special conquest point tokens and place them in any 2
+     * areas not already containing conquest points. An area containing 1 of these tokens is
+     * considered to provide 1 conquest point in addition to any other resources or benefits" —
+     * {@code tokens} is the printed count (2). Placement is owed the instant the card resolves and
+     * blocks the Regrouping cascade before Step 6's conquest-point gain ({@code RuleId.REGR_BG_110}),
+     * so the tokens already count that same phase; each is placed by its own {@code
+     * Command.PlaceConquestPointToken}. "Not already containing conquest points" is the area's
+     * printed value being {@code 0} and no such token already sitting there; any such area on the
+     * board qualifies, controlled or not. Once placed, a token is owner-neutral and permanent — read
+     * by {@code engine.query.RegroupingQuery#conquestPointValue}, which both Step 6's tally and the
+     * "areas that provide conquest points" Special Victory objective count through.
+     */
+    record PlacesConquestPointTokensAtResolution(int tokens) implements LeadershipCardEffect {
+    }
+
+    /**
      * ({@code RuleId.LEAD_BW_080}, docs/plans/bw10-heroes-stage-two-leadership-plan.md Decisions
      * D1/D4) "Hero: Place a {@code figure} with a hero token underneath it in any friendly area" —
      * {@code RuleId.HERO_BW_010}'s own "a hero is a normal unit of a particular type with a hero

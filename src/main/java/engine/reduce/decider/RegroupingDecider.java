@@ -237,7 +237,12 @@ final class RegroupingDecider {
             return events;
         }
 
-        if (frame.step() == RegroupingStep.CHOOSE_LEADERSHIP_CARDS && frame.pendingLeadershipChoice().isEmpty()) {
+        // BW10.12 (Tactical Mastery): a card that resolved with special conquest-point tokens still
+        // owed holds the cascade here, before Step 6 — "an area containing 1 of these tokens is
+        // considered to provide 1 conquest point," so they must already be on the board when
+        // REGR-BG-110's tally runs this same phase.
+        if (frame.step() == RegroupingStep.CHOOSE_LEADERSHIP_CARDS && frame.pendingLeadershipChoice().isEmpty()
+                && LeadershipChoiceQuery.pendingConquestPointTokenRoster(current, catalog).isEmpty()) {
             List<Event> continued = continueFromGainConquestPoints(current, catalog);
             events.addAll(continued);
             current = Applier.applyAll(current, continued);

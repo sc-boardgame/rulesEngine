@@ -37,7 +37,11 @@ public sealed interface SpecialVictoryObjective extends Serializable {
     enum AreaKind {
         /** Raynor: the area has a catalog {@code ResourceCardDef} (mineral or gas, either counts). */
         RESOURCE,
-        /** Kerrigan: the area's own {@code PlanetDef.conquestPointValues} entry is greater than zero. */
+        /**
+         * Kerrigan: the area provides conquest points — its printed {@code
+         * PlanetDef.conquestPointValues} entry, plus any Tactical Mastery token there ({@code
+         * engine.query.RegroupingQuery#conquestPointValue}), is greater than zero.
+         */
         CONQUEST_POINT
     }
 

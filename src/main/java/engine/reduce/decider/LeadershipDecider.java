@@ -30,6 +30,7 @@ import engine.rules.RuleId;
 import engine.state.Base;
 import engine.state.BuildStep;
 import engine.state.CardId;
+import engine.state.ConquestPointTokenId;
 import engine.state.Depletion;
 import engine.state.Frame;
 import engine.state.GameState;
@@ -40,6 +41,7 @@ import engine.state.PendingLeadershipChoice;
 import engine.state.PlanetId;
 import engine.state.Player;
 import engine.state.PlayerId;
+import engine.state.RegroupingStep;
 import engine.state.ResourceCard;
 import engine.state.ResourceCardId;
 import engine.state.TechnologyDestination;
@@ -308,6 +310,17 @@ final class LeadershipDecider {
             // is spent, not refused (D2) — Event.HeroPlacementImpossible, no roster entry. Command
             // .PlaceHero (decidePlaceHero, below) resolves the roster entry once opened.
             case LeadershipCardEffect.GrantsHero grant -> resolveGrantsHero(state, catalog, player, cardId, grant);
+            // BW10.12 (Tactical Mastery, Decision D8): announces the placement debt — the printed
+            // count, capped by how many areas could still take a token (an unplaceable token is
+            // spent, D2's reading). Nothing is stored: LeadershipChoiceQuery
+            // .conquestPointTokensOwed derives the debt live, RegroupingDecider holds Step 5 open
+            // until it reads zero, and Command.PlaceConquestPointToken pays it down one token at a time.
+            case LeadershipCardEffect.PlacesConquestPointTokensAtResolution ignored -> {
+                int owed = LeadershipChoiceQuery.conquestPointTokensOwed(state, catalog, player);
+                yield owed == 0
+                        ? List.of()
+                        : List.of(new Event.ConquestPointTokenPlacementPending(player, cardId, owed));
+            }
             default -> throw new IllegalStateException(
                     "LeadershipCardEffect resolution not yet authored (unreachable via LeadershipCardOfferingQuery): "
                             + effect);
@@ -854,6 +867,38 @@ final class LeadershipDecider {
         return new Decider.DecideOutcome.Decided(List.of(new Event.CombatCardSearchedByHero(
                 command.player(), card, command.card(), newHand, TreePVector.from(shuffled.items()),
                 shuffled.next())));
+    }
+
+    /**
+     * {@code RuleId.LEAD_BW_050} (Tactical Mastery, docs/plans/bw10-heroes-stage-two-leadership-plan.md
+     * §5 BW10.12): {@code command.player()} places one of his owed special conquest-point tokens.
+     * Legal only while the Regrouping Phase sits at its Choose Leadership Cards step with the
+     * reveal already resolved — the window in which {@code RegroupingDecider} holds the cascade
+     * open for exactly this debt, so the tokens count toward Step 6's gain ({@code
+     * RuleId.REGR_BG_110}) — and only into an area that doesn't already provide conquest points
+     * (Decision D8: printed value {@code 0}, no token there yet; controlled or not).
+     */
+    static Decider.DecideOutcome decidePlaceConquestPointToken(
+            GameState state, Catalog catalog, Command.PlaceConquestPointToken command) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.RegroupingFrame frame)
+                || frame.step() != RegroupingStep.CHOOSE_LEADERSHIP_CARDS
+                || frame.pendingLeadershipChoice().isPresent()
+                || LeadershipChoiceQuery.conquestPointTokensOwed(state, catalog, command.player()) == 0) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.NoConquestPointTokenPlacementPending(command.player(), RuleId.LEAD_BW_050));
+        }
+        if (!LeadershipChoiceQuery.isEligibleConquestPointTokenArea(
+                state, catalog, command.planet(), command.areaIndex())) {
+            return new Decider.DecideOutcome.Refused(new Rejection.IllegalConquestPointTokenArea(
+                    command.planet(), command.areaIndex(), RuleId.REGR_BG_110));
+        }
+        int index = (int) state.conquestPointTokens().keySet().stream()
+                .filter(id -> id.owner().equals(command.player()))
+                .count();
+        return new Decider.DecideOutcome.Decided(List.of(new Event.ConquestPointTokenPlaced(
+                command.player(), new ConquestPointTokenId(command.player(), index),
+                command.planet(), command.areaIndex())));
     }
 
     /**
