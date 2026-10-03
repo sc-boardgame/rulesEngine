@@ -87,6 +87,11 @@ public final class LeadershipCardOfferingQuery {
             // BW10.13 (Khala Devotee): no resolution at reveal; the end-of-Planning rotation choice
             // opens from PlanningDecider's own phase-close tail, never through this switch again.
             case LeadershipCardEffect.MayRotateOrderStackAtPlanningPhaseEnd ignored -> true;
+            // BW10.12 (Tactical Mastery): placement is owed from the instant the card resolves
+            // (LeadershipDecider#resolveEffect emits Event.ConquestPointTokenPlacementPending) and
+            // drained by Command.PlaceConquestPointToken; the ongoing conquest-point overlay is read
+            // by RegroupingQuery#conquestPointValue, never through this switch again.
+            case LeadershipCardEffect.PlacesConquestPointTokensAtResolution ignored -> true;
             // BW10.1 (the seven Hero-trait Stage II cards, HERO-BW-010/020/040/050): the shared
             // gain procedure resolves at reveal (LeadershipDecider#resolveEffect opens
             // Frame.RegroupingFrame.pendingHeroPlacements or emits Event.HeroPlacementImpossible);

@@ -46,6 +46,7 @@ public final class GameStateBuilder {
     private final Map<EventCardId, EventCard> eventCards = new LinkedHashMap<>();
     private PVector<EventCardId> eventDeck = TreePVector.empty();
     private final Map<GuardTokenId, GuardToken> guardTokens = new LinkedHashMap<>();
+    private final Map<ConquestPointTokenId, ConquestPointToken> conquestPointTokens = new LinkedHashMap<>();
 
     public GameStateBuilder round(int round) {
         this.round = round;
@@ -184,6 +185,11 @@ public final class GameStateBuilder {
         return this;
     }
 
+    public GameStateBuilder conquestPointToken(ConquestPointTokenId id, PlanetId planet, int areaIndex) {
+        conquestPointTokens.put(id, new ConquestPointToken(id, planet, areaIndex));
+        return this;
+    }
+
     public GameState build() {
         if (firstPlayer == null) {
             throw new IllegalStateException("firstPlayer must be set");
@@ -204,7 +210,8 @@ public final class GameStateBuilder {
                 pmapOf(resourceCards),
                 pmapOf(eventCards),
                 eventDeck,
-                pmapOf(guardTokens)
+                pmapOf(guardTokens),
+                pmapOf(conquestPointTokens)
         );
     }
 

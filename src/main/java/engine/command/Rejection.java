@@ -658,6 +658,23 @@ public sealed interface Rejection {
     }
 
     /**
+     * {@code Command.PlaceConquestPointToken} (Tactical Mastery, BW10.12) was submitted by a player
+     * who owes no special conquest-point token right now — he didn't choose the card, already
+     * placed both tokens, or the Regrouping Phase isn't paused at its Choose Leadership Cards step
+     * with the reveal already resolved.
+     */
+    record NoConquestPointTokenPlacementPending(PlayerId player, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.PlaceConquestPointToken} (Tactical Mastery, BW10.12, Decision D8) named an
+     * area that isn't on the board, or that already provides conquest points — a printed value or
+     * a special conquest-point token already placed there.
+     */
+    record IllegalConquestPointTokenArea(PlanetId planet, int areaIndex, RuleId rule) implements Rejection {
+    }
+
+    /**
      * {@code Command.ChooseHeroRetaliationTarget} ({@code HERO-BW-030}, BW10.5) named {@code
      * target}, but it isn't among {@code engine.query.HeroRetaliationQuery#candidates}' own
      * recomputed pool for the open {@code Frame.HeroRetaliationFrame} — not an enemy, not on the

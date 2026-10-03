@@ -1049,6 +1049,61 @@ F7's token entity and `GameState` map; the two-area placement choice at reveal w
 `RegroupingQuery.conquestPointsControlled`, `WIN-BG-030`'s tiebreaker, and the special-victory
 objective evaluator.
 
+#### As implemented (BW10.12)
+
+Shipped to plan on the state side (F7's `GuardToken` template), with two corrections to the plan's
+own text and one timing decision the plan left open.
+
+- **State**: `ConquestPointTokenId(PlayerId owner, int index)` and `ConquestPointToken(id, planet,
+  areaIndex)`, mirroring `GuardTokenId`/`GuardToken` exactly, in a new 17th `GameState` field,
+  `conquestPointTokens`. Every `new GameState(...)` site (main and test) threads it through;
+  `Applier.withConquestPointTokens` is the one writer.
+- **Catalog**: `LeadershipCardEffect.PlacesConquestPointTokensAtResolution(int tokens)`, authored
+  on Tactical Mastery with `tokens = 2`, paired in `LeadershipCardOfferingQuery`/`LeadershipDecider
+  #resolveEffect` (F2). `CATALOG_SCHEMA_VERSION` 68→69 (rebased past BW10.10/BW10.11/BW10.13).
+- **Timing — placement blocks Step 6.** `REGR-BW-107`'s Choose Leadership Cards step precedes the
+  conquest-point gain, and a token "is considered to provide 1 conquest point," so a token placed
+  after the tally would silently miss the phase it was gained in. `RegroupingDecider
+  .resolveStepConclusions` therefore holds at `CHOOSE_LEADERSHIP_CARDS` until
+  `LeadershipChoiceQuery.pendingConquestPointTokenRoster` is empty, and `Command
+  .PlaceConquestPointToken` is legal only in that window. This differs from heroes and the Cerebrate
+  token, which drain any time before Step 10; neither can change area control (both go into a
+  friendly area), so neither needed the hold.
+- **No frame roster — the debt is derived.** Rather than a 13th `RegroupingFrame` field,
+  `LeadershipChoiceQuery.conquestPointTokensOwed` reads the debt live: the card's printed count,
+  less the tokens its holder already placed, capped by how many areas could still take one (D2's
+  "spent, not refused" reading for an unplaceable token). The tokens are permanent, so once both are
+  down the debt reads zero for the rest of the game with nothing to drain. The reveal still emits
+  `Event.ConquestPointTokenPlacementPending(player, card, tokens)` for client expressiveness; its
+  fold is a no-op, the same shape `HeroPlacementImpossible` already uses.
+- **One command per token**, `Command.PlaceConquestPointToken(player, planet, areaIndex)`, rather
+  than one command naming both areas: it keeps `legalCommands` linear in the number of areas.
+  Eligibility (`isEligibleConquestPointTokenArea`): a placed planet, an in-range area, and
+  `RegroupingQuery.conquestPointValue == 0`, so the printed-zero rule and "not already holding a
+  token" are one check. Rejections: `NoConquestPointTokenPlacementPending` (cites `LEAD-BW-050`,
+  newly cited and tested by this card) and `IllegalConquestPointTokenArea` (`REGR-BG-110`).
+- **The overlay**: `RegroupingQuery.conquestPointValue(state, def, planet, areaIndex)` = printed
+  value + tokens in the area. Read by `conquestPointsControlled` (Step 6) and `WinQuery`'s
+  `CONQUEST_POINT` Special Victory filter (D8's "areas that provide conquest points").
+- **Correction to D8/§5's read set: `WIN-BG-030`'s tiebreaker is unaffected.** "Most areas
+  controlled" counts areas, not points, and the tiebreak's leading conquest-point comparison reads
+  `Player.conquestPoints`, already accumulated through Step 6. No change was needed there.
+- **Correction to the plan's note that BW11's *Inspiring Leadership* needs nothing here**: it can
+  execute Tactical Mastery without it being the chosen card. `conquestPointTokensOwed` finds the
+  effect through `Player.chosenLeadershipCards`, so BW11 will need to widen that lookup.
+- **`LeadershipDeciderTest.refusedWhenCardIsDeferredToALaterMilestone`** used Tactical Mastery as
+  its still-unauthored example; it now picks whichever Stage II/III card is still unoffered at run
+  time (and is skipped once none is), since the rest are being authored in parallel.
+- **Tests**: `LeadershipDeciderTacticalMasteryTest` (offering; the reveal's debt event and Step 5
+  hold; both placements, the second releasing the cascade with the token counted in Step 6's gain;
+  refusals for a printed-value area, an existing token, an out-of-range area, a planet still in
+  hand, a player owing nothing, and the wrong step; the cap; `legalCommands`; the overlay through
+  both readers). `GameStateSerializationTest.conquestPointTokenRoundTripsThroughSerialization`.
+- `docs/api-reference.md`: BW10.12 status paragraph, §3.16, §4's two rejections, §5.10's two
+  events, §8.1/§8.3/§8.6's new field, entity and id, §9.2's effect, §9.4's version history.
+  `docs/data/wire-manifest.json` regenerated (one command, two events, two rejections), so
+  ui-console's own manifest check will need the same update.
+
 ### BW10.13 — Khala Devotee
 
 End-of-Planning-Phase pending decision, draining before any order is revealed;

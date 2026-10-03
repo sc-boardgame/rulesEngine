@@ -2232,7 +2232,7 @@ class MobilizeDeciderTest {
                 withUsedFrame.rng(), withUsedFrame.ruleset(), withUsedFrame.players(), withUsedFrame.planets(),
                 withUsedFrame.routes(), withUsedFrame.units(), withUsedFrame.orders(), withUsedFrame.orderStacks(),
                 withUsedFrame.bases(), withUsedFrame.installations(), withUsedFrame.transports(), withUsedFrame.resourceCards(),
-                withUsedFrame.eventCards(), withUsedFrame.eventDeck(), withUsedFrame.guardTokens());
+                withUsedFrame.eventCards(), withUsedFrame.eventDeck(), withUsedFrame.guardTokens(), withUsedFrame.conquestPointTokens());
 
         DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.UseRecall(TASSADAR, order, ZEALOT_1, 1));
 

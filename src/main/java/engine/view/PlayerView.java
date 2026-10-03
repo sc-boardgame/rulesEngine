@@ -90,7 +90,7 @@ public record PlayerView(
                 state.resourceCards(),
                 state.eventCards(),
                 TreePVector.empty(),
-                state.guardTokens());
+                state.guardTokens(), state.conquestPointTokens());
     }
 
     private static GameState withoutOrders(GameState state) {
@@ -110,7 +110,7 @@ public record PlayerView(
                 state.resourceCards(),
                 state.eventCards(),
                 state.eventDeck(),
-                state.guardTokens());
+                state.guardTokens(), state.conquestPointTokens());
     }
 
     /**
@@ -149,7 +149,7 @@ public record PlayerView(
                 state.resourceCards(),
                 visible,
                 state.eventDeck(),
-                state.guardTokens());
+                state.guardTokens(), state.conquestPointTokens());
     }
 
     /**
@@ -198,7 +198,7 @@ public record PlayerView(
                 state.resourceCards(),
                 state.eventCards(),
                 state.eventDeck(),
-                state.guardTokens());
+                state.guardTokens(), state.conquestPointTokens());
     }
 
     /**
@@ -266,7 +266,7 @@ public record PlayerView(
                 state.resourceCards(),
                 state.eventCards(),
                 state.eventDeck(),
-                state.guardTokens());
+                state.guardTokens(), state.conquestPointTokens());
     }
 
     /**
@@ -327,7 +327,7 @@ public record PlayerView(
                 state.resourceCards(),
                 state.eventCards(),
                 state.eventDeck(),
-                state.guardTokens());
+                state.guardTokens(), state.conquestPointTokens());
     }
 
     /**

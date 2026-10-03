@@ -208,6 +208,7 @@ final class LegalCommandGenerator {
         legal.addAll(legalResearchFreeHeroTechnology(state, player));
         legal.addAll(legalDeclineFreeHeroTechnology(state, player));
         legal.addAll(legalSearchCombatDeck(state, player));
+        legal.addAll(legalPlaceConquestPointTokens(state, player));
         legal.addAll(legalChooseHeroRetaliationTargets(state, player));
         legal.addAll(legalDeclineHeroRetaliation(state, player));
         legal.addAll(legalMoveUnitsFromLeadershipCard(state, player));
@@ -3298,6 +3299,35 @@ final class LegalCommandGenerator {
             Command candidate = new Command.SearchCombatDeck(player, card);
             if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
                 legal.add(candidate);
+            }
+        }
+        return legal;
+    }
+
+    /**
+     * (Tactical Mastery, BW10.12) while {@code player} still owes special conquest-point tokens,
+     * every area of every placed planet is tried as a {@code Command.PlaceConquestPointToken}, in
+     * deterministic planet-name/area order — {@code Decider.decide} narrows it to the open window
+     * and Decision D8's "no conquest points yet" areas.
+     */
+    private List<Command> legalPlaceConquestPointTokens(GameState state, PlayerId player) {
+        if (LeadershipChoiceQuery.conquestPointTokensOwed(state, catalog, player) == 0) {
+            return List.of();
+        }
+        List<PlanetId> planets = GalaxyPlacementQuery.placedPlanets(state).stream()
+                .sorted(Comparator.comparing(PlanetId::name))
+                .toList();
+        List<Command> legal = new ArrayList<>();
+        for (PlanetId planet : planets) {
+            PlanetDef def = catalog.planets().get(new PlanetDefId(planet.name()));
+            if (def == null) {
+                continue;
+            }
+            for (int areaIndex = 0; areaIndex < def.areaCount(); areaIndex++) {
+                Command candidate = new Command.PlaceConquestPointToken(player, planet, areaIndex);
+                if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                    legal.add(candidate);
+                }
             }
         }
         return legal;

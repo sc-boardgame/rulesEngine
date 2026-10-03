@@ -365,6 +365,17 @@ public sealed interface Command {
     }
 
     /**
+     * (Tactical Mastery, docs/plans/bw10-heroes-stage-two-leadership-plan.md §5 BW10.12) {@code
+     * player} — still owing tokens since his card resolved ({@code
+     * engine.query.LeadershipChoiceQuery#conquestPointTokensOwed}) — places one special
+     * conquest-point token in {@code areaIndex} of {@code planet}: any area on the board whose
+     * printed conquest-point value is {@code 0} and that holds no such token yet, controlled or not
+     * (Decision D8). One command per token; mandatory, so no decline counterpart.
+     */
+    record PlaceConquestPointToken(PlayerId player, PlanetId planet, int areaIndex) implements Command {
+    }
+
+    /**
      * {@code RuleId.MOB_BG_040}/{@code RuleId.MOB_BG_070}/{@code RuleId.MOB_BG_080}: {@code
      * player} transports his own {@code unit}, currently on some planet other than the open {@code
      * Frame.MobilizeFrame}'s active planet, directly onto {@code destAreaIndex} of that active

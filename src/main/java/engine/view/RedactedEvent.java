@@ -17,6 +17,7 @@ import engine.state.BuildStep;
 import engine.state.BuildingType;
 import engine.state.CardId;
 import engine.state.CombatCardSlot;
+import engine.state.ConquestPointTokenId;
 import engine.state.Depletion;
 import engine.state.EventCardId;
 import engine.state.EventCardLocation;
@@ -379,6 +380,16 @@ public sealed interface RedactedEvent {
 
     /** (BW10.8, {@code HERO-BW-030}, The Norad II) whose turn it is to search his own Combat deck is always public. */
     record CombatDeckSearchPending(PlayerId player, LeadershipCardId card) implements RedactedEvent {
+    }
+
+    /** (BW10.12, Tactical Mastery) who owes placing special conquest-point tokens, and how many, is always public. */
+    record ConquestPointTokenPlacementPending(PlayerId player, LeadershipCardId card, int tokens)
+            implements RedactedEvent {
+    }
+
+    /** (BW10.12, Tactical Mastery) a placed special conquest-point token sits on the board in plain sight. */
+    record ConquestPointTokenPlaced(PlayerId player, ConquestPointTokenId token, PlanetId planet, int areaIndex)
+            implements RedactedEvent {
     }
 
     /**

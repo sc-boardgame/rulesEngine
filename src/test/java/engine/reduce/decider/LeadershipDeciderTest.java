@@ -12,6 +12,7 @@ import engine.catalog.Stage;
 import engine.command.Command;
 import engine.command.Rejection;
 import engine.event.Event;
+import engine.query.LeadershipCardOfferingQuery;
 import engine.reduce.applier.Applier;
 import engine.reduce.decider.Decider.DecideOutcome;
 import engine.rules.RuleId;
@@ -26,6 +27,7 @@ import engine.state.RegroupingStep;
 import engine.state.SetupStep;
 import java.util.List;
 import java.util.Optional;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.pcollections.HashTreePMap;
 import org.pcollections.HashTreePSet;
@@ -46,14 +48,6 @@ class LeadershipDeciderTest {
     private static final LeadershipCardId KERRIGAN_SV = new LeadershipCardId(Faction.KERRIGAN, Stage.I, 2);
     /** Raynor's own Special-Victory Stage I card ("Raynor's Raiders"). */
     private static final LeadershipCardId RAYNOR_SV = new LeadershipCardId(Faction.RAYNOR, Stage.I, 2);
-    /**
-     * A Stage II card genuinely still deferred (BW10.12) — "Tactical Mastery" carries no Hero
-     * trait and no effect at all yet (its own conquest-point-token mechanic is unauthored). Every
-     * Stage I card is authored as of BW5.3 (The Sons Of Korhal), and every Hero-trait Stage II card
-     * as of BW10.1, so this test moved onto one of the five still-unauthored non-hero Stage II
-     * cards.
-     */
-    private static final LeadershipCardId TACTICAL_MASTERY_DEFERRED = new LeadershipCardId(Faction.MENGSK, Stage.II, 1);
 
     private static GameState withSetupFrameChoiceOpen(PSet<PlayerId> awaiting) {
         return new GameStateBuilder()
@@ -125,25 +119,36 @@ class LeadershipDeciderTest {
                 refused.rejection());
     }
 
-    /** The Norad II (BW10, hero) carries neither an effect nor the SV trait — refused the same way. */
+    /**
+     * A card whose mechanic isn't authored yet is refused. Picks whichever card is still
+     * unauthored rather than naming one, since BW10/BW11 author them in parallel; skipped once
+     * every card is offered (BW10.14/BW11's own completeness gates take over then).
+     */
     @Test
     void refusedWhenCardIsDeferredToALaterMilestone() {
+        Optional<LeadershipCardId> deferred = CATALOG.leadershipCards().entrySet().stream()
+                .filter(e -> e.getKey().stage() != Stage.I)
+                .filter(e -> !LeadershipCardOfferingQuery.isOffered(e.getValue()))
+                .map(java.util.Map.Entry::getKey)
+                .findFirst();
+        Assumptions.assumeTrue(deferred.isPresent(), "every Leadership card is authored");
+        LeadershipCardId card = deferred.get();
+        PlayerId player = new PlayerId("player");
         GameState state = new GameStateBuilder()
                 .broodWar(true)
-                .firstPlayer(new PlayerId("mengsk"))
-                .turnOrder(new PlayerId("mengsk"))
-                .player(PlaytestFixtures.minimalPlayer(new PlayerId("mengsk"), Faction.MENGSK))
+                .firstPlayer(player)
+                .turnOrder(player)
+                .player(PlaytestFixtures.minimalPlayer(player, card.faction()))
                 .stack(new Frame.RegroupingFrame(
                         RegroupingStep.CHOOSE_LEADERSHIP_CARDS, HashTreePSet.empty(), HashTreePSet.empty(),
-                        Optional.of(new PendingLeadershipChoice(Stage.II, HashTreePSet.singleton(new PlayerId("mengsk"))))))
+                        Optional.of(new PendingLeadershipChoice(card.stage(), HashTreePSet.singleton(player)))))
                 .build();
 
-        DecideOutcome outcome = Decider.decide(
-                state, CATALOG, new Command.ChooseLeadershipCard(new PlayerId("mengsk"), TACTICAL_MASTERY_DEFERRED));
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ChooseLeadershipCard(player, card));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(
-                new Rejection.LeadershipCardEffectNotYetAvailable(TACTICAL_MASTERY_DEFERRED, RuleId.LEAD_BW_020),
+                new Rejection.LeadershipCardEffectNotYetAvailable(card, RuleId.LEAD_BW_020),
                 refused.rejection());
     }
 

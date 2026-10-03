@@ -3,6 +3,7 @@ package engine.reduce.applier;
 import engine.catalog.ResourceType;
 import engine.event.Event;
 import engine.query.LeadershipChoiceQuery;
+import engine.state.ConquestPointToken;
 import engine.state.Flow;
 import engine.state.Frame;
 import engine.state.GameState;
@@ -341,6 +342,22 @@ final class LeadershipApplier {
         Frame.RegroupingFrame frame = (Frame.RegroupingFrame) withPlayer.flow().stack().get(0);
         return withRegroupingFrame(withPlayer, frame.withPendingCombatDeckSearch(
                 frame.pendingCombatDeckSearch().minus(event.player())));
+    }
+
+    /**
+     * (Tactical Mastery, BW10.12) purely informational — the placement debt is derived from the
+     * card and the tokens already placed ({@code LeadershipChoiceQuery#conquestPointTokensOwed}),
+     * so there is nothing to fold.
+     */
+    static GameState applyConquestPointTokenPlacementPending(
+            GameState state, Event.ConquestPointTokenPlacementPending event) {
+        return state;
+    }
+
+    /** (Tactical Mastery, BW10.12) adds the placed token to {@code GameState.conquestPointTokens}. */
+    static GameState applyConquestPointTokenPlaced(GameState state, Event.ConquestPointTokenPlaced event) {
+        return Applier.withConquestPointTokens(state, state.conquestPointTokens().plus(
+                event.token(), new ConquestPointToken(event.token(), event.planet(), event.areaIndex())));
     }
 
     private static GameState withRegroupingFrame(GameState state, Frame.RegroupingFrame frame) {

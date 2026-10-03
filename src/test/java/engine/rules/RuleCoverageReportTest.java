@@ -575,6 +575,8 @@ class RuleCoverageReportTest {
             // BW10.13 (Khala Devotee): a "Place in your play area" card keeps granting its ability
             // every round (LEAD-BW-050) — the end-of-Planning rotation roster is read off
             // Player.leadershipCardsInPlayArea and refuses a player not on it.
+            // BW10.12 (Tactical Mastery): the first reveal-time resolution to cite LEAD-BW-050's
+            // "take effect immediately" — its special conquest-point tokens are placed before Step 6.
             "LEAD-BW-050");
 
     @Test

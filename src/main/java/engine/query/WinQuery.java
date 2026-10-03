@@ -393,7 +393,8 @@ public final class WinQuery {
      * RegroupingQuery#controlsArea}) at least {@code count} areas over the whole galaxy whose
      * printed catalog facts match {@code kind} — {@code RESOURCE} (a catalog {@code
      * ResourceCardDef} keyed to that area, mineral or gas either counting) or {@code
-     * CONQUEST_POINT} ({@code PlanetDef.conquestPointValues} for that area is greater than zero).
+     * CONQUEST_POINT} ({@link RegroupingQuery#conquestPointValue} for that area is greater than
+     * zero — a Tactical Mastery token makes an otherwise-blank area count, Decision D8).
      */
     private static boolean meetsAreasControlledAtLeast(
             GameState state, Catalog catalog, PlayerId player, int count, SpecialVictoryObjective.AreaKind kind) {
@@ -404,7 +405,7 @@ public final class WinQuery {
                 boolean matches = switch (kind) {
                     case RESOURCE -> catalog.resourceCards()
                             .containsKey(new ResourceCardId.AreaResourceCardId(planet, areaIndex));
-                    case CONQUEST_POINT -> def.conquestPointValues().get(areaIndex) > 0;
+                    case CONQUEST_POINT -> RegroupingQuery.conquestPointValue(state, def, planet, areaIndex) > 0;
                 };
                 if (matches && RegroupingQuery.controlsArea(state, player, planet, areaIndex)) {
                     matching++;

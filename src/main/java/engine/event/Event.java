@@ -17,6 +17,7 @@ import engine.state.BuildStep;
 import engine.state.BuildingType;
 import engine.state.CardId;
 import engine.state.CombatCardSlot;
+import engine.state.ConquestPointTokenId;
 import engine.state.Depletion;
 import engine.state.EventCardId;
 import engine.state.EventCardLocation;
@@ -1594,6 +1595,28 @@ public sealed interface Event {
      * Fully public — a hero being destroyed is always visible.
      */
     record HeroRetaliationPending(PlayerId player, UnitId hero, PlanetId planet) implements Event {
+    }
+
+    /**
+     * {@code RuleId.LEAD_BW_050} (Tactical Mastery, docs/plans/bw10-heroes-stage-two-leadership-plan.md
+     * §5 BW10.12): {@code player}'s {@code card} just resolved, and he now owes placing {@code
+     * tokens} special conquest-point tokens (the printed 2, capped by how many areas could still
+     * take one) via {@code Command.PlaceConquestPointToken}. Emitted so a client can prompt for the
+     * placement without recomputing it (docs/architecture.md §3.1); {@code Applier} folds nothing —
+     * the debt is derived from the card and the tokens already placed ({@code
+     * engine.query.LeadershipChoiceQuery#conquestPointTokensOwed}), so no roster needs storing.
+     * Fully public.
+     */
+    record ConquestPointTokenPlacementPending(PlayerId player, LeadershipCardId card, int tokens) implements Event {
+    }
+
+    /**
+     * (Tactical Mastery, BW10.12) {@code player} placed {@code token} in {@code areaIndex} of {@code
+     * planet}. {@code Applier} adds it to {@code GameState.conquestPointTokens}; from then on that
+     * area provides 1 extra conquest point to whoever controls it (Decision D8). Fully public.
+     */
+    record ConquestPointTokenPlaced(PlayerId player, ConquestPointTokenId token, PlanetId planet, int areaIndex)
+            implements Event {
     }
 
     /**
