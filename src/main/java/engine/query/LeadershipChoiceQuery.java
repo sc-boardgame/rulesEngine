@@ -30,9 +30,11 @@ import engine.state.ResourceCard;
 import engine.state.ResourceCardId;
 import engine.state.Unit;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Predicate;
 import org.pcollections.HashTreePMap;
 import org.pcollections.HashTreePSet;
 import org.pcollections.PMap;
@@ -656,13 +658,31 @@ public final class LeadershipChoiceQuery {
     }
 
     /**
-     * (BW10.1, {@code LEAD-BW-080}) the {@link LeadershipCardEffect.GrantsHero} effect object
-     * {@code player} chose, if any — at most one, since a player is dealt exactly one Stage II
-     * card.
+     * (BW10.1, {@code LEAD-BW-080}) the first of {@code player}'s chosen Hero-trait cards, in id
+     * order, whose {@link LeadershipCardEffect.GrantsHero} satisfies {@code which}. A player
+     * usually holds at most one, but Inspiring Leadership (BW11) can execute his unused Stage II
+     * card too — a Tassadar player can then hold both of his heroes' cards — so every caller names
+     * the hero clause it is asking about rather than taking "the" hero card.
      */
-    public static Optional<LeadershipCardEffect.GrantsHero> heroGrantEffect(
-            GameState state, Catalog catalog, PlayerId player) {
-        return findEffect(state, catalog, player, LeadershipCardEffect.GrantsHero.class);
+    public static Optional<LeadershipCardId> heroCardWhere(
+            GameState state, Catalog catalog, PlayerId player, Predicate<LeadershipCardEffect.GrantsHero> which) {
+        Player p = state.players().get(player);
+        if (p == null) {
+            return Optional.empty();
+        }
+        return p.chosenLeadershipCards().stream()
+                .sorted(Comparator.comparing(LeadershipCardId::stage).thenComparingInt(LeadershipCardId::index))
+                .filter(cardId -> heroGrant(catalog, cardId).filter(which).isPresent())
+                .findFirst();
+    }
+
+    /** {@code card}'s own {@link LeadershipCardEffect.GrantsHero}, if it is a Hero-trait card. */
+    public static Optional<LeadershipCardEffect.GrantsHero> heroGrant(Catalog catalog, LeadershipCardId card) {
+        LeadershipCardDef def = catalog.leadershipCards().get(card);
+        if (def != null && !def.effects().isEmpty() && def.effects().get(0) instanceof LeadershipCardEffect.GrantsHero grant) {
+            return Optional.of(grant);
+        }
+        return Optional.empty();
     }
 
     /**
@@ -775,13 +795,13 @@ public final class LeadershipChoiceQuery {
     public static List<PlayerId> pendingHeroRespawnRoster(GameState state, Catalog catalog) {
         List<PlayerId> roster = new ArrayList<>();
         for (Player player : state.players().values()) {
-            Optional<LeadershipCardEffect.GrantsHero> grant = heroGrantEffect(state, catalog, player.id());
-            if (grant.isEmpty() || !grant.get().respawnsAtEndOfRegrouping()) {
+            Optional<LeadershipCardId> respawning = heroCardWhere(
+                    state, catalog, player.id(), LeadershipCardEffect.GrantsHero::respawnsAtEndOfRegrouping);
+            if (respawning.isEmpty()) {
                 continue;
             }
-            LeadershipCardId card = player.chosenLeadershipCards().stream()
-                    .filter(c -> c.stage() == Stage.II)
-                    .findFirst().orElseThrow();
+            LeadershipCardId card = respawning.get();
+            Optional<LeadershipCardEffect.GrantsHero> grant = heroGrant(catalog, card);
             boolean inPlay = state.units().values().stream()
                     .anyMatch(unit -> unit.heroFrom().isPresent() && unit.heroFrom().get().equals(card));
             if (inPlay) {

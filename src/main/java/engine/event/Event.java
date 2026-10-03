@@ -3127,4 +3127,19 @@ public sealed interface Event {
      */
     record LeadershipBuildOrderFinished(OrderId order) implements Event {
     }
+
+    /**
+     * (Inspiring Leadership, BW11, {@code LEAD-BW-050}) {@code player} executed {@code eventCard}
+     * to execute {@code card}, one of his own unused Stage II Leadership cards. {@code Applier} adds
+     * {@code card} to {@code Player.chosenLeadershipCards} and, when {@code keptInPlayArea} ({@code
+     * engine.catalog.LeadershipCardDef#keepInPlayArea}, a catalog fact {@code decide} resolves), to
+     * {@code Player.leadershipCardsInPlayArea} — the same fold {@link LeadershipCardsRevealed}
+     * applies to a chosen card, so the card's ongoing effects read it from the same place. The
+     * card's own effect follows as further events in the same command. Fully public, like the
+     * Event card that triggered it.
+     */
+    record UnusedLeadershipCardExecuted(
+            PlayerId player, EventCardId eventCard, LeadershipCardId card, boolean keptInPlayArea)
+            implements Event {
+    }
 }

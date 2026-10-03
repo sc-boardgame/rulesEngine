@@ -203,7 +203,7 @@ class LeadershipDeciderNoradIITest {
 
     /**
      * Unlike {@code decideResearchFreeHeroTechnology}, {@code decideSearchCombatDeck} never
-     * consults {@code LeadershipChoiceQuery.heroGrantEffect} at all — the open roster alone governs
+     * consults the granting card's own search clause at all — the open roster alone governs
      * legality (the same shape {@code decideDeclineHeroRespawn} already uses). Proved here against
      * a player whose only Stage II card (Torrasque) grants no search clause, confirming the roster
      * is authoritative — not a reachable game state, since Torrasque's own reveal never opens this

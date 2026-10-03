@@ -2,6 +2,7 @@ package engine.command;
 
 import engine.catalog.ResourceType;
 import engine.state.EventCardId;
+import engine.state.LeadershipCardId;
 import engine.state.PlanetId;
 import engine.state.ResourceCardId;
 import engine.state.RouteId;
@@ -137,5 +138,23 @@ public sealed interface EventCardResolution extends Serializable {
      * to the same {@code RuleId.DEF_BW_020}/{@code 040} checks as {@code Command.UseDefendOrder}.
      */
     record DefendOrderChoice(PlanetId planet, int areaIndex) implements EventCardResolution {
+    }
+
+    /**
+     * (Inspiring Leadership, BW11) names {@code card} — one of the player's own faction's Stage II
+     * Leadership cards he has not chosen — to execute right now. {@code placements} carries the
+     * board placements the card's own effect makes as it resolves, committed up front the way every
+     * other Event card commits its choices: one entry for a Hero-trait card (where the hero goes,
+     * {@code destroyedForFigure} as on {@code Command.PlaceHero}) and for Cerebrate Doggath (where
+     * its token goes), one per owed token for Tactical Mastery, none for every other card — and none
+     * for a hero or token that has nowhere legal to go (spent, not refused).
+     */
+    record ExecuteLeadershipCardChoice(LeadershipCardId card, PVector<Placement> placements)
+            implements EventCardResolution {
+
+        /** One placement: {@code areaIndex} of {@code planet}, plus a hero's {@code HERO-BW-050} fallback. */
+        public record Placement(PlanetId planet, int areaIndex, Optional<UnitId> destroyedForFigure)
+                implements Serializable {
+        }
     }
 }

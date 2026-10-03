@@ -94,6 +94,8 @@ public final class Applier {
                     LeadershipApplier.applyArmedLeadershipCardsExpired(state, expired);
             case Event.LeadershipBuildOrderFinished finished ->
                     BuildApplier.applyLeadershipBuildOrderFinished(state, finished);
+            case Event.UnusedLeadershipCardExecuted executed ->
+                    LeadershipApplier.applyUnusedLeadershipCardExecuted(state, executed);
             case Event.EventCardDrawn drawn -> ExecutionApplier.applyEventCardDrawn(state, drawn);
             case Event.BuildingStarted started -> BuildApplier.applyBuildingStarted(state, started);
             case Event.BuildStepAdvanced advanced -> BuildApplier.applyBuildStepAdvanced(state, advanced);

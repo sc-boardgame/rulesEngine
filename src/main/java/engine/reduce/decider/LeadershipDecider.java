@@ -12,6 +12,7 @@ import engine.catalog.TechnologyOutcome;
 import engine.catalog.UnitDefId;
 import engine.catalog.UnitType;
 import engine.command.Command;
+import engine.command.EventCardResolution;
 import engine.command.Rejection;
 import engine.event.Event;
 import engine.query.AreaRestrictionQuery;
@@ -36,6 +37,7 @@ import engine.state.BuildStep;
 import engine.state.CardId;
 import engine.state.ConquestPointTokenId;
 import engine.state.Depletion;
+import engine.state.EventCardId;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.Installation;
@@ -961,11 +963,10 @@ final class LeadershipDecider {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.NoHeroRespawnPending(command.player(), RuleId.HERO_BW_020));
         }
-        LeadershipCardId card = state.players().get(command.player()).chosenLeadershipCards().stream()
-                .filter(c -> c.stage() == Stage.II)
-                .findFirst().orElseThrow();
-        LeadershipCardEffect.GrantsHero grant =
-                LeadershipChoiceQuery.heroGrantEffect(state, catalog, command.player()).orElseThrow();
+        LeadershipCardId card = LeadershipChoiceQuery.heroCardWhere(
+                state, catalog, command.player(), LeadershipCardEffect.GrantsHero::respawnsAtEndOfRegrouping)
+                .orElseThrow();
+        LeadershipCardEffect.GrantsHero grant = LeadershipChoiceQuery.heroGrant(catalog, card).orElseThrow();
 
         PlanetDef planetDef = catalog.planets().get(new PlanetDefId(command.planet().name()));
         if (command.areaIndex() < 0 || command.areaIndex() >= planetDef.areaCount()) {
@@ -1044,15 +1045,14 @@ final class LeadershipDecider {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.NoFreeHeroResearchPending(command.player(), RuleId.HERO_BW_030));
         }
-        Optional<LeadershipCardEffect.GrantsHero> grant =
-                LeadershipChoiceQuery.heroGrantEffect(state, catalog, command.player());
-        if (grant.isEmpty() || grant.get().freeResearchTechName().isEmpty()) {
+        Optional<LeadershipCardId> researching = LeadershipChoiceQuery.heroCardWhere(
+                state, catalog, command.player(), grant -> grant.freeResearchTechName().isPresent());
+        if (researching.isEmpty()) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.NoFreeHeroResearchPending(command.player(), RuleId.HERO_BW_030));
         }
-        LeadershipCardId card = state.players().get(command.player()).chosenLeadershipCards().stream()
-                .filter(c -> c.stage() == Stage.II)
-                .findFirst().orElseThrow();
+        LeadershipCardId card = researching.get();
+        Optional<LeadershipCardEffect.GrantsHero> grant = LeadershipChoiceQuery.heroGrant(catalog, card);
         String techName = grant.get().freeResearchTechName().get();
         Player player = state.players().get(command.player());
         ResearchDecider.TechnologyPurchaseLegality legality =
@@ -1109,7 +1109,8 @@ final class LeadershipDecider {
      * the remainder (never the discard pile — "your deck" names the draw pile alone, unlike a
      * technology grant reshuffled into the Combat deck).
      */
-    static Decider.DecideOutcome decideSearchCombatDeck(GameState state, Command.SearchCombatDeck command) {
+    static Decider.DecideOutcome decideSearchCombatDeck(
+            GameState state, Catalog catalog, Command.SearchCombatDeck command) {
         PVector<Frame> stack = state.flow().stack();
         if (stack.isEmpty() || !(stack.get(0) instanceof Frame.RegroupingFrame frame)
                 || !frame.pendingCombatDeckSearch().contains(command.player())) {
@@ -1121,9 +1122,12 @@ final class LeadershipDecider {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.CardNotInCombatDeckDrawPile(command.card(), RuleId.HERO_BW_030));
         }
-        LeadershipCardId card = player.chosenLeadershipCards().stream()
-                .filter(c -> c.stage() == Stage.II)
-                .findFirst().orElseThrow();
+        // The open roster alone governs legality; the card only names the event's source. Prefer
+        // the hero card printing the search (a player can hold two, BW11 Inspiring Leadership).
+        LeadershipCardId card = LeadershipChoiceQuery.heroCardWhere(
+                state, catalog, command.player(), LeadershipCardEffect.GrantsHero::searchesCombatDeckForOneCard)
+                .or(() -> LeadershipChoiceQuery.heroCardWhere(state, catalog, command.player(), grant -> true))
+                .orElseThrow();
 
         List<CardId> remaining = new ArrayList<>(player.combatCardDrawPile());
         remaining.remove(command.card());
@@ -1153,17 +1157,133 @@ final class LeadershipDecider {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.NoConquestPointTokenPlacementPending(command.player(), RuleId.LEAD_BW_050));
         }
-        if (!LeadershipChoiceQuery.isEligibleConquestPointTokenArea(
-                state, catalog, command.planet(), command.areaIndex())) {
-            return new Decider.DecideOutcome.Refused(new Rejection.IllegalConquestPointTokenArea(
-                    command.planet(), command.areaIndex(), RuleId.REGR_BG_110));
+        return placeConquestPointToken(state, catalog, command.player(), command.planet(), command.areaIndex());
+    }
+
+    /**
+     * (Tactical Mastery, Decision D8) one token placement into {@code areaIndex} of {@code planet},
+     * once the caller has established that {@code player} owes one: the area must not already
+     * provide conquest points. Shared by {@link #decidePlaceConquestPointToken} and Inspiring
+     * Leadership's own up-front placements ({@link #resolveUnusedStageIICard}).
+     */
+    private static Decider.DecideOutcome placeConquestPointToken(
+            GameState state, Catalog catalog, PlayerId player, PlanetId planet, int areaIndex) {
+        if (!LeadershipChoiceQuery.isEligibleConquestPointTokenArea(state, catalog, planet, areaIndex)) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.IllegalConquestPointTokenArea(planet, areaIndex, RuleId.REGR_BG_110));
         }
         int index = (int) state.conquestPointTokens().keySet().stream()
-                .filter(id -> id.owner().equals(command.player()))
+                .filter(id -> id.owner().equals(player))
                 .count();
         return new Decider.DecideOutcome.Decided(List.of(new Event.ConquestPointTokenPlaced(
-                command.player(), new ConquestPointTokenId(command.player(), index),
-                command.planet(), command.areaIndex())));
+                player, new ConquestPointTokenId(player, index), planet, areaIndex)));
+    }
+
+    /**
+     * (Inspiring Leadership, BW11) "Immediately select and execute one of your unused Stage II
+     * Leadership cards": {@code resolution} must be an {@code ExecuteLeadershipCardChoice} naming a
+     * Stage II card of {@code player}'s own faction that he has not chosen ({@code LEAD-BW-010}) and
+     * that the engine offers ({@code LeadershipCardOfferingQuery.isOffered}). The card is recorded
+     * as his ({@code Event.UnusedLeadershipCardExecuted}) and then resolves exactly as it would
+     * have at a Choose Leadership Cards reveal ({@link #resolveEffect}), with one difference: an
+     * Event card commits all of its choices up front, so the board placement a reveal would leave
+     * to a later command — the hero ({@code HERO-BW-020}), Cerebrate Doggath's token ({@code
+     * INST-BW-010}), Tactical Mastery's tokens — rides on {@code resolution.placements()} and is
+     * validated here by the very same rules those commands apply ({@link #decidePlaceHero}, {@code
+     * SetupDecider#decidePlaceInstallation}, {@link #placeConquestPointToken}). A hero or token
+     * with nowhere legal to go is spent, not refused (D2), and then takes no placement.
+     */
+    static Decider.DecideOutcome resolveUnusedStageIICard(
+            GameState state, Catalog catalog, PlayerId player, EventCardId eventCard,
+            EventCardResolution resolution) {
+        Decider.DecideOutcome illegal = new Decider.DecideOutcome.Refused(
+                new Rejection.IllegalEventCardResolution(eventCard, RuleId.REGR_BG_140));
+        if (!(resolution instanceof EventCardResolution.ExecuteLeadershipCardChoice choice)) {
+            return illegal;
+        }
+        LeadershipCardId cardId = choice.card();
+        LeadershipCardDef def = catalog.leadershipCards().get(cardId);
+        Player holder = state.players().get(player);
+        if (def == null || cardId.stage() != Stage.II || def.faction() != holder.faction()
+                || holder.chosenLeadershipCards().contains(cardId) || !LeadershipCardOfferingQuery.isOffered(def)) {
+            return new Decider.DecideOutcome.Refused(new Rejection.WrongLeadershipCardFactionOrStage(
+                    player, cardId, RuleId.LEAD_BW_010));
+        }
+
+        List<Event> events = new ArrayList<>();
+        Event executed = new Event.UnusedLeadershipCardExecuted(player, eventCard, cardId, def.keepInPlayArea());
+        events.add(executed);
+        GameState working = Applier.apply(state, executed);
+        PVector<EventCardResolution.ExecuteLeadershipCardChoice.Placement> placements = choice.placements();
+        LeadershipCardEffect effect = def.effects().get(0);
+
+        if (effect instanceof LeadershipCardEffect.GrantsHero grant) {
+            List<Event> opened = resolveGrantsHero(working, catalog, player, cardId, grant);
+            events.addAll(opened);
+            if (opened.get(0) instanceof Event.HeroPlacementImpossible) {
+                return placements.isEmpty() ? new Decider.DecideOutcome.Decided(events) : illegal;
+            }
+            if (placements.size() != 1) {
+                return illegal;
+            }
+            var placement = placements.get(0);
+            return withFollowUp(events, decidePlaceHero(Applier.applyAll(working, opened), catalog, new Command.PlaceHero(
+                    player, cardId, placement.planet(), placement.areaIndex(), placement.destroyedForFigure())));
+        }
+        if (effect instanceof LeadershipCardEffect.PlacesInstallationAtResolutionAndGrantsFreeOrderWhileInPlay grant) {
+            if (!LeadershipChoiceQuery.hasLegalInstallationArea(working, catalog, player, grant.installation())) {
+                return placements.isEmpty() ? new Decider.DecideOutcome.Decided(events) : illegal;
+            }
+            if (placements.size() != 1 || placements.get(0).destroyedForFigure().isPresent()) {
+                return illegal;
+            }
+            Event pending = new Event.InstallationDecisionPending(player, grant.installation());
+            events.add(pending);
+            var placement = placements.get(0);
+            return withFollowUp(events, SetupDecider.decidePlaceInstallation(Applier.apply(working, pending), catalog,
+                    new Command.PlaceInstallation(player, placement.planet(), placement.areaIndex())));
+        }
+        if (effect instanceof LeadershipCardEffect.PlacesConquestPointTokensAtResolution) {
+            int owed = LeadershipChoiceQuery.conquestPointTokensOwed(working, catalog, player);
+            if (placements.size() != owed) {
+                return illegal;
+            }
+            if (owed == 0) {
+                return new Decider.DecideOutcome.Decided(events);
+            }
+            Event pending = new Event.ConquestPointTokenPlacementPending(player, cardId, owed);
+            events.add(pending);
+            working = Applier.apply(working, pending);
+            for (var placement : placements) {
+                if (placement.destroyedForFigure().isPresent()) {
+                    return illegal;
+                }
+                Decider.DecideOutcome placed =
+                        placeConquestPointToken(working, catalog, player, placement.planet(), placement.areaIndex());
+                if (placed instanceof Decider.DecideOutcome.Refused) {
+                    return placed;
+                }
+                List<Event> placedEvents = ((Decider.DecideOutcome.Decided) placed).events();
+                events.addAll(placedEvents);
+                working = Applier.applyAll(working, placedEvents);
+            }
+            return new Decider.DecideOutcome.Decided(events);
+        }
+        if (!placements.isEmpty()) {
+            return illegal;
+        }
+        events.addAll(resolveEffect(working, catalog, player, cardId, def, Optional.empty()));
+        return new Decider.DecideOutcome.Decided(events);
+    }
+
+    /** {@code events} followed by {@code followUp}'s own, or {@code followUp}'s refusal unchanged. */
+    private static Decider.DecideOutcome withFollowUp(List<Event> events, Decider.DecideOutcome followUp) {
+        if (followUp instanceof Decider.DecideOutcome.Decided decided) {
+            List<Event> all = new ArrayList<>(events);
+            all.addAll(decided.events());
+            return new Decider.DecideOutcome.Decided(all);
+        }
+        return followUp;
     }
 
     /**

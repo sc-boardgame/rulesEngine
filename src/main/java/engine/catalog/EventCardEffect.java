@@ -361,4 +361,18 @@ public sealed interface EventCardEffect extends Serializable {
      */
     record ExecutesDefendOrder() implements EventCardEffect {
     }
+
+    /**
+     * (Inspiring Leadership, BW11) "Immediately select and execute one of your unused Stage II
+     * Leadership cards" — the holder names one of his own faction's Stage II Leadership cards he has
+     * not chosen ({@code LEAD-BW-010}: two per faction, one chosen at {@code REGR-BW-107}) on {@code
+     * engine.command.EventCardResolution.ExecuteLeadershipCardChoice}, and it resolves right then
+     * through the same {@code LeadershipCardEffect} resolution a Choose Leadership Cards reveal uses
+     * ({@code engine.reduce.decider.LeadershipDecider#resolveUnusedStageIICard}). The executed card
+     * joins {@code Player.chosenLeadershipCards} (and the play area, when it stays in play — {@code
+     * LEAD-BW-050}), so every ongoing effect it prints reads it from there exactly as it would a
+     * chosen card's.
+     */
+    record ExecutesUnusedStageIILeadershipCard() implements EventCardEffect {
+    }
 }

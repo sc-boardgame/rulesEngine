@@ -292,8 +292,9 @@ final class EventCardFixtures {
 
     /** See {@link #BROOD_WAR_STAGE_I_EVENT_CARDS}. */
     private static final List<EventCardSpec> BROOD_WAR_STAGE_III_EVENT_CARDS = List.of(
-            event("Inspiring Leadership", 1, false,
-                    "Immediately select and execute one of your unused Stage II Leadership cards.")
+            eventWithEffects("Inspiring Leadership", 1, false,
+                    "Immediately select and execute one of your unused Stage II Leadership cards.",
+                    new EventCardEffect.ExecutesUnusedStageIILeadershipCard())
                     .broodWarOnly()
     );
 

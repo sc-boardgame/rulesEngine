@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 78,
+  "schemaVersion": 79,
   "cards": [
     {
       "kind": "Standard",
@@ -15293,7 +15293,11 @@
       "cardText": "Immediately select and execute one of your unused Stage II Leadership cards.",
       "abilities": [],
       "strategy": false,
-      "effects": [],
+      "effects": [
+        {
+          "kind": "ExecutesUnusedStageIILeadershipCard"
+        }
+      ],
       "availability": "BROOD_WAR_ONLY"
     },
     {

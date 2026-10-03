@@ -43,8 +43,8 @@ public final class HeroRetaliationQuery {
         if (unit == null || !UnitQuery.isHero(unit) || unit.inArea().isEmpty()) {
             return Optional.empty();
         }
-        Optional<LeadershipCardEffect.GrantsHero> grant =
-                LeadershipChoiceQuery.heroGrantEffect(state, catalog, destroyed.owner());
+        Optional<LeadershipCardEffect.GrantsHero> grant = unit.heroFrom()
+                .flatMap(card -> LeadershipChoiceQuery.heroGrant(catalog, card));
         if (grant.isEmpty() || !hasOnDestructionAbility(grant.get())) {
             return Optional.empty();
         }

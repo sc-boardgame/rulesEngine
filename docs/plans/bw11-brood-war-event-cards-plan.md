@@ -233,3 +233,60 @@ Generalising the Defend flow, without changing what happens in the Planning Phas
 
 Tests: `FortifiedPositionTest` (decider, through the cascade), `DefendOrderLegalCommandsTest`,
 `ApplierTest.guardTokenPlacedAboveARegroupingFramePopsItWithoutTouchingTheFrameBeneath`.
+
+### Inspiring Leadership
+
+"Immediately select and execute one of your unused Stage II Leadership cards."
+
+- **Catalog.** `EventCardEffect.ExecutesUnusedStageIILeadershipCard()` on the card's fixture entry.
+  `CATALOG_SCHEMA_VERSION` 78→79 (renumber at merge time).
+- **Resolution.** `EventCardResolution.ExecuteLeadershipCardChoice(card, placements)`. `card` must be
+  a Stage II card of the holder's faction that he has not chosen (`LEAD-BW-010`) and that the engine
+  offers. `EventCardDecider.resolveEffect` hands it to `LeadershipDecider.resolveUnusedStageIICard`.
+- **Recording the card.** New `Event.UnusedLeadershipCardExecuted(player, eventCard, card,
+  keptInPlayArea)`. It folds exactly as `LeadershipCardsRevealed` folds a chosen card: into
+  `Player.chosenLeadershipCards`, and into `leadershipCardsInPlayArea` when the card stays in play
+  (`LEAD-BW-050`). Every ongoing Stage II effect already reads one of those two sets (Make Do With
+  Little, Khala Devotee, Cerebrate Doggath's free order, Tactical Mastery's debt, Torrasque's
+  respawn), so none of them needed a second lookup. No new `Player` field and no state-shape change.
+- **Resolving the card.** The card's own effect then resolves through `LeadershipDecider
+  .resolveEffect`, the same code a Choose Leadership Cards reveal uses. The one difference is
+  placements. An Event card commits every choice up front (`GainUnitsChoice` carries its area the
+  same way), so the hero, Cerebrate Doggath's token and Tactical Mastery's tokens ride on
+  `placements`. They are validated by the very commands a reveal leaves them to: `decidePlaceHero`
+  (after `HeroPlacementPending` opens the roster), `SetupDecider.decidePlaceInstallation` (after
+  `InstallationDecisionPending`), and the token placement shared with `PlaceConquestPointToken`. The
+  emitted events are the ones the reveal plus those commands would emit, so clients see nothing new
+  beyond the one recording event.
+- **Why not reuse the pending rosters.** `pendingHeroPlacements` is a `PSet<PlayerId>` that assumes
+  one Stage II card per player. A Tassadar player who chose Zeratul and executes Gantrithor holds two
+  hero cards, so a roster entry could not say which hero is owed. Committing the placement in the
+  same command avoids that, and keeps Tactical Mastery's Step 5 hold untouched.
+- **Widened lookups.** Code that took "the" Stage II card now names the hero clause it serves:
+  `LeadershipChoiceQuery.heroCardWhere` (respawn, free research, Combat-deck search, `PlaceHero`'s
+  legal commands) and `HeroRetaliationQuery`, which now reads the destroyed unit's own `heroFrom`.
+  `heroGrantEffect` is gone.
+
+#### Readings adopted for Inspiring Leadership
+
+- **"Unused" means not chosen.** Each faction has two Stage II cards and chooses one, so the other is
+  unused. If a player never chose a Stage II card, both are unused.
+- **Optional to play, mandatory once played.** Playing the Event card is the usual Step 8 "may"
+  (`REGR-BG-140`); once played, the player must name a card.
+- **A hero or token with nowhere legal to go is spent.** Same as `HERO-BW-040` and BW10's D2. A
+  Cerebrate token with no legal area is also spent, rather than leaving an unanswerable decision open.
+- **Tactical Mastery's tokens count from the next Regrouping Phase.** Step 8 comes after this
+  phase's Step 6 conquest-point gain, so the tokens are placed now and first count next round.
+- **Hasten The End's four cards wait.** They are drawn face down (`EXEC-BG-060`) after this Step 8
+  already revealed its cards, so they are read and played at the next Regrouping Phase.
+- **Cerebrate Doggath's free order starts next Planning Phase.** Step 10 of the same Regrouping
+  Phase already sees the token on the board.
+- **Fenix's "or on your Conclave Fleet card"** is not modelled, at reveal or here (BW10 never
+  authored it).
+
+#### Tests for Inspiring Leadership
+
+`InspiringLeadershipTest` (decider: a play-area card, Hasten The End, refusals, a second hero with
+its own card's abilities, a spent hero, Kerrigan's free research through the widened lookup,
+Torrasque's respawn beside Cerebrate Doggath, Cerebrate Doggath's token and free order, Tactical
+Mastery's tokens and their refusals, `legalCommands`), and `InspiringLeadershipApplierTest` (fold).

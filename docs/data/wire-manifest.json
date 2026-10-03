@@ -306,6 +306,7 @@
     { "name": "UnitsMintedOnLeadershipCard", "fields": ["player", "card", "units"] },
     { "name": "UnitsMovedFromLeadershipCard", "fields": ["player", "card", "units", "planet", "areaIndex"] },
     { "name": "UnitsRelocatedByWarpGate", "fields": ["player", "units", "planet", "areaIndex"] },
+    { "name": "UnusedLeadershipCardExecuted", "fields": ["player", "eventCard", "card", "keptInPlayArea"] },
     { "name": "VictoryChecksSkippedByLeadershipCard", "fields": ["player", "card"] },
     { "name": "WarpGateRelocationChoiceOpened", "fields": ["pending"] },
     { "name": "WarpGateRelocationDeclined", "fields": ["player"] },

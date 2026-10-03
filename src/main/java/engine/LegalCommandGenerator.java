@@ -33,6 +33,7 @@ import engine.query.ConstructionQuery;
 import engine.query.EventCardTurnQuery;
 import engine.query.GalaxyPlacementQuery;
 import engine.query.HeroRetaliationQuery;
+import engine.query.LeadershipCardOfferingQuery;
 import engine.query.LeadershipChoiceQuery;
 import engine.query.ResourcePaymentQuery;
 import engine.query.ResourcePaymentQuery.PaymentOutcome;
@@ -2669,6 +2670,9 @@ final class LegalCommandGenerator {
             if (effect instanceof EventCardEffect.ExecutesDefendOrder) {
                 return defendOrderChoices(state, player);
             }
+            if (effect instanceof EventCardEffect.ExecutesUnusedStageIILeadershipCard) {
+                return unusedLeadershipCardChoices(state, player, id);
+            }
             // StealsAndExecutesOpponentsEventCard and OffersConquestPointOrExecutesAnotherEventCard
             // are recursive (may reach into a nested card's own resolution) and are handled by
             // recursiveEventCardResolutions before it ever falls through to this method.
@@ -2964,6 +2968,101 @@ final class LegalCommandGenerator {
 
     private static Depletion depletionOf(GameState state, ResourceCardId.AreaResourceCardId area) {
         return state.planets().get(area.planet()).depletion().get(area.areaIndex());
+    }
+
+    /**
+     * (Inspiring Leadership, BW11) one candidate per unused, offered Stage II card of {@code
+     * player}'s own faction, crossed with every placement its effect could need — every area of
+     * every placed planet (and, for a hero with no unbuilt figure left, every own figure of that
+     * type to destroy for it) for a hero or Cerebrate Doggath's token, every set of eligible areas of
+     * the owed size for Tactical Mastery's tokens — or a placement-free candidate when the card
+     * needs none or has nowhere legal to put it. {@code decide} filters the illegal placements out,
+     * the same "try, then let decide filter" shape {@link #gainUnitsChoices} uses.
+     */
+    private List<EventCardResolution> unusedLeadershipCardChoices(GameState state, PlayerId player, EventCardId id) {
+        Player p = state.players().get(player);
+        List<EventCardResolution> candidates = new ArrayList<>();
+        List<LeadershipCardId> unused = catalog.leadershipCards().keySet().stream()
+                .filter(card -> card.faction() == p.faction() && card.stage() == Stage.II
+                        && !p.chosenLeadershipCards().contains(card))
+                .sorted(Comparator.comparingInt(LeadershipCardId::index))
+                .toList();
+        for (LeadershipCardId card : unused) {
+            LeadershipCardDef def = catalog.leadershipCards().get(card);
+            if (!LeadershipCardOfferingQuery.isOffered(def)) {
+                continue;
+            }
+            GameState executed = Applier.apply(
+                    state, new Event.UnusedLeadershipCardExecuted(player, id, card, def.keepInPlayArea()));
+            List<PVector<EventCardResolution.ExecuteLeadershipCardChoice.Placement>> placementSets = new ArrayList<>();
+            LeadershipCardEffect effect = def.effects().get(0);
+            if (effect instanceof LeadershipCardEffect.GrantsHero grant
+                    && LeadershipChoiceQuery.hasLegalHeroPlacement(executed, catalog, player, grant.figure())) {
+                List<Optional<UnitId>> destroyOptions = new ArrayList<>();
+                if (ComponentLimitQuery.unitsInPlay(executed, player, grant.figure())
+                        < ComponentLimitQuery.unitComponentLimit(catalog, grant.figure())) {
+                    destroyOptions.add(Optional.empty());
+                } else {
+                    executed.units().values().stream()
+                            .filter(unit -> unit.id().owner().equals(player)
+                                    && unit.id().type().equals(grant.figure()) && unit.inArea().isPresent())
+                            .map(unit -> Optional.of(unit.id()))
+                            .forEach(destroyOptions::add);
+                }
+                for (var area : everyArea(executed)) {
+                    for (Optional<UnitId> destroy : destroyOptions) {
+                        placementSets.add(TreePVector.singleton(new EventCardResolution.ExecuteLeadershipCardChoice
+                                .Placement(area.planet(), area.areaIndex(), destroy)));
+                    }
+                }
+            } else if (effect instanceof LeadershipCardEffect.PlacesInstallationAtResolutionAndGrantsFreeOrderWhileInPlay grant
+                    && LeadershipChoiceQuery.hasLegalInstallationArea(executed, catalog, player, grant.installation())) {
+                for (var area : everyArea(executed)) {
+                    placementSets.add(TreePVector.singleton(area));
+                }
+            } else if (effect instanceof LeadershipCardEffect.PlacesConquestPointTokensAtResolution) {
+                int owed = LeadershipChoiceQuery.conquestPointTokensOwed(executed, catalog, player);
+                List<EventCardResolution.ExecuteLeadershipCardChoice.Placement> eligible = everyArea(executed).stream()
+                        .filter(area -> LeadershipChoiceQuery.isEligibleConquestPointTokenArea(
+                                executed, catalog, area.planet(), area.areaIndex()))
+                        .toList();
+                placementSets.addAll(placementCombinations(eligible, owed));
+            } else {
+                placementSets.add(TreePVector.empty());
+            }
+            for (var placements : placementSets) {
+                candidates.add(new EventCardResolution.ExecuteLeadershipCardChoice(card, placements));
+            }
+        }
+        return candidates;
+    }
+
+    /** Every area of every placed planet, in planet-then-area order, as a placement with no destroy target. */
+    private List<EventCardResolution.ExecuteLeadershipCardChoice.Placement> everyArea(GameState state) {
+        List<EventCardResolution.ExecuteLeadershipCardChoice.Placement> areas = new ArrayList<>();
+        for (PlanetId planet : GalaxyPlacementQuery.placedPlanets(state)) {
+            int areaCount = catalog.planets().get(new PlanetDefId(planet.name())).areaCount();
+            for (int area = 0; area < areaCount; area++) {
+                areas.add(new EventCardResolution.ExecuteLeadershipCardChoice.Placement(planet, area, Optional.empty()));
+            }
+        }
+        return areas;
+    }
+
+    /** Every {@code size}-element subset of {@code areas}, each in {@code areas}' own order. */
+    private static List<PVector<EventCardResolution.ExecuteLeadershipCardChoice.Placement>> placementCombinations(
+            List<EventCardResolution.ExecuteLeadershipCardChoice.Placement> areas, int size) {
+        List<PVector<EventCardResolution.ExecuteLeadershipCardChoice.Placement>> combos = new ArrayList<>();
+        if (size == 0) {
+            combos.add(TreePVector.empty());
+            return combos;
+        }
+        for (int i = 0; i <= areas.size() - size; i++) {
+            for (var rest : placementCombinations(areas.subList(i + 1, areas.size()), size - 1)) {
+                combos.add(rest.plus(0, areas.get(i)));
+            }
+        }
+        return combos;
     }
 
     /** (Rich Vein) Declining the optional undeplete, plus one choice per currently-{@code PARTIALLY_DEPLETED} area. */
@@ -3399,14 +3498,12 @@ final class LegalCommandGenerator {
                 || !frame.pendingHeroPlacements().contains(player)) {
             return List.of();
         }
-        var grant = LeadershipChoiceQuery.heroGrantEffect(state, catalog, player);
-        if (grant.isEmpty()) {
+        Optional<LeadershipCardId> heroCard = LeadershipChoiceQuery.heroCardWhere(state, catalog, player, grant -> true);
+        if (heroCard.isEmpty()) {
             return List.of();
         }
-        LeadershipCardId card = state.players().get(player).chosenLeadershipCards().stream()
-                .filter(c -> c.stage() == Stage.II)
-                .findFirst().orElseThrow();
-        UnitDefId figure = grant.get().figure();
+        LeadershipCardId card = heroCard.get();
+        UnitDefId figure = LeadershipChoiceQuery.heroGrant(catalog, card).orElseThrow().figure();
         boolean hasUnbuilt = ComponentLimitQuery.unitsInPlay(state, player, figure)
                 < ComponentLimitQuery.unitComponentLimit(catalog, figure);
         List<Optional<UnitId>> destroyOptions = new ArrayList<>();
@@ -3446,7 +3543,9 @@ final class LegalCommandGenerator {
                 || !frame.pendingHeroRespawn().contains(player)) {
             return List.of();
         }
-        var grant = LeadershipChoiceQuery.heroGrantEffect(state, catalog, player);
+        var grant = LeadershipChoiceQuery.heroCardWhere(
+                state, catalog, player, LeadershipCardEffect.GrantsHero::respawnsAtEndOfRegrouping)
+                .flatMap(card -> LeadershipChoiceQuery.heroGrant(catalog, card));
         if (grant.isEmpty()) {
             return List.of();
         }

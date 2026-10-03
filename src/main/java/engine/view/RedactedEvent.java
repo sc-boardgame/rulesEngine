@@ -1306,4 +1306,10 @@ public sealed interface RedactedEvent {
     /** ({@code LEAD-BW-050}, BW11: Teeming Spawn) a Leadership card's token-less Build order closing is public. */
     record LeadershipBuildOrderFinished(OrderId order) implements RedactedEvent {
     }
+
+    /** (Inspiring Leadership, BW11) executing an unused Stage II Leadership card is public. */
+    record UnusedLeadershipCardExecuted(
+            PlayerId player, EventCardId eventCard, LeadershipCardId card, boolean keptInPlayArea)
+            implements RedactedEvent {
+    }
 }

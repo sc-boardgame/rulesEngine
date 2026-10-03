@@ -607,6 +607,9 @@ final class EventCardDecider {
             if (effect instanceof EventCardEffect.ExecutesDefendOrder) {
                 return resolveExecutesDefendOrder(state, catalog, player, card, resolution);
             }
+            if (effect instanceof EventCardEffect.ExecutesUnusedStageIILeadershipCard) {
+                return LeadershipDecider.resolveUnusedStageIICard(state, catalog, player, card, resolution);
+            }
         }
         return new Decider.DecideOutcome.Decided(List.of());
     }

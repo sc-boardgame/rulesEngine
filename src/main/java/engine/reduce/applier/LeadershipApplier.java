@@ -99,6 +99,16 @@ final class LeadershipApplier {
     }
 
     /**
+     * (Inspiring Leadership, BW11) adds {@code event.card()} to {@code event.player()}'s chosen
+     * cards, and to his play area when {@code event.keptInPlayArea()} — the same fold {@link
+     * #applyLeadershipCardsRevealed} gives each chosen card.
+     */
+    static GameState applyUnusedLeadershipCardExecuted(GameState state, Event.UnusedLeadershipCardExecuted event) {
+        Player updated = withChosenCard(state.players().get(event.player()), event.card(), event.keptInPlayArea());
+        return Applier.withPlayers(state, state.players().plus(event.player(), updated));
+    }
+
+    /**
      * ({@code LEAD-BW-050}, BW11) records {@code event.effect()} under {@code event.card()} on
      * {@code event.player()}'s {@code Player.armedLeadershipCards}.
      */

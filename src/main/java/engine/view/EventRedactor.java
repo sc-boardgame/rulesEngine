@@ -438,6 +438,8 @@ public final class EventRedactor {
                             executed.order(), executed.card(), executed.asType());
             case Event.LeadershipBuildOrderFinished finished -> new RedactedEvent.LeadershipBuildOrderFinished(
                     finished.order());
+            case Event.UnusedLeadershipCardExecuted executed -> new RedactedEvent.UnusedLeadershipCardExecuted(
+                    executed.player(), executed.eventCard(), executed.card(), executed.keptInPlayArea());
         };
     }
 
