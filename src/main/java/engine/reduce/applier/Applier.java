@@ -90,6 +90,7 @@ public final class Applier {
             case Event.BuildStepAdvanced advanced -> BuildApplier.applyBuildStepAdvanced(state, advanced);
             case Event.WorkersBuilt built -> BuildApplier.applyWorkersBuilt(state, built);
             case Event.TransportBuilt built -> BuildApplier.applyTransportBuilt(state, built);
+            case Event.FreeBuildClaimed claimed -> BuildApplier.applyFreeBuildClaimed(state, claimed);
             case Event.UnitBuilt built -> BuildApplier.applyUnitBuilt(state, built);
             case Event.BaseBuilt built -> BuildApplier.applyBaseBuilt(state, built);
             case Event.BuildingPurchased purchased -> BuildApplier.applyBuildingPurchased(state, purchased);

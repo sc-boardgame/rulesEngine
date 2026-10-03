@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 67,
+  "schemaVersion": 68,
   "cards": [
     {
       "kind": "Standard",
@@ -17030,7 +17030,11 @@
       "specialVictoryTrait": false,
       "heroTrait": false,
       "keepInPlayArea": true,
-      "effects": []
+      "effects": [
+        {
+          "kind": "GrantsFreeWorkerOrTransportPerBuildAndDoublesResearchAndSupplyModules"
+        }
+      ]
     },
     {
       "id": {

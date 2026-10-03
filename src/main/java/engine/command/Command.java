@@ -537,6 +537,27 @@ public sealed interface Command {
     }
 
     /**
+     * (Make Do With Little, BW10.11, {@code RuleId.LEAD_BW_050}) {@code player} claims his Build
+     * {@code order}'s one free worker — "Each time you execute a Build order, you may build 1 free
+     * worker or transport." Same {@code Frame.BuildFrame}/{@link engine.state.BuildStep#UNITS}/
+     * friendly-base ({@code BLD-BG-040}) and worker component-limit preconditions as {@link
+     * BuildWorkers}, at no cost; legal only while the card is in {@code player}'s play area and
+     * this order's free build ({@code Frame.BuildFrame.freeBuildUsed}) is still unclaimed.
+     */
+    record BuildFreeWorker(PlayerId player, OrderId order) implements Command {
+    }
+
+    /**
+     * (Make Do With Little, BW10.11, {@code RuleId.LEAD_BW_050}) {@code player} claims his Build
+     * {@code order}'s one free transport on {@code route} — the transport half of {@link
+     * BuildFreeWorker}'s "1 free worker or transport". Same route ({@code BLD-BG-090}/{@code
+     * BLD-BG-100}), friendly-base and transport component-limit preconditions as {@link
+     * BuildTransport}, at no cost.
+     */
+    record BuildFreeTransport(PlayerId player, OrderId order, RouteId route) implements Command {
+    }
+
+    /**
      * {@code player} builds one {@code unit} in {@code areaIndex} of the order's active planet
      * ({@code BLD-BG-110}: up to {@code RuleId.UNIT_BG_030}'s unit build limit across however many
      * {@code BuildUnit} commands this order issues, into a friendly-or-empty area), paying via

@@ -144,6 +144,8 @@ final class LegalCommandGenerator {
         legal.addAll(legalPassBuildSteps(state, player));
         legal.addAll(legalBuildWorkers(state, player));
         legal.addAll(legalBuildTransport(state, player));
+        legal.addAll(legalBuildFreeWorker(state, player));
+        legal.addAll(legalBuildFreeTransport(state, player));
         legal.addAll(legalBuildUnit(state, player));
         legal.addAll(legalBuildBase(state, player));
         legal.addAll(legalPurchaseBuildingOrModule(state, player));
@@ -825,6 +827,39 @@ final class LegalCommandGenerator {
                 if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
                     legal.add(candidate);
                 }
+            }
+        }
+        return legal;
+    }
+
+    /** Make Do With Little (BW10.11): the one free worker, if {@code decide} accepts it. */
+    private List<Command> legalBuildFreeWorker(GameState state, PlayerId player) {
+        Optional<Frame.BuildFrame> frameOpt = openBuildFrame(state, player, BuildStep.UNITS);
+        if (frameOpt.isEmpty()) {
+            return List.of();
+        }
+        Command candidate = new Command.BuildFreeWorker(player, frameOpt.get().order());
+        if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+            return List.of(candidate);
+        }
+        return List.of();
+    }
+
+    /** Make Do With Little (BW10.11): the one free transport, on every route {@code decide} accepts, in index order. */
+    private List<Command> legalBuildFreeTransport(GameState state, PlayerId player) {
+        Optional<Frame.BuildFrame> frameOpt = openBuildFrame(state, player, BuildStep.UNITS);
+        if (frameOpt.isEmpty()) {
+            return List.of();
+        }
+        Frame.BuildFrame frame = frameOpt.get();
+        List<RouteId> routes = state.routes().keySet().stream()
+                .sorted(Comparator.comparingInt(RouteId::index))
+                .toList();
+        List<Command> legal = new ArrayList<>();
+        for (RouteId route : routes) {
+            Command candidate = new Command.BuildFreeTransport(player, frame.order(), route);
+            if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                legal.add(candidate);
             }
         }
         return legal;

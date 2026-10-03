@@ -93,6 +93,11 @@ public final class LeadershipCardOfferingQuery {
             // each hero's own bespoke trailing clauses arrive with the later sub-milestone that
             // authors them, never widening this gate further.
             case LeadershipCardEffect.GrantsHero ignored -> true;
+            // BW10.11 (Make Do With Little, D9): a marker effect only — both ongoing halves (the
+            // free worker/transport per Build order, the doubled R&D/Supply modules) are read off
+            // Player.leadershipCardsInPlayArea at their own call sites, never through this switch.
+            case LeadershipCardEffect.GrantsFreeWorkerOrTransportPerBuildAndDoublesResearchAndSupplyModules ignored ->
+                    true;
             default -> false;
         };
     }

@@ -306,7 +306,8 @@ final class LeadershipCardFixtures {
                                     + "free worker or transport. Each of your “Research and "
                                     + "Development” and “Supply” modules are treated as 2 "
                                     + "modules of the same type.",
-                            false, true));
+                            false, true,
+                            new LeadershipCardEffect.GrantsFreeWorkerOrTransportPerBuildAndDoublesResearchAndSupplyModules()));
             case MENGSK -> List.of(
                     laterStageCard(faction, Stage.II, "The Norad II",
                             "Hero: Place a Battlecruiser with a hero token underneath it in any friendly "

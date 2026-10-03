@@ -13,6 +13,7 @@ import engine.query.ConstructionQuery;
 import engine.query.EventCardTurnQuery;
 import engine.query.FactionSheetQuery;
 import engine.query.LeadershipChoiceQuery;
+import engine.query.ModuleQuery;
 import engine.query.OrderPlacementQuery;
 import engine.rules.RuleId;
 import engine.state.Frame;
@@ -285,9 +286,8 @@ final class PlanningDecider {
         // RuleId.PLAN_BG_070's struck-through text is this exact same restriction, restated;
         // this branch is its only implementation, alongside RuleId.SPO_BG_020's own gate below.
         if (special && !state.ruleset().broodWar() && !hasUnconventionalStrategy(state, catalog, player)) {
-            Player p = state.players().get(player);
-            Integer builtModules = p.moduleCounts().get(ModuleType.RESEARCH_AND_DEVELOPMENT);
-            int rdModules = builtModules == null ? 0 : builtModules;
+            int rdModules = ModuleQuery.effectiveModuleCount(
+                    state, catalog, player, ModuleType.RESEARCH_AND_DEVELOPMENT);
             if (totalSpecialPlacedCount(state, player) >= rdModules) {
                 return Optional.of(new Rejection.InsufficientResearchModules(rdModules, RuleId.SPO_BG_020));
             }

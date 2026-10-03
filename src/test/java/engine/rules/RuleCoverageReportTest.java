@@ -564,6 +564,14 @@ class RuleCoverageReportTest {
             // granted by its Leadership card" (front-line Gains, Fenix's matching extension,
             // Command.UseHeroStartOfBattleAbility for Raynor/Zeratul's own Step-2 clauses).
             "HERO-BW-030",
+            // Citation-only gap-fix alongside BW10.11: MOD-BW-110's umbrella rule (the three new
+            // module types share the Brood War Faction Sheets' module spaces) was already enforced
+            // by BuildDecider.classifyModulePurchase since BW7, just never cited.
+            "MOD-BW-110",
+            // BW10.11 (Make Do With Little): the first typed citation of LEAD-BW-050's "a card
+            // reading 'Place in your play area' stays in play for the rest of the game" — the
+            // free-build grant (Rejection.NoFreeBuildGranted/FreeBuildAlreadyUsed) is read live off
+            // Player.leadershipCardsInPlayArea.
             // BW10.13 (Khala Devotee): a "Place in your play area" card keeps granting its ability
             // every round (LEAD-BW-050) — the end-of-Planning rotation roster is read off
             // Player.leadershipCardsInPlayArea and refuses a player not on it.

@@ -206,6 +206,20 @@ public sealed interface LeadershipCardEffect extends Serializable {
     }
 
     /**
+     * (Make Do With Little, docs/plans/bw10-heroes-stage-two-leadership-plan.md §5 BW10.11,
+     * Decision D9) "Place in your play area. Each time you execute a Build order, you may build 1
+     * free worker or transport. Each of your 'Research and Development' and 'Supply' modules are
+     * treated as 2 modules of the same type" — a marker effect only, like {@link
+     * GrantsStarOrderToken}: both halves are ongoing grants read straight off {@code
+     * Player.leadershipCardsInPlayArea} membership at their own call sites ({@code
+     * engine.query.LeadershipChoiceQuery#hasMakeDoWithLittle}, {@code
+     * engine.query.ModuleQuery#effectiveModuleCount}), never resolved through {@code
+     * LeadershipDecider#resolveEffect} at reveal.
+     */
+    record GrantsFreeWorkerOrTransportPerBuildAndDoublesResearchAndSupplyModules() implements LeadershipCardEffect {
+    }
+
+    /**
      * ({@code RuleId.LEAD_BW_080}, docs/plans/bw10-heroes-stage-two-leadership-plan.md Decisions
      * D1/D4) "Hero: Place a {@code figure} with a hero token underneath it in any friendly area" —
      * {@code RuleId.HERO_BW_010}'s own "a hero is a normal unit of a particular type with a hero

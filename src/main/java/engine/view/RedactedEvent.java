@@ -167,6 +167,10 @@ public sealed interface RedactedEvent {
             implements RedactedEvent {
     }
 
+    /** Make Do With Little (BW10.11): {@code owner} claimed his Build order's one free worker or transport. */
+    record FreeBuildClaimed(PlayerId owner) implements RedactedEvent {
+    }
+
     /** {@code BLD-BG-090}/{@code BLD-BG-100}: building a transport is fully public. */
     record TransportBuilt(
             PlayerId owner, TransportId transport, RouteId route, Map<ResourceCardId, CardPayment> payments,

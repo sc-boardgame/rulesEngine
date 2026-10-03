@@ -341,6 +341,8 @@ public final class Decider {
             case Command.PassBuildStep pass -> BuildDecider.decidePassBuildStep(state, catalog, pass);
             case Command.BuildWorkers build -> BuildDecider.decideBuildWorkers(state, catalog, build);
             case Command.BuildTransport build -> BuildDecider.decideBuildTransport(state, catalog, build);
+            case Command.BuildFreeWorker build -> BuildDecider.decideBuildFreeWorker(state, catalog, build);
+            case Command.BuildFreeTransport build -> BuildDecider.decideBuildFreeTransport(state, catalog, build);
             case Command.BuildUnit build -> BuildDecider.decideBuildUnit(state, catalog, build);
             case Command.BuildBase build -> BuildDecider.decideBuildBase(state, catalog, build);
             case Command.PurchaseBuildingOrModule purchase ->

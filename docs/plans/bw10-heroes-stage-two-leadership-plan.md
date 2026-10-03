@@ -998,6 +998,50 @@ Shipped as planned; no new command, event, rejection or frame field.
 D9's `effectiveModuleCount` query and its two consumer sites; the free-worker-or-transport per
 Build order as a `BuildFrame` flag plus a free-build command path.
 
+#### As implemented (BW10.11)
+
+Shipped as planned, with one extra consumer site and a citation-only gap-fix alongside.
+
+- **Catalog**: a new marker `LeadershipCardEffect` variant,
+  `GrantsFreeWorkerOrTransportPerBuildAndDoublesResearchAndSupplyModules()`, replaces Make Do With
+  Little's previously-empty `effects` list. Like The Sons Of Korhal's `GrantsStarOrderToken`, it
+  resolves to no event at reveal; the grant is `Player.leadershipCardsInPlayArea` membership itself
+  (`LEAD-BW-050`), read by the new `LeadershipChoiceQuery.hasMakeDoWithLittle`.
+- **The free build**: two commands rather than a flag on `BuildWorkers`/`BuildTransport`, so no
+  existing command shape changes — `Command.BuildFreeWorker(player, order)` and
+  `Command.BuildFreeTransport(player, order, route)`. Each runs its paid sibling's own
+  `UNITS`-step, friendly-base (`BLD-BG-040`), route (`BLD-BG-090`/`100`) and component-limit
+  (`UNIT-BG-050`) checks, behind a shared `freeBuildPrecondition` (`Rejection.NoFreeBuildGranted`/
+  `FreeBuildAlreadyUsed`, both citing `LEAD-BW-050`). Each emits a new `Event.FreeBuildClaimed(order)`
+  (sets the new trailing `Frame.BuildFrame.freeBuildUsed`) followed by the ordinary
+  `WorkersBuilt`/`TransportBuilt` with empty `payments`/`tokensSpent`, so clients render the free
+  piece exactly like a paid one. A 9-arg legacy `BuildFrame` constructor defaults the flag to
+  `false`; every `BuildApplier`/`LeadershipApplier` reconstruction threads it through, so it
+  survives step advances and later purchases in the same order. Workers are never counted against
+  the unit build limit, so "free worker" needs no `unitsBuilt` interaction.
+- **D9's module doubling**: `ModuleQuery.effectiveModuleCount(state, catalog, player, type)` (a new
+  query class) doubles `SUPPLY`/`RESEARCH_AND_DEVELOPMENT` for the card's holder. Consumers: the
+  two planned sites — `ConstructionQuery.unitBuildLimit` (`MOD-BG-020`; its signature gains
+  `state`/`catalog`) and `SpecialOrderQuery.poolCapacity` (`MOD-BG-030`/`SPO-BW-035`) — plus
+  `PlanningDecider`'s base-game-only R&D placement gate (`SPO-BG-020`), for consistency; it can never
+  fire for a real holder, since the card only exists under Brood War. `Player.moduleCounts`,
+  `MOD-BG-010`'s space cap and `ComponentLimitQuery` keep the raw count.
+- **`MOD-BW-110` citation gap-fix**: the umbrella rule was already enforced since BW7 (the three
+  new module types are catalog entries reachable only under Brood War, and share the Brood War
+  sheets' larger `moduleSpaceLimit`) but never cited. `BuildDecider.classifyModulePurchase` now
+  cites `RuleId.MOD_BW_110` on a Brood War `ModuleSpaceExhausted`, `MOD-BG-010` otherwise.
+- **Tests**: `LeadershipDeciderMakeDoWithLittleTest` (offering, reveal keeps it in the play area,
+  free worker and free transport accepted, second claim refused, no-card refusal, ordinary
+  construction rules still apply, `legalCommands` offers it only while unclaimed, the doubled
+  module reads at both consumer sites, and the `MOD-BW-110` refusal); an `ApplierTest` fold for
+  `FreeBuildClaimed` surviving a step advance; a `GameStateSerializationTest` round trip for the new
+  `BuildFrame` field. `RuleCoverageReportTest` gains `MOD-BW-110` and `LEAD-BW-050`.
+- `CatalogExporter.CATALOG_SCHEMA_VERSION` bumped 67→68 (after BW10.10/BW10.13 landed first); `catalog.golden.json` and
+  `docs/data/wire-manifest.json` regenerated. `docs/api-reference.md` updated: a BW10.11 paragraph
+  in the intro blockquote, the two new §3.4 command rows, the two new rejections, the
+  `FreeBuildClaimed` event row, the `BuildFrame` row, the `Upgrade.Module`/`ModuleSpaceExhausted`
+  rows' `MOD-BW-110` note, the new §9.2 bullet, and §9.4's schema-version history.
+
 ### BW10.12 — Tactical Mastery
 
 F7's token entity and `GameState` map; the two-area placement choice at reveal with D8's

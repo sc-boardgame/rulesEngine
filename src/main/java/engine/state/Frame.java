@@ -408,6 +408,11 @@ public sealed interface Frame extends Serializable {
      * set is what tells {@code BuildDecider} a candidate fails that test, since {@code
      * state.units()} alone can't distinguish a unit built earlier in this same order from one that
      * predates it. Always empty for an ordinary (non-tech-required) build.
+     *
+     * <p>{@code freeBuildUsed} (Make Do With Little, BW10.11, {@code RuleId.LEAD_BW_050}): whether
+     * this order's one free worker or transport has already been claimed ({@code
+     * Event.FreeBuildClaimed}) — legal at most once per Build order. Always {@code false} for a
+     * player without the card in his play area.
      */
     record BuildFrame(
             BuildStep step,
@@ -418,8 +423,18 @@ public sealed interface Frame extends Serializable {
             boolean buildingPurchased,
             boolean modulePurchased,
             boolean specialDiscountUsed,
-            PSet<UnitId> builtThisOrder
+            PSet<UnitId> builtThisOrder,
+            boolean freeBuildUsed
     ) implements Frame {
+
+        /** {@code freeBuildUsed} starts {@code false} — legacy constructor from before BW10.11. */
+        public BuildFrame(
+                BuildStep step, OrderId order, PlanetId planet, int unitsBuilt, boolean baseBuilt,
+                boolean buildingPurchased, boolean modulePurchased, boolean specialDiscountUsed,
+                PSet<UnitId> builtThisOrder) {
+            this(step, order, planet, unitsBuilt, baseBuilt, buildingPurchased, modulePurchased,
+                    specialDiscountUsed, builtThisOrder, false);
+        }
     }
 
     /**

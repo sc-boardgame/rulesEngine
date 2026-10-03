@@ -45,6 +45,7 @@ public final class EventRedactor {
                     advanced.order().owner(), advanced.step());
             case Event.WorkersBuilt built -> new RedactedEvent.WorkersBuilt(
                     built.order().owner(), built.count(), built.payments(), built.tokensSpent());
+            case Event.FreeBuildClaimed claimed -> new RedactedEvent.FreeBuildClaimed(claimed.order().owner());
             case Event.TransportBuilt built -> new RedactedEvent.TransportBuilt(
                     built.order().owner(), built.transport(), built.route(), built.payments(), built.tokensSpent());
             case Event.UnitBuilt built -> new RedactedEvent.UnitBuilt(

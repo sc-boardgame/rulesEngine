@@ -1611,6 +1611,23 @@ public sealed interface Rejection {
     }
 
     /**
+     * {@code Command.BuildFreeWorker}/{@code BuildFreeTransport} was submitted by a player whose
+     * play area holds no Make Do With Little (BW10.11). No dedicated rule ID names the card's own
+     * grant; cites {@code RuleId.LEAD_BW_050}, the "Place in your play area" rule it rides on.
+     */
+    record NoFreeBuildGranted(RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.BuildFreeWorker}/{@code BuildFreeTransport} was submitted after this Build
+     * order's one free worker or transport (Make Do With Little, BW10.11) was already claimed
+     * ({@code Frame.BuildFrame.freeBuildUsed}). Cites {@code RuleId.LEAD_BW_050} for the same reason
+     * {@code NoFreeBuildGranted} does.
+     */
+    record FreeBuildAlreadyUsed(RuleId rule) implements Rejection {
+    }
+
+    /**
      * {@code Command.ExecuteOrder} named a {@code OrderType.STAR} order but left {@code
      * starEffectiveType} empty — a Star order's effective type ({@code BUILD}/{@code MOBILIZE}/
      * {@code RESEARCH}) is never fixed by the token itself and must be chosen at execution time

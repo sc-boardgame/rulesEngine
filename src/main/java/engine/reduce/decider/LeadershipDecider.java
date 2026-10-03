@@ -315,6 +315,11 @@ final class LeadershipDecider {
             // is spent, not refused (D2) — Event.HeroPlacementImpossible, no roster entry. Command
             // .PlaceHero (decidePlaceHero, below) resolves the roster entry once opened.
             case LeadershipCardEffect.GrantsHero grant -> resolveGrantsHero(state, catalog, player, cardId, grant);
+            // BW10.11 (Make Do With Little, D9): a marker effect only — the grant is Player
+            // .leadershipCardsInPlayArea membership itself, read by BuildDecider's free-build
+            // commands and ModuleQuery.effectiveModuleCount, never through this switch again.
+            case LeadershipCardEffect.GrantsFreeWorkerOrTransportPerBuildAndDoublesResearchAndSupplyModules ignored ->
+                    List.of();
             default -> throw new IllegalStateException(
                     "LeadershipCardEffect resolution not yet authored (unreachable via LeadershipCardOfferingQuery): "
                             + effect);
@@ -908,7 +913,7 @@ final class LeadershipDecider {
                     new Rejection.UnitTypeNotUnlocked(command.unit(), RuleId.UNIT_BG_040));
         }
         Player player = state.players().get(command.player());
-        int limit = ConstructionQuery.unitBuildLimit(player, SpecialOrderQuery.executesAsSpecial(state, catalog, frame.order(), frame.planet()));
+        int limit = ConstructionQuery.unitBuildLimit(state, catalog, player, SpecialOrderQuery.executesAsSpecial(state, catalog, frame.order(), frame.planet()));
         if (frame.unitsBuilt() + 1 > limit) {
             return new Decider.DecideOutcome.Refused(new Rejection.UnitBuildLimitExceeded(limit, RuleId.UNIT_BG_030));
         }

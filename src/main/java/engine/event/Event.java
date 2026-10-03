@@ -287,6 +287,17 @@ public sealed interface Event {
     }
 
     /**
+     * (Make Do With Little, BW10.11, {@code RuleId.LEAD_BW_050}) {@code order}'s owner claimed this
+     * Build order's one free worker or transport — always immediately followed, in the same
+     * decision, by the {@link WorkersBuilt} (count 1) or {@link TransportBuilt} it pays for, with
+     * empty {@code payments}/{@code tokensSpent}. {@code Applier} marks {@code
+     * Frame.BuildFrame.freeBuildUsed}. The view projector redacts this to {@code
+     * RedactedEvent.FreeBuildClaimed(owner)} for every viewer.
+     */
+    record FreeBuildClaimed(OrderId order) implements Event {
+    }
+
+    /**
      * {@code order}'s owner built {@code transport} on {@code route} ({@code RuleId.BLD_BG_090}/
      * {@code BLD_BG_100}) while {@code Frame.BuildFrame} sits at {@link BuildStep#UNITS}, paying
      * via {@code payments}. {@code decide} mints {@code transport}'s id (the next unused index

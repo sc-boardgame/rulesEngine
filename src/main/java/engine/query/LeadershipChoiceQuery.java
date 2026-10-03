@@ -530,6 +530,30 @@ public final class LeadershipChoiceQuery {
     }
 
     /**
+     * (Make Do With Little, docs/plans/bw10-heroes-stage-two-leadership-plan.md §5 BW10.11) whether
+     * {@code player}'s Leadership cards kept in his play area include one granting {@code
+     * LeadershipCardEffect.GrantsFreeWorkerOrTransportPerBuildAndDoublesResearchAndSupplyModules} —
+     * {@code RuleId.LEAD_BW_050}'s "a card reading 'Place in your play area' stays in play for the
+     * rest of the game", so the grant is read live off {@code leadershipCardsInPlayArea} membership,
+     * mirroring {@link #hasStarOrderTokenGranted}. Read by {@code BuildDecider}'s free worker/transport
+     * commands and {@code ModuleQuery#effectiveModuleCount}.
+     */
+    public static boolean hasMakeDoWithLittle(GameState state, Catalog catalog, PlayerId player) {
+        Player p = state.players().get(player);
+        if (p == null) {
+            return false;
+        }
+        for (LeadershipCardId cardId : p.leadershipCardsInPlayArea()) {
+            LeadershipCardDef def = catalog.leadershipCards().get(cardId);
+            if (def != null && !def.effects().isEmpty() && def.effects().get(0)
+                    instanceof LeadershipCardEffect.GrantsFreeWorkerOrTransportPerBuildAndDoublesResearchAndSupplyModules) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * (Warp Gate, cites {@code RuleId.REGR_BG_190} — no dedicated rule ID) the roster {@code
      * RegroupingDecider} installs onto {@code Frame.RegroupingFrame
      * .pendingWarpGateRelocationChoices} the instant Step 9 opens: the card's own holder, but only
