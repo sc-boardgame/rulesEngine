@@ -57,3 +57,19 @@ take the next free schema number when merging.
   owns a technology named *Cloaking Field*, which this reading excludes.
 - **"Defensive Matrix"** is the printed Event-card spelling of the Terran technology catalogued as
   *Defense Matrix*; it names that card.
+
+## 4. As implemented
+
+### Encrypted Data Chip, Xel'Naga Artifact
+
+- `EventCardEffect.GrantsResourceTokensThenOffersFreeRaceTechnology(tokens, tokensOfChosenType,
+  technologyByRace)`: Encrypted Data Chip is `({}, 1, {ZERG: Parasite, PROTOSS: Cloaking Field,
+  TERRAN: Restoration})`, Xel'Naga Artifact `({MINERAL: 2, GAS: 1}, 0, {ZERG: Consume, TERRAN: Defense
+  Matrix, PROTOSS: Maelstrom})`.
+- `EventCardResolution.ReceiveResourceTokensAndFreeTechnologyChoice(chosenTokenType, takeTechnology)`.
+  `EventCardDecider` emits `Event.ResourceTokensGranted` (`RES-BW-105`) and, when taken,
+  `Event.TechnologyGrantedByEventCard` with empty payments, legality from
+  `ResearchDecider.classifyTechnologyPurchase` (`RCH-BG-050`). No new event or rejection.
+- `legalCommands` offers each token type crossed with declining and, while the race's technology is
+  still in the deck, taking it.
+- Tests: `EventCardDeciderResourceTechnologyGrantTest`.

@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 73,
+  "schemaVersion": 74,
   "cards": [
     {
       "kind": "Standard",
@@ -15149,7 +15149,27 @@
       "cardText": "Receive 1 mineral or 1 gas resource token. You may then immediately purchase one of the following technologies for free: “Parasite”, “Cloaking Field”, or “Restoration”.",
       "abilities": [],
       "strategy": false,
-      "effects": [],
+      "effects": [
+        {
+          "kind": "GrantsResourceTokensThenOffersFreeRaceTechnology",
+          "tokens": [],
+          "tokensOfChosenType": 1,
+          "technologyByRace": [
+            {
+              "id": "PROTOSS",
+              "value": "Cloaking Field"
+            },
+            {
+              "id": "TERRAN",
+              "value": "Restoration"
+            },
+            {
+              "id": "ZERG",
+              "value": "Parasite"
+            }
+          ]
+        }
+      ],
       "availability": "BROOD_WAR_ONLY"
     },
     {
@@ -15197,7 +15217,36 @@
       "cardText": "Receive 2 mineral and 1 gas resource tokens. You may then immediately purchase one of the following technologies for free: “Consume”, “Defensive Matrix”, or “Maelstrom”.",
       "abilities": [],
       "strategy": false,
-      "effects": [],
+      "effects": [
+        {
+          "kind": "GrantsResourceTokensThenOffersFreeRaceTechnology",
+          "tokens": [
+            {
+              "id": "GAS",
+              "value": 1
+            },
+            {
+              "id": "MINERAL",
+              "value": 2
+            }
+          ],
+          "tokensOfChosenType": 0,
+          "technologyByRace": [
+            {
+              "id": "PROTOSS",
+              "value": "Maelstrom"
+            },
+            {
+              "id": "TERRAN",
+              "value": "Defense Matrix"
+            },
+            {
+              "id": "ZERG",
+              "value": "Consume"
+            }
+          ]
+        }
+      ],
       "availability": "BROOD_WAR_ONLY"
     },
     {

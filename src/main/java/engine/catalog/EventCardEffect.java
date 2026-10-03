@@ -1,6 +1,7 @@
 package engine.catalog;
 
 import java.io.Serializable;
+import org.pcollections.PMap;
 import org.pcollections.PVector;
 
 /**
@@ -294,5 +295,21 @@ public sealed interface EventCardEffect extends Serializable {
      * EventCardDecider#resolveCard}).
      */
     record OffersConquestPointOrExecutesAnotherEventCard(int conquestPoints) implements EventCardEffect {
+    }
+
+    /**
+     * (Encrypted Data Chip/Xel'Naga Artifact, BW11) "Receive {@code tokens} resource tokens" — plus,
+     * when {@code tokensOfChosenType} is positive, that many more of one type the holder chooses
+     * (Encrypted Data Chip's "1 mineral or 1 gas"). "You may then immediately purchase one of the
+     * following technologies for free": the printed list names one technology per race, so {@code
+     * technologyByRace} keys each printed name by the race owning it and only the holder's own
+     * race's entry is a legal choice — {@code RuleId.REGR_BG_140}'s own per-race OR-list reading.
+     * Resolved via {@code engine.command.EventCardResolution.ReceiveResourceTokensAndFreeTechnologyChoice},
+     * reusing {@code Event.ResourceTokensGranted} and {@code Event.TechnologyGrantedByEventCard}
+     * verbatim.
+     */
+    record GrantsResourceTokensThenOffersFreeRaceTechnology(
+            PMap<ResourceType, Integer> tokens, int tokensOfChosenType, PMap<Race, String> technologyByRace)
+            implements EventCardEffect {
     }
 }

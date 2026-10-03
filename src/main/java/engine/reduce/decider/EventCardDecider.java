@@ -64,6 +64,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import org.pcollections.HashTreePMap;
 import org.pcollections.HashTreePSet;
 import org.pcollections.PSet;
 import org.pcollections.PVector;
@@ -571,6 +572,10 @@ final class EventCardDecider {
             if (effect instanceof EventCardEffect.GrantsTechnology grant) {
                 return resolveGrantsTechnology(state, catalog, player, card, grant, resolution);
             }
+            if (effect instanceof EventCardEffect.GrantsResourceTokensThenOffersFreeRaceTechnology grant) {
+                return resolveGrantsResourceTokensThenOffersFreeRaceTechnology(
+                        state, catalog, player, card, grant, resolution);
+            }
             if (effect instanceof EventCardEffect.DiscardsOpponentsEventCard) {
                 return resolveDiscardsOpponentsEventCard(state, player, card, resolution);
             }
@@ -1070,6 +1075,47 @@ final class EventCardDecider {
             PVector<CardId> newDrawPile = granted.combatCardDrawPile().minus(chosen);
             PSet<CardId> newHand = buyer.hand().plus(chosen);
             events.add(new Event.TechnologyCardMovedToHandByEventCard(player, card, chosen, newDrawPile, newHand));
+        }
+        return new Decider.DecideOutcome.Decided(events);
+    }
+
+    /**
+     * (Encrypted Data Chip/Xel'Naga Artifact, BW11, {@code RuleId.RES_BW_105}) {@code resolution}
+     * must be a {@code ReceiveResourceTokensAndFreeTechnologyChoice} naming a token type exactly
+     * when the card grants chosen tokens. The printed tokens always arrive ({@code
+     * Event.ResourceTokensGranted}); the free purchase, if taken, buys {@code player}'s own race's
+     * printed technology through the same {@code RuleId.RCH_BG_050} "still in your Technology deck"
+     * legality and routing {@link #resolveGrantsTechnology} uses, with no payment at all. A race
+     * the card names no technology for, or a technology already bought, refuses the purchase rather
+     * than silently skipping it.
+     */
+    private static Decider.DecideOutcome resolveGrantsResourceTokensThenOffersFreeRaceTechnology(
+            GameState state, Catalog catalog, PlayerId player, EventCardId card,
+            EventCardEffect.GrantsResourceTokensThenOffersFreeRaceTechnology effect, EventCardResolution resolution) {
+        if (!(resolution instanceof EventCardResolution.ReceiveResourceTokensAndFreeTechnologyChoice choice)
+                || choice.chosenTokenType().isPresent() != (effect.tokensOfChosenType() > 0)) {
+            return new Decider.DecideOutcome.Refused(new Rejection.IllegalEventCardResolution(card, RuleId.REGR_BG_140));
+        }
+        Map<ResourceType, Integer> tokens = new LinkedHashMap<>(effect.tokens());
+        choice.chosenTokenType().ifPresent(type -> tokens.merge(type, effect.tokensOfChosenType(), Integer::sum));
+        List<Event> events = new ArrayList<>();
+        events.add(new Event.ResourceTokensGranted(player, HashTreePMap.from(tokens)));
+        if (choice.takeTechnology()) {
+            Player buyer = state.players().get(player);
+            String techName = effect.technologyByRace().get(buyer.faction().race());
+            if (techName == null) {
+                return new Decider.DecideOutcome.Refused(new Rejection.IllegalEventCardResolution(card, RuleId.REGR_BG_140));
+            }
+            ResearchDecider.TechnologyPurchaseLegality legality =
+                    ResearchDecider.classifyTechnologyPurchase(catalog, buyer, techName);
+            if (legality instanceof ResearchDecider.TechnologyPurchaseLegality.Failed failed) {
+                return new Decider.DecideOutcome.Refused(failed.rejection());
+            }
+            ResearchDecider.TechnologyPurchaseLegality.Ok ok = (ResearchDecider.TechnologyPurchaseLegality.Ok) legality;
+            PSet<CardId> gained = HashTreePSet.from(ok.matching());
+            events.add(buildTechnologyGrantedEvent(
+                    state, buyer, player, card, techName, gained, buyer.technologyDeck().minusAll(ok.matching()),
+                    ok.outcome(), Map.of(), Map.of()));
         }
         return new Decider.DecideOutcome.Decided(events);
     }

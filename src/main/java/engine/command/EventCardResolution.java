@@ -1,5 +1,6 @@
 package engine.command;
 
+import engine.catalog.ResourceType;
 import engine.state.EventCardId;
 import engine.state.PlanetId;
 import engine.state.ResourceCardId;
@@ -117,5 +118,16 @@ public sealed interface EventCardResolution extends Serializable {
      * point, recursing into {@code engine.reduce.decider.EventCardDecider#resolveCard}}.
      */
     record ExecuteAnotherEventCardChoice(EventCardId card) implements EventCardResolution {
+    }
+
+    /**
+     * (Encrypted Data Chip/Xel'Naga Artifact, BW11) {@code chosenTokenType} is the type of the
+     * card's own chosen tokens — present exactly when {@code engine.catalog.EventCardEffect
+     * .GrantsResourceTokensThenOffersFreeRaceTechnology#tokensOfChosenType} is positive; {@code
+     * takeTechnology} exercises the printed optional free purchase of the holder's own race's named
+     * technology.
+     */
+    record ReceiveResourceTokensAndFreeTechnologyChoice(Optional<ResourceType> chosenTokenType, boolean takeTechnology)
+            implements EventCardResolution {
     }
 }

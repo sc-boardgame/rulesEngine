@@ -1226,6 +1226,11 @@
 > until a card's own effect is authored, executing it resolves with no immediate effect (its
 > `effects` list is empty). `CATALOG_SCHEMA_VERSION` 72→73.
 >
+> **BW11 (Encrypted Data Chip, Xel'Naga Artifact)** — one new `EventCardEffect` variant,
+> `GrantsResourceTokensThenOffersFreeRaceTechnology` (§9.2), and one new `EventCardResolution`,
+> `ReceiveResourceTokensAndFreeTechnologyChoice` (§3.8.1); both cards reuse `Event.ResourceTokensGranted`
+> and `Event.TechnologyGrantedByEventCard` unchanged. `CATALOG_SCHEMA_VERSION` 73→74.
+>
 > The rest of the expansion (BW10.14…BW14, apart from the BW11 cards above) is not yet implemented — commands/fields for it are noted
 > where relevant. Rule IDs like `PLAN-BG-040` reference [`rules.md`](rules.md).
 >
@@ -1606,6 +1611,7 @@ resolves.
 | `ChooseOpponentsEventCardChoice` | `(EventCardId card)` | (M11.6, Saboteur/Informant) Names `card` — currently sitting in some *other* player's own `EventCardLocation.InPlayArea` — to discard (`EventCardEffect.DiscardsOpponentsEventCard`) or steal-and-execute (`StealsAndExecutesOpponentsEventCard`); identically shaped for both. |
 | `GainConquestPointChoice` | `()` | (M11.6, The End Draws Near) The first branch of `EventCardEffect.OffersConquestPointOrExecutesAnotherEventCard` — the printed conquest point instead of executing another card. |
 | `ExecuteAnotherEventCardChoice` | `(EventCardId card)` | (M11.6, The End Draws Near) The second branch — names `card`, one of your own other currently-`Revealed` cards this turn, to execute right now instead (recurses into the same reentrant resolution helper Accelerated Progress/Informant use, below). Refused (`IllegalEventCardResolution`) if `card` names itself or isn't currently `Revealed` for you (already resolved earlier in the same command doesn't count twice). |
+| `ReceiveResourceTokensAndFreeTechnologyChoice` | `(Optional<ResourceType> chosenTokenType, boolean takeTechnology)` | (BW11, Encrypted Data Chip/Xel'Naga Artifact) `EventCardEffect.GrantsResourceTokensThenOffersFreeRaceTechnology` — `chosenTokenType` must be present exactly when the card grants chosen tokens (Encrypted Data Chip's "1 mineral or 1 gas"; Xel'Naga Artifact's tokens are fixed). The tokens always arrive (`Event.ResourceTokensGranted`). `takeTechnology` takes the printed free technology for **your own race only** (Zerg/Terran/Protoss: Parasite/Restoration/Cloaking Field, or Consume/Defense Matrix/Maelstrom) via `Event.TechnologyGrantedByEventCard` with no payment; refused with `TechnologyNotInDeck` (`RCH-BG-050`) once it is no longer in your Technology deck. |
 
 Unit/transport gifts emit `Event.UnitsGrantedByEventCard(PlayerId player, EventCardId card,
 PSet<UnitId> units, PlanetId planet, int areaIndex)` (unit branch) or
@@ -3324,6 +3330,9 @@ conquestPoints)` (Stalling Tactic — always 1, never a resolution of its own), 
 `OffersConquestPointOrExecutesAnotherEventCard(int conquestPoints)` (The End Draws Near —
 `EventCardResolution.GainConquestPointChoice`/`ExecuteAnotherEventCardChoice`, the latter
 recursing into `resolveCard` for one of your own other currently-`Revealed` cards).
+BW11 adds `GrantsResourceTokensThenOffersFreeRaceTechnology(PMap<ResourceType, Integer> tokens, int
+tokensOfChosenType, PMap<Race, String> technologyByRace)` (Encrypted Data Chip, Xel'Naga Artifact —
+`EventCardResolution.ReceiveResourceTokensAndFreeTechnologyChoice`), dispatched the same way.
 
 `sealed interface UnitIconSet` (`boolean matches(UnitDef unit, Unit instance)` — BW9.8: was
 `matches(UnitDefId)`, since `OfType` can only answer against a unit's own printed `UnitType`, which
@@ -3580,8 +3589,10 @@ TASSADAR (P) 8 · ALDARIS (P) 7 — every faction 1 transport; hand limit 6 (8 f
 ### 9.4 JSON export — `CatalogExporter`
 
 `public static String toJson(Catalog)` renders the catalog as pretty JSON; `CATALOG_SCHEMA_VERSION`
-is currently **73** (every bump from 42 onward is narrated inline in the "Scope / status" blockquote
-above, alongside the milestone that caused it, rather than continued here). 73 was the BW11 Event-card
+is currently **74** (every bump from 42 onward is narrated inline in the "Scope / status" blockquote
+above, alongside the milestone that caused it, rather than continued here). 74 was Encrypted Data Chip/Xel'Naga Artifact's own jump from 73: the
+new `EventCardEffect.GrantsResourceTokensThenOffersFreeRaceTechnology` variant on both cards' entries.
+73 was the BW11 Event-card
 seam's own jump from 72: `EventCardDef.availability`, the 22nd `Catalog` component
 `broodWarEventDeckRemovalCounts`, and the seven Brood War Event cards' catalog entries. 72 was BW11's
 Protoss Stage III jump from 71: the four Protoss `LeadershipCardEffect` variants. 71 was BW11's

@@ -5,6 +5,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.pcollections.HashTreePMap;
 import org.pcollections.PVector;
 import org.pcollections.TreePVector;
 
@@ -252,8 +253,11 @@ final class EventCardFixtures {
             event("Desperate Measures", 1, true,
                     "Place in your play area. After revealing a special order during the Action Phase, you may discard this card to execute it and place it back in your pile of unused order tokens (instead of in your special order pool).")
                     .broodWarOnly(),
-            event("Encrypted Data Chip", 1, false,
-                    "Receive 1 mineral or 1 gas resource token. You may then immediately purchase one of the following technologies for free: \u201cParasite\u201d, \u201cCloaking Field\u201d, or \u201cRestoration\u201d.")
+            eventWithEffects("Encrypted Data Chip", 1, false,
+                    "Receive 1 mineral or 1 gas resource token. You may then immediately purchase one of the following technologies for free: \u201cParasite\u201d, \u201cCloaking Field\u201d, or \u201cRestoration\u201d.",
+                    new EventCardEffect.GrantsResourceTokensThenOffersFreeRaceTechnology(
+                            HashTreePMap.empty(), 1, HashTreePMap.from(Map.of(
+                                    Race.ZERG, "Parasite", Race.PROTOSS, "Cloaking Field", Race.TERRAN, "Restoration"))))
                     .broodWarOnly(),
             event("Subtle Planning", 1, true,
                     "Place in your play area. During the \u201cChoose Leadership cards\u201d step of the Regrouping Phase, you may discard this card to choose your Leadership card after all other players have revealed theirs.")
@@ -268,8 +272,14 @@ final class EventCardFixtures {
             strategy("Heroic Strategy", 1,
                     "Strategy: Place in your play area: Gain Collateral Damage in skirmishes where you exceed your opponent\u2019s health by 3 or more, or you have a front-line hero unit. You must discard this card if you execute another Strategy Event card.")
                     .broodWarOnly(),
-            event("Xel'Naga Artifact", 1, false,
-                    "Receive 2 mineral and 1 gas resource tokens. You may then immediately purchase one of the following technologies for free: \u201cConsume\u201d, \u201cDefensive Matrix\u201d, or \u201cMaelstrom\u201d.")
+            eventWithEffects("Xel'Naga Artifact", 1, false,
+                    "Receive 2 mineral and 1 gas resource tokens. You may then immediately purchase one of the following technologies for free: \u201cConsume\u201d, \u201cDefensive Matrix\u201d, or \u201cMaelstrom\u201d.",
+                    // "Defensive Matrix" is the card's own spelling of the Terran technology
+                    // catalogued as "Defense Matrix".
+                    new EventCardEffect.GrantsResourceTokensThenOffersFreeRaceTechnology(
+                            HashTreePMap.from(Map.of(ResourceType.MINERAL, 2, ResourceType.GAS, 1)), 0,
+                            HashTreePMap.from(Map.of(
+                                    Race.ZERG, "Consume", Race.TERRAN, "Defense Matrix", Race.PROTOSS, "Maelstrom"))))
                     .broodWarOnly()
     );
 

@@ -2629,6 +2629,9 @@ final class LegalCommandGenerator {
             if (effect instanceof EventCardEffect.GrantsTechnology grant) {
                 return grantsTechnologyChoices(state, player, grant);
             }
+            if (effect instanceof EventCardEffect.GrantsResourceTokensThenOffersFreeRaceTechnology grant) {
+                return resourceTokensAndFreeTechnologyChoices(state, player, grant);
+            }
             if (effect instanceof EventCardEffect.DiscardsOpponentsEventCard) {
                 return opponentsEventCardChoices(state, player);
             }
@@ -2735,6 +2738,31 @@ final class LegalCommandGenerator {
             }
             candidates.add(new EventCardResolution.PurchaseTechnologyChoice(techName, new Payment(payment.get()), false));
             candidates.add(new EventCardResolution.PurchaseTechnologyChoice(techName, new Payment(payment.get()), true));
+        }
+        return candidates;
+    }
+
+    /**
+     * (Encrypted Data Chip/Xel'Naga Artifact) Each legal chosen-token type (or none, when the card
+     * grants no chosen tokens), crossed with declining the free technology and — only while
+     * {@code player}'s own race's named technology is still in his Technology deck — taking it.
+     */
+    private List<EventCardResolution> resourceTokensAndFreeTechnologyChoices(
+            GameState state, PlayerId player, EventCardEffect.GrantsResourceTokensThenOffersFreeRaceTechnology effect) {
+        Player p = state.players().get(player);
+        String techName = effect.technologyByRace().get(p.faction().race());
+        boolean technologyAvailable = techName != null && p.technologyDeck().stream()
+                .anyMatch(id -> catalog.cards().get(id) instanceof CardDef.TechnologyCard tech
+                        && tech.techName().equals(techName));
+        List<Optional<ResourceType>> tokenTypes = effect.tokensOfChosenType() > 0
+                ? List.of(Optional.of(ResourceType.MINERAL), Optional.of(ResourceType.GAS))
+                : List.of(Optional.empty());
+        List<EventCardResolution> candidates = new ArrayList<>();
+        for (Optional<ResourceType> tokenType : tokenTypes) {
+            candidates.add(new EventCardResolution.ReceiveResourceTokensAndFreeTechnologyChoice(tokenType, false));
+            if (technologyAvailable) {
+                candidates.add(new EventCardResolution.ReceiveResourceTokensAndFreeTechnologyChoice(tokenType, true));
+            }
         }
         return candidates;
     }
