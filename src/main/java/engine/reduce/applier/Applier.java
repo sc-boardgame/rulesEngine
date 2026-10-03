@@ -238,6 +238,7 @@ public final class Applier {
             case Event.EventCardShuffledBackIntoDeck shuffled ->
                     RegroupingApplier.applyEventCardShuffledBackIntoDeck(state, shuffled);
             case Event.DoubleTimeUsed used -> RegroupingApplier.applyDoubleTimeUsed(state, used);
+            case Event.DesperateMeasuresUsed used -> ExecutionApplier.applyDesperateMeasuresUsed(state, used);
             case Event.PlanningPhaseCloseChoicesOpened opened ->
                     PlanningApplier.applyPlanningPhaseCloseChoicesOpened(state, opened);
             case Event.PreemptiveActionUsed used -> PlanningApplier.applyPreemptiveActionUsed(state, used);

@@ -190,6 +190,21 @@ final class ExecutionApplier {
     }
 
     /**
+     * (Desperate Measures, BW11) discards the card and sets {@code Frame.ExecutionFrame
+     * .starTreatedAsSpecial}, the flag {@code SpecialOrderQuery#returnsToSpecialOrderPool} reads to
+     * send the revealed gold token back to unused ({@code RuleId.SPO_BW_035}).
+     */
+    static GameState applyDesperateMeasuresUsed(GameState state, Event.DesperateMeasuresUsed event) {
+        GameState afterDiscard = Applier.withEventCards(state, state.eventCards().plus(
+                event.card(), new EventCard(event.card(), new EventCardLocation.Discarded())));
+        PVector<Frame> stack = afterDiscard.flow().stack();
+        Frame.ExecutionFrame frame = (Frame.ExecutionFrame) stack.get(0);
+        PVector<Frame> newStack = stack.with(0, frame.withStarTreatedAsSpecial(true));
+        Flow flow = afterDiscard.flow();
+        return Applier.withFlow(afterDiscard, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
+    }
+
+    /**
      * {@code RuleId.EXEC_BG_010}/{@code RuleId.EXEC_BG_080}: advances the Execution turn to the next player.
      */
     static GameState applyExecutionTurnAdvanced(GameState state, Event.ExecutionTurnAdvanced event) {

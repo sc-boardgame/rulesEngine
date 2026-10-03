@@ -242,6 +242,19 @@ public sealed interface EventCardEffect extends Serializable {
     }
 
     /**
+     * (Desperate Measures, BW11) "After revealing a special order during the Action Phase, you may
+     * discard this card to execute it and place it back in your pile of unused order tokens
+     * (instead of in your special order pool)" — a marker read directly at {@code
+     * Command.UseDesperateMeasures}'s own legality check, legal any time one of the holder's gold
+     * order tokens sits revealed for him ({@code RuleId.EXEC_BW_055}). The token skips {@code
+     * RuleId.SPO_BW_035}'s pool gate entirely, the same reading the rules HQ gives {@code
+     * SPO-BW-037}'s identical "not placed in the pool" wording. Never dispatched through {@code
+     * resolveEffect} — see {@link GrantsBonusOrderAtPlanningPhaseOpen}'s own reasoning.
+     */
+    record ExecutesRevealedSpecialOrderOutsidePool() implements EventCardEffect {
+    }
+
+    /**
      * (Saboteur) "Choose one Event card in an opponent's play area and discard it from play" —
      * resolved via {@code engine.command.EventCardResolution.ChooseOpponentsEventCardChoice},
      * shared verbatim with {@link StealsAndExecutesOpponentsEventCard} (Informant's own identically-

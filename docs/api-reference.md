@@ -1231,6 +1231,13 @@
 > `ReceiveResourceTokensAndFreeTechnologyChoice` (§3.8.1); both cards reuse `Event.ResourceTokensGranted`
 > and `Event.TechnologyGrantedByEventCard` unchanged. `CATALOG_SCHEMA_VERSION` 73→74.
 >
+> **BW11 (Desperate Measures)** (`docs/plans/bw11-brood-war-event-cards-plan.md` §4) — new
+> `Command.UseDesperateMeasures` and `Event.DesperateMeasuresUsed`: with one of your gold orders
+> revealed, discard your play-area Desperate Measures card to execute it past the Special Order
+> Pool gate (`SPO-BW-035`), its token returning to your unused orders. New
+> `EventCardEffect.ExecutesRevealedSpecialOrderOutsidePool()` on the card's catalog entry.
+> `CATALOG_SCHEMA_VERSION` 74→75.
+>
 > The rest of the expansion (BW10.14…BW14, apart from the BW11 cards above) is not yet implemented — commands/fields for it are noted
 > where relevant. Rule IDs like `PLAN-BG-040` reference [`rules.md`](rules.md).
 >
@@ -1398,6 +1405,7 @@ or `TakeEventCardOption`). There is deliberately no "pass" command (`EXEC-BG-040
 | `RevealOrder` | `(PlayerId player, PlanetId planet)` | Mandatory first act: reveals the top-of-stack order at `planet`, making its type public. The engine, not the caller, resolves `planet` to the exact `OrderId` on top — its index is an engine-assigned fact, never something a client names directly. | `OrderNotRevealable`, `OrderAlreadyRevealed`, `NotYourTurn`, `WrongPhase` |
 | `ExecuteOrder` | `(PlayerId player, OrderId order, Optional<OrderType> starEffectiveType, boolean starTreatAsSpecial)` — 2-arg convenience constructor defaults the last two (`Optional.empty()`/`false`) | Commits to executing the revealed `order`. For a Build order pushes `BuildFrame`; for a Mobilize order pushes `MobilizeFrame`; for a Research order, refused with `NoFriendlyBase` if the player lacks a friendly base on the order's own planet (§3.6 below), otherwise pushes `ResearchFrame` and draws Step 1's mandatory Event card in the same event list (`ResearchStarted` + `EventCardDrawn`); otherwise the token returns and the turn advances. Brood War (`EXEC-BW-055`, BW5.2): ahead of every branch above, a genuinely gold `order` executed off a planet where its owner doesn't control a strategic area is refused `SpecialOrderPoolExhausted` unless his Special Order Pool currently holds fewer tokens than its capacity (built R&D modules plus controlled strategic areas) — his only legal follow-up is then `TakeEventCardOption`. Brood War, `OrderType.STAR` only (Decision D13, BW5.3): `starEffectiveType`/`starTreatAsSpecial` are meaningful only when `order.type() == STAR` and no-op otherwise. `starEffectiveType` is mandatory for a Star order — refused `StarOrderTypeChoiceRequired` if absent — and picks which of the three branches above it dispatches through, exactly as an ordinary order of that type would. `starTreatAsSpecial`, when set, emits a leading `Event.StarOrderTreatedAsSpecial(order)` ahead of the dispatched branch's own event(s), independent of `order.special()` (always `false` for a Star order — no physical gold Star token exists) and never gated by `EXEC-BW-055`'s pool. | `OrderNotRevealed`, `NoFriendlyBase`, `SpecialOrderPoolExhausted`, `StarOrderTypeChoiceRequired` |
 | `TakeEventCardOption` | `(PlayerId player, OrderId order)` | Declines to execute; draws an Event card instead (`EXEC-BG-050`). The token returns, ability unused. Only before `ExecuteOrder` has committed. | `OrderNotRevealed` |
+| `UseDesperateMeasures` | `(PlayerId player, OrderId order, EventCardId card)` | (BW11) With your gold (special) `order` revealed: discards your own play-area Desperate Measures `card` and executes `order` exactly as `ExecuteOrder(player, order)` would, except that `EXEC-BW-055`'s Special Order Pool gate is skipped and the token returns to your unused orders, never the pool. Emits a leading `DesperateMeasuresUsed`, then whatever `ExecuteOrder` would have emitted. Legal whether or not the pool has room. | `NotASpecialOrder` (an ordinary token), `WrongEventCardEffectCommand`, then every `ExecuteOrder` rejection except `SpecialOrderPoolExhausted` |
 | `UseDoubleTime` | `(PlayerId player, OrderId order, EventCardId card)` | (M11.6) Immediately before executing `order` (any time between `RevealOrder` and whichever of `ExecuteOrder`/`TakeEventCardOption` follows): discards your own play-area Double Time `card` — every worker on your Resource cards returns to your Worker Pool's available count. Doesn't otherwise affect `ExecuteOrder`/`TakeEventCardOption`. | `OrderNotRevealed`, `NotYourTurn`, `WrongEventCardEffectCommand`, `WrongPhase` |
 
 ### 3.4 Build order sub-steps (`BLD-BG-*`) — while a `BuildFrame` is open
@@ -1955,7 +1963,7 @@ for brevity). Group by theme:
 | `OpponentOrderCapReached` | `(PlanetId planet, int cap, RuleId rule)` | (Brood War, BW11, `LEAD-BW-050`) Subtle Influence is armed against `planet` this Planning Phase and the placer already has `cap` of his own orders there. |
 | `OrderTypeOverrideNotGranted` | `(OrderId order, RuleId rule)` | (Brood War, BW11, `LEAD-BW-050`) `ExecuteOrder` set `starEffectiveType` on a non-Star `order` without an armed Deathblow-style grant matching that type with `starTreatAsSpecial=true`. |
 | `NoOrderStackOnPlanet` | `(PlanetId planet)` | (Brood War, BW10.13) `RotateOrderStack` named a `planet` with no order stack — there's no bottom token to move. |
-| `WrongEventCardEffectCommand` | `(EventCardId card)` | (M11.6) The named `card` isn't currently one of your own `InPlayArea` cards carrying the effect the command expects (`UsePreemptiveAction`/`UseUnexpectedAction`/`UseDoubleTime`). |
+| `WrongEventCardEffectCommand` | `(EventCardId card)` | (M11.6) The named `card` isn't currently one of your own `InPlayArea` cards carrying the effect the command expects (`UsePreemptiveAction`/`UseUnexpectedAction`/`UseDoubleTime`; BW11 `UseDesperateMeasures`). |
 
 **Execution reveal/resolve**
 
@@ -1997,7 +2005,7 @@ for brevity). Group by theme:
 | `TransportComponentLimitExceeded` | `(int limit, rule)` | `BuildTransport` (or an Event card's transport gift) would push your total transport count past your race's printed physical component count (`UNIT-BG-050`, gap-fix). |
 | `ModuleComponentLimitExceeded` | `(ModuleDefId module, int limit, rule)` | Module purchase would push your count of that specific module type past its own printed physical component count — distinct from `ModuleSpaceExhausted`'s combined Faction-Sheet cap (`UNIT-BG-050`, gap-fix). |
 | `UnitComponentLimitExceeded` | `(UnitDefId unit, int limit, rule)` | `BuildUnit` (or an Event card's unit gift) would push your count of that specific unit type past its own printed physical figure count — printed per unit type, not race-wide (`UNIT-BG-050`, gap-fix). |
-| `NotASpecialOrder` | `()` | `useSpecialDiscount = true` on a construction/purchase command whose order's capability resolution doesn't count as special (`SPO-BG-060`, M10.4; widened BW5.1 to `SpecialOrderQuery.executesAsSpecial` — a strategic-area-promoted ordinary order qualifies too). |
+| `NotASpecialOrder` | `()` | `useSpecialDiscount = true` on a construction/purchase command whose order's capability resolution doesn't count as special (`SPO-BG-060`, M10.4; widened BW5.1 to `SpecialOrderQuery.executesAsSpecial` — a strategic-area-promoted ordinary order qualifies too). Also (BW11) `UseDesperateMeasures` naming an ordinary, non-gold order token (`EXEC-BW-055`). |
 | `SpecialDiscountAlreadyUsed` | `()` | This special order's own one-resource discount was already claimed by an earlier command this order (`SPO-BG-060`, M10.4). |
 | `SpecialOrderPoolExhausted` | `(int poolSize, int poolCapacity, rule)` | Brood War (`EXEC-BW-055`/`SPO-BW-035`, BW5.2): `ExecuteOrder` named a genuinely gold order executed off a planet where its owner doesn't control a strategic area, but his Special Order Pool already holds `poolSize` tokens against a capacity of only `poolCapacity` (built R&D modules plus strategic areas controlled). His only legal follow-up is `TakeEventCardOption`. |
 | `NoFreeBuildGranted` | `(rule)` | Brood War, Make Do With Little (BW10.11): `BuildFreeWorker`/`BuildFreeTransport` from a player whose play area holds no Make Do With Little (`LEAD-BW-050`). |
@@ -2267,6 +2275,7 @@ never sent to clients). Events that override it are flagged **[rng]** below.
 | `ExecutionTurnAdvanced` | `(PlayerId next)` | Execution cursor moves to `next`. |
 | `StarOrderTreatedAsSpecial` | `(OrderId order)` | Brood War, Decision D13 (BW5.3): `order`'s owner chose, via `ExecuteOrder.starTreatAsSpecial`, to treat his Star order as special for this execution — folds onto `Frame.ExecutionFrame.starTreatedAsSpecial`, read back by `SpecialOrderQuery.executesAsSpecial`'s third disjunct. Emitted only ahead of the dispatched effective-type event(s), never on its own. Fully public. |
 | `EventCardDrawn` | `(PlayerId player, EventCardId card)` | `player` drew `card` (opaque even to `player` — see redaction). Emitted by the Execution Phase's Event-card option, by Event-card effects, and (BW10.10) four at a time by Hasten The End's reveal. |
+| `DesperateMeasuresUsed` | `(PlayerId player, EventCardId card, OrderId order)` | (BW11) `player` discarded his play-area Desperate Measures `card` to execute his revealed gold `order` outside his Special Order Pool; the token returns to unused when the order closes. Folds onto `ExecutionFrame.starTreatedAsSpecial`. Fully public. |
 | `DoubleTimeUsed` | `(PlayerId player, EventCardId card, OrderId order)` | (M11.6) `player` discarded his play-area Double Time `card` immediately before resolving `order` — every worker on his Resource cards returns to his Worker Pool. |
 
 ### 5.3 Build construction
@@ -3589,8 +3598,9 @@ TASSADAR (P) 8 · ALDARIS (P) 7 — every faction 1 transport; hand limit 6 (8 f
 ### 9.4 JSON export — `CatalogExporter`
 
 `public static String toJson(Catalog)` renders the catalog as pretty JSON; `CATALOG_SCHEMA_VERSION`
-is currently **74** (every bump from 42 onward is narrated inline in the "Scope / status" blockquote
-above, alongside the milestone that caused it, rather than continued here). 74 was Encrypted Data Chip/Xel'Naga Artifact's own jump from 73: the
+is currently **75** (every bump from 42 onward is narrated inline in the "Scope / status" blockquote
+above, alongside the milestone that caused it, rather than continued here). 75 was Desperate Measures'
+jump from 74: `EventCardEffect.ExecutesRevealedSpecialOrderOutsidePool` on its catalog entry. 74 was Encrypted Data Chip/Xel'Naga Artifact's own jump from 73: the
 new `EventCardEffect.GrantsResourceTokensThenOffersFreeRaceTechnology` variant on both cards' entries.
 73 was the BW11 Event-card
 seam's own jump from 72: `EventCardDef.availability`, the 22nd `Catalog` component

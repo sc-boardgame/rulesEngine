@@ -250,8 +250,9 @@ final class EventCardFixtures {
      * apostrophe, as every other printed name in this file is.
      */
     private static final List<EventCardSpec> BROOD_WAR_STAGE_I_EVENT_CARDS = List.of(
-            event("Desperate Measures", 1, true,
-                    "Place in your play area. After revealing a special order during the Action Phase, you may discard this card to execute it and place it back in your pile of unused order tokens (instead of in your special order pool).")
+            eventWithEffects("Desperate Measures", 1, true,
+                    "Place in your play area. After revealing a special order during the Action Phase, you may discard this card to execute it and place it back in your pile of unused order tokens (instead of in your special order pool).",
+                    new EventCardEffect.ExecutesRevealedSpecialOrderOutsidePool())
                     .broodWarOnly(),
             eventWithEffects("Encrypted Data Chip", 1, false,
                     "Receive 1 mineral or 1 gas resource token. You may then immediately purchase one of the following technologies for free: \u201cParasite\u201d, \u201cCloaking Field\u201d, or \u201cRestoration\u201d.",

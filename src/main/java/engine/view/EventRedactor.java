@@ -241,6 +241,8 @@ public final class EventRedactor {
                     new RedactedEvent.OrderStackRotationDeclined(declined.player());
             case Event.DoubleTimeUsed used -> new RedactedEvent.DoubleTimeUsed(
                     used.player(), used.card(), used.order());
+            case Event.DesperateMeasuresUsed used -> new RedactedEvent.DesperateMeasuresUsed(
+                    used.player(), used.card(), used.order());
             case Event.EventCardDiscardedBySaboteur discarded -> new RedactedEvent.EventCardDiscardedBySaboteur(
                     discarded.actor(), discarded.targetOwner(), discarded.target());
             case Event.EventCardShuffledBackIntoDeck shuffled -> new RedactedEvent.EventCardShuffledBackIntoDeck(

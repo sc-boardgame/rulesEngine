@@ -233,6 +233,7 @@ final class LegalCommandGenerator {
         legal.addAll(legalRotateOrderStack(state, player));
         legal.addAll(legalDeclineOrderStackRotation(state, player));
         legal.addAll(legalUseDoubleTime(state, player));
+        legal.addAll(legalUseDesperateMeasures(state, player));
         return legal;
     }
 
@@ -4003,6 +4004,26 @@ final class LegalCommandGenerator {
             return List.of();
         }
         Command candidate = new Command.UseDoubleTime(player, frame.revealed().get(), active.get());
+        return Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided ? List.of(candidate) : List.of();
+    }
+
+    /**
+     * (Desperate Measures, BW11) Tried only while {@code player} is {@code Frame.ExecutionFrame
+     * .current} with one of his gold order tokens revealed and a Desperate Measures card in his
+     * play area.
+     */
+    private List<Command> legalUseDesperateMeasures(GameState state, PlayerId player) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.ExecutionFrame frame)
+                || !frame.current().equals(player) || frame.revealed().isEmpty() || !frame.revealed().get().special()) {
+            return List.of();
+        }
+        Optional<EventCardId> active = EventCardTurnQuery.heldInPlayAreaCardWithEffect(
+                state, catalog, player, EventCardEffect.ExecutesRevealedSpecialOrderOutsidePool.class);
+        if (active.isEmpty()) {
+            return List.of();
+        }
+        Command candidate = new Command.UseDesperateMeasures(player, frame.revealed().get(), active.get());
         return Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided ? List.of(candidate) : List.of();
     }
 

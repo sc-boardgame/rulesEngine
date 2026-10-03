@@ -73,3 +73,31 @@ take the next free schema number when merging.
 - `legalCommands` offers each token type crossed with declining and, while the race's technology is
   still in the deck, taking it.
 - Tests: `EventCardDeciderResourceTechnologyGrantTest`.
+
+### Desperate Measures
+
+`EventCardEffect.ExecutesRevealedSpecialOrderOutsidePool()` is a marker on the
+card's catalog entry, never dispatched through `resolveEffect`: executing the card at Step 8 only
+places it in the play area, the same shape as Double Time. The effect is its own command,
+`Command.UseDesperateMeasures(player, order, card)`, a stand-in for `ExecuteOrder` on a revealed
+gold order. `ExecutionDecider.decideUseDesperateMeasures` checks the token is gold and the card is
+the player's own play-area Desperate Measures, then runs `decideExecuteOrder` with the
+`SPO-BW-035` pool gate skipped, behind a leading `Event.DesperateMeasuresUsed`. That event discards
+the card and sets `ExecutionFrame.starTreatedAsSpecial`, the flag Deathblow already uses, so
+`SpecialOrderQuery.returnsToSpecialOrderPool` sends the token back to unused whenever the order
+closes. Rules cited: `EXEC-BW-055`, `SPO-BW-035`. `CATALOG_SCHEMA_VERSION` 74→75.
+
+#### Readings adopted
+
+- **The pool limit is not checked.** "Execute it and place it back in your pile of unused order
+  tokens (instead of in your special order pool)" is read as executing the order whatever the pool
+  holds, following the rules HQ's ruling on `SPO-BW-037`'s same wording ("since they are not placed
+  into the special order pool after use, … you don't need the R&D Module (same wording for the
+  event card: Desperate measures)"). The card is also usable while the pool still has room, to save
+  the slot.
+- **Only gold tokens.** "A special order" is read as a gold token. An ordinary order promoted by a
+  strategic area (`SPO-BW-037`) or by Deathblow already returns to unused, and a Star order is
+  never gold, so the card has nothing to add there; `UseDesperateMeasures` refuses a non-gold token
+  with `NotASpecialOrder`.
+- **One card per order.** The command discards exactly one Desperate Measures card; there is only
+  one printed copy.

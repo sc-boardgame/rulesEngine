@@ -492,6 +492,7 @@ public final class Decider {
             case Command.DeclineOrderStackRotation decline ->
                     PlanningDecider.decideDeclineOrderStackRotation(state, decline);
             case Command.UseDoubleTime use -> EventCardDecider.decideUseDoubleTime(state, catalog, use);
+            case Command.UseDesperateMeasures use -> ExecutionDecider.decideUseDesperateMeasures(state, catalog, use);
         };
     }
 

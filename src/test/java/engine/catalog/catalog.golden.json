@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 74,
+  "schemaVersion": 75,
   "cards": [
     {
       "kind": "Standard",
@@ -15137,7 +15137,11 @@
       "cardText": "Place in your play area. After revealing a special order during the Action Phase, you may discard this card to execute it and place it back in your pile of unused order tokens (instead of in your special order pool).",
       "abilities": [],
       "strategy": false,
-      "effects": [],
+      "effects": [
+        {
+          "kind": "ExecutesRevealedSpecialOrderOutsidePool"
+        }
+      ],
       "availability": "BROOD_WAR_ONLY"
     },
     {

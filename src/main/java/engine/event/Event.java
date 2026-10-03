@@ -1187,6 +1187,20 @@ public sealed interface Event {
     }
 
     /**
+     * (Desperate Measures, BW11) {@code player} discards {@code card} to execute {@code order}, his
+     * revealed gold order token, outside his Special Order Pool ({@code RuleId.SPO_BW_035}):
+     * {@code card} moves to {@code EventCardLocation.Discarded} and {@code Applier} sets {@code
+     * Frame.ExecutionFrame.starTreatedAsSpecial}, the same flag {@link
+     * OrderExecutedAsSpecialByLeadershipCard} sets, so {@code SpecialOrderQuery
+     * #returnsToSpecialOrderPool} sends the token back to unused however deep a frame the order's
+     * execution opens. Always followed by the events {@code Command.ExecuteOrder} would have
+     * emitted for {@code order}. Fully public — a play-area card discarding and a revealed order
+     * executing are both open, physical acts.
+     */
+    record DesperateMeasuresUsed(PlayerId player, EventCardId card, OrderId order) implements Event {
+    }
+
+    /**
      * (Saboteur) {@code actor} — executing {@code card} — discards {@code target}, an Event
      * card currently sitting in {@code targetOwner}'s own {@code EventCardLocation.InPlayArea}.
      * Always immediately follows the {@link EventCardExecuted} that triggered it. Fully public — a

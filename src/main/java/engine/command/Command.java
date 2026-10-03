@@ -1632,4 +1632,17 @@ public sealed interface Command {
      */
     record UseDoubleTime(PlayerId player, OrderId order, EventCardId card) implements Command {
     }
+
+    /**
+     * (Desperate Measures, BW11) {@code player} — {@code Frame.ExecutionFrame.current}, with
+     * {@code order}, one of his gold (special) order tokens, currently revealed for him ({@code
+     * RuleId.EXEC_BW_055}) — discards {@code card}, his own currently {@code
+     * EventCardLocation.InPlayArea} Desperate Measures card, to execute {@code order} exactly as
+     * {@code Command.ExecuteOrder} would, except that {@code RuleId.SPO_BW_035}'s Special Order
+     * Pool gate is skipped and the token returns to his unused orders instead of the pool. A
+     * stand-in for {@code ExecuteOrder}, not a prelude to it: everything after the leading {@code
+     * Event.DesperateMeasuresUsed} is what {@code ExecuteOrder} itself would have emitted.
+     */
+    record UseDesperateMeasures(PlayerId player, OrderId order, EventCardId card) implements Command {
+    }
 }

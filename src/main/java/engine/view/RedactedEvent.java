@@ -724,6 +724,10 @@ public sealed interface RedactedEvent {
     record DoubleTimeUsed(PlayerId player, EventCardId card, OrderId order) implements RedactedEvent {
     }
 
+    /** {@link engine.event.Event.DesperateMeasuresUsed}, verbatim: fully public. */
+    record DesperateMeasuresUsed(PlayerId player, EventCardId card, OrderId order) implements RedactedEvent {
+    }
+
     /** Discarding another player's play-area card is fully public. */
     record EventCardDiscardedBySaboteur(PlayerId actor, PlayerId targetOwner, EventCardId target)
             implements RedactedEvent {
