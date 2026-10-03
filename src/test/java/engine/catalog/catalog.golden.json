@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 76,
+  "schemaVersion": 77,
   "cards": [
     {
       "kind": "Standard",
@@ -15213,7 +15213,30 @@
       "cardText": "Strategy: Place in your play area: Gain Collateral Damage in skirmishes where you exceed your opponent’s health by 3 or more, or you have a front-line hero unit. You must discard this card if you execute another Strategy Event card.",
       "abilities": [],
       "strategy": true,
-      "effects": [],
+      "effects": [
+        {
+          "kind": "GrantsBattleAbilities",
+          "abilities": [
+            {
+              "kind": "GrantsCollateralDamage",
+              "conditions": [
+                {
+                  "kind": "AnyOf",
+                  "anyOf": [
+                    {
+                      "kind": "ExceedsOpposingHealthBy",
+                      "margin": 3
+                    },
+                    {
+                      "kind": "OwnFrontLineIsAnyHero"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
       "availability": "BROOD_WAR_ONLY"
     },
     {

@@ -144,3 +144,41 @@ theirs."*
   (`SET-BW-075`) refuses it. It cannot be held then anyway.
 - **A lone holder.** If nobody else is choosing, the card can still be used; nothing is revealed and
   the roster re-opens for the holder.
+
+### Heroic Strategy
+
+- **Effect.** `EventCardEffect.GrantsBattleAbilities(PVector<Ability>)` — a Strategy card's
+  standing battle grant. `SkirmishResolutionDecider.playAreaAbilitiesFor` pools it from the
+  holder's active Strategy card (`EventCardTurnQuery.activeStrategyEffects`) alongside his
+  play-area technologies and modules. It deliberately does not use `EventCardDef.abilities`, which
+  means "discard at the start of a battle to use" (`Command.UseEventCardStartOfBattleAbility`).
+  Executing the card resolves with no immediate event; `REGR-BG-145`'s supersede and
+  `REGR-BG-150`'s play-area placement are the existing Strategy machinery, unchanged.
+- **The grant.** One `Ability.GrantsCollateralDamage` whose `conditions` is a single
+  `GainCondition.AnyOf(ExceedsOpposingHealthBy(3), OwnFrontLineIsAnyHero())`. The OR has to live
+  inside one grant: two grants would let one skirmish trigger `KEY-BW-240` twice. `KEY-BW-240`'s
+  own rules (the front line must survive Destroy Units, at least one candidate must exist, the
+  owner chooses base / installation / all workers) are the existing BW8.3 path, untouched.
+- **Health values.** `ExceedsOpposingHealthBy` compares the two front lines' final health as
+  revealed at `BTL-BG-180` (`Event.SkirmishCardsRevealed`). The pipeline can park before the
+  check (a target choice, a cloak withdrawal, an earlier ability's pause) and resume in a later
+  command after the opposing front line is destroyed, so the values can't be recomputed then.
+  `Skirmish` gains `revealedFinalHealth: PMap<BattleSide, Integer>`, folded verbatim from the
+  reveal event; the pipeline reads `ctx.revealed` when the reveal ran in the same call and the
+  stored map otherwise. Every value-computation-time caller of `ValuePipeline.conditionsHold`
+  passes `Integer.MIN_VALUE` as own health, so the condition never holds inside a `Gain`/`Splash`.
+- `CATALOG_SCHEMA_VERSION` 76→77 (new `EventCardEffect` and `GainCondition` variants in the
+  export). No new `Command`/`Event`/`Rejection`; no wire-manifest change.
+
+#### Readings adopted
+
+- **"Exceed your opponent's health by 3 or more"** compares the skirmish's two front-line units'
+  final health values (after Combat cards and every bonus), as revealed: own − opposing ≥ 3. It
+  does not sum supporting units, and it is evaluated per skirmish, as printed ("in skirmishes
+  where…").
+- **"A front-line hero unit"** is the holder's own front line in that skirmish being any hero
+  (`Unit.heroFrom` present), whichever Leadership card granted it.
+- **Either side.** The holder gains it whether attacking or defending.
+- **Timing.** The grant fires at the existing end-of-Destroy-Units point, per skirmish, like every
+  other Collateral Damage source. The reference PDF's "checked after all skirmishes" ruling for
+  Collateral Damage timing applies to every source equally and is out of scope here.

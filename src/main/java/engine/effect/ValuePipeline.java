@@ -14,6 +14,7 @@ import java.util.Set;
 import org.pcollections.HashTreePSet;
 import org.pcollections.PMap;
 import org.pcollections.PVector;
+import org.pcollections.TreePVector;
 
 /**
  * {@code RuleId.BTL_BG_160} sub-step (b), as an ordered pipeline rather than a flat sum:
@@ -250,7 +251,7 @@ public final class ValuePipeline {
             if (ability instanceof Ability.Gain gain
                     && conditionsHold(catalog, gain.conditions(), frontLineInstance, frontLine, ownSupportingUnits,
                             opposingFrontLineType, opposingFrontLineUnit, ownBaseInBattleArea, isAttacker, attack,
-                            opposingFinalHealth)) {
+                            opposingFinalHealth, Integer.MIN_VALUE)) {
                 attack += gain.attackBonus();
                 health += gain.healthBonus();
             } else if (ability instanceof Ability.GrantsBattleWideBonus bonus) {
@@ -282,7 +283,12 @@ public final class ValuePipeline {
      * opposingFinalHealth} are {@link GainCondition.HasSufficientStrength}'s own context (BW9.6);
      * no printed {@code Splash}/{@code GrantsCollateralDamage} carries that condition today, so
      * those two callers pass values that make it provably evaluate {@code false} rather than
-     * recomputing a real answer nothing currently reads. {@code frontLineInstance} (BW10.4, D4) is
+     * recomputing a real answer nothing currently reads. {@code ownFinalHealth}/{@code
+     * opposingFinalHealth} are {@link GainCondition.ExceedsOpposingHealthBy}'s own context (BW11,
+     * Heroic Strategy): only {@code GrantsCollateralDamage}'s end-of-Destroy-Units check feeds
+     * real revealed values; every value-computation-time caller passes {@code
+     * Integer.MIN_VALUE} for {@code ownFinalHealth}, so the condition provably evaluates {@code
+     * false} there (a {@code Gain} gated on a health lead would be circular anyway). {@code frontLineInstance} (BW10.4, D4) is
      * the live {@link Unit} backing {@code frontLine}'s own id — {@code null} where no live unit is
      * in scope, safe since only {@link GainCondition.OwnFrontLineIs}'s own {@code UnitIconSet.Hero}
      * case ever reads it.
@@ -290,7 +296,8 @@ public final class ValuePipeline {
     public static boolean conditionsHold(
             Catalog catalog, PVector<GainCondition> conditions, Unit frontLineInstance, UnitId frontLine,
             Set<UnitId> ownSupportingUnits, UnitType opposingFrontLineType, UnitDefId opposingFrontLineUnit,
-            boolean ownBaseInBattleArea, boolean isAttacker, int ownFinalAttack, int opposingFinalHealth) {
+            boolean ownBaseInBattleArea, boolean isAttacker, int ownFinalAttack, int opposingFinalHealth,
+            int ownFinalHealth) {
         for (GainCondition condition : conditions) {
             // matches/race only read id/type/race, none of which differ under
             // broodWarUnitOverlays() (SET-BW-008) — base entries are correct throughout this switch.
@@ -308,6 +315,15 @@ public final class ValuePipeline {
                         catalog.units().get(opposingFrontLineUnit).race() == c.race();
                 case GainCondition.OpposingFrontLineIsNot c -> !opposingFrontLineUnit.equals(c.unit());
                 case GainCondition.HasSufficientStrength c -> ownFinalAttack >= opposingFinalHealth;
+                case GainCondition.OwnFrontLineIsAnyHero c ->
+                        frontLineInstance != null && frontLineInstance.heroFrom().isPresent();
+                // long arithmetic: the "no real value" sentinels sit at the int extremes.
+                case GainCondition.ExceedsOpposingHealthBy c ->
+                        (long) ownFinalHealth - opposingFinalHealth >= c.margin();
+                case GainCondition.AnyOf c -> c.anyOf().stream().anyMatch(alternative -> conditionsHold(
+                        catalog, TreePVector.singleton(alternative), frontLineInstance, frontLine,
+                        ownSupportingUnits, opposingFrontLineType, opposingFrontLineUnit, ownBaseInBattleArea,
+                        isAttacker, ownFinalAttack, opposingFinalHealth, ownFinalHealth));
             };
             if (!holds) {
                 return false;

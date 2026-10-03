@@ -335,4 +335,16 @@ public sealed interface EventCardEffect extends Serializable {
             PMap<ResourceType, Integer> tokens, int tokensOfChosenType, PMap<Race, String> technologyByRace)
             implements EventCardEffect {
     }
+
+    /**
+     * (BW11, Heroic Strategy) a Strategy card's standing battle grant: while this card is the
+     * holder's active Strategy card ({@code engine.query.EventCardTurnQuery#activeStrategyEffects}),
+     * {@code abilities} pool into every skirmish he fights alongside his play-area technologies'
+     * and modules' own ({@code SkirmishResolutionDecider#playAreaAbilitiesFor}). Kept off {@link
+     * EventCardDef#abilities} on purpose: that field means "discard at the start of a battle to use"
+     * ({@code Command.UseEventCardStartOfBattleAbility}), while this grant is passive and is never
+     * spent. Resolves with no immediate event when executed, like every other Strategy modifier.
+     */
+    record GrantsBattleAbilities(PVector<Ability> abilities) implements EventCardEffect {
+    }
 }

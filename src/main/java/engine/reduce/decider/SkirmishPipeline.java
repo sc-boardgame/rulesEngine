@@ -207,6 +207,21 @@ final class SkirmishPipeline {
         }
     }
 
+    /**
+     * {@code side}'s front-line final health as revealed at {@code BTL-BG-180} (BW11, Heroic
+     * Strategy): this call's own {@code ctx.revealed} when the reveal ran in this same call, else
+     * the value {@code Event.SkirmishCardsRevealed} already folded into {@code
+     * Skirmish.revealedFinalHealth} before the pipeline parked and resumed. The front line itself
+     * may be gone from {@code GameState.units} by then, so the value is never recomputed.
+     */
+    private static int revealedFinalHealth(Ctx ctx, BattleSide side) {
+        if (ctx.revealed != null) {
+            return side == BattleSide.ATTACKER
+                    ? ctx.revealed.attacker().finalHealth() : ctx.revealed.defender().finalHealth();
+        }
+        return ctx.skirmish.revealedFinalHealth().get(side);
+    }
+
     /** {@code BattleSide}'s own opposite — the pairing half this class's per-side stages all need. */
     private static BattleSide opposing(BattleSide side) {
         return side == BattleSide.ATTACKER ? BattleSide.DEFENDER : BattleSide.ATTACKER;
@@ -828,7 +843,8 @@ final class SkirmishPipeline {
             } else if (ability instanceof Ability.GrantsCollateralDamage grantsCollateralDamage) {
                 if (!SkirmishResolutionDecider.isDestroyed(ctx.state, destroyed, ownFrontLine)
                         && SkirmishResolutionDecider.collateralDamageConditionsHold(
-                                ctx.state, ctx.catalog, ctx.frame, ctx.skirmish, side, grantsCollateralDamage)
+                                ctx.state, ctx.catalog, ctx.frame, ctx.skirmish, side, grantsCollateralDamage,
+                                revealedFinalHealth(ctx, side), revealedFinalHealth(ctx, opposing(side)))
                         && !SkirmishResolutionDecider.collateralDamageCandidates(ctx.state, ctx.frame, side).isEmpty()) {
                     ctx.events.add(new Event.CollateralDamageChoiceAwaited(
                             ctx.order, ctx.skirmishIndex, side, index));
@@ -1003,7 +1019,7 @@ final class SkirmishPipeline {
             if (!ValuePipeline.conditionsHold(ctx.catalog, splash.conditions(), ctx.state.units().get(frontLine),
                     frontLine, ownSupport, opposingFrontLineType, opposingFrontLine.type(), ownBaseInBattleArea,
                     isAttacker, SkirmishResolutionDecider.NO_SUFFICIENT_STRENGTH_ATTACK,
-                    SkirmishResolutionDecider.NO_SUFFICIENT_STRENGTH_HEALTH)) {
+                    SkirmishResolutionDecider.NO_SUFFICIENT_STRENGTH_HEALTH, Integer.MIN_VALUE)) {
                 continue;
             }
             if (splash.requiresOpposingLacksDetector() && SkirmishResolutionDecider.hasActiveDetector(

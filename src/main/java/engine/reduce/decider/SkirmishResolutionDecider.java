@@ -5,6 +5,7 @@ import engine.catalog.AbilityTiming;
 import engine.catalog.CandidateScope;
 import engine.catalog.Catalog;
 import engine.catalog.CardDef;
+import engine.catalog.EventCardEffect;
 import engine.catalog.UnitDef;
 import engine.catalog.UnitDefId;
 import engine.catalog.UnitIconSet;
@@ -18,6 +19,7 @@ import engine.effect.ValuePipeline;
 import engine.event.Event;
 import engine.query.BattleQuery;
 import engine.query.CombatCardQuery;
+import engine.query.EventCardTurnQuery;
 import engine.query.ComponentLimitQuery;
 import engine.query.ConstructionQuery;
 import engine.query.UnitDefQuery;
@@ -377,6 +379,12 @@ final class SkirmishResolutionDecider {
         Ability.GrantsBattleWideBonus heroBonus = frame.heroBattleWideBonus().get(side);
         if (heroBonus != null) {
             abilities = abilities.plus(heroBonus);
+        }
+        // BW11 (Heroic Strategy): the active Strategy card's own standing battle grant.
+        for (EventCardEffect effect : EventCardTurnQuery.activeStrategyEffects(state, catalog, player)) {
+            if (effect instanceof EventCardEffect.GrantsBattleAbilities grant) {
+                abilities = abilities.plusAll(grant.abilities());
+            }
         }
         return abilities;
     }
@@ -768,11 +776,13 @@ final class SkirmishResolutionDecider {
      * ValuePipeline#conditionsHold} switch {@link Ability.Gain}/{@link Ability.Splash} already use,
      * fed the same facts {@code SkirmishPipeline#splashTriggersFor} computes for its own conditions
      * check. Every other printed carrier (Siege Mode, Increased Reaver Capacity) has an empty
-     * condition list, which trivially holds.
+     * condition list, which trivially holds. {@code ownFinalHealth}/{@code opposingFinalHealth}
+     * (BW11, Heroic Strategy) are both sides' final health values as revealed at {@code
+     * BTL-BG-180}, feeding {@code GainCondition.ExceedsOpposingHealthBy}.
      */
     static boolean collateralDamageConditionsHold(
             GameState state, Catalog catalog, Frame.BattleFrame frame, Skirmish skirmish, BattleSide side,
-            Ability.GrantsCollateralDamage grantsCollateralDamage) {
+            Ability.GrantsCollateralDamage grantsCollateralDamage, int ownFinalHealth, int opposingFinalHealth) {
         PlayerId controller = side == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
         UnitId frontLine = side == BattleSide.ATTACKER ? skirmish.attackerUnit() : skirmish.defenderUnit();
         UnitId opposingFrontLine = side == BattleSide.ATTACKER ? skirmish.defenderUnit() : skirmish.attackerUnit();
@@ -784,7 +794,7 @@ final class SkirmishResolutionDecider {
         boolean isAttacker = side == BattleSide.ATTACKER;
         return ValuePipeline.conditionsHold(catalog, grantsCollateralDamage.conditions(), state.units().get(frontLine),
                 frontLine, ownSupport, opposingFrontLineType, opposingFrontLine.type(), ownBaseInBattleArea, isAttacker,
-                NO_SUFFICIENT_STRENGTH_ATTACK, NO_SUFFICIENT_STRENGTH_HEALTH);
+                NO_SUFFICIENT_STRENGTH_ATTACK, opposingFinalHealth, ownFinalHealth);
     }
 
     /**

@@ -23,6 +23,7 @@ import engine.state.PlayerId;
 import engine.state.Unit;
 import engine.state.UnitId;
 import engine.state.UnitLocation;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -322,13 +323,62 @@ class ValuePipelineTest {
 
         assertTrue(ValuePipeline.conditionsHold(
                 CATALOG, condition, heroInstance, heroCarrier, Set.of(), UnitType.GROUND, ZERGLING.type(), false, false,
-                0, IRRELEVANT_OPPOSING_FINAL_HEALTH));
+                0, IRRELEVANT_OPPOSING_FINAL_HEALTH, Integer.MIN_VALUE));
         assertFalse(ValuePipeline.conditionsHold(
                 CATALOG, condition, ordinaryInstance, ordinaryCarrier, Set.of(), UnitType.GROUND, ZERGLING.type(), false,
-                false, 0, IRRELEVANT_OPPOSING_FINAL_HEALTH), "an ordinary Carrier of the same printed type isn't Gantrithor");
+                false, 0, IRRELEVANT_OPPOSING_FINAL_HEALTH, Integer.MIN_VALUE), "an ordinary Carrier of the same printed type isn't Gantrithor");
         assertFalse(ValuePipeline.conditionsHold(
                 CATALOG, condition, null, heroCarrier, Set.of(), UnitType.GROUND, ZERGLING.type(), false, false, 0,
-                IRRELEVANT_OPPOSING_FINAL_HEALTH), "no live unit in scope must never spuriously match a Hero condition");
+                IRRELEVANT_OPPOSING_FINAL_HEALTH, Integer.MIN_VALUE), "no live unit in scope must never spuriously match a Hero condition");
+    }
+
+    /**
+     * (BW11, Heroic Strategy) {@code GainCondition.ExceedsOpposingHealthBy(3)}: "exceed your
+     * opponent's health by 3 or more" holds at a lead of exactly 3 and fails at 2; the
+     * {@code Integer.MIN_VALUE} "no real value" sentinel never holds, even against a very low
+     * opposing health.
+     */
+    @Test
+    void conditionsHoldExceedsOpposingHealthByComparesBothRevealedHealthValues() {
+        PVector<GainCondition> condition =
+                TreePVector.<GainCondition>singleton(new GainCondition.ExceedsOpposingHealthBy(3));
+
+        assertTrue(ValuePipeline.conditionsHold(
+                CATALOG, condition, null, ZERGLING, Set.of(), UnitType.GROUND, ZERGLING.type(), false, false,
+                0, 5, 8), "8 vs 5 is a lead of exactly 3");
+        assertFalse(ValuePipeline.conditionsHold(
+                CATALOG, condition, null, ZERGLING, Set.of(), UnitType.GROUND, ZERGLING.type(), false, false,
+                0, 6, 8), "8 vs 6 is a lead of only 2");
+        assertFalse(ValuePipeline.conditionsHold(
+                CATALOG, condition, null, ZERGLING, Set.of(), UnitType.GROUND, ZERGLING.type(), false, false,
+                0, Integer.MIN_VALUE, Integer.MIN_VALUE), "the sentinel never holds, and never overflows");
+    }
+
+    /**
+     * (BW11, Heroic Strategy) {@code GainCondition.AnyOf}: holds when either alternative holds —
+     * a hero front line with no health lead, or a health lead with an ordinary front line — and
+     * fails only when neither does. {@code OwnFrontLineIsAnyHero} reads the live instance.
+     */
+    @Test
+    void conditionsHoldAnyOfHoldsWhenEitherAlternativeHolds() {
+        PlanetId planet = new PlanetId(CatalogFixtures.PRIDEWATER.name());
+        UnitId ultralisk = new UnitId(PLAYER, CatalogFixtures.ZERG_ULTRALISK, 0);
+        Unit hero = new Unit(ultralisk, new UnitLocation.InArea(planet, 0), Optional.empty(),
+                Optional.of(new LeadershipCardId(Faction.KERRIGAN, Stage.II, 0)));
+        Unit ordinary = new Unit(ultralisk, new UnitLocation.InArea(planet, 0), Optional.empty(), Optional.empty());
+        PVector<GainCondition> condition = TreePVector.<GainCondition>singleton(new GainCondition.AnyOf(
+                TreePVector.from(List.of(
+                        new GainCondition.ExceedsOpposingHealthBy(3), new GainCondition.OwnFrontLineIsAnyHero()))));
+
+        assertTrue(ValuePipeline.conditionsHold(
+                CATALOG, condition, hero, ultralisk, Set.of(), UnitType.GROUND, ZERGLING.type(), false, false,
+                0, 6, 8), "a hero front line, lead of only 2");
+        assertTrue(ValuePipeline.conditionsHold(
+                CATALOG, condition, ordinary, ultralisk, Set.of(), UnitType.GROUND, ZERGLING.type(), false, false,
+                0, 5, 8), "an ordinary front line, lead of 3");
+        assertFalse(ValuePipeline.conditionsHold(
+                CATALOG, condition, ordinary, ultralisk, Set.of(), UnitType.GROUND, ZERGLING.type(), false, false,
+                0, 6, 8), "neither alternative holds");
     }
 
     /** The Bunker/Shield Battery/Sunken Colony condition: gated on a flag the caller supplies, not derived here. */

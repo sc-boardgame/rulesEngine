@@ -272,7 +272,11 @@ final class EventCardFixtures {
                     "Immediately execute a Defend order, then place it back in your pile of unused order tokens.")
                     .broodWarOnly(),
             strategy("Heroic Strategy", 1,
-                    "Strategy: Place in your play area: Gain Collateral Damage in skirmishes where you exceed your opponent\u2019s health by 3 or more, or you have a front-line hero unit. You must discard this card if you execute another Strategy Event card.")
+                    "Strategy: Place in your play area: Gain Collateral Damage in skirmishes where you exceed your opponent\u2019s health by 3 or more, or you have a front-line hero unit. You must discard this card if you execute another Strategy Event card.",
+                    new EventCardEffect.GrantsBattleAbilities(TreePVector.singleton(
+                            AbilityFixtures.grantsCollateralDamage(new GainCondition.AnyOf(TreePVector.from(List.of(
+                                    new GainCondition.ExceedsOpposingHealthBy(3),
+                                    new GainCondition.OwnFrontLineIsAnyHero())))))))
                     .broodWarOnly(),
             eventWithEffects("Xel'Naga Artifact", 1, false,
                     "Receive 2 mineral and 1 gas resource tokens. You may then immediately purchase one of the following technologies for free: \u201cConsume\u201d, \u201cDefensive Matrix\u201d, or \u201cMaelstrom\u201d.",

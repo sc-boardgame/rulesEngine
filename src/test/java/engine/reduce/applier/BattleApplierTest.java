@@ -1148,6 +1148,30 @@ class BattleApplierTest {
     }
 
     /**
+     * (BW11, Heroic Strategy) folding {@code Event.SkirmishCardsRevealed} also installs both sides'
+     * revealed final health values verbatim, so a Collateral Damage check resumed in a later
+     * command can still read them after the front line is gone.
+     */
+    @Test
+    void skirmishCardsRevealedStoresBothSidesFinalHealth() {
+        GameState base = GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen();
+        GameState state = replaceBattleFrameSkirmishes(base, TreePVector.singleton(new Skirmish(ATTACKER_UNIT, DEFENDER_UNIT)));
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 3);
+        Event.SkirmishCardsRevealed.SideResult attackerResult = new Event.SkirmishCardsRevealed.SideResult(
+                new CardId(9101), Optional.empty(), false, true, 4, 8);
+        Event.SkirmishCardsRevealed.SideResult defenderResult = new Event.SkirmishCardsRevealed.SideResult(
+                new CardId(9102), Optional.empty(), false, true, 6, 5);
+
+        GameState next = Applier.apply(
+                state, new Event.SkirmishCardsRevealed(order, 0, attackerResult, defenderResult));
+
+        Frame.BattleFrame frame = assertInstanceOf(Frame.BattleFrame.class, next.flow().stack().get(0));
+        assertEquals(
+                HashTreePMap.<BattleSide, Integer>empty().plus(BattleSide.ATTACKER, 8).plus(BattleSide.DEFENDER, 5),
+                frame.skirmishes().get(0).revealedFinalHealth());
+    }
+
+    /**
      * {@code RuleId.BTL_BG_150} (D4/F4, BW9.9; D5): folding {@code Event.CombatCardsFlipped} sets
      * the same {@code cardsRevealed} flag as {@link
      * #skirmishCardsRevealedMarksTheSkirmishOwnCardsRevealedFlag} — this is the sub-step-(a)-alone

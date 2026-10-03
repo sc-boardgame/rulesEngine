@@ -1,11 +1,13 @@
 package engine.catalog;
 
 import java.io.Serializable;
+import org.pcollections.PVector;
 
 /**
  * A gate on an {@link Ability.Gain}'s bonus: every condition in a {@code Gain}'s list must hold
- * for its bonus to apply — an AND-list, never
- * an OR, since no base-game card prints an "either/or" condition on a single benefit. Kept as its
+ * for its bonus to apply — an AND-list. The one OR node,
+ * {@link AnyOf}, exists only for Brood War's Heroic Strategy, the one printed "either/or" condition on
+ * a single benefit. Kept as its
  * own small sealed hierarchy rather than one variant per condition-combination on {@link
  * Ability.Gain} itself: {@code KEY-BG-070}/{@code KEY-BG-110} both describe the same additive-bonus
  * mechanic gated by different printed conditions, so composing a handful of primitive conditions
@@ -104,5 +106,35 @@ public sealed interface GainCondition extends Serializable {
      * and why.
      */
     record HasSufficientStrength() implements GainCondition {
+    }
+
+    /**
+     * (BW11, Heroic Strategy) {@code HERO-BW-030}: the condition holds only if the player's own
+     * front-line unit is a hero — any hero, unlike {@link OwnFrontLineIs}'s {@code
+     * UnitIconSet.Hero} case, which names one specific granting Leadership card. Reads the live
+     * front-line {@code engine.state.Unit}'s own {@code heroFrom} — the same fact {@code
+     * engine.query.UnitQuery#isHero} reads.
+     */
+    record OwnFrontLineIsAnyHero() implements GainCondition {
+    }
+
+    /**
+     * (BW11, Heroic Strategy) the condition holds only if the player's own front-line final health
+     * value exceeds the opposing front line's final health value by at least {@code margin} — "you
+     * exceed your opponent's health by 3 or more". Like {@link HasSufficientStrength} this reads
+     * live numeric facts frozen at {@code BTL-BG-180}'s reveal ({@code Event.SkirmishCardsRevealed}),
+     * not printed catalog facts — see {@code engine.effect.ValuePipeline#conditionsHold}.
+     */
+    record ExceedsOpposingHealthBy(int margin) implements GainCondition {
+    }
+
+    /**
+     * (BW11, Heroic Strategy) holds if <em>any</em> of {@code anyOf} holds — the one OR node in
+     * this otherwise AND-only vocabulary, needed because Heroic Strategy prints a single benefit
+     * behind an "either/or" condition ("where you exceed your opponent's health by 3 or more,
+     * <em>or</em> you have a front-line hero unit"). Granting Collateral Damage twice instead
+     * would double-trigger {@code KEY-BW-240}, so the disjunction must live inside one grant.
+     */
+    record AnyOf(PVector<GainCondition> anyOf) implements GainCondition {
     }
 }

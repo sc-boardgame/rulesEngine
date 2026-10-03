@@ -25,6 +25,7 @@ import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.UnaryOperator;
+import org.pcollections.HashTreePMap;
 import org.pcollections.HashTreePSet;
 import org.pcollections.PMap;
 import org.pcollections.PSet;
@@ -262,10 +263,20 @@ final class BattleApplier {
      * {@code cardsRevealed} flag, so a bootstrap/reconnect view of a skirmish parked on a
      * post-reveal barrier (a cloak withdrawal, an ability pause) still shows its now-public cards
      * rather than inferring publicity from which barrier happens to be open. Card identities
-     * themselves are already known from Step 6; only visibility state changes.
+     * themselves are already known from Step 6; only visibility state changes. Also installs both
+     * sides' revealed final health values ({@code Skirmish.revealedFinalHealth}, BW11 Heroic
+     * Strategy) verbatim from the event.
      */
     static GameState applySkirmishCardsRevealed(GameState state, Event.SkirmishCardsRevealed event) {
-        return markCardsRevealed(state, event.skirmishIndex());
+        GameState revealed = markCardsRevealed(state, event.skirmishIndex());
+        PMap<BattleSide, Integer> finalHealth = HashTreePMap.<BattleSide, Integer>empty()
+                .plus(BattleSide.ATTACKER, event.attacker().finalHealth())
+                .plus(BattleSide.DEFENDER, event.defender().finalHealth());
+        return replaceBattleFrame(revealed, frame -> {
+            Skirmish skirmish = frame.skirmishes().get(event.skirmishIndex());
+            return frame.withSkirmishes(frame.skirmishes().with(
+                    event.skirmishIndex(), skirmish.withRevealedFinalHealth(finalHealth)));
+        });
     }
 
     /**
@@ -760,7 +771,8 @@ final class BattleApplier {
             Skirmish updated = new Skirmish(
                     skirmish.attackerUnit(), skirmish.defenderUnit(), skirmish.supportingUnits(),
                     skirmish.attackerCards(), skirmish.defenderCards(),
-                    skirmish.splashTriggeredBy().plus(event.side()), skirmish.cardsRevealed());
+                    skirmish.splashTriggeredBy().plus(event.side()), skirmish.cardsRevealed(),
+                    skirmish.revealedFinalHealth());
             return frame.withSkirmishes(frame.skirmishes().with(event.skirmishIndex(), updated));
         });
     }

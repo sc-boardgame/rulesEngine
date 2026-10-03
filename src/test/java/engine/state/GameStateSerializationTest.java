@@ -1205,6 +1205,33 @@ class GameStateSerializationTest {
         assertTrue(frame.skirmishes().get(0).cardsRevealed());
     }
 
+    /** (BW11, Heroic Strategy) {@code Skirmish.revealedFinalHealth} survives serialization once set. */
+    @Test
+    void skirmishWithRevealedFinalHealthRoundTripsThroughSerialization() {
+        PlayerId attacker = new PlayerId("attacker");
+        PlayerId defender = new PlayerId("defender");
+        UnitId attackerUnit = new UnitId(attacker, new UnitDefId("zerg_ultralisk"), 0);
+        UnitId defenderUnit = new UnitId(defender, new UnitDefId("terran_marine"), 0);
+        OrderId order = new OrderId(attacker, OrderType.MOBILIZE, false, 0);
+        Skirmish skirmish = new Skirmish(attackerUnit, defenderUnit)
+                .withCardsRevealed(true)
+                .withRevealedFinalHealth(org.pcollections.HashTreePMap.<BattleSide, Integer>empty()
+                        .plus(BattleSide.ATTACKER, 8).plus(BattleSide.DEFENDER, 5));
+        GameState original = new GameStateBuilder()
+                .firstPlayer(attacker)
+                .turnOrder(attacker, defender)
+                .planet(new PlanetId("abaddon"), 2)
+                .stack(new Frame.BattleFrame(BattleStep.RESOLVE_SKIRMISHES, order, new PlanetId("abaddon"), 0, attacker, defender)
+                        .withSkirmishes(TreePVector.singleton(skirmish)))
+                .build();
+
+        GameState restored = roundTrip(original);
+
+        assertEquals(original, restored);
+        Frame.BattleFrame frame = (Frame.BattleFrame) restored.flow().stack().get(0);
+        assertEquals(8, frame.skirmishes().get(0).revealedFinalHealth().get(BattleSide.ATTACKER));
+    }
+
     /**
      * The standalone consolidation that replaced {@code BattleFrame}'s five dedicated {@code
      * Optional<...>} cursor fields with one {@code Optional<PendingBattleDecision>}: proves every

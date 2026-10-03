@@ -1245,6 +1245,15 @@
 > reveal and resolve, then a second `LeadershipChoiceOpened` re-opens the roster for him alone.
 > `CATALOG_SCHEMA_VERSION` 75→76.
 >
+> **BW11 (Heroic Strategy)** — the Stage II Strategy card's effect is
+> `EventCardEffect.GrantsBattleAbilities(PVector<Ability> abilities)`: while it is its holder's
+> active Strategy card, its `Ability.GrantsCollateralDamage` pools into every skirmish he fights,
+> gated by three new `GainCondition` variants (`AnyOf`, `ExceedsOpposingHealthBy`,
+> `OwnFrontLineIsAnyHero`, §9.2). `Skirmish` gains a trailing `revealedFinalHealth` (§8.4), folded
+> from `Event.SkirmishCardsRevealed`. No new `Command`/`Event`/`Rejection`: a triggered grant reuses
+> `Event.CollateralDamageChoiceAwaited`/`Command.ChooseCollateralDamageTarget`.
+> `CATALOG_SCHEMA_VERSION` 76→77.
+>
 > The rest of the expansion (BW10.14…BW14, apart from the BW11 cards above) is not yet implemented — commands/fields for it are noted
 > where relevant. Rule IDs like `PLAN-BG-040` reference [`rules.md`](rules.md).
 >
@@ -2865,7 +2874,8 @@ record ZAxisRoute(RouteId id, RouteEndpoint majorEnd, RouteEndpoint minorEnd)
 public record Skirmish(
         UnitId attackerUnit, UnitId defenderUnit, PSet<UnitId> supportingUnits,
         CardPlacement attackerCards, CardPlacement defenderCards,
-        PSet<BattleSide> splashTriggeredBy, boolean cardsRevealed)
+        PSet<BattleSide> splashTriggeredBy, boolean cardsRevealed,
+        PMap<BattleSide, Integer> revealedFinalHealth)
 ```
 Held in `BattleFrame.skirmishes`, **addressed by index, no id of its own**. `supportingUnits` is one
 flat set of both sides' supporting units (side inferred by controller) — unsplit-by-side because
@@ -2883,6 +2893,12 @@ flipped face-up and then parked on a different Step-7 barrier (a cloak withdrawa
 pause). Helper `withCardsRevealed(boolean)`. A 6-arg constructor overload (the field's old
 canonical position) defaults it `false` for every caller that only ever builds/updates a skirmish
 before `SkirmishPipeline.Stage.REVEAL` runs.
+`revealedFinalHealth` (BW11, Heroic Strategy, `BTL-BG-180`): each side's front-line final health as
+revealed, folded verbatim from `Event.SkirmishCardsRevealed`'s two `SideResult.finalHealth` values;
+empty before the reveal. Stored because a Collateral Damage check can resume in a later command, by
+which point a destroyed front line can't be revalued. Public once cards are revealed, so
+`PlayerView` carries it untouched. Helper `withRevealedFinalHealth(PMap)`; a 7-arg constructor
+overload defaults it empty.
 
 ```java
 public record CardPlacement(
@@ -3259,7 +3275,12 @@ both `Gain` and `Splash`): `OwnFrontLineIs`, `OpposingFrontLineType`, `OwnSuppor
 vs. an Archon unit or +1 attack vs. any other Protoss unit" — two `Gain`s, the second's
 `OpposingFrontLineIsNot` excluding the unit the first already covers so the two don't both fire at
 once), `HasSufficientStrength` (BW9.6, `BTL-BG-200` — fieldless; "own final attack ≥ opposing
-final health", `Metabolic Boost`'s own corrected reading). `enum SplashRestriction`:
+final health", `Metabolic Boost`'s own corrected reading), and three for BW11's Heroic Strategy:
+`OwnFrontLineIsAnyHero` (fieldless; the live front-line unit is any hero), `ExceedsOpposingHealthBy(int
+margin)` (own revealed final health − opposing revealed final health ≥ `margin`; only the
+end-of-Destroy-Units Collateral Damage check feeds it real values, so it never holds inside a
+`Gain`/`Splash`), and `AnyOf(PVector<GainCondition> anyOf)` (the one OR node: holds if any
+alternative holds). `enum SplashRestriction`:
 `GROUND`/`FLYING`/`GROUND_OR_FLYING`. These are catalog-internal combat logic, not client-facing
 commands, but they are part of the exported `Catalog` JSON (`CardDef`/`TechnologyOutcome`'s own
 `abilities` fields) — see [§9.4](#94-json-export--catalogexporter).
@@ -3608,8 +3629,10 @@ TASSADAR (P) 8 · ALDARIS (P) 7 — every faction 1 transport; hand limit 6 (8 f
 ### 9.4 JSON export — `CatalogExporter`
 
 `public static String toJson(Catalog)` renders the catalog as pretty JSON; `CATALOG_SCHEMA_VERSION`
-is currently **76** (every bump from 42 onward is narrated inline in the "Scope / status" blockquote
-above, alongside the milestone that caused it, rather than continued here). 76 was Subtle Planning's
+is currently **77** (every bump from 42 onward is narrated inline in the "Scope / status" blockquote
+above, alongside the milestone that caused it, rather than continued here). 77 was Heroic Strategy's
+own jump from 76: `EventCardEffect.GrantsBattleAbilities` and the `GainCondition` variants `AnyOf`/
+`ExceedsOpposingHealthBy`/`OwnFrontLineIsAnyHero` on its catalog entry. 76 was Subtle Planning's
 own jump from 75: the new `EventCardEffect.DefersOwnLeadershipChoiceUntilOthersReveal` variant on its
 catalog entry. 75 was Desperate Measures'
 jump from 74: `EventCardEffect.ExecutesRevealedSpecialOrderOutsidePool` on its catalog entry. 74 was Encrypted Data Chip/Xel'Naga Artifact's own jump from 73: the

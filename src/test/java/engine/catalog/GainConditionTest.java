@@ -67,6 +67,10 @@ class GainConditionTest {
         assertRoundTrips(new GainCondition.OwnSupportingUnitIs(CatalogFixtures.TERRAN_SCIENCE_VESSEL));
         assertRoundTrips(new GainCondition.IsAttacker());
         assertRoundTrips(new GainCondition.HasSufficientStrength());
+        assertRoundTrips(new GainCondition.OwnFrontLineIsAnyHero());
+        assertRoundTrips(new GainCondition.ExceedsOpposingHealthBy(3));
+        assertRoundTrips(new GainCondition.AnyOf(org.pcollections.TreePVector.from(java.util.List.of(
+                new GainCondition.ExceedsOpposingHealthBy(3), new GainCondition.OwnFrontLineIsAnyHero()))));
     }
 
     private static void assertRoundTrips(GainCondition original) throws IOException, ClassNotFoundException {

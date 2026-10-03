@@ -2,7 +2,9 @@ package engine.state;
 
 import java.io.Serializable;
 import java.util.Optional;
+import org.pcollections.HashTreePMap;
 import org.pcollections.HashTreePSet;
+import org.pcollections.PMap;
 import org.pcollections.PSet;
 
 /**
@@ -45,6 +47,15 @@ import org.pcollections.PSet;
  * ability pause) &mdash; "some barrier is open" and "cards are already public" are independent
  * facts. {@code engine.view.PlayerView.withoutHiddenBattleCards} reads this directly rather than
  * inferring publicity from which barrier happens to be open.
+ *
+ * <p>{@code revealedFinalHealth} ({@code RuleId.BTL_BG_180}; BW11, Heroic Strategy): each side's
+ * front-line final health value as frozen at reveal, folded verbatim from {@code
+ * Event.SkirmishCardsRevealed} — empty until then. A genuine stored fact for the same reason as
+ * {@code cardsRevealed}: the pipeline can park on a post-reveal barrier and resume in a later
+ * command, by which point a destroyed front line is gone from {@code GameState.units} and its
+ * value can no longer be recomputed. Read by {@code GainCondition.ExceedsOpposingHealthBy} at the
+ * end-of-Destroy-Units Collateral Damage check. Final health is public once cards are revealed,
+ * so {@code engine.view.PlayerView} carries it untouched.
  */
 public record Skirmish(
         UnitId attackerUnit,
@@ -53,8 +64,17 @@ public record Skirmish(
         CardPlacement attackerCards,
         CardPlacement defenderCards,
         PSet<BattleSide> splashTriggeredBy,
-        boolean cardsRevealed
+        boolean cardsRevealed,
+        PMap<BattleSide, Integer> revealedFinalHealth
 ) implements Serializable {
+
+    /** {@code revealedFinalHealth} empty — every shape built before {@code Event.SkirmishCardsRevealed} folds. */
+    public Skirmish(
+            UnitId attackerUnit, UnitId defenderUnit, PSet<UnitId> supportingUnits, CardPlacement attackerCards,
+            CardPlacement defenderCards, PSet<BattleSide> splashTriggeredBy, boolean cardsRevealed) {
+        this(attackerUnit, defenderUnit, supportingUnits, attackerCards, defenderCards, splashTriggeredBy,
+                cardsRevealed, HashTreePMap.empty());
+    }
 
     /** {@code supportingUnits} empty, both sides' card placement empty, {@code splashTriggeredBy} empty — the shape every freshly-paired {@code Skirmish} starts in. */
     public Skirmish(UnitId attackerUnit, UnitId defenderUnit) {
@@ -99,7 +119,14 @@ public record Skirmish(
     public Skirmish withCardsRevealed(boolean cardsRevealed) {
         return new Skirmish(
                 attackerUnit, defenderUnit, supportingUnits, attackerCards, defenderCards, splashTriggeredBy,
-                cardsRevealed);
+                cardsRevealed, revealedFinalHealth);
+    }
+
+    /** {@code this} with {@code revealedFinalHealth} replaced — every other field carried over verbatim. */
+    public Skirmish withRevealedFinalHealth(PMap<BattleSide, Integer> revealedFinalHealth) {
+        return new Skirmish(
+                attackerUnit, defenderUnit, supportingUnits, attackerCards, defenderCards, splashTriggeredBy,
+                cardsRevealed, revealedFinalHealth);
     }
 
     /**
