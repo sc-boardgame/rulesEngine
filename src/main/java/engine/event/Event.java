@@ -1652,6 +1652,83 @@ public sealed interface Event {
     }
 
     /**
+     * (BW11: Return To Aiur, Ultimate Sacrifice) {@code player}'s just-revealed {@code card} owes
+     * a post-reveal choice of its own — opens {@code Frame.RegroupingFrame
+     * .pendingLeadershipCardResolutions}, which blocks Step 5 from advancing to Step 6 until the
+     * card's own command drains it ({@link TransportsPlacedByLeadershipCard}, {@link
+     * UltimateSacrificeResolved}). Fully public.
+     */
+    record LeadershipCardResolutionPending(PlayerId player, LeadershipCardId card) implements Event {
+    }
+
+    /**
+     * (Return To Aiur, BW11) "Your transports cannot be destroyed (except voluntarily) during the
+     * next round" — from this instant until the end of the {@code regroupingPhasesLeft}-th
+     * Regrouping Phase, counting the current one as the first (always 2: this round's, then the
+     * next round's). {@code Applier} records it on {@code GameState.transportImmunity}. Fully
+     * public.
+     */
+    record TransportImmunityGranted(PlayerId player, LeadershipCardId card, int regroupingPhasesLeft)
+            implements Event {
+    }
+
+    /**
+     * (Return To Aiur, BW11) a Regrouping Phase ended ({@code REGR-BG-190}'s Step 10) while {@code
+     * player}'s transports were protected: {@code regroupingPhasesLeft} is the protection's
+     * remaining count after this one — {@code 0} means it just expired, and {@code Applier}
+     * removes the entry from {@code GameState.transportImmunity}.
+     */
+    record TransportImmunityCountedDown(PlayerId player, int regroupingPhasesLeft) implements Event {
+    }
+
+    /**
+     * (Return To Aiur, BW11) {@code player} placed one new, free transport per entry of {@code
+     * transportRoutes} (possibly none — "up to 8"), after any voluntary {@link TransportDestroyed}
+     * events his own command asked for. {@code Applier} installs the transports and drains {@code
+     * player} from {@code Frame.RegroupingFrame.pendingLeadershipCardResolutions}.
+     */
+    record TransportsPlacedByLeadershipCard(
+            PlayerId player, LeadershipCardId card, Map<TransportId, RouteId> transportRoutes) implements Event {
+    }
+
+    /**
+     * (Ultimate Sacrifice, BW11) {@code player} sacrificed {@code sacrificed} to choose {@code
+     * areaIndex} of {@code planet}; every unit there is destroyed by the {@link UnitDestroyed}
+     * events that follow this one. {@code Applier} drains {@code player} from {@code
+     * Frame.RegroupingFrame.pendingLeadershipCardResolutions}.
+     */
+    record UltimateSacrificeResolved(
+            PlayerId player, LeadershipCardId card, UnitId sacrificed, PlanetId planet, int areaIndex)
+            implements Event {
+    }
+
+    /**
+     * (Destiny, BW11) {@code player}'s {@code card}, revealed this Regrouping Phase, skips both
+     * this phase's Check for Normal Victory and Check for Special Victory steps ({@code
+     * REGR-BW-015} Steps 7 and 8) — emitted where those checks would otherwise run, so a client can
+     * tell "skipped" from "nobody won" without recomputing it. {@code Applier} folds nothing.
+     */
+    record VictoryChecksSkippedByLeadershipCard(PlayerId player, LeadershipCardId card) implements Event {
+    }
+
+    /**
+     * (The Will Of The Conclave, BW11) {@code player} may place 2 orders each time he would
+     * normally place 1 during the Planning Phase that just began — {@code
+     * Event.PlanningPhaseBegan}'s own {@code pending} already carries his doubled entries; {@code
+     * Applier} adds him to {@code Frame.PlanningFrame.doubleOrderPlacers}.
+     */
+    record DoubleOrderPlacementGranted(PlayerId player, LeadershipCardId card) implements Event {
+    }
+
+    /**
+     * (The Will Of The Conclave, BW11) {@code player} skipped the optional second placement of
+     * one of his doubled turns — {@code Applier} pops the head of {@code
+     * Frame.PlanningFrame.pending}, exactly as {@link OrderPlaced} would have.
+     */
+    record BonusOrderPlacementDeclined(PlayerId player) implements Event {
+    }
+
+    /**
      * {@code HERO-BW-030} (BW10.8, The Norad II): {@code player} searches his own {@code
      * Player.combatCardDrawPile} for {@code found}, places it in his hand, then reshuffles the
      * remainder ({@code combatCardDrawPile} already carries the post-search, post-reshuffle order).

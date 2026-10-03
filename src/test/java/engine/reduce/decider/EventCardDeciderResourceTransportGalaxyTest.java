@@ -496,6 +496,28 @@ class EventCardDeciderResourceTransportGalaxyTest {
                 Set.copyOf(decided.events().subList(1, 3)));
     }
 
+    /** (Return To Aiur, BW11, {@code RuleId.LEAD_BW_050}) a protected player's transports survive. */
+    @Test
+    void stellarMaelstromSparesTransportsUnderReturnToAiursProtection() {
+        EventCardId card = eventCardNamed("Stellar Maelstrom");
+        RouteId route = new RouteId(0);
+        TransportId kerriganTransport = new TransportId(KERRIGAN, 0);
+        TransportId raynorTransport = new TransportId(RAYNOR, 0);
+        GameState state = baseState(card)
+                .route(route, new RouteEndpoint(PRIDEWATER, Side.EAST), new RouteEndpoint(TARSONIS, Side.WEST))
+                .transport(kerriganTransport, route)
+                .transport(raynorTransport, route)
+                .transportImmunity(RAYNOR, 1)
+                .build();
+
+        DecideOutcome outcome = EventCardDecider.decidePlayEventCard(state, CATALOG,
+                new Command.PlayEventCard(KERRIGAN, card, new EventCardResolution.ChooseRouteChoice(route)));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(new Event.TransportDestroyed(KERRIGAN, kerriganTransport), decided.events().get(1));
+        assertEquals(2, decided.events().size());
+    }
+
     @Test
     void stellarMaelstromRejectedNamingANonexistentRoute() {
         EventCardId card = eventCardNamed("Stellar Maelstrom");

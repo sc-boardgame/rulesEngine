@@ -100,6 +100,20 @@ class LeadershipDeciderZergStageThreeTest {
         assertTrue(next.transports().containsKey(new TransportId(OVERMIND, 0)));
     }
 
+    /** (Return To Aiur, {@code RuleId.LEAD_BW_050}) a protected player's transports survive The Swarm Flies. */
+    @Test
+    void theSwarmFliesSparesTransportsUnderReturnToAiursProtection() {
+        GameState state = Applier.apply(swarmFliesState(), new Event.TransportImmunityGranted(
+                KERRIGAN, new LeadershipCardId(Faction.TASSADAR, Stage.III, 0), 1));
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ChooseLeadershipCard(
+                OVERMIND, THE_SWARM_FLIES, Optional.of(new LeadershipCardResolution.DestroysTransports(
+                        HashTreePSet.singleton(new TransportId(KERRIGAN, 0))))));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertTrue(decided.events().stream().noneMatch(Event.TransportDestroyed.class::isInstance));
+    }
+
     @Test
     void theSwarmFliesRefusesTwoTransportsOnTheSameRoute() {
         DecideOutcome outcome = Decider.decide(swarmFliesState(), CATALOG, new Command.ChooseLeadershipCard(

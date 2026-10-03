@@ -47,6 +47,7 @@ public final class GameStateBuilder {
     private PVector<EventCardId> eventDeck = TreePVector.empty();
     private final Map<GuardTokenId, GuardToken> guardTokens = new LinkedHashMap<>();
     private final Map<ConquestPointTokenId, ConquestPointToken> conquestPointTokens = new LinkedHashMap<>();
+    private final Map<PlayerId, Integer> transportImmunity = new LinkedHashMap<>();
 
     public GameStateBuilder round(int round) {
         this.round = round;
@@ -190,6 +191,12 @@ public final class GameStateBuilder {
         return this;
     }
 
+    /** (Return To Aiur, BW11) {@code GameState.transportImmunity}'s entry for {@code player}. */
+    public GameStateBuilder transportImmunity(PlayerId player, int regroupingPhasesLeft) {
+        transportImmunity.put(player, regroupingPhasesLeft);
+        return this;
+    }
+
     public GameState build() {
         if (firstPlayer == null) {
             throw new IllegalStateException("firstPlayer must be set");
@@ -211,7 +218,8 @@ public final class GameStateBuilder {
                 pmapOf(eventCards),
                 eventDeck,
                 pmapOf(guardTokens),
-                pmapOf(conquestPointTokens)
+                pmapOf(conquestPointTokens),
+                pmapOf(transportImmunity)
         );
     }
 

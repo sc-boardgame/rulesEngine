@@ -678,6 +678,23 @@ public sealed interface Rejection {
     }
 
     /**
+     * {@code Command.UseReturnToAiur}/{@code UseUltimateSacrifice} (BW11) was submitted by a player
+     * who doesn't currently owe that Leadership card's post-reveal resolution — he didn't reveal
+     * that card this Regrouping Phase, already resolved it, or {@code Frame.RegroupingFrame
+     * .pendingLeadershipCardResolutions} isn't even open right now.
+     */
+    record NoLeadershipCardResolutionPending(PlayerId player, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.DeclineBonusOrderPlacement} (The Will Of The Conclave, BW11) was submitted
+     * while {@code player} isn't on the optional second entry of one of his own doubled placement
+     * turns.
+     */
+    record NoBonusOrderPlacementPending(PlayerId player, RuleId rule) implements Rejection {
+    }
+
+    /**
      * {@code Command.SearchCombatDeck} ({@code HERO-BW-030}, BW10.8, The Norad II) named {@code
      * card}, but it isn't currently in {@code player}'s own {@code Player.combatCardDrawPile} —
      * only cards actually in the draw pile may be searched (unlike {@link CardNotInHand}, a card

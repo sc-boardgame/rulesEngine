@@ -582,7 +582,11 @@ class RuleCoverageReportTest {
             // BW11 Terran Stage III (docs/plans/bw11-terran-stage-three-leadership-plan.md): the
             // same split — To The Bitter End/Psi-Disruptor resolve at once, Terran Civilization arms
             // its order clause, Scorched Earth Policy stays in the play area (LEAD-BW-050).
-            "LEAD-BW-050");
+            "LEAD-BW-050",
+            // BW11 (docs/plans/bw11-protoss-stage-three-leadership-plan.md): the four Protoss
+            // Stage III cards — one-time abilities (LEAD-BW-010) that take effect the instant
+            // they are revealed (LEAD-BW-050, cited above).
+            "LEAD-BW-010");
 
     @Test
     void m3ThroughM104AreImplementedAndTestedAndNothingElseIsYet() {

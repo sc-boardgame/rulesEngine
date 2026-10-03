@@ -1653,6 +1653,47 @@ class GameStateSerializationTest {
         }
     }
 
+    /**
+     * (BW11, Protoss Stage III) {@code Frame.RegroupingFrame.leadershipCardsRevealedThisPhase}/{@code
+     * pendingLeadershipCardResolutions}, {@code Frame.PlanningFrame.doubleOrderPlacers} and {@code
+     * GameState.transportImmunity} all round-trip when genuinely non-empty.
+     */
+    @Test
+    void protossStageThreeStateShapesRoundTripThroughSerialization() {
+        PlayerId player1 = new PlayerId("player1");
+        PlayerId player2 = new PlayerId("player2");
+        LeadershipCardId returnToAiur = new LeadershipCardId(engine.catalog.Faction.TASSADAR, engine.catalog.Stage.III, 0);
+        GameState regrouping = new GameStateBuilder()
+                .broodWar(true)
+                .firstPlayer(player1)
+                .turnOrder(player1, player2)
+                .transportImmunity(player1, 2)
+                .stack(new Frame.RegroupingFrame(RegroupingStep.CHOOSE_LEADERSHIP_CARDS)
+                        .withLeadershipCardsRevealedThisPhase(HashTreePSet.singleton(returnToAiur))
+                        .withPendingLeadershipCardResolutions(HashTreePSet.singleton(player1)))
+                .build();
+        GameState planning = new GameStateBuilder()
+                .broodWar(true)
+                .firstPlayer(player1)
+                .turnOrder(player1, player2)
+                .stack(new Frame.PlanningFrame(org.pcollections.TreePVector.from(java.util.List.of(player1, player1)))
+                        .withDoubleOrderPlacers(HashTreePSet.singleton(player1)))
+                .build();
+
+        GameState restoredRegrouping = roundTrip(regrouping);
+        GameState restoredPlanning = roundTrip(planning);
+
+        assertNotSame(regrouping, restoredRegrouping);
+        assertEquals(regrouping, restoredRegrouping);
+        assertEquals(2, restoredRegrouping.transportImmunity().get(player1));
+        Frame.RegroupingFrame frame = (Frame.RegroupingFrame) restoredRegrouping.flow().stack().get(0);
+        assertEquals(HashTreePSet.singleton(returnToAiur), frame.leadershipCardsRevealedThisPhase());
+        assertEquals(HashTreePSet.singleton(player1), frame.pendingLeadershipCardResolutions());
+        assertEquals(planning, restoredPlanning);
+        assertEquals(HashTreePSet.singleton(player1),
+                ((Frame.PlanningFrame) restoredPlanning.flow().stack().get(0)).doubleOrderPlacers());
+    }
+
     @Test
     void restoredStateIsNotAliasedToTheOriginal() {
         // Resource card ownership uses java.util.Optional under a serialization proxy

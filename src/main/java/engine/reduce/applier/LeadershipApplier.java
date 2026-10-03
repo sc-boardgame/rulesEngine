@@ -61,6 +61,10 @@ final class LeadershipApplier {
             Player updated = withChosenCard(player, card, keepInPlayArea);
             working = Applier.withPlayers(working, working.players().plus(playerId, updated));
         }
+        // BW11: anchors "this Regrouping Phase"/"the next Planning Phase" for Stage III cards
+        // (Frame.RegroupingFrame.leadershipCardsRevealedThisPhase); a no-op on Setup's own frame.
+        working = StageThreeLeadershipApplier.recordRevealedThisPhase(
+                working, org.pcollections.HashTreePSet.from(event.chosen().values()));
         return withPendingLeadershipChoice(working, Optional.empty());
     }
 

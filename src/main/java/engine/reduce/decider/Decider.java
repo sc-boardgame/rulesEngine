@@ -351,6 +351,11 @@ public final class Decider {
                     TerranLeadershipDecider.decideChoosePsiDisruptorPlanet(state, catalog, choose);
             case Command.RetreatFromPsiDisruptor retreat ->
                     TerranLeadershipDecider.decideRetreatFromPsiDisruptor(state, catalog, retreat);
+            case Command.UseReturnToAiur use -> StageThreeLeadershipDecider.decideUseReturnToAiur(state, catalog, use);
+            case Command.UseUltimateSacrifice use ->
+                    StageThreeLeadershipDecider.decideUseUltimateSacrifice(state, catalog, use);
+            case Command.DeclineBonusOrderPlacement decline ->
+                    StageThreeLeadershipDecider.decideDeclineBonusOrderPlacement(state, catalog, decline);
             case Command.RespawnHero respawn -> LeadershipDecider.decideRespawnHero(state, catalog, respawn);
             case Command.DeclineHeroRespawn decline -> LeadershipDecider.decideDeclineHeroRespawn(state, decline);
             case Command.ChooseHeroRetaliationTarget choose ->

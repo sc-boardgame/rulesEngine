@@ -140,6 +140,10 @@ extend to ordinary combat destruction, to `KEY-BW-280` Sacrifice, or to area-wip
 die in battle like anything else (which is precisely what makes Gantrithor's and Torrasque's
 clauses meaningful). Splash is covered separately and explicitly by `HERO-BW-060`.
 
+> **Amended in BW11 (owner ruling, 2026-10-03):** heroes cannot die to Ultimate Sacrifice's area
+> wipe either. See `docs/plans/bw11-protoss-stage-three-leadership-plan.md` and the designer ruling
+> in `docs/reference/Ambiguous_rules_HQ_revised.pdf` ("Killing a Hero with Abilities").
+
 Consistent with BW8's own "Mind Control reads as full control, uniformly, with no per-rule
 carve-out" ruling: this project resolves hero/control edge cases with one rule, not a table of
 exceptions.

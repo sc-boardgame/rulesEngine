@@ -435,6 +435,43 @@ public sealed interface RedactedEvent {
             implements RedactedEvent {
     }
 
+    /** (BW11) a Leadership card's own post-reveal resolution opening is always public. */
+    record LeadershipCardResolutionPending(PlayerId player, LeadershipCardId card) implements RedactedEvent {
+    }
+
+    /** (Return To Aiur, BW11) transport immunity is always public. */
+    record TransportImmunityGranted(PlayerId player, LeadershipCardId card, int regroupingPhasesLeft)
+            implements RedactedEvent {
+    }
+
+    /** (Return To Aiur, BW11) the protection counting down or expiring is always public. */
+    record TransportImmunityCountedDown(PlayerId player, int regroupingPhasesLeft) implements RedactedEvent {
+    }
+
+    /** (Return To Aiur, BW11) transports taking the board are always public. */
+    record TransportsPlacedByLeadershipCard(
+            PlayerId player, LeadershipCardId card, Map<TransportId, RouteId> transportRoutes)
+            implements RedactedEvent {
+    }
+
+    /** (Ultimate Sacrifice, BW11) the sacrifice and the chosen area are always public. */
+    record UltimateSacrificeResolved(
+            PlayerId player, LeadershipCardId card, UnitId sacrificed, PlanetId planet, int areaIndex)
+            implements RedactedEvent {
+    }
+
+    /** (Destiny, BW11) skipping this Regrouping Phase's victory checks is always public. */
+    record VictoryChecksSkippedByLeadershipCard(PlayerId player, LeadershipCardId card) implements RedactedEvent {
+    }
+
+    /** (The Will Of The Conclave, BW11) the doubled placement grant is always public. */
+    record DoubleOrderPlacementGranted(PlayerId player, LeadershipCardId card) implements RedactedEvent {
+    }
+
+    /** (The Will Of The Conclave, BW11) declining a bonus placement is always public. */
+    record BonusOrderPlacementDeclined(PlayerId player) implements RedactedEvent {
+    }
+
     /**
      * (BW10.8, {@code HERO-BW-030}, The Norad II, Decision D11) {@code found} and {@code hand} are
      * owner-only, the same treatment {@link CombatCardsDrawn} gives its own drawn card — an ordinary

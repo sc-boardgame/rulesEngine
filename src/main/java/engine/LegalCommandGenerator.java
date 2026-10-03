@@ -214,6 +214,9 @@ final class LegalCommandGenerator {
         legal.addAll(legalDeclineFreeHeroTechnology(state, player));
         legal.addAll(legalSearchCombatDeck(state, player));
         legal.addAll(legalPlaceConquestPointTokens(state, player));
+        legal.addAll(legalUseReturnToAiur(state, player));
+        legal.addAll(legalUseUltimateSacrifice(state, player));
+        legal.addAll(legalDeclineBonusOrderPlacement(state, player));
         legal.addAll(legalChooseHeroRetaliationTargets(state, player));
         legal.addAll(legalDeclineHeroRetaliation(state, player));
         legal.addAll(legalMoveUnitsFromLeadershipCard(state, player));
@@ -3469,6 +3472,100 @@ final class LegalCommandGenerator {
             }
         }
         return legal;
+    }
+
+    /**
+     * (Return To Aiur, BW11) the placement space ("up to 8" routes, plus any subset of his own
+     * transports to destroy first) is far too large to enumerate, so — like {@link
+     * #canonicalPayment} — this offers canonical candidates only: place nothing; place on every
+     * free route (lowest route index first) his unbuilt transports allow; and, when that falls
+     * short of the card's maximum, destroy every own transport first and place again from scratch.
+     * Clients compose any other legal choice directly.
+     */
+    private List<Command> legalUseReturnToAiur(GameState state, PlayerId player) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.RegroupingFrame frame)
+                || !frame.pendingLeadershipCardResolutions().contains(player)) {
+            return List.of();
+        }
+        var effect = engine.query.StageThreeLeadershipQuery.stageThreeEffect(state, catalog, player,
+                LeadershipCardEffect.PlacesTransportsAndGrantsTransportImmunityNextRound.class);
+        if (effect.isEmpty()) {
+            return List.of();
+        }
+        int max = effect.get().maxTransports();
+        int limit = ComponentLimitQuery.transportComponentLimit(catalog, state.players().get(player));
+        List<RouteId> sortedRoutes = state.routes().keySet().stream()
+                .sorted(Comparator.comparingInt(RouteId::index)).toList();
+        Set<TransportId> own = new java.util.TreeSet<>(Comparator.comparingInt(TransportId::index));
+        state.transports().keySet().stream().filter(id -> id.owner().equals(player)).forEach(own::add);
+
+        List<Command> candidates = new ArrayList<>();
+        candidates.add(new Command.UseReturnToAiur(player, Set.of(), Set.of()));
+        int unbuilt = limit - own.size();
+        Set<RouteId> greedy = new java.util.LinkedHashSet<>();
+        for (RouteId route : sortedRoutes) {
+            if (greedy.size() >= Math.min(max, unbuilt)) {
+                break;
+            }
+            if (!ConstructionQuery.hasOwnTransportOnRoute(state, player, route)) {
+                greedy.add(route);
+            }
+        }
+        if (!greedy.isEmpty()) {
+            candidates.add(new Command.UseReturnToAiur(player, Set.of(), Set.copyOf(greedy)));
+        }
+        if (greedy.size() < max && !own.isEmpty()) {
+            Set<RouteId> recycled = new java.util.LinkedHashSet<>(
+                    sortedRoutes.subList(0, Math.min(Math.min(max, limit), sortedRoutes.size())));
+            candidates.add(new Command.UseReturnToAiur(player, Set.copyOf(own), Set.copyOf(recycled)));
+        }
+        List<Command> legal = new ArrayList<>();
+        for (Command candidate : candidates) {
+            if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                legal.add(candidate);
+            }
+        }
+        return legal;
+    }
+
+    /**
+     * (Ultimate Sacrifice, BW11) every on-board unit {@code player} controls, paired with every
+     * area of its own planet.
+     */
+    private List<Command> legalUseUltimateSacrifice(GameState state, PlayerId player) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.RegroupingFrame frame)
+                || !frame.pendingLeadershipCardResolutions().contains(player)) {
+            return List.of();
+        }
+        List<Unit> own = state.units().values().stream()
+                .filter(unit -> unit.inArea().isPresent() && UnitQuery.controllerOf(unit).equals(player))
+                .sorted(Comparator.comparing((Unit unit) -> unit.id().owner().leader())
+                        .thenComparing(unit -> unit.id().type().key())
+                        .thenComparingInt(unit -> unit.id().index()))
+                .toList();
+        List<Command> legal = new ArrayList<>();
+        for (Unit unit : own) {
+            PlanetId planet = unit.inArea().get().planet();
+            PlanetDef def = catalog.planets().get(new PlanetDefId(planet.name()));
+            for (int area = 0; area < def.areaCount(); area++) {
+                Command candidate = new Command.UseUltimateSacrifice(player, unit.id(), area);
+                if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                    legal.add(candidate);
+                }
+            }
+        }
+        return legal;
+    }
+
+    /** (The Will Of The Conclave, BW11) skipping the optional second placement of a doubled turn. */
+    private List<Command> legalDeclineBonusOrderPlacement(GameState state, PlayerId player) {
+        Command candidate = new Command.DeclineBonusOrderPlacement(player);
+        if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+            return List.of(candidate);
+        }
+        return List.of();
     }
 
     /** {@code player}'s own draw pile, in deterministic {@code CardId} order — mirrors {@link #sortedHand}. */

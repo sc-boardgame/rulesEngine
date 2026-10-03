@@ -419,6 +419,37 @@ public sealed interface Command {
     }
 
     /**
+     * (Return To Aiur, BW11) {@code player} — still on the open {@code Frame.RegroupingFrame
+     * .pendingLeadershipCardResolutions} roster his own just-revealed Return To Aiur card opened —
+     * first voluntarily destroys {@code destroyedFirst} (his own transports; non-empty only when he
+     * cannot place all of the card's transports otherwise), then places one new transport on each
+     * of {@code routes} for free ("up to 8": empty is a legal, complete resolution). Each route
+     * must exist and hold none of his own transports afterwards ({@code BLD-BG-100}), and the
+     * total may not exceed his transport component limit ({@code UNIT-BG-050}).
+     */
+    record UseReturnToAiur(PlayerId player, Set<TransportId> destroyedFirst, Set<RouteId> routes)
+            implements Command {
+    }
+
+    /**
+     * (Ultimate Sacrifice, BW11) {@code player} — still on the open {@code Frame.RegroupingFrame
+     * .pendingLeadershipCardResolutions} roster his own just-revealed Ultimate Sacrifice card
+     * opened — destroys {@code sacrificed}, a unit he controls on the board, then destroys every
+     * unit in {@code areaIndex} of that unit's own planet. Mandatory (no "may"), so there is no
+     * decline counterpart; the roster only ever opens when he has a unit to pay with.
+     */
+    record UseUltimateSacrifice(PlayerId player, UnitId sacrificed, int areaIndex) implements Command {
+    }
+
+    /**
+     * (The Will Of The Conclave, BW11) {@code player} — at the head of {@code
+     * Frame.PlanningFrame.pending}, listed in its {@code doubleOrderPlacers}, on the second
+     * (optional) entry of one of his doubled placement turns — skips that bonus placement.
+     */
+    record DeclineBonusOrderPlacement(PlayerId player) implements Command {
+    }
+
+    /**
      * {@code RuleId.MOB_BG_040}/{@code RuleId.MOB_BG_070}/{@code RuleId.MOB_BG_080}: {@code
      * player} transports his own {@code unit}, currently on some planet other than the open {@code
      * Frame.MobilizeFrame}'s active planet, directly onto {@code destAreaIndex} of that active

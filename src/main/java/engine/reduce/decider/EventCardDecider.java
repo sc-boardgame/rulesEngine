@@ -865,7 +865,9 @@ final class EventCardDecider {
         }
         List<Event> events = new ArrayList<>();
         for (Transport transport : state.transports().values()) {
-            if (transport.route().equals(choice.route())) {
+            // (Return To Aiur, BW11) a protected player's transports survive involuntary destruction.
+            if (transport.route().equals(choice.route())
+                    && StageThreeLeadershipDecider.isInvoluntarilyDestructible(state, transport)) {
                 events.add(new Event.TransportDestroyed(transport.id().owner(), transport.id()));
             }
         }

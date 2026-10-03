@@ -285,6 +285,49 @@ public sealed interface LeadershipCardEffect extends Serializable {
     }
 
     /**
+     * (The Will Of The Conclave, BW11) "During the next Planning Phase, you may place 2 orders
+     * each time you would normally place 1 order (for a maximum of 8 total orders)." Nothing
+     * resolves at reveal; {@code RegroupingDecider}'s Step 10 doubles each of the holder's own
+     * entries in the fresh round's placement schedule (the second of each pair optional, declined
+     * via {@code Command.DeclineBonusOrderPlacement}) whenever this card was revealed during that
+     * same Regrouping Phase ({@code Frame.RegroupingFrame.leadershipCardsRevealedThisPhase}). The
+     * "maximum of 8" is {@code PLAN-BG-010}'s four turns, doubled — no separate cap.
+     */
+    record DoublesOrderPlacementNextPlanningPhase() implements LeadershipCardEffect {
+    }
+
+    /**
+     * (Destiny, BW11) "The Check for Special Victory and Check for Normal Victory steps of this
+     * Regrouping Phase are skipped." Nothing resolves at reveal; {@code RegroupingDecider}'s own
+     * Steps 7 and 8 ({@code REGR-BW-015}) skip their checks whenever this card was revealed during
+     * the same Regrouping Phase ({@code Frame.RegroupingFrame.leadershipCardsRevealedThisPhase}).
+     */
+    record SkipsThisRegroupingPhaseVictoryChecks() implements LeadershipCardEffect {
+    }
+
+    /**
+     * (Return To Aiur, BW11) "Immediately place up to {@code maxTransports} transports on any
+     * navigation route(s). If you cannot place all {@code maxTransports} you may first voluntarily
+     * destroy any number of your transports. Your transports cannot be destroyed (except
+     * voluntarily) during the next round." The protection starts the instant the card resolves
+     * ({@code Event.TransportImmunityGranted}, through the round after this one); the placement
+     * is a post-reveal choice ({@code Frame.RegroupingFrame.pendingLeadershipCardResolutions},
+     * drained by {@code Command.UseReturnToAiur}).
+     */
+    record PlacesTransportsAndGrantsTransportImmunityNextRound(int maxTransports) implements LeadershipCardEffect {
+    }
+
+    /**
+     * (Ultimate Sacrifice, BW11) "Destroy one friendly unit to choose any area on the same planet.
+     * Destroy all units [in] the chosen area." A post-reveal choice ({@code
+     * Frame.RegroupingFrame.pendingLeadershipCardResolutions}, drained by {@code
+     * Command.UseUltimateSacrifice}), opened only when the holder has a friendly unit on the board
+     * to pay with.
+     */
+    record SacrificesUnitToDestroyAllUnitsInAreaOnSamePlanet() implements LeadershipCardEffect {
+    }
+
+    /**
      * (The Swarm Flies, BW11) "Destroy up to 1 enemy transport on each navigation route" — the
      * holder names his targets on {@code Command.ChooseLeadershipCard#resolution} ({@code
      * LeadershipCardResolution.DestroysTransports}, the Emperor Arcturus I commit-time precedent):

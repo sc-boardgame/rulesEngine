@@ -138,6 +138,22 @@ public final class EventRedactor {
                     pending.player(), pending.card(), pending.tokens());
             case Event.ConquestPointTokenPlaced placed -> new RedactedEvent.ConquestPointTokenPlaced(
                     placed.player(), placed.token(), placed.planet(), placed.areaIndex());
+            case Event.LeadershipCardResolutionPending pending ->
+                    new RedactedEvent.LeadershipCardResolutionPending(pending.player(), pending.card());
+            case Event.TransportImmunityGranted granted -> new RedactedEvent.TransportImmunityGranted(
+                    granted.player(), granted.card(), granted.regroupingPhasesLeft());
+            case Event.TransportImmunityCountedDown counted -> new RedactedEvent.TransportImmunityCountedDown(
+                    counted.player(), counted.regroupingPhasesLeft());
+            case Event.TransportsPlacedByLeadershipCard placed -> new RedactedEvent.TransportsPlacedByLeadershipCard(
+                    placed.player(), placed.card(), placed.transportRoutes());
+            case Event.UltimateSacrificeResolved resolved -> new RedactedEvent.UltimateSacrificeResolved(
+                    resolved.player(), resolved.card(), resolved.sacrificed(), resolved.planet(), resolved.areaIndex());
+            case Event.VictoryChecksSkippedByLeadershipCard skipped ->
+                    new RedactedEvent.VictoryChecksSkippedByLeadershipCard(skipped.player(), skipped.card());
+            case Event.DoubleOrderPlacementGranted granted ->
+                    new RedactedEvent.DoubleOrderPlacementGranted(granted.player(), granted.card());
+            case Event.BonusOrderPlacementDeclined declined ->
+                    new RedactedEvent.BonusOrderPlacementDeclined(declined.player());
             case Event.CombatCardSearchedByHero searched -> new RedactedEvent.CombatCardSearchedByHero(
                     searched.player(), searched.card(),
                     searched.player().equals(viewer) ? Optional.of(searched.found()) : Optional.empty(),

@@ -184,13 +184,22 @@ public sealed interface Frame extends Serializable {
      * the rotation sees the round's final stacks. {@code Command.RotateOrderStack}/{@code
      * DeclineOrderStackRotation} each open {@code Event.ExecutionPhaseBegan} once removing their own
      * player leaves the roster empty. Always empty for a base-game game.
+     *
+     * <p>{@code doubleOrderPlacers} (The Will Of The Conclave, BW11): the players who "may place 2
+     * orders each time [they] would normally place 1 order" this Planning Phase. {@code
+     * RegroupingDecider}'s Step 10 already doubled each of their own entries in {@code pending}
+     * (each pair adjacent), so this set only tells {@code
+     * StageThreeLeadershipDecider.decideDeclineBonusOrderPlacement} which players may skip the
+     * second, optional entry of a pair. Always empty outside the one Planning Phase that follows
+     * that card's reveal.
      */
     record PlanningFrame(
             PVector<PlayerId> pending,
             PSet<PlayerId> pendingPreemptiveActionChoices,
             PSet<PlayerId> pendingUnexpectedActionChoices,
             PSet<PlayerId> usedDefendOrderThisPhase,
-            PSet<PlayerId> pendingOrderStackRotationChoices) implements Frame {
+            PSet<PlayerId> pendingOrderStackRotationChoices,
+            PSet<PlayerId> doubleOrderPlacers) implements Frame {
 
         /** Every roster starts empty. */
         public PlanningFrame(PVector<PlayerId> pending) {
@@ -212,39 +221,57 @@ public sealed interface Frame extends Serializable {
                     HashTreePSet.empty());
         }
 
+        /** {@code doubleOrderPlacers} starts empty (the pre-BW11 five-field shape). */
+        public PlanningFrame(
+                PVector<PlayerId> pending,
+                PSet<PlayerId> pendingPreemptiveActionChoices,
+                PSet<PlayerId> pendingUnexpectedActionChoices,
+                PSet<PlayerId> usedDefendOrderThisPhase,
+                PSet<PlayerId> pendingOrderStackRotationChoices) {
+            this(pending, pendingPreemptiveActionChoices, pendingUnexpectedActionChoices, usedDefendOrderThisPhase,
+                    pendingOrderStackRotationChoices, HashTreePSet.empty());
+        }
+
         /** {@code this} with {@code pending} replaced — every other field carried over verbatim. */
         public PlanningFrame withPending(PVector<PlayerId> pending) {
             return new PlanningFrame(
                     pending, pendingPreemptiveActionChoices, pendingUnexpectedActionChoices, usedDefendOrderThisPhase,
-                    pendingOrderStackRotationChoices);
+                    pendingOrderStackRotationChoices, doubleOrderPlacers);
         }
 
         /** {@code this} with {@code pendingPreemptiveActionChoices} replaced — every other field carried over verbatim. */
         public PlanningFrame withPendingPreemptiveActionChoices(PSet<PlayerId> pendingPreemptiveActionChoices) {
             return new PlanningFrame(
                     pending, pendingPreemptiveActionChoices, pendingUnexpectedActionChoices, usedDefendOrderThisPhase,
-                    pendingOrderStackRotationChoices);
+                    pendingOrderStackRotationChoices, doubleOrderPlacers);
         }
 
         /** {@code this} with {@code pendingUnexpectedActionChoices} replaced — every other field carried over verbatim. */
         public PlanningFrame withPendingUnexpectedActionChoices(PSet<PlayerId> pendingUnexpectedActionChoices) {
             return new PlanningFrame(
                     pending, pendingPreemptiveActionChoices, pendingUnexpectedActionChoices, usedDefendOrderThisPhase,
-                    pendingOrderStackRotationChoices);
+                    pendingOrderStackRotationChoices, doubleOrderPlacers);
         }
 
         /** {@code this} with {@code pendingOrderStackRotationChoices} replaced — every other field carried over verbatim. */
         public PlanningFrame withPendingOrderStackRotationChoices(PSet<PlayerId> pendingOrderStackRotationChoices) {
             return new PlanningFrame(
                     pending, pendingPreemptiveActionChoices, pendingUnexpectedActionChoices, usedDefendOrderThisPhase,
-                    pendingOrderStackRotationChoices);
+                    pendingOrderStackRotationChoices, doubleOrderPlacers);
         }
 
         /** {@code this} with {@code usedDefendOrderThisPhase} replaced — every other field carried over verbatim. */
         public PlanningFrame withUsedDefendOrderThisPhase(PSet<PlayerId> usedDefendOrderThisPhase) {
             return new PlanningFrame(
                     pending, pendingPreemptiveActionChoices, pendingUnexpectedActionChoices, usedDefendOrderThisPhase,
-                    pendingOrderStackRotationChoices);
+                    pendingOrderStackRotationChoices, doubleOrderPlacers);
+        }
+
+        /** {@code this} with {@code doubleOrderPlacers} replaced (The Will Of The Conclave, BW11) — every other field carried over verbatim. */
+        public PlanningFrame withDoubleOrderPlacers(PSet<PlayerId> doubleOrderPlacers) {
+            return new PlanningFrame(
+                    pending, pendingPreemptiveActionChoices, pendingUnexpectedActionChoices, usedDefendOrderThisPhase,
+                    pendingOrderStackRotationChoices, doubleOrderPlacers);
         }
     }
 
@@ -485,6 +512,19 @@ public sealed interface Frame extends Serializable {
      * computes the roster once (per {@code Catalog.combatCardHandLimit}) the instant Step 9 opens,
      * and it can only shrink from there ({@code Command.DiscardCombatCards}/{@code
      * Event.HandLimitSatisfied}). Meaningless (always empty) at every other step.
+     *
+     * <p>{@code leadershipCardsRevealedThisPhase} (BW11): every Leadership card {@code
+     * Event.LeadershipCardsRevealed} revealed during this Regrouping Phase's own Step 5 — the
+     * "this Regrouping Phase"/"the next Planning Phase" anchor Stage III cards such as Destiny and
+     * The Will Of The Conclave read, since {@code Player.chosenLeadershipCards} alone can't tell a
+     * card revealed now from one revealed rounds ago. Empty in every Regrouping Phase whose Step 5
+     * was skipped; discarded with the frame itself at Step 10.
+     *
+     * <p>{@code pendingLeadershipCardResolutions} (BW11): players whose just-revealed Leadership
+     * card still owes a post-reveal choice of its own (Return To Aiur, Ultimate Sacrifice) — which
+     * command drains the entry is derived from the player's own chosen card. Unlike {@code
+     * pendingHeroPlacements}, this roster blocks Step 5 from advancing to Step 6: the cards it
+     * serves resolve "immediately", before conquest points are scored and victory is checked.
      */
     record RegroupingFrame(
             RegroupingStep step, PSet<PlayerId> owesDiscard, PSet<PlayerId> pendingStrategyChoices,
@@ -495,12 +535,15 @@ public sealed interface Frame extends Serializable {
             PSet<PlayerId> pendingCombatDeckSearch,
             Optional<PendingInstallationDecision> pendingInstallationDecision,
             Optional<PendingFreeUnitPlacement> pendingFreeUnitPlacement,
-            Optional<PendingPsiDisruptor> pendingPsiDisruptor)
+            Optional<PendingPsiDisruptor> pendingPsiDisruptor,
+            PSet<LeadershipCardId> leadershipCardsRevealedThisPhase,
+            PSet<PlayerId> pendingLeadershipCardResolutions)
             implements Frame {
 
         /**
-         * {@code pendingFreeUnitPlacement}/{@code pendingPsiDisruptor} start empty — the pre-BW11
-         * 12-arg shape, before Scorched Earth Policy and Psi-Disruptor added their own decisions.
+         * {@code pendingFreeUnitPlacement}/{@code pendingPsiDisruptor} (Terran) and {@code
+         * leadershipCardsRevealedThisPhase}/{@code pendingLeadershipCardResolutions} (Protoss) all
+         * start empty — the pre-BW11 12-arg shape.
          */
         public RegroupingFrame(
                 RegroupingStep step, PSet<PlayerId> owesDiscard, PSet<PlayerId> pendingStrategyChoices,
@@ -514,6 +557,26 @@ public sealed interface Frame extends Serializable {
                     pendingUndepleteChoices, pendingWarpGateRelocationChoices, pendingHeroPlacements,
                     pendingFreeHeroResearch, pendingHeroRespawn, pendingCombatDeckSearch, pendingInstallationDecision,
                     Optional.empty(), Optional.empty());
+        }
+
+        /**
+         * {@code leadershipCardsRevealedThisPhase}/{@code pendingLeadershipCardResolutions} start
+         * empty — the 14-arg shape the Terran Stage III cards introduced.
+         */
+        public RegroupingFrame(
+                RegroupingStep step, PSet<PlayerId> owesDiscard, PSet<PlayerId> pendingStrategyChoices,
+                Optional<PendingLeadershipChoice> pendingLeadershipChoice,
+                PSet<PlayerId> pendingResourceTokenChoices, PSet<PlayerId> pendingUndepleteChoices,
+                PSet<PlayerId> pendingWarpGateRelocationChoices, PSet<PlayerId> pendingHeroPlacements,
+                PSet<PlayerId> pendingFreeHeroResearch, PSet<PlayerId> pendingHeroRespawn,
+                PSet<PlayerId> pendingCombatDeckSearch,
+                Optional<PendingInstallationDecision> pendingInstallationDecision,
+                Optional<PendingFreeUnitPlacement> pendingFreeUnitPlacement,
+                Optional<PendingPsiDisruptor> pendingPsiDisruptor) {
+            this(step, owesDiscard, pendingStrategyChoices, pendingLeadershipChoice, pendingResourceTokenChoices,
+                    pendingUndepleteChoices, pendingWarpGateRelocationChoices, pendingHeroPlacements,
+                    pendingFreeHeroResearch, pendingHeroRespawn, pendingCombatDeckSearch, pendingInstallationDecision,
+                    pendingFreeUnitPlacement, pendingPsiDisruptor, HashTreePSet.empty(), HashTreePSet.empty());
         }
 
         /** {@code owesDiscard}/{@code pendingStrategyChoices} both start empty. */
@@ -636,7 +699,8 @@ public sealed interface Frame extends Serializable {
             return new RegroupingFrame(step, owesDiscard, pendingStrategyChoices, pendingLeadershipChoice,
                     pendingResourceTokenChoices, pendingUndepleteChoices, pendingWarpGateRelocationChoices,
                     pendingHeroPlacements, pendingFreeHeroResearch, pendingHeroRespawn, pendingCombatDeckSearch,
-                    pendingInstallationDecision, pendingFreeUnitPlacement, pendingPsiDisruptor);
+                    pendingInstallationDecision, pendingFreeUnitPlacement, pendingPsiDisruptor,
+                    leadershipCardsRevealedThisPhase, pendingLeadershipCardResolutions);
         }
 
         /**
@@ -647,7 +711,8 @@ public sealed interface Frame extends Serializable {
             return new RegroupingFrame(step, owesDiscard, pendingStrategyChoices, pendingLeadershipChoice,
                     pendingResourceTokenChoices, pendingUndepleteChoices, pendingWarpGateRelocationChoices,
                     pendingHeroPlacements, pendingFreeHeroResearch, pendingHeroRespawn, pendingCombatDeckSearch,
-                    pendingInstallationDecision, pendingFreeUnitPlacement, pendingPsiDisruptor);
+                    pendingInstallationDecision, pendingFreeUnitPlacement, pendingPsiDisruptor,
+                    leadershipCardsRevealedThisPhase, pendingLeadershipCardResolutions);
         }
 
         /** {@code this} with {@code pendingLeadershipChoice} replaced — every other field carried over verbatim. */
@@ -655,7 +720,8 @@ public sealed interface Frame extends Serializable {
             return new RegroupingFrame(step, owesDiscard, pendingStrategyChoices, pendingLeadershipChoice,
                     pendingResourceTokenChoices, pendingUndepleteChoices, pendingWarpGateRelocationChoices,
                     pendingHeroPlacements, pendingFreeHeroResearch, pendingHeroRespawn, pendingCombatDeckSearch,
-                    pendingInstallationDecision, pendingFreeUnitPlacement, pendingPsiDisruptor);
+                    pendingInstallationDecision, pendingFreeUnitPlacement, pendingPsiDisruptor,
+                    leadershipCardsRevealedThisPhase, pendingLeadershipCardResolutions);
         }
 
         /**
@@ -666,7 +732,8 @@ public sealed interface Frame extends Serializable {
             return new RegroupingFrame(step, owesDiscard, pendingStrategyChoices, pendingLeadershipChoice,
                     pendingResourceTokenChoices, pendingUndepleteChoices, pendingWarpGateRelocationChoices,
                     pendingHeroPlacements, pendingFreeHeroResearch, pendingHeroRespawn, pendingCombatDeckSearch,
-                    pendingInstallationDecision, pendingFreeUnitPlacement, pendingPsiDisruptor);
+                    pendingInstallationDecision, pendingFreeUnitPlacement, pendingPsiDisruptor,
+                    leadershipCardsRevealedThisPhase, pendingLeadershipCardResolutions);
         }
 
         /**
@@ -677,7 +744,8 @@ public sealed interface Frame extends Serializable {
             return new RegroupingFrame(step, owesDiscard, pendingStrategyChoices, pendingLeadershipChoice,
                     pendingResourceTokenChoices, pendingUndepleteChoices, pendingWarpGateRelocationChoices,
                     pendingHeroPlacements, pendingFreeHeroResearch, pendingHeroRespawn, pendingCombatDeckSearch,
-                    pendingInstallationDecision, pendingFreeUnitPlacement, pendingPsiDisruptor);
+                    pendingInstallationDecision, pendingFreeUnitPlacement, pendingPsiDisruptor,
+                    leadershipCardsRevealedThisPhase, pendingLeadershipCardResolutions);
         }
 
         /**
@@ -688,7 +756,8 @@ public sealed interface Frame extends Serializable {
             return new RegroupingFrame(step, owesDiscard, pendingStrategyChoices, pendingLeadershipChoice,
                     pendingResourceTokenChoices, pendingUndepleteChoices, pendingWarpGateRelocationChoices,
                     pendingHeroPlacements, pendingFreeHeroResearch, pendingHeroRespawn, pendingCombatDeckSearch,
-                    pendingInstallationDecision, pendingFreeUnitPlacement, pendingPsiDisruptor);
+                    pendingInstallationDecision, pendingFreeUnitPlacement, pendingPsiDisruptor,
+                    leadershipCardsRevealedThisPhase, pendingLeadershipCardResolutions);
         }
 
         /**
@@ -699,7 +768,8 @@ public sealed interface Frame extends Serializable {
             return new RegroupingFrame(step, owesDiscard, pendingStrategyChoices, pendingLeadershipChoice,
                     pendingResourceTokenChoices, pendingUndepleteChoices, pendingWarpGateRelocationChoices,
                     pendingHeroPlacements, pendingFreeHeroResearch, pendingHeroRespawn, pendingCombatDeckSearch,
-                    pendingInstallationDecision, pendingFreeUnitPlacement, pendingPsiDisruptor);
+                    pendingInstallationDecision, pendingFreeUnitPlacement, pendingPsiDisruptor,
+                    leadershipCardsRevealedThisPhase, pendingLeadershipCardResolutions);
         }
 
         /**
@@ -710,7 +780,8 @@ public sealed interface Frame extends Serializable {
             return new RegroupingFrame(step, owesDiscard, pendingStrategyChoices, pendingLeadershipChoice,
                     pendingResourceTokenChoices, pendingUndepleteChoices, pendingWarpGateRelocationChoices,
                     pendingHeroPlacements, pendingFreeHeroResearch, pendingHeroRespawn, pendingCombatDeckSearch,
-                    pendingInstallationDecision, pendingFreeUnitPlacement, pendingPsiDisruptor);
+                    pendingInstallationDecision, pendingFreeUnitPlacement, pendingPsiDisruptor,
+                    leadershipCardsRevealedThisPhase, pendingLeadershipCardResolutions);
         }
 
         /**
@@ -721,7 +792,8 @@ public sealed interface Frame extends Serializable {
             return new RegroupingFrame(step, owesDiscard, pendingStrategyChoices, pendingLeadershipChoice,
                     pendingResourceTokenChoices, pendingUndepleteChoices, pendingWarpGateRelocationChoices,
                     pendingHeroPlacements, pendingFreeHeroResearch, pendingHeroRespawn, pendingCombatDeckSearch,
-                    pendingInstallationDecision, pendingFreeUnitPlacement, pendingPsiDisruptor);
+                    pendingInstallationDecision, pendingFreeUnitPlacement, pendingPsiDisruptor,
+                    leadershipCardsRevealedThisPhase, pendingLeadershipCardResolutions);
         }
 
         /**
@@ -732,7 +804,8 @@ public sealed interface Frame extends Serializable {
             return new RegroupingFrame(step, owesDiscard, pendingStrategyChoices, pendingLeadershipChoice,
                     pendingResourceTokenChoices, pendingUndepleteChoices, pendingWarpGateRelocationChoices,
                     pendingHeroPlacements, pendingFreeHeroResearch, pendingHeroRespawn, pendingCombatDeckSearch,
-                    pendingInstallationDecision, pendingFreeUnitPlacement, pendingPsiDisruptor);
+                    pendingInstallationDecision, pendingFreeUnitPlacement, pendingPsiDisruptor,
+                    leadershipCardsRevealedThisPhase, pendingLeadershipCardResolutions);
         }
 
         /**
@@ -744,7 +817,46 @@ public sealed interface Frame extends Serializable {
             return new RegroupingFrame(step, owesDiscard, pendingStrategyChoices, pendingLeadershipChoice,
                     pendingResourceTokenChoices, pendingUndepleteChoices, pendingWarpGateRelocationChoices,
                     pendingHeroPlacements, pendingFreeHeroResearch, pendingHeroRespawn, pendingCombatDeckSearch,
-                    pendingInstallationDecision, pendingFreeUnitPlacement, pendingPsiDisruptor);
+                    pendingInstallationDecision, pendingFreeUnitPlacement, pendingPsiDisruptor,
+                    leadershipCardsRevealedThisPhase, pendingLeadershipCardResolutions);
+        }
+
+        /**
+         * {@code this} at {@code step}, with {@code owesDiscard} reset to empty ({@code
+         * RuleId.REGR_BG_180}: Step 9-only, repopulated from scratch there) — every other field
+         * carried over verbatim ({@code RegroupingApplier#applyRegroupingStepAdvanced}).
+         */
+        public RegroupingFrame withStep(RegroupingStep step) {
+            return new RegroupingFrame(step, HashTreePSet.empty(), pendingStrategyChoices, pendingLeadershipChoice,
+                    pendingResourceTokenChoices, pendingUndepleteChoices, pendingWarpGateRelocationChoices,
+                    pendingHeroPlacements, pendingFreeHeroResearch, pendingHeroRespawn, pendingCombatDeckSearch,
+                    pendingInstallationDecision, pendingFreeUnitPlacement, pendingPsiDisruptor,
+                    leadershipCardsRevealedThisPhase, pendingLeadershipCardResolutions);
+        }
+
+        /**
+         * {@code this} with {@code leadershipCardsRevealedThisPhase} replaced (BW11) — every other
+         * field carried over verbatim.
+         */
+        public RegroupingFrame withLeadershipCardsRevealedThisPhase(
+                PSet<LeadershipCardId> leadershipCardsRevealedThisPhase) {
+            return new RegroupingFrame(step, owesDiscard, pendingStrategyChoices, pendingLeadershipChoice,
+                    pendingResourceTokenChoices, pendingUndepleteChoices, pendingWarpGateRelocationChoices,
+                    pendingHeroPlacements, pendingFreeHeroResearch, pendingHeroRespawn, pendingCombatDeckSearch,
+                    pendingInstallationDecision, pendingFreeUnitPlacement, pendingPsiDisruptor,
+                    leadershipCardsRevealedThisPhase, pendingLeadershipCardResolutions);
+        }
+
+        /**
+         * {@code this} with {@code pendingLeadershipCardResolutions} replaced (BW11) — every other
+         * field carried over verbatim.
+         */
+        public RegroupingFrame withPendingLeadershipCardResolutions(PSet<PlayerId> pendingLeadershipCardResolutions) {
+            return new RegroupingFrame(step, owesDiscard, pendingStrategyChoices, pendingLeadershipChoice,
+                    pendingResourceTokenChoices, pendingUndepleteChoices, pendingWarpGateRelocationChoices,
+                    pendingHeroPlacements, pendingFreeHeroResearch, pendingHeroRespawn, pendingCombatDeckSearch,
+                    pendingInstallationDecision, pendingFreeUnitPlacement, pendingPsiDisruptor,
+                    leadershipCardsRevealedThisPhase, pendingLeadershipCardResolutions);
         }
 
         /** {@code this} with {@code pendingFreeUnitPlacement} replaced (BW11, Scorched Earth Policy) — every other field carried over verbatim. */
@@ -752,7 +864,8 @@ public sealed interface Frame extends Serializable {
             return new RegroupingFrame(step, owesDiscard, pendingStrategyChoices, pendingLeadershipChoice,
                     pendingResourceTokenChoices, pendingUndepleteChoices, pendingWarpGateRelocationChoices,
                     pendingHeroPlacements, pendingFreeHeroResearch, pendingHeroRespawn, pendingCombatDeckSearch,
-                    pendingInstallationDecision, pendingFreeUnitPlacement, pendingPsiDisruptor);
+                    pendingInstallationDecision, pendingFreeUnitPlacement, pendingPsiDisruptor,
+                    leadershipCardsRevealedThisPhase, pendingLeadershipCardResolutions);
         }
 
         /** {@code this} with {@code pendingPsiDisruptor} replaced (BW11, Psi-Disruptor) — every other field carried over verbatim. */
@@ -760,7 +873,8 @@ public sealed interface Frame extends Serializable {
             return new RegroupingFrame(step, owesDiscard, pendingStrategyChoices, pendingLeadershipChoice,
                     pendingResourceTokenChoices, pendingUndepleteChoices, pendingWarpGateRelocationChoices,
                     pendingHeroPlacements, pendingFreeHeroResearch, pendingHeroRespawn, pendingCombatDeckSearch,
-                    pendingInstallationDecision, pendingFreeUnitPlacement, pendingPsiDisruptor);
+                    pendingInstallationDecision, pendingFreeUnitPlacement, pendingPsiDisruptor,
+                    leadershipCardsRevealedThisPhase, pendingLeadershipCardResolutions);
         }
 
         private Object writeReplace() {
@@ -768,7 +882,8 @@ public sealed interface Frame extends Serializable {
                     pendingResourceTokenChoices, pendingUndepleteChoices, pendingWarpGateRelocationChoices,
                     pendingHeroPlacements, pendingFreeHeroResearch, pendingHeroRespawn, pendingCombatDeckSearch,
                     pendingInstallationDecision.orElse(null), pendingFreeUnitPlacement.orElse(null),
-                    pendingPsiDisruptor.orElse(null));
+                    pendingPsiDisruptor.orElse(null), leadershipCardsRevealedThisPhase,
+                    pendingLeadershipCardResolutions);
         }
 
         private record SerialProxy(
@@ -778,7 +893,9 @@ public sealed interface Frame extends Serializable {
                 PSet<PlayerId> pendingHeroPlacements, PSet<PlayerId> pendingFreeHeroResearch,
                 PSet<PlayerId> pendingHeroRespawn, PSet<PlayerId> pendingCombatDeckSearch,
                 PendingInstallationDecision pendingInstallationDecision,
-                PendingFreeUnitPlacement pendingFreeUnitPlacement, PendingPsiDisruptor pendingPsiDisruptor)
+                PendingFreeUnitPlacement pendingFreeUnitPlacement, PendingPsiDisruptor pendingPsiDisruptor,
+                PSet<LeadershipCardId> leadershipCardsRevealedThisPhase,
+                PSet<PlayerId> pendingLeadershipCardResolutions)
                 implements Serializable {
             private Object readResolve() {
                 return new RegroupingFrame(
@@ -786,7 +903,8 @@ public sealed interface Frame extends Serializable {
                         pendingResourceTokenChoices, pendingUndepleteChoices, pendingWarpGateRelocationChoices,
                         pendingHeroPlacements, pendingFreeHeroResearch, pendingHeroRespawn, pendingCombatDeckSearch,
                         Optional.ofNullable(pendingInstallationDecision), Optional.ofNullable(pendingFreeUnitPlacement),
-                        Optional.ofNullable(pendingPsiDisruptor));
+                        Optional.ofNullable(pendingPsiDisruptor), leadershipCardsRevealedThisPhase,
+                        pendingLeadershipCardResolutions);
             }
         }
     }

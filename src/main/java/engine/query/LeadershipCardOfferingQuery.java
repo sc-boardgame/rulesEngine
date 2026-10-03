@@ -117,6 +117,15 @@ public final class LeadershipCardOfferingQuery {
             case LeadershipCardEffect.OpponentsLoseConquestPoints ignored -> true;
             case LeadershipCardEffect.PlacesFreeUnitsAndGrantsPlayAreaAbilities ignored -> true;
             case LeadershipCardEffect.ForcesOpponentsToRetreatFromChosenPlanet ignored -> true;
+            // BW11 (the four Protoss Stage III cards): Destiny and The Will Of The Conclave need
+            // nothing at reveal (RegroupingDecider reads Frame.RegroupingFrame
+            // .leadershipCardsRevealedThisPhase at Steps 7/8 and Step 10); Return To Aiur and
+            // Ultimate Sacrifice open Frame.RegroupingFrame.pendingLeadershipCardResolutions,
+            // drained by their own dedicated commands (StageThreeLeadershipDecider).
+            case LeadershipCardEffect.DoublesOrderPlacementNextPlanningPhase ignored -> true;
+            case LeadershipCardEffect.SkipsThisRegroupingPhaseVictoryChecks ignored -> true;
+            case LeadershipCardEffect.PlacesTransportsAndGrantsTransportImmunityNextRound ignored -> true;
+            case LeadershipCardEffect.SacrificesUnitToDestroyAllUnitsInAreaOnSamePlanet ignored -> true;
             default -> false;
         };
     }

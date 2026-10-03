@@ -437,6 +437,15 @@ final class LeadershipDecider {
                     TerranLeadershipDecider.resolvePlacesFreeUnits(state, catalog, player, cardId, grant);
             case LeadershipCardEffect.ForcesOpponentsToRetreatFromChosenPlanet ignored ->
                     TerranLeadershipDecider.resolveForcesOpponentsToRetreat(state, player, cardId);
+            // BW11 (the four Protoss Stage III cards): see StageThreeLeadershipDecider#resolveEffect.
+            case LeadershipCardEffect.DoublesOrderPlacementNextPlanningPhase ignored ->
+                    StageThreeLeadershipDecider.resolveEffect(state, player, cardId, effect);
+            case LeadershipCardEffect.SkipsThisRegroupingPhaseVictoryChecks ignored ->
+                    StageThreeLeadershipDecider.resolveEffect(state, player, cardId, effect);
+            case LeadershipCardEffect.PlacesTransportsAndGrantsTransportImmunityNextRound ignored ->
+                    StageThreeLeadershipDecider.resolveEffect(state, player, cardId, effect);
+            case LeadershipCardEffect.SacrificesUnitToDestroyAllUnitsInAreaOnSamePlanet ignored ->
+                    StageThreeLeadershipDecider.resolveEffect(state, player, cardId, effect);
             default -> throw new IllegalStateException(
                     "LeadershipCardEffect resolution not yet authored (unreachable via LeadershipCardOfferingQuery): "
                             + effect);
@@ -464,7 +473,10 @@ final class LeadershipDecider {
         return events;
     }
 
-    /** (The Swarm Flies, BW11) one {@code Event.TransportDestroyed} per named target still on the board. */
+    /**
+     * (The Swarm Flies, BW11) one {@code Event.TransportDestroyed} per named target still on the
+     * board, skipping any owner Return To Aiur currently protects.
+     */
     private static List<Event> resolveSwarmFlies(
             GameState state, PlayerId player, Optional<LeadershipCardResolution> resolution) {
         if (resolution.isEmpty()) {
@@ -474,6 +486,8 @@ final class LeadershipDecider {
         List<Event> events = new ArrayList<>();
         destroys.transports().stream()
                 .filter(id -> state.transports().containsKey(id) && !id.owner().equals(player))
+                // (Return To Aiur) a protected player's transports survive involuntary destruction.
+                .filter(id -> StageThreeLeadershipDecider.isInvoluntarilyDestructible(state, state.transports().get(id)))
                 .sorted(Comparator.comparing((TransportId id) -> id.owner().leader())
                         .thenComparingInt(TransportId::index))
                 .forEach(id -> events.add(new Event.TransportDestroyed(id.owner(), id)));

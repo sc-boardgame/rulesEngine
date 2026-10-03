@@ -40,8 +40,31 @@ public record GameState(
         PMap<EventCardId, EventCard> eventCards,
         PVector<EventCardId> eventDeck,
         PMap<GuardTokenId, GuardToken> guardTokens,
-        PMap<ConquestPointTokenId, ConquestPointToken> conquestPointTokens
+        PMap<ConquestPointTokenId, ConquestPointToken> conquestPointTokens,
+
+        // (Return To Aiur, BW11) for each player whose transports "cannot be destroyed (except
+        // voluntarily) during the next round", how many more Regrouping-Phase ends that protection
+        // still outlasts — counted down at each Step 10 ({@code Event.TransportImmunityCountedDown})
+        // and removed at zero, since {@code Flow.round} is never advanced. Read by {@code
+        // engine.query.StageThreeLeadershipQuery#hasTransportImmunity} at every involuntary
+        // transport-destruction site. Empty in every base-game state.
+        PMap<PlayerId, Integer> transportImmunity
 ) implements Serializable {
+
+    /** {@code transportImmunity} starts empty — the pre-BW11 17-arg shape. */
+    public GameState(
+            Flow flow, Rng rng, Ruleset ruleset, PMap<PlayerId, Player> players, PMap<PlanetId, Planet> planets,
+            PMap<RouteId, NavigationRoute> routes, PMap<UnitId, Unit> units, PMap<OrderId, Order> orders,
+            PMap<PlanetId, PVector<OrderId>> orderStacks, PMap<BaseId, Base> bases,
+            PMap<InstallationId, Installation> installations, PMap<TransportId, Transport> transports,
+            PMap<ResourceCardId.AreaResourceCardId, ResourceCard> resourceCards,
+            PMap<EventCardId, EventCard> eventCards, PVector<EventCardId> eventDeck,
+            PMap<GuardTokenId, GuardToken> guardTokens,
+            PMap<ConquestPointTokenId, ConquestPointToken> conquestPointTokens) {
+        this(flow, rng, ruleset, players, planets, routes, units, orders, orderStacks, bases, installations,
+                transports, resourceCards, eventCards, eventDeck, guardTokens, conquestPointTokens,
+                HashTreePMap.empty());
+    }
 
     /**
      * The one way a brand-new game's very first {@link GameState} comes into existence for real

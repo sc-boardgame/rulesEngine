@@ -258,6 +258,36 @@ class RegroupingDeciderTest {
                 cascadeTail(state));
     }
 
+    /**
+     * (Return To Aiur, BW11, {@code RuleId.LEAD_BW_050}) a protected player's unsupported transport
+     * survives Step 1; Step 10 then counts the protection down.
+     */
+    @Test
+    void transportImmunityShieldsAnUnsupportedTransportFromStepOne() {
+        RouteId route = new RouteId(0);
+        TransportId kerriganTransport = new TransportId(KERRIGAN, 0);
+        GameState state = withBoard(b -> b
+                .planet(PRIDEWATER, 1)
+                .planet(TARSONIS, 1)
+                .route(route, new RouteEndpoint(PRIDEWATER, Side.NORTH), new RouteEndpoint(TARSONIS, Side.SOUTH))
+                .transport(kerriganTransport, route)
+                .transportImmunity(KERRIGAN, 1));
+
+        List<Event> events = new java.util.ArrayList<>(List.of(
+                new Event.RegroupingStepAdvanced(RegroupingStep.LOSE_RESOURCE_CARDS),
+                new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_RESOURCE_CARDS),
+                new Event.RegroupingStepAdvanced(RegroupingStep.RETRIEVE_WORKERS),
+                new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS),
+                new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_NORMAL_VICTORY),
+                new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_SPECIAL_VICTORY),
+                new Event.RegroupingStepAdvanced(RegroupingStep.PLAY_EVENT_CARDS),
+                new Event.RegroupingStepAdvanced(RegroupingStep.DISCARD_COMBAT_CARDS),
+                new Event.TransportImmunityCountedDown(KERRIGAN, 0),
+                new Event.FirstPlayerPassed(RAYNOR),
+                new Event.PlanningPhaseBegan(RAYNOR, NEW_ROUND_SCHEDULE)));
+        assertEquals(events, cascadeTail(state));
+    }
+
     /** {@code RuleId.REGR_BG_030}: a transport survives if either connected planet still has a friendly base. */
     @Test
     void transportWithAFriendlyBaseOnOneConnectedPlanetSurvives() {

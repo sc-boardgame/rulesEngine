@@ -11,6 +11,7 @@ import engine.query.LeadershipChoiceQuery;
 import engine.query.RegroupingQuery;
 import engine.query.RegroupingQuery.RoutePlanets;
 import engine.query.RoundQuery;
+import engine.query.StageThreeLeadershipQuery;
 import engine.query.VictoryOutcome;
 import engine.query.WinQuery;
 import engine.reduce.applier.Applier;
@@ -157,7 +158,15 @@ final class RegroupingDecider {
         events.add(advanceToStep7);
         state = Applier.apply(state, advanceToStep7);
 
-        Optional<Event.GameEnded> normalVictory = checkNormalVictory(state, catalog);
+        // (Destiny, BW11) a Destiny card revealed at this same phase's Step 5 skips both checks.
+        Optional<Event> destiny = StageThreeLeadershipDecider.victoryCheckSkip(state, catalog);
+        if (destiny.isPresent()) {
+            events.add(destiny.get());
+            state = Applier.apply(state, destiny.get());
+        }
+
+        Optional<Event.GameEnded> normalVictory =
+                destiny.isPresent() ? Optional.empty() : checkNormalVictory(state, catalog);
         if (normalVictory.isPresent()) {
             events.add(normalVictory.get());
             return events;
@@ -167,7 +176,8 @@ final class RegroupingDecider {
         events.add(advanceToStep8);
         state = Applier.apply(state, advanceToStep8);
 
-        Optional<Event.GameEnded> specialVictory = checkSpecialVictory(state, catalog);
+        Optional<Event.GameEnded> specialVictory =
+                destiny.isPresent() ? Optional.empty() : checkSpecialVictory(state, catalog);
         if (specialVictory.isPresent()) {
             events.add(specialVictory.get());
             return events;
@@ -244,7 +254,9 @@ final class RegroupingDecider {
         // both resolve "immediately", so their placement/retreat decisions drain here too.
         if (frame.step() == RegroupingStep.CHOOSE_LEADERSHIP_CARDS && frame.pendingLeadershipChoice().isEmpty()
                 && LeadershipChoiceQuery.pendingConquestPointTokenRoster(current, catalog).isEmpty()
-                && frame.pendingFreeUnitPlacement().isEmpty() && frame.pendingPsiDisruptor().isEmpty()) {
+                && frame.pendingFreeUnitPlacement().isEmpty() && frame.pendingPsiDisruptor().isEmpty()
+                // BW11: Return To Aiur / Ultimate Sacrifice resolve "immediately", before Step 6 too.
+                && frame.pendingLeadershipCardResolutions().isEmpty()) {
             List<Event> continued = continueFromGainConquestPoints(current, catalog);
             events.addAll(continued);
             current = Applier.applyAll(current, continued);
@@ -373,6 +385,13 @@ final class RegroupingDecider {
                 .toList());
         PVector<PlayerId> pending =
                 RoundQuery.fullPlacementSchedule(activeSeatingOrder, catalog.ordersPerRound());
+        // (The Will Of The Conclave, BW11) each of the holder's own turns becomes two adjacent
+        // entries, the second optional (Command.DeclineBonusOrderPlacement).
+        List<StageThreeLeadershipQuery.Holder> doublePlacers = StageThreeLeadershipDecider
+                .doubleOrderPlacementHolders(state, catalog).stream()
+                .filter(holder -> activeSeatingOrder.contains(holder.player()))
+                .toList();
+        pending = StageThreeLeadershipDecider.doubledPlacementSchedule(pending, doublePlacers);
         Optional<PlayerId> cerebrateOwner = LeadershipChoiceQuery.cerebrateFreeOrderGrantHolder(afterPass, catalog);
         if (cerebrateOwner.isPresent() && activeSeatingOrder.contains(cerebrateOwner.get())) {
             pending = pending.plus(0, cerebrateOwner.get());
@@ -380,7 +399,15 @@ final class RegroupingDecider {
         Event.PlanningPhaseBegan began = new Event.PlanningPhaseBegan(
                 next, pending, TreePVector.from(EventCardDecider.preemptiveActionRoster(afterPass, catalog)));
 
-        return List.of(passed, began);
+        List<Event> events = new ArrayList<>();
+        // (Return To Aiur, BW11) this Regrouping Phase is ending: count every protection down.
+        events.addAll(StageThreeLeadershipDecider.transportImmunityCountdown(state));
+        events.add(passed);
+        events.add(began);
+        for (StageThreeLeadershipQuery.Holder holder : doublePlacers) {
+            events.add(new Event.DoubleOrderPlacementGranted(holder.player(), holder.card()));
+        }
+        return events;
     }
 
     /**
@@ -555,7 +582,8 @@ final class RegroupingDecider {
             PlayerId owner = transport.id().owner();
             boolean supported = RegroupingQuery.hasFriendlyBaseOnPlanet(postBases, owner, planets.a())
                     || RegroupingQuery.hasFriendlyBaseOnPlanet(postBases, owner, planets.b());
-            if (!supported) {
+            // (Return To Aiur, BW11) "cannot be destroyed (except voluntarily) during the next round".
+            if (!supported && StageThreeLeadershipDecider.isInvoluntarilyDestructible(postBases, transport)) {
                 events.add(new Event.TransportDestroyed(owner, transport.id()));
             }
         }

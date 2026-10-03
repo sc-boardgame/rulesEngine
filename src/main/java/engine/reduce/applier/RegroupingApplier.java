@@ -74,16 +74,13 @@ final class RegroupingApplier {
      * {@code pendingInstallationDecision} (BW10.9, Cerebrate Doggath) is the same shape again —
      * opened at Step 5's own reveal, drained only much later by {@code Command.PlaceInstallation}.
      * BW11's {@code pendingFreeUnitPlacement}/{@code pendingPsiDisruptor} carry over the same way.
+     * BW11's {@code leadershipCardsRevealedThisPhase} must likewise survive until Step 10 reads it
+     * — {@code Frame.RegroupingFrame#withStep} carries every field but {@code owesDiscard}.
      */
     static GameState applyRegroupingStepAdvanced(GameState state, Event.RegroupingStepAdvanced event) {
         PVector<Frame> stack = state.flow().stack();
         Frame.RegroupingFrame current = (Frame.RegroupingFrame) stack.get(0);
-        Frame.RegroupingFrame advanced = new Frame.RegroupingFrame(
-                event.step(), HashTreePSet.empty(), current.pendingStrategyChoices(), current.pendingLeadershipChoice(),
-                current.pendingResourceTokenChoices(), current.pendingUndepleteChoices(),
-                current.pendingWarpGateRelocationChoices(), current.pendingHeroPlacements(),
-                current.pendingFreeHeroResearch(), current.pendingHeroRespawn(), current.pendingCombatDeckSearch(),
-                current.pendingInstallationDecision(), current.pendingFreeUnitPlacement(), current.pendingPsiDisruptor());
+        Frame.RegroupingFrame advanced = current.withStep(event.step());
         PVector<Frame> newStack = stack.with(0, advanced);
         Flow flow = state.flow();
         return Applier.withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));

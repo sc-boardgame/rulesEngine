@@ -373,8 +373,8 @@ final class LeadershipCardFixtures {
 
     /**
      * Each faction's two Stage III cards — printed data for all twelve; the Zerg factions' four
-     * (Overmind, Kerrigan) and the Terran factions' four (Raynor, Mengsk) carry their BW11 effects,
-     * the rest are left empty until authored.
+     * (Overmind, Kerrigan), the Terran factions' four (Raynor, Mengsk) and the Protoss factions'
+     * four (Aldaris, Tassadar) carry their BW11 effects.
      */
     private static List<LeadershipCardDef> stageIII(Faction faction) {
         return switch (faction) {
@@ -432,22 +432,22 @@ final class LeadershipCardFixtures {
                     laterStageCard(faction, Stage.III, "The Will Of The Conclave",
                             "During the next Planning Phase, you may place 2 orders each time you would "
                                     + "normally place 1 order (for a maximum of 8 total orders).",
-                            false, false),
+                            false, false, new LeadershipCardEffect.DoublesOrderPlacementNextPlanningPhase()),
                     laterStageCard(faction, Stage.III, "Destiny",
                             "The “Check for Special Victory” and “Check for Normal "
                                     + "Victory” steps of this Regrouping Phase are skipped.",
-                            false, false));
+                            false, false, new LeadershipCardEffect.SkipsThisRegroupingPhaseVictoryChecks()));
             case TASSADAR -> List.of(
                     laterStageCard(faction, Stage.III, "Return To Aiur",
                             "Immediately place up to 8 transports on any navigation route(s). If you cannot "
                                     + "place all 8 you may first voluntarily destroy any number of your "
                                     + "transports. Your transports cannot be destroyed (except voluntarily) "
                                     + "during the next round.",
-                            false, false),
+                            false, false, new LeadershipCardEffect.PlacesTransportsAndGrantsTransportImmunityNextRound(8)),
                     laterStageCard(faction, Stage.III, "Ultimate Sacrifice",
                             "Destroy one friendly unit to choose any area on the same planet. Destroy all "
                                     + "units the chosen area.",
-                            false, false));
+                            false, false, new LeadershipCardEffect.SacrificesUnitToDestroyAllUnitsInAreaOnSamePlanet()));
         };
     }
 }

@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 71,
+  "schemaVersion": 72,
   "cards": [
     {
       "kind": "Standard",
@@ -16329,7 +16329,11 @@
       "specialVictoryTrait": false,
       "heroTrait": false,
       "keepInPlayArea": false,
-      "effects": []
+      "effects": [
+        {
+          "kind": "DoublesOrderPlacementNextPlanningPhase"
+        }
+      ]
     },
     {
       "id": {
@@ -16347,7 +16351,11 @@
       "specialVictoryTrait": false,
       "heroTrait": false,
       "keepInPlayArea": false,
-      "effects": []
+      "effects": [
+        {
+          "kind": "SkipsThisRegroupingPhaseVictoryChecks"
+        }
+      ]
     },
     {
       "id": {
@@ -17348,7 +17356,12 @@
       "specialVictoryTrait": false,
       "heroTrait": false,
       "keepInPlayArea": false,
-      "effects": []
+      "effects": [
+        {
+          "kind": "PlacesTransportsAndGrantsTransportImmunityNextRound",
+          "maxTransports": 8
+        }
+      ]
     },
     {
       "id": {
@@ -17366,7 +17379,11 @@
       "specialVictoryTrait": false,
       "heroTrait": false,
       "keepInPlayArea": false,
-      "effects": []
+      "effects": [
+        {
+          "kind": "SacrificesUnitToDestroyAllUnitsInAreaOnSamePlanet"
+        }
+      ]
     }
   ],
   "guardTokenComponentLimit": 12
