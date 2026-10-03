@@ -277,14 +277,19 @@ public sealed interface Frame extends Serializable {
 
     /**
      * {@code DEF-BW-020}…{@code 040} (BW6, Decision D7): the Defend order's own Move Units
-     * sub-step, pushed directly above the open {@code Frame.PlanningFrame} by {@code
-     * Event.DefendOrderBegan} and popped back to it by {@code Event.GuardTokenPlaced} once the
-     * player declares he's done moving ({@code Command.PassDefendMoveUnits}). No {@code player}
-     * field, mirroring {@code Frame.MobilizeFrame}'s own reasoning: this frame's lifetime is
-     * bounded within one player's Planning-Phase turn, so "whose turn" reads off the enclosing
-     * {@code Frame.PlanningFrame.pending().get(0)} instead of duplicating it here — {@code
-     * PLAN-BW-055}'s own adopted interpretation keeps that player at the head of {@code pending}
-     * for the whole Defend sequence, not just its initial placement.
+     * sub-step, pushed by {@code Event.DefendOrderBegan} directly above whichever frame resolved
+     * the Defend order and popped back to it by {@code Event.GuardTokenPlaced} once {@code player}
+     * declares he's done moving ({@code Command.PassDefendMoveUnits}). Two frames can sit beneath
+     * it: the open {@code Frame.PlanningFrame} (an ordinary Defend order, {@code PLAN-BW-055}) or
+     * the open {@code Frame.RegroupingFrame} at {@code RegroupingStep.PLAY_EVENT_CARDS} (BW11, the
+     * Fortified Position Event card's "immediately execute a Defend order").
+     *
+     * <p>{@code player} names who is resolving the Defend order. BW6 originally read it off the
+     * enclosing {@code Frame.PlanningFrame.pending().get(0)} instead, mirroring {@code
+     * Frame.MobilizeFrame}; Fortified Position broke that, since its own card leaves the player's
+     * hand the instant it executes, so nothing left on a {@code Frame.RegroupingFrame} would still
+     * name him. The Planning path still keeps {@code player} at the head of {@code pending} for
+     * the whole sequence ({@code PLAN-BW-055}'s adopted interpretation), so both reads agree there.
      *
      * <p>Movement here is a narrower sibling of an ordinary Mobilize order's own Move Units step
      * (F6): {@code DEF-BW-030} restricts every move/transport to landing in exactly {@code
@@ -294,16 +299,17 @@ public sealed interface Frame extends Serializable {
      * to hand off to. {@code movedThisOrder} mirrors {@code MobilizeFrame}'s own field-for-field:
      * each unit may be relocated at most once per Defend order.
      */
-    record DefendFrame(PlanetId planet, int areaIndex, PSet<UnitId> movedThisOrder) implements Frame {
+    record DefendFrame(PlayerId player, PlanetId planet, int areaIndex, PSet<UnitId> movedThisOrder)
+            implements Frame {
 
         /** {@code movedThisOrder} starts empty. */
-        public DefendFrame(PlanetId planet, int areaIndex) {
-            this(planet, areaIndex, HashTreePSet.empty());
+        public DefendFrame(PlayerId player, PlanetId planet, int areaIndex) {
+            this(player, planet, areaIndex, HashTreePSet.empty());
         }
 
         /** {@code this} with {@code movedThisOrder} replaced — every other field carried over verbatim. */
         public DefendFrame withMovedThisOrder(PSet<UnitId> movedThisOrder) {
-            return new DefendFrame(planet, areaIndex, movedThisOrder);
+            return new DefendFrame(player, planet, areaIndex, movedThisOrder);
         }
     }
 

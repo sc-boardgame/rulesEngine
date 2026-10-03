@@ -209,7 +209,7 @@ class GameStateSerializationTest {
                 .planet(new PlanetId("abaddon"), 2)
                 .unit(unit, new PlanetId("abaddon"), 0)
                 .stack(
-                        new Frame.DefendFrame(new PlanetId("abaddon"), 1, HashTreePSet.singleton(unit)),
+                        new Frame.DefendFrame(owner, new PlanetId("abaddon"), 1, HashTreePSet.singleton(unit)),
                         new Frame.PlanningFrame(TreePVector.singleton(owner)))
                 .build();
 

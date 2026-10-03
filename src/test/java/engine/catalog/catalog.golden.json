@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 77,
+  "schemaVersion": 78,
   "cards": [
     {
       "kind": "Standard",
@@ -15201,7 +15201,11 @@
       "cardText": "Immediately execute a Defend order, then place it back in your pile of unused order tokens.",
       "abilities": [],
       "strategy": false,
-      "effects": [],
+      "effects": [
+        {
+          "kind": "ExecutesDefendOrder"
+        }
+      ],
       "availability": "BROOD_WAR_ONLY"
     },
     {

@@ -567,14 +567,15 @@ final class LegalCommandGenerator {
         return legal;
     }
 
-    /** The open {@code Frame.DefendFrame}, if any — {@code player} must sit at the head of the enclosing {@code Frame.PlanningFrame.pending()}. */
+    /**
+     * The open {@code Frame.DefendFrame}, if any, owned by {@code player} — {@code decide}'s own
+     * {@code DefendDecider.currentDefendFrame} still vets the frame beneath it (a Planning turn or
+     * Regrouping Step 8's Fortified Position, BW11) for every candidate built from it.
+     */
     private Optional<Frame.DefendFrame> openDefendFrame(GameState state, PlayerId player) {
         PVector<Frame> stack = state.flow().stack();
-        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.DefendFrame defendFrame)) {
-            return Optional.empty();
-        }
-        if (stack.size() < 2 || !(stack.get(1) instanceof Frame.PlanningFrame planningFrame)
-                || planningFrame.pending().isEmpty() || !planningFrame.pending().get(0).equals(player)) {
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.DefendFrame defendFrame)
+                || !defendFrame.player().equals(player)) {
             return Optional.empty();
         }
         return Optional.of(defendFrame);
@@ -2497,12 +2498,26 @@ final class LegalCommandGenerator {
                         Command candidate = new Command.PlayEventCard(player, TreePVector.from(pair), merged);
                         if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
                             legal.add(candidate);
+                        } else if (executesDefendOrder(held.get(i))) {
+                            // BW11 (Fortified Position): its Defend order must be the last card a
+                            // command resolves, so the pair is also tried with it named second.
+                            Command reversed = new Command.PlayEventCard(
+                                    player, TreePVector.from(List.of(held.get(j), held.get(i))), merged);
+                            if (Decider.decide(state, catalog, reversed) instanceof DecideOutcome.Decided) {
+                                legal.add(reversed);
+                            }
                         }
                     }
                 }
             }
         }
         return legal;
+    }
+
+    /** Whether {@code id}'s design is Fortified Position's {@code EventCardEffect.ExecutesDefendOrder} (BW11). */
+    private boolean executesDefendOrder(EventCardId id) {
+        return catalog.eventCards().get(id).effects().stream()
+                .anyMatch(EventCardEffect.ExecutesDefendOrder.class::isInstance);
     }
 
     /**
@@ -2651,11 +2666,36 @@ final class LegalCommandGenerator {
             if (effect instanceof EventCardEffect.DiscardsOpponentsEventCard) {
                 return opponentsEventCardChoices(state, player);
             }
+            if (effect instanceof EventCardEffect.ExecutesDefendOrder) {
+                return defendOrderChoices(state, player);
+            }
             // StealsAndExecutesOpponentsEventCard and OffersConquestPointOrExecutesAnotherEventCard
             // are recursive (may reach into a nested card's own resolution) and are handled by
             // recursiveEventCardResolutions before it ever falls through to this method.
         }
         return List.of();
+    }
+
+    /**
+     * (Fortified Position, BW11) every genuinely friendly area in the galaxy, while the shared
+     * guard-token supply still has a token — the areas {@code DefendDecider.placementLegality}
+     * accepts. Empty when none qualifies, which falls back to the empty-resolution candidate: the
+     * card then resolves with no effect.
+     */
+    private List<EventCardResolution> defendOrderChoices(GameState state, PlayerId player) {
+        if (ComponentLimitQuery.guardTokensInPlay(state) >= catalog.guardTokenComponentLimit()) {
+            return List.of();
+        }
+        List<EventCardResolution> candidates = new ArrayList<>();
+        for (PlanetId planet : state.planets().keySet().stream().sorted(Comparator.comparing(PlanetId::name)).toList()) {
+            PlanetDef planetDef = catalog.planets().get(new PlanetDefId(planet.name()));
+            for (int area = 0; area < planetDef.areaCount(); area++) {
+                if (ConstructionQuery.isFriendlyArea(state, player, planet, area)) {
+                    candidates.add(new EventCardResolution.DefendOrderChoice(planet, area));
+                }
+            }
+        }
+        return candidates;
     }
 
     /**

@@ -1026,6 +1026,10 @@ new subsystems.
 - **[DEF-BW-050]** Each player may execute only **one** Defend order per Planning Phase, and a
   Defend order may never be used for the Event-card option (drawing an Event card instead of
   resolving it).
+
+  > _Note (adopted interpretation):_ the Fortified Position Event card executes a Defend order
+  > during Regrouping Step 8. That order is outside any Planning Phase, so this cap neither limits
+  > nor counts it; the area and guard-supply rules (`DEF-BW-020`/`040`) still apply.
 - **[DEF-BW-060]** Guard token: at the start of a battle in the area, the defender may discard
   the guard token from that area to gain **+2 health** in each skirmish of the battle (see
   `BTL-BW-035`). This bonus may **not** be combined with any other health-bonus ability (e.g. a

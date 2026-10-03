@@ -347,4 +347,18 @@ public sealed interface EventCardEffect extends Serializable {
      */
     record GrantsBattleAbilities(PVector<Ability> abilities) implements EventCardEffect {
     }
+
+    /**
+     * (Fortified Position, BW11) "Immediately execute a Defend order, then place it back in your
+     * pile of unused order tokens" — {@code RuleId.DEF_BW_020}…{@code 040} run from Regrouping Step
+     * 8 instead of the Planning Phase. Resolved via {@code engine.command.EventCardResolution
+     * .DefendOrderChoice} naming the friendly area, which emits {@code Event.DefendOrderBegan} and
+     * opens {@code engine.state.Frame.DefendFrame} above the {@code Frame.RegroupingFrame}; the
+     * holder then moves units in with the ordinary {@code Command.MoveUnitForDefend}/{@code
+     * TransportUnitForDefend} and closes it with {@code Command.PassDefendMoveUnits}. The order
+     * token goes back to the unused pile by construction: a Defend order is never an {@code Order}
+     * entity.
+     */
+    record ExecutesDefendOrder() implements EventCardEffect {
+    }
 }

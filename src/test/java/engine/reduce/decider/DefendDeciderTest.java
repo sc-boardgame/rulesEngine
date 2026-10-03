@@ -148,7 +148,7 @@ class DefendDeciderTest {
         GameState state = baseFixture()
                 .unit(ZERGLING_0, PRIDEWATER, 0)
                 .stack(
-                        new Frame.DefendFrame(PRIDEWATER, 2),
+                        new Frame.DefendFrame(KERRIGAN, PRIDEWATER, 2),
                         new Frame.PlanningFrame(TreePVector.from(List.of(KERRIGAN, RAYNOR))))
                 .build();
 
@@ -163,7 +163,7 @@ class DefendDeciderTest {
         GameState state = baseFixture()
                 .unit(ZERGLING_0, PRIDEWATER, 0)
                 .stack(
-                        new Frame.DefendFrame(PRIDEWATER, 2, HashTreePSet.singleton(ZERGLING_0)),
+                        new Frame.DefendFrame(KERRIGAN, PRIDEWATER, 2, HashTreePSet.singleton(ZERGLING_0)),
                         new Frame.PlanningFrame(TreePVector.from(List.of(KERRIGAN, RAYNOR))))
                 .build();
 
@@ -193,7 +193,7 @@ class DefendDeciderTest {
                 .transport(KERRIGAN_TRANSPORT, ROUTE)
                 .unit(ZERGLING_0, TARSONIS, 0)
                 .stack(
-                        new Frame.DefendFrame(PRIDEWATER, 1),
+                        new Frame.DefendFrame(KERRIGAN, PRIDEWATER, 1),
                         new Frame.PlanningFrame(TreePVector.from(List.of(KERRIGAN, RAYNOR))))
                 .build();
 
@@ -211,7 +211,7 @@ class DefendDeciderTest {
         GameState state = baseFixture()
                 .unit(ZERGLING_0, PRIDEWATER, 0)
                 .stack(
-                        new Frame.DefendFrame(PRIDEWATER, 0),
+                        new Frame.DefendFrame(KERRIGAN, PRIDEWATER, 0),
                         new Frame.PlanningFrame(TreePVector.from(List.of(KERRIGAN, RAYNOR, KERRIGAN))))
                 .build();
 
@@ -240,7 +240,7 @@ class DefendDeciderTest {
         GameState state = baseFixture()
                 .unit(ZERGLING_0, PRIDEWATER, 0)
                 .stack(
-                        new Frame.DefendFrame(PRIDEWATER, 0),
+                        new Frame.DefendFrame(KERRIGAN, PRIDEWATER, 0),
                         new Frame.PlanningFrame(TreePVector.singleton(KERRIGAN)))
                 .build();
 

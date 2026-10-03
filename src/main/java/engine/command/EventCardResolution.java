@@ -130,4 +130,12 @@ public sealed interface EventCardResolution extends Serializable {
     record ReceiveResourceTokensAndFreeTechnologyChoice(Optional<ResourceType> chosenTokenType, boolean takeTechnology)
             implements EventCardResolution {
     }
+
+    /**
+     * (Fortified Position, BW11) the friendly area {@code engine.catalog.EventCardEffect
+     * .ExecutesDefendOrder} places its Defend order in: {@code areaIndex} of {@code planet}, held
+     * to the same {@code RuleId.DEF_BW_020}/{@code 040} checks as {@code Command.UseDefendOrder}.
+     */
+    record DefendOrderChoice(PlanetId planet, int areaIndex) implements EventCardResolution {
+    }
 }

@@ -142,6 +142,7 @@ class ApplierTest {
 
         assertEquals(2, next.flow().stack().size());
         Frame.DefendFrame defendFrame = assertInstanceOf(Frame.DefendFrame.class, next.flow().stack().get(0));
+        assertEquals(GameStateFixtures.RAYNOR, defendFrame.player());
         assertEquals(GameStateFixtures.PRIDEWATER, defendFrame.planet());
         assertEquals(1, defendFrame.areaIndex());
         Frame.PlanningFrame planningAfter = assertInstanceOf(Frame.PlanningFrame.class, next.flow().stack().get(1));
@@ -172,6 +173,28 @@ class ApplierTest {
         Frame.PlanningFrame planningFrame = assertInstanceOf(Frame.PlanningFrame.class, next.flow().stack().get(0));
         assertTrue(planningFrame.usedDefendOrderThisPhase().contains(GameStateFixtures.RAYNOR));
         assertEquals(base.flow().stack().get(0), planningFrame.withUsedDefendOrderThisPhase(HashTreePSet.empty()));
+    }
+
+    /**
+     * {@code DEF-BW-040} (BW11, Fortified Position): a Defend order resolved from Regrouping Step 8
+     * pops back to the {@code Frame.RegroupingFrame} unchanged — {@code DEF-BW-050}'s roster lives
+     * on the Planning frame only, so there is nothing to mark.
+     */
+    @Test
+    void guardTokenPlacedAboveARegroupingFramePopsItWithoutTouchingTheFrameBeneath() {
+        Frame.RegroupingFrame regrouping = new Frame.RegroupingFrame(RegroupingStep.PLAY_EVENT_CARDS);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .stack(new Frame.DefendFrame(GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0), regrouping)
+                .build();
+        GuardTokenId token = new GuardTokenId(GameStateFixtures.KERRIGAN, 0);
+
+        GameState next = Applier.apply(
+                state, new Event.GuardTokenPlaced(GameStateFixtures.KERRIGAN, token, GameStateFixtures.PRIDEWATER, 0));
+
+        assertEquals(GameStateFixtures.PRIDEWATER, next.guardTokens().get(token).planet());
+        assertEquals(List.of(regrouping), next.flow().stack());
     }
 
     /** {@code RuleId.DEF_BW_070} (BW6): removes the named guard token, no other effect. */

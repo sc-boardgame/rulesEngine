@@ -268,8 +268,9 @@ final class EventCardFixtures {
 
     /** See {@link #BROOD_WAR_STAGE_I_EVENT_CARDS}. */
     private static final List<EventCardSpec> BROOD_WAR_STAGE_II_EVENT_CARDS = List.of(
-            event("Fortified Position", 1, false,
-                    "Immediately execute a Defend order, then place it back in your pile of unused order tokens.")
+            eventWithEffects("Fortified Position", 1, false,
+                    "Immediately execute a Defend order, then place it back in your pile of unused order tokens.",
+                    new EventCardEffect.ExecutesDefendOrder())
                     .broodWarOnly(),
             strategy("Heroic Strategy", 1,
                     "Strategy: Place in your play area: Gain Collateral Damage in skirmishes where you exceed your opponent\u2019s health by 3 or more, or you have a front-line hero unit. You must discard this card if you execute another Strategy Event card.",

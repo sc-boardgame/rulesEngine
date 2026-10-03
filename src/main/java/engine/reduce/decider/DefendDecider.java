@@ -4,14 +4,21 @@ import engine.catalog.Catalog;
 import engine.command.Command;
 import engine.command.Rejection;
 import engine.event.Event;
+import engine.catalog.PlanetDef;
+import engine.catalog.PlanetDefId;
+import engine.query.ComponentLimitQuery;
 import engine.query.ConstructionQuery;
+import engine.query.FactionSheetQuery;
+import engine.reduce.applier.Applier;
 import engine.query.UnitLocationQuery;
 import engine.query.UnitQuery;
 import engine.rules.RuleId;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.GuardTokenId;
+import engine.state.PlanetId;
 import engine.state.PlayerId;
+import engine.state.RegroupingStep;
 import engine.state.Unit;
 import engine.state.UnitLocation;
 import java.util.ArrayList;
@@ -22,7 +29,8 @@ import org.pcollections.HashTreePSet;
 /**
  * The Defend order's own Move Units sub-step ({@code DEF-BW-010}…{@code 040}, Decision D7, BW6):
  * a narrower sibling of {@link MobilizeDecider}'s own Move Units, reachable from a {@code
- * Frame.DefendFrame} sitting directly above the open {@code Frame.PlanningFrame} rather than a
+ * Frame.DefendFrame} sitting directly above the open {@code Frame.PlanningFrame} (or, BW11's
+ * Fortified Position, the {@code Frame.RegroupingFrame} at Step 8) rather than a
  * {@code Frame.MobilizeFrame} above an {@code ExecutionFrame} (F6's own "make the movement
  * machinery reachable outside an ExecutionFrame" surgery) — every move/transport is confined to
  * landing in exactly the frame's own {@code areaIndex}, the area the Defend order was placed in,
@@ -49,24 +57,80 @@ final class DefendDecider {
     }
 
     /**
-     * The shared frame-lookup every Defend Move Units command needs: a {@code Frame.DefendFrame} is
-     * open on top of the stack (else {@code Rejection.NoDefendOrderInProgress}, {@code
-     * RuleId.DEF_BW_030}), directly above a {@code Frame.PlanningFrame} still awaiting {@code
-     * player} at the head of its own placement cycle (else the same rejection) — mirrors {@code
-     * MobilizeDecider#currentMobilizeFrame} exactly, reading "whose turn" off the frame below
-     * instead of a stored field on {@code Frame.DefendFrame} itself, since {@code PLAN-BW-055}'s own
-     * adopted interpretation keeps {@code player} at {@code pending.get(0)} for the whole sequence.
+     * The shared frame-lookup every Defend Move Units command needs: a {@code Frame.DefendFrame}
+     * owned by {@code player} is open on top of the stack (else {@code
+     * Rejection.NoDefendOrderInProgress}, {@code RuleId.DEF_BW_030}), directly above either a
+     * {@code Frame.PlanningFrame} still awaiting {@code player} at the head of its own placement
+     * cycle ({@code PLAN-BW-055}) or a {@code Frame.RegroupingFrame} at {@code
+     * RegroupingStep.PLAY_EVENT_CARDS} (BW11, Fortified Position) — else the same rejection.
      */
     private static DefendFrameCheck currentDefendFrame(GameState state, PlayerId player) {
         var stack = state.flow().stack();
-        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.DefendFrame defendFrame)) {
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.DefendFrame defendFrame)
+                || !defendFrame.player().equals(player) || stack.size() < 2) {
             return new DefendFrameCheck.Refused(new Rejection.NoDefendOrderInProgress(RuleId.DEF_BW_030));
         }
-        if (stack.size() < 2 || !(stack.get(1) instanceof Frame.PlanningFrame planningFrame)
-                || planningFrame.pending().isEmpty() || !planningFrame.pending().get(0).equals(player)) {
+        boolean underPlanning = stack.get(1) instanceof Frame.PlanningFrame planningFrame
+                && !planningFrame.pending().isEmpty() && planningFrame.pending().get(0).equals(player);
+        boolean underEventCards = stack.get(1) instanceof Frame.RegroupingFrame regroupingFrame
+                && regroupingFrame.step() == RegroupingStep.PLAY_EVENT_CARDS;
+        if (!underPlanning && !underEventCards) {
             return new DefendFrameCheck.Refused(new Rejection.NoDefendOrderInProgress(RuleId.DEF_BW_030));
         }
         return new DefendFrameCheck.Ok(defendFrame);
+    }
+
+    /**
+     * {@code DEF-BW-010}/{@code 020}/{@code 040}: every check placing a Defend order needs
+     * regardless of what resolved it — {@code PlanningDecider.decideUseDefendOrder}'s ordinary
+     * Planning-Phase placement and {@code EventCardDecider}'s Fortified Position (BW11) alike.
+     * {@code player}'s own {@code FactionSheetDef.defendOrderTokenCount} must be positive ({@code
+     * Rejection.NoDefendOrderTokenAvailable}), {@code areaIndex} must exist on {@code planet} and
+     * be genuinely friendly ({@code ConstructionQuery.isFriendlyArea}), and the shared guard-token
+     * supply must not be exhausted — checked here, before any unit moves, so a doomed Defend order
+     * never wastes Move Units commands. Timing and {@code DEF-BW-050}'s once-per-Planning-Phase cap
+     * stay with the Planning caller; they don't apply to an Event card's Defend order.
+     */
+    static Optional<Rejection> placementLegality(
+            GameState state, Catalog catalog, PlayerId player, PlanetId planet, int areaIndex) {
+        if (FactionSheetQuery.forPlayer(state, catalog, player).defendOrderTokenCount() <= 0) {
+            return Optional.of(new Rejection.NoDefendOrderTokenAvailable(RuleId.DEF_BW_010));
+        }
+        PlanetDef planetDef = catalog.planets().get(new PlanetDefId(planet.name()));
+        if (planetDef == null || !state.planets().containsKey(planet)) {
+            return Optional.of(new Rejection.AreaIndexOutOfRange(planet, areaIndex, RuleId.DEF_BW_020));
+        }
+        if (areaIndex < 0 || areaIndex >= planetDef.areaCount()) {
+            return Optional.of(new Rejection.AreaIndexOutOfRange(planet, areaIndex, RuleId.DEF_BW_020));
+        }
+        if (!ConstructionQuery.isFriendlyArea(state, player, planet, areaIndex)) {
+            return Optional.of(new Rejection.AreaNotFriendly(planet, areaIndex, RuleId.DEF_BW_020));
+        }
+        int limit = catalog.guardTokenComponentLimit();
+        if (ComponentLimitQuery.guardTokensInPlay(state) >= limit) {
+            return Optional.of(new Rejection.GuardTokenComponentLimitExceeded(limit, RuleId.DEF_BW_040));
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * Whether {@code player} could place a Defend order anywhere right now, per {@link
+     * #placementLegality} — what lets Fortified Position (BW11) resolve with no effect when it
+     * can't: "immediately execute a Defend order" with no friendly area, or no guard token left.
+     */
+    static boolean anyLegalPlacement(GameState state, Catalog catalog, PlayerId player) {
+        for (PlanetId planet : state.planets().keySet()) {
+            PlanetDef planetDef = catalog.planets().get(new PlanetDefId(planet.name()));
+            if (planetDef == null) {
+                continue;
+            }
+            for (int area = 0; area < planetDef.areaCount(); area++) {
+                if (placementLegality(state, catalog, player, planet, area).isEmpty()) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /**
@@ -152,11 +216,14 @@ final class DefendDecider {
     /**
      * {@code RuleId.DEF_BW_040}/{@code RuleId.PLAN_BW_055}: {@code pass.player()} closes out the open
      * {@code Frame.DefendFrame}'s Move Units sub-step — mints a new {@code GuardToken} in the
-     * frame's own area ({@link Event.GuardTokenPlaced}, which also pops the frame and marks {@code
-     * DEF-BW-050}'s own once-per-phase flag), then falls into {@code
-     * PlanningDecider.planningTurnTail}'s own shared turn-advance-or-phase-end tail — the same one
+     * frame's own area ({@link Event.GuardTokenPlaced}, which also pops the frame), then falls into
+     * whichever tail the frame beneath it owes. Over a {@code Frame.PlanningFrame}: {@code
+     * PlanningDecider.planningTurnTail}'s shared turn-advance-or-phase-end tail — the same one
      * {@code Command.PlaceOrder}'s last-placement-this-round case uses, since {@code planningFrame
-     * .pending()} was never touched by {@code Command.UseDefendOrder} in the first place.
+     * .pending()} was never touched by {@code Command.UseDefendOrder} in the first place. Over a
+     * {@code Frame.RegroupingFrame} (BW11, Fortified Position): {@code
+     * EventCardDecider.finishEventCardTurn}, the Step 8 turn-close the Event card's own {@code
+     * Command.PlayEventCard} deferred while the Defend order was still open.
      */
     static Decider.DecideOutcome decidePassDefendMoveUnits(
             GameState state, Catalog catalog, Command.PassDefendMoveUnits pass) {
@@ -165,12 +232,16 @@ final class DefendDecider {
             return new Decider.DecideOutcome.Refused(refused.rejection());
         }
         Frame.DefendFrame frame = ((DefendFrameCheck.Ok) check).frame();
-        Frame.PlanningFrame planningFrame = (Frame.PlanningFrame) state.flow().stack().get(1);
 
         GuardTokenId token = new GuardTokenId(pass.player(), nextGuardTokenIndex(state, pass.player()));
+        Event.GuardTokenPlaced placed = new Event.GuardTokenPlaced(pass.player(), token, frame.planet(), frame.areaIndex());
         List<Event> events = new ArrayList<>();
-        events.add(new Event.GuardTokenPlaced(pass.player(), token, frame.planet(), frame.areaIndex()));
-        events.addAll(PlanningDecider.planningTurnTail(state, catalog, planningFrame));
+        events.add(placed);
+        if (state.flow().stack().get(1) instanceof Frame.PlanningFrame planningFrame) {
+            events.addAll(PlanningDecider.planningTurnTail(state, catalog, planningFrame));
+        } else {
+            events.addAll(EventCardDecider.finishEventCardTurn(Applier.apply(state, placed), catalog, pass.player()));
+        }
         return new Decider.DecideOutcome.Decided(events);
     }
 

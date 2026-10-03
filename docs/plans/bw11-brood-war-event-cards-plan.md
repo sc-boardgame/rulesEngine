@@ -182,3 +182,54 @@ theirs."*
 - **Timing.** The grant fires at the existing end-of-Destroy-Units point, per skirmish, like every
   other Collateral Damage source. The reference PDF's "checked after all skirmishes" ruling for
   Collateral Damage timing applies to every source equally and is out of scope here.
+
+### Fortified Position
+
+"Immediately execute a Defend order, then place it back in your pile of unused order tokens."
+
+**As implemented.** `EventCardEffect.ExecutesDefendOrder()` on the card;
+`EventCardResolution.DefendOrderChoice(planet, areaIndex)` names the friendly area. Resolving it
+emits the ordinary `Event.DefendOrderBegan`, so the card runs BW6's own Defend flow from Step 8:
+`Frame.DefendFrame` opens above the `Frame.RegroupingFrame`, the holder moves units in with
+`MoveUnitForDefend`/`TransportUnitForDefend`, and `PassDefendMoveUnits` places the guard token.
+
+Generalising the Defend flow, without changing what happens in the Planning Phase:
+
+- `Frame.DefendFrame` gains a leading `PlayerId player`. BW6 read the owner off
+  `PlanningFrame.pending().get(0)`; at Step 8 the card has already left the holder's hand, so
+  nothing else names him. On the Planning path the two always agree.
+- `DefendDecider.placementLegality` holds the checks both entry points share (token on the
+  faction sheet, area on the planet, genuinely friendly, guard supply). `UseDefendOrder` keeps its
+  Planning-only checks (turn, `DEF-BW-050`) in front of it, with unchanged rejections.
+- `DefendDecider.currentDefendFrame` accepts the frame above either a Planning turn the owner
+  holds or the `RegroupingFrame` at `PLAY_EVENT_CARDS`. `PassDefendMoveUnits` runs
+  `planningTurnTail` over Planning and `EventCardDecider.finishEventCardTurn` over Regrouping.
+- `Event.GuardTokenPlaced` marks `usedDefendOrderThisPhase` only when it pops back to a
+  `PlanningFrame`.
+- `finishEventCardTurn` waits while a Defend order is open, the same way it waits for Accelerated
+  Progress's drawn card. The Regrouping cascade already stops while anything but the
+  `RegroupingFrame` is on top, so Step 9 starts only after the guard token is placed.
+- `LegalCommandGenerator` offers one `DefendOrderChoice` per friendly area, and the Defend
+  commands to the frame's owner whichever frame sits beneath it.
+
+`CATALOG_SCHEMA_VERSION` 77→78 (the card's effect).
+
+#### Readings adopted
+
+- **`DEF-BW-050` doesn't apply.** Its cap is one Defend order per Planning Phase; this one runs in
+  the Regrouping Phase, so it neither needs nor uses that Planning Phase's allowance.
+  `DEF-BW-020`'s "during the Planning Phase" is the card's own override.
+- **Same area rule as a placed Defend order.** The area must be genuinely friendly (`DEF-BW-020`),
+  and the shared 12-token guard supply applies (`DEF-BW-040`).
+- **No legal Defend order means no effect.** If no friendly area exists or the guard supply is
+  empty, the card may be executed with no resolution and does nothing. Otherwise a choice is
+  required. This matters for Accelerated Progress, which must execute whatever it draws.
+- **The token goes back by construction.** A Defend order is never an `Order` entity, so "place it
+  back in your pile of unused order tokens" needs no state change.
+- **It must be the last card a command resolves.** With Versatile Strategy's two cards, a card
+  named after Fortified Position would be force-discarded when its Defend order closes the turn,
+  so that order is refused with `IllegalEventCardSelection`. `legalCommands` also offers the pair
+  with Fortified Position second.
+
+Tests: `FortifiedPositionTest` (decider, through the cascade), `DefendOrderLegalCommandsTest`,
+`ApplierTest.guardTokenPlacedAboveARegroupingFramePopsItWithoutTouchingTheFrameBeneath`.

@@ -588,7 +588,9 @@ public sealed interface Command {
     /**
      * {@code DEF-BW-040} (BW6): {@code player} closes out the open {@code Frame.DefendFrame}'s Move
      * Units sub-step — mirrors {@code Command.PassMobilizeStep}'s own "explicit act of moving on,
-     * whether or not any move was issued this order." Places a new {@code GuardToken} in the
+     * whether or not any move was issued this order." (BW11: when the frame sits above Regrouping
+     * Step 8 — Fortified Position's Defend order — the tail below is instead that player's Step 8
+     * turn-close, and no Planning roster is marked.) Places a new {@code GuardToken} in the
      * frame's own area and returns the Defend order token to {@code player}'s unused pile ({@code
      * Frame.PlanningFrame.usedDefendOrderThisPhase} gains {@code player}), then — because {@code
      * DEF-BW-030}'s chosen area is friendly by construction — always falls straight into the same

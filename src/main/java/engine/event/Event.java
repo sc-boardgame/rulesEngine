@@ -2242,11 +2242,13 @@ public sealed interface Event {
     /**
      * {@code DEF-BW-010}/{@code 020} (BW6, Decision D7): {@code player} resolves his Defend order
      * by choosing {@code areaIndex} of {@code planet}, a genuinely friendly area — pushes {@code
-     * Frame.DefendFrame(planet, areaIndex)} directly above the open {@code Frame.PlanningFrame},
-     * the Defend order's own structural counterpart to {@link MobilizationStarted}. Unlike that
-     * event, {@code Frame.PlanningFrame.pending} is left untouched: {@code PLAN-BW-055}'s own
-     * adopted interpretation keeps {@code player} at the head of the placement cycle for the whole
-     * Defend sequence, not just this initial choice.
+     * Frame.DefendFrame(player, planet, areaIndex)} directly above the open {@code
+     * Frame.PlanningFrame}, the Defend order's own structural counterpart to {@link
+     * MobilizationStarted}. Unlike that event, {@code Frame.PlanningFrame.pending} is left
+     * untouched: {@code PLAN-BW-055}'s own adopted interpretation keeps {@code player} at the head
+     * of the placement cycle for the whole Defend sequence, not just this initial choice. BW11's
+     * Fortified Position emits the same event from Regrouping Step 8, right after its own {@link
+     * EventCardExecuted}, pushing the frame above the {@code Frame.RegroupingFrame} instead.
      */
     record DefendOrderBegan(PlayerId player, PlanetId planet, int areaIndex) implements Event {
     }
@@ -2258,6 +2260,8 @@ public sealed interface Event {
      * producer: mints {@code token} in the frame's own {@code planet}/{@code areaIndex}, pops
      * {@code Frame.DefendFrame} back to the enclosing {@code Frame.PlanningFrame}, and marks
      * {@code player} on that frame's {@code usedDefendOrderThisPhase} roster ({@code DEF-BW-050}).
+     * A Fortified Position Defend order (BW11) pops back to the {@code Frame.RegroupingFrame}
+     * instead, with no roster to mark; the Step 8 turn-close follows as separate events.
      * The Planning turn-advance tail (whether this closes the round) is a separate, later event in
      * the same {@code Decided} list — mirroring {@link engine.event.Event.OrderPlaced}'s own split
      * from {@link ExecutionPhaseBegan}/{@link PlanningPhaseCloseChoicesOpened} — since a Defend

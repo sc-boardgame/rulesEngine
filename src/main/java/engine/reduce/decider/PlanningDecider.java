@@ -3,12 +3,9 @@ package engine.reduce.decider;
 import engine.catalog.Catalog;
 import engine.catalog.EventCardEffect;
 import engine.catalog.FactionSheetDef;
-import engine.catalog.PlanetDef;
-import engine.catalog.PlanetDefId;
 import engine.command.Command;
 import engine.command.Rejection;
 import engine.event.Event;
-import engine.query.ComponentLimitQuery;
 import engine.query.ConstructionQuery;
 import engine.query.EventCardTurnQuery;
 import engine.query.FactionSheetQuery;
@@ -230,26 +227,14 @@ final class PlanningDecider {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.NotYourTurn(expected, use.player(), RuleId.PLAN_BG_020));
         }
-        if (FactionSheetQuery.forPlayer(state, catalog, use.player()).defendOrderTokenCount() <= 0) {
-            return new Decider.DecideOutcome.Refused(new Rejection.NoDefendOrderTokenAvailable(RuleId.DEF_BW_010));
-        }
         if (planningFrame.usedDefendOrderThisPhase().contains(use.player())) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.DefendOrderAlreadyUsedThisPhase(RuleId.DEF_BW_050));
         }
-        PlanetDef planetDef = catalog.planets().get(new PlanetDefId(use.planet().name()));
-        if (use.areaIndex() < 0 || use.areaIndex() >= planetDef.areaCount()) {
-            return new Decider.DecideOutcome.Refused(
-                    new Rejection.AreaIndexOutOfRange(use.planet(), use.areaIndex(), RuleId.DEF_BW_020));
-        }
-        if (!ConstructionQuery.isFriendlyArea(state, use.player(), use.planet(), use.areaIndex())) {
-            return new Decider.DecideOutcome.Refused(
-                    new Rejection.AreaNotFriendly(use.planet(), use.areaIndex(), RuleId.DEF_BW_020));
-        }
-        int limit = catalog.guardTokenComponentLimit();
-        if (ComponentLimitQuery.guardTokensInPlay(state) >= limit) {
-            return new Decider.DecideOutcome.Refused(
-                    new Rejection.GuardTokenComponentLimitExceeded(limit, RuleId.DEF_BW_040));
+        Optional<Rejection> placement =
+                DefendDecider.placementLegality(state, catalog, use.player(), use.planet(), use.areaIndex());
+        if (placement.isPresent()) {
+            return new Decider.DecideOutcome.Refused(placement.get());
         }
         return new Decider.DecideOutcome.Decided(
                 List.of(new Event.DefendOrderBegan(use.player(), use.planet(), use.areaIndex())));

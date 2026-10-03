@@ -229,7 +229,7 @@ class MobilizeApplierTest {
                 .planet(GameStateFixtures.PRIDEWATER, 3)
                 .unit(zergling, GameStateFixtures.PRIDEWATER, 0)
                 .stack(
-                        new Frame.DefendFrame(GameStateFixtures.PRIDEWATER, 2),
+                        new Frame.DefendFrame(GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 2),
                         new Frame.PlanningFrame(TreePVector.singleton(GameStateFixtures.KERRIGAN)))
                 .build();
 

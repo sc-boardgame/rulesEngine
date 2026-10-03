@@ -337,6 +337,17 @@ final class EventCardDecider {
             List<Event> cardEvents = ((Decider.DecideOutcome.Decided) cardOutcome).events();
             events.addAll(cardEvents);
             current = Applier.applyAll(current, cardEvents);
+            if (defendOrderOpen(current)) {
+                // BW11 (Fortified Position): its Defend order is still open above this frame and
+                // needs Move Units commands before the turn can continue, so it must be the last
+                // card this command resolves — a card named after it would otherwise be lost to
+                // finishEventCardTurn's force-discard once the Defend order closes.
+                if (toExecute.indexOf(card) != toExecute.size() - 1) {
+                    return new Decider.DecideOutcome.Refused(
+                            new Rejection.IllegalEventCardSelection(RuleId.REGR_BG_140));
+                }
+                break;
+            }
             if (EventCardTurnQuery.pendingRecursiveResolution(current, player).isPresent()) {
                 // Accelerated Progress paused mid-resolution — its own drawn card needs a follow-up
                 // Command.ResolveDrawnEventCard before anything else in this Step 8 turn can
@@ -435,12 +446,14 @@ final class EventCardDecider {
      * Draws Near" card, so a command that didn't touch one can never cross the threshold). A
      * no-op — {@code List.of()} — while {@code player} still owes a {@code
      * EventCardTurnQuery#pendingRecursiveResolution} (Accelerated Progress paused mid-chain): his
-     * turn isn't actually over yet. Shared by {@code decidePlayEventCard} and {@code
-     * decideResolveDrawnEventCard} — whichever command's own resolution happens to be the one that
+     * turn isn't actually over yet. Equally a no-op while Fortified Position's Defend order
+     * (BW11) is still open above the {@code Frame.RegroupingFrame}: {@code
+     * DefendDecider.decidePassDefendMoveUnits} runs this tail once it closes. Shared by {@code
+     * decidePlayEventCard} and {@code decideResolveDrawnEventCard} — whichever command's own resolution happens to be the one that
      * genuinely finishes a Step 8 turn needs this exact same tail.
      */
-    private static List<Event> finishEventCardTurn(GameState current, Catalog catalog, PlayerId player) {
-        if (EventCardTurnQuery.pendingRecursiveResolution(current, player).isPresent()) {
+    static List<Event> finishEventCardTurn(GameState current, Catalog catalog, PlayerId player) {
+        if (EventCardTurnQuery.pendingRecursiveResolution(current, player).isPresent() || defendOrderOpen(current)) {
             return List.of();
         }
         List<Event> events = new ArrayList<>();
@@ -591,8 +604,45 @@ final class EventCardDecider {
             if (effect instanceof EventCardEffect.OffersConquestPointOrExecutesAnotherEventCard grant) {
                 return resolveEndDrawsNearChoice(state, catalog, player, card, grant, resolution, resolutions);
             }
+            if (effect instanceof EventCardEffect.ExecutesDefendOrder) {
+                return resolveExecutesDefendOrder(state, catalog, player, card, resolution);
+            }
         }
         return new Decider.DecideOutcome.Decided(List.of());
+    }
+
+    /**
+     * (Fortified Position, BW11) "Immediately execute a Defend order": {@code resolution} must be a
+     * {@code DefendOrderChoice} naming a friendly area that passes {@code
+     * DefendDecider.placementLegality} ({@code RuleId.DEF_BW_020}/{@code 040}); emits {@code
+     * Event.DefendOrderBegan}, opening {@code Frame.DefendFrame} above the {@code
+     * Frame.RegroupingFrame} so the holder's Move Units commands ({@code RuleId.DEF_BW_030}) follow.
+     * {@code DEF-BW-050}'s once-per-Planning-Phase cap does not apply: this Defend order is not
+     * resolved in a Planning Phase. With no {@code resolution}, the card resolves with no effect
+     * only when no Defend order could be placed anywhere (no friendly area, or no guard token left
+     * in the shared supply) — the one case Accelerated Progress can force on a holder who must
+     * execute whatever it draws; otherwise an absent or illegal choice is refused.
+     */
+    private static Decider.DecideOutcome resolveExecutesDefendOrder(
+            GameState state, Catalog catalog, PlayerId player, EventCardId card, EventCardResolution resolution) {
+        if (resolution == null && !DefendDecider.anyLegalPlacement(state, catalog, player)) {
+            return new Decider.DecideOutcome.Decided(List.of());
+        }
+        if (!(resolution instanceof EventCardResolution.DefendOrderChoice choice)) {
+            return new Decider.DecideOutcome.Refused(new Rejection.IllegalEventCardResolution(card, RuleId.DEF_BW_020));
+        }
+        Optional<Rejection> placement =
+                DefendDecider.placementLegality(state, catalog, player, choice.planet(), choice.areaIndex());
+        if (placement.isPresent()) {
+            return new Decider.DecideOutcome.Refused(placement.get());
+        }
+        return new Decider.DecideOutcome.Decided(
+                List.of(new Event.DefendOrderBegan(player, choice.planet(), choice.areaIndex())));
+    }
+
+    /** Whether a {@code Frame.DefendFrame} sits on top of the flow stack — Fortified Position's Defend order still open (BW11). */
+    private static boolean defendOrderOpen(GameState state) {
+        return !state.flow().stack().isEmpty() && state.flow().stack().get(0) instanceof Frame.DefendFrame;
     }
 
     /**

@@ -7,8 +7,11 @@ import engine.catalog.Catalog;
 import engine.catalog.CatalogFixtures;
 import engine.catalog.Faction;
 import engine.command.Command;
+import engine.command.EventCardResolution;
 import engine.state.BattleSide;
 import engine.state.BattleStep;
+import engine.state.EventCardId;
+import engine.state.EventCardLocation;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.GameStateBuilder;
@@ -18,6 +21,7 @@ import engine.state.OrderType;
 import engine.state.PlanetId;
 import engine.state.PlayerId;
 import engine.state.PlaytestFixtures;
+import engine.state.RegroupingStep;
 import engine.state.UnitId;
 import java.util.List;
 import java.util.Optional;
@@ -70,7 +74,7 @@ class DefendOrderLegalCommandsTest {
                 .player(PlaytestFixtures.minimalPlayer(RAYNOR, Faction.RAYNOR))
                 .unit(ZERGLING_0, PRIDEWATER, 0)
                 .stack(
-                        new Frame.DefendFrame(PRIDEWATER, 2),
+                        new Frame.DefendFrame(KERRIGAN, PRIDEWATER, 2),
                         new Frame.PlanningFrame(TreePVector.from(List.of(KERRIGAN, RAYNOR))))
                 .build();
 
@@ -135,5 +139,48 @@ class DefendOrderLegalCommandsTest {
         List<Command> offered = engine.legalCommands(state, RAYNOR);
 
         assertTrue(offered.contains(new Command.UseGuardToken(RAYNOR, order, defenderToken)));
+    }
+
+    /**
+     * Fortified Position (BW11): Step 8 offers the card once per genuinely friendly area, as a
+     * {@code DefendOrderChoice}; once its Defend order is open above the {@code
+     * Frame.RegroupingFrame}, the holder is offered the same Move Units and pass commands a
+     * Planning-Phase Defend order gets.
+     */
+    @Test
+    void legalCommandsOffersFortifiedPositionPerFriendlyAreaAndItsDefendCommandsAfterward() {
+        EventCardId fortifiedPosition = CATALOG.eventCards().entrySet().stream()
+                .filter(entry -> entry.getValue().printedName().equals("Fortified Position"))
+                .map(java.util.Map.Entry::getKey)
+                .findFirst().orElseThrow();
+        UnitId zergling1 = new UnitId(KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 1);
+        GameState state = new GameStateBuilder()
+                .broodWar(true)
+                .firstPlayer(KERRIGAN)
+                .turnOrder(KERRIGAN, RAYNOR)
+                .planet(PRIDEWATER, 3)
+                .player(PlaytestFixtures.minimalPlayer(KERRIGAN, Faction.KERRIGAN))
+                .player(PlaytestFixtures.minimalPlayer(RAYNOR, Faction.RAYNOR))
+                .unit(ZERGLING_0, PRIDEWATER, 0)
+                .unit(zergling1, PRIDEWATER, 1)
+                .stack(new Frame.RegroupingFrame(RegroupingStep.PLAY_EVENT_CARDS))
+                .eventCard(fortifiedPosition, new EventCardLocation.Revealed(KERRIGAN))
+                .build();
+
+        List<Command> offered = engine.legalCommands(state, KERRIGAN);
+
+        Command defendArea0 = new Command.PlayEventCard(
+                KERRIGAN, fortifiedPosition, new EventCardResolution.DefendOrderChoice(PRIDEWATER, 0));
+        assertTrue(offered.contains(defendArea0));
+        assertTrue(offered.contains(new Command.PlayEventCard(
+                KERRIGAN, fortifiedPosition, new EventCardResolution.DefendOrderChoice(PRIDEWATER, 1))));
+        assertFalse(offered.contains(new Command.PlayEventCard(
+                KERRIGAN, fortifiedPosition, new EventCardResolution.DefendOrderChoice(PRIDEWATER, 2))));
+
+        GameState defending = ((ReduceResult.Reduced) engine.reduce(state, defendArea0)).state();
+        List<Command> duringDefend = engine.legalCommands(defending, KERRIGAN);
+        assertTrue(duringDefend.contains(new Command.MoveUnitForDefend(KERRIGAN, zergling1)));
+        assertTrue(duringDefend.contains(new Command.PassDefendMoveUnits(KERRIGAN)));
+        assertFalse(engine.legalCommands(defending, RAYNOR).contains(new Command.PassDefendMoveUnits(RAYNOR)));
     }
 }
