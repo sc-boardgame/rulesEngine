@@ -176,6 +176,20 @@ final class ExecutionApplier {
     }
 
     /**
+     * ({@code LEAD-BW-050}, BW11: Deathblow) the same fold as {@link #applyStarOrderTreatedAsSpecial}
+     * — {@code decide} emits this ahead of the frame push for the overriding type, so the {@code
+     * Frame.ExecutionFrame} is still on top here.
+     */
+    static GameState applyOrderExecutedAsSpecialByLeadershipCard(
+            GameState state, Event.OrderExecutedAsSpecialByLeadershipCard event) {
+        PVector<Frame> stack = state.flow().stack();
+        Frame.ExecutionFrame frame = (Frame.ExecutionFrame) stack.get(0);
+        PVector<Frame> newStack = stack.with(0, frame.withStarTreatedAsSpecial(true));
+        Flow flow = state.flow();
+        return Applier.withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
+    }
+
+    /**
      * {@code RuleId.EXEC_BG_010}/{@code RuleId.EXEC_BG_080}: advances the Execution turn to the next player.
      */
     static GameState applyExecutionTurnAdvanced(GameState state, Event.ExecutionTurnAdvanced event) {

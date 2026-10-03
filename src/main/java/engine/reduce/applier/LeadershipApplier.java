@@ -72,7 +72,29 @@ final class LeadershipApplier {
                 player.id(), player.faction(), player.conquestPoints(), player.workerPool(), player.buildingLevels(),
                 player.moduleCounts(), player.combatCardDrawPile(), player.hand(), player.discardPile(),
                 player.technologyDeck(), player.playAreaTechnologies(), player.eliminated(), player.resourceTokens(),
-                chosen, playArea, player.specialOrderPool());
+                chosen, playArea, player.specialOrderPool(), player.armedLeadershipCards());
+    }
+
+    /**
+     * ({@code LEAD-BW-050}, BW11) records {@code event.effect()} under {@code event.card()} on
+     * {@code event.player()}'s {@code Player.armedLeadershipCards}.
+     */
+    static GameState applyLeadershipCardArmed(GameState state, Event.LeadershipCardArmed event) {
+        Player player = state.players().get(event.player());
+        Player updated = player.withArmedLeadershipCards(
+                player.armedLeadershipCards().plus(event.card(), event.effect()));
+        return Applier.withPlayers(state, state.players().plus(event.player(), updated));
+    }
+
+    /** ({@code LEAD-BW-050}, BW11) removes every listed card from its player's {@code Player.armedLeadershipCards}. */
+    static GameState applyArmedLeadershipCardsExpired(GameState state, Event.ArmedLeadershipCardsExpired event) {
+        PMap<PlayerId, Player> players = state.players();
+        for (Map.Entry<PlayerId, PSet<LeadershipCardId>> entry : event.expired().entrySet()) {
+            Player player = players.get(entry.getKey());
+            players = players.plus(entry.getKey(),
+                    player.withArmedLeadershipCards(player.armedLeadershipCards().minusAll(entry.getValue())));
+        }
+        return Applier.withPlayers(state, players);
     }
 
     /**
@@ -92,7 +114,7 @@ final class LeadershipApplier {
                 player.id(), player.faction(), player.conquestPoints(), player.workerPool(), player.buildingLevels(),
                 player.moduleCounts(), player.combatCardDrawPile(), player.hand(), player.discardPile(),
                 player.technologyDeck(), player.playAreaTechnologies(), player.eliminated(), tokens,
-                player.chosenLeadershipCards(), player.leadershipCardsInPlayArea(), player.specialOrderPool());
+                player.chosenLeadershipCards(), player.leadershipCardsInPlayArea(), player.specialOrderPool(), player.armedLeadershipCards());
         GameState withPlayer = Applier.withPlayers(state, state.players().plus(event.player(), updated));
 
         PVector<Frame> stack = withPlayer.flow().stack();

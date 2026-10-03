@@ -1629,6 +1629,50 @@ class GameStateSerializationTest {
         assertEquals(original.planets(), restored.planets());
     }
 
+    /**
+     * {@code Player.armedLeadershipCards} and the two BW11 {@code LeadershipCardResolution}
+     * variants (Zerg Stage III, {@code RuleId.LEAD_BW_050}): an armed Subtle Influence carrying its
+     * planet, an armed Deathblow carrying none, and a still-open roster holding a Swarm Flies
+     * target set and a Teeming Spawn planet all round-trip intact.
+     */
+    @Test
+    void armedLeadershipCardsAndStageThreeResolutionsRoundTripThroughSerialization() {
+        PlayerId kerrigan = new PlayerId("kerrigan");
+        PlayerId overmind = new PlayerId("overmind");
+        PlanetId abaddon = new PlanetId("abaddon");
+        LeadershipCardId subtleInfluence = new LeadershipCardId(Faction.KERRIGAN, Stage.III, 0);
+        LeadershipCardId deathblow = new LeadershipCardId(Faction.KERRIGAN, Stage.III, 1);
+        Player armed = PlaytestFixtures.minimalPlayer(kerrigan, Faction.KERRIGAN).withArmedLeadershipCards(
+                HashTreePMap.<LeadershipCardId, ArmedLeadershipEffect>empty()
+                        .plus(subtleInfluence, new ArmedLeadershipEffect(
+                                ArmedLeadershipEffect.Window.NEXT_PLANNING_PHASE, HashTreePSet.singleton(abaddon)))
+                        .plus(deathblow, new ArmedLeadershipEffect(
+                                ArmedLeadershipEffect.Window.NEXT_ACTION_PHASE, HashTreePSet.empty())));
+        PendingLeadershipChoice choice = new PendingLeadershipChoice(
+                Stage.III, HashTreePMap.empty(), HashTreePSet.singleton(overmind), HashTreePSet.empty(),
+                HashTreePMap.<PlayerId, LeadershipCardResolution>empty()
+                        .plus(kerrigan, new LeadershipCardResolution.ChoosesPlanet(abaddon))
+                        .plus(overmind, new LeadershipCardResolution.DestroysTransports(
+                                HashTreePSet.singleton(new TransportId(kerrigan, 0)))));
+        GameState original = new GameStateBuilder()
+                .broodWar(true)
+                .firstPlayer(kerrigan)
+                .turnOrder(kerrigan, overmind)
+                .planet(abaddon, 2)
+                .player(armed)
+                .player(PlaytestFixtures.minimalPlayer(overmind, Faction.OVERMIND))
+                .stack(new Frame.RegroupingFrame(
+                        RegroupingStep.CHOOSE_LEADERSHIP_CARDS, HashTreePSet.empty(), HashTreePSet.empty(),
+                        java.util.Optional.of(choice)))
+                .build();
+
+        GameState restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+        assertEquals(armed.armedLeadershipCards(), restored.players().get(kerrigan).armedLeadershipCards());
+    }
+
     private static GameState roundTrip(GameState state) {
         try {
             ByteArrayOutputStream bytes = new ByteArrayOutputStream();

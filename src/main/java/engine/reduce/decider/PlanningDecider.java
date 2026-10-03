@@ -279,6 +279,13 @@ final class PlanningDecider {
         if (!OrderPlacementQuery.mayPlaceOrder(state, player, planet)) {
             return Optional.of(new Rejection.NoFriendlyPresence(planet, RuleId.PLAN_BG_040));
         }
+        // BW11 (Subtle Influence, LEAD-BW-050): an opponent's card armed for this Planning Phase
+        // caps how many order tokens this player may place on its chosen planet — every token
+        // counts, whichever placement path (scheduled turn, Preemptive/Unexpected Action) put it there.
+        Optional<Integer> cap = LeadershipChoiceQuery.opponentOrderCap(state, catalog, player, planet);
+        if (cap.isPresent() && LeadershipChoiceQuery.ordersOnPlanet(state, player, planet) >= cap.get()) {
+            return Optional.of(new Rejection.OpponentOrderCapReached(planet, cap.get(), RuleId.LEAD_BW_050));
+        }
         // RuleId.SPO_BW_025 (supersedes SPO-BG-020/SPO-BG-030/PLAN-BG-070): under Brood War, any
         // number of gold order tokens may be placed regardless of R&D module count — the branch
         // below is a base-game-only gate by construction (its own broodWar() guard), so a Brood

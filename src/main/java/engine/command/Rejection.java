@@ -1716,4 +1716,21 @@ public sealed interface Rejection {
      */
     record DefensiveModuleTargetIneligible(UnitId unit, RuleId rule) implements Rejection {
     }
+
+    /**
+     * ({@code LEAD-BW-050}, BW11: Subtle Influence) an opponent's armed card caps the placing
+     * player at {@code cap} order token(s) on {@code planet} for this Planning Phase, and he has
+     * already placed that many there.
+     */
+    record OpponentOrderCapReached(PlanetId planet, int cap, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * ({@code LEAD-BW-050}, BW11: Deathblow) {@code Command.ExecuteOrder} asked to execute a
+     * non-Star order as another type ({@code starEffectiveType}) without an armed card granting
+     * exactly that type, or without also treating it as special ({@code starTreatAsSpecial}) —
+     * the grant is "as if it were a special (gold) order", never a plain retype.
+     */
+    record OrderTypeOverrideNotGranted(OrderId order, RuleId rule) implements Rejection {
+    }
 }

@@ -12,10 +12,12 @@ import engine.query.UnitQuery;
 import engine.query.WinQuery;
 import engine.reduce.applier.Applier;
 import engine.rules.RuleId;
+import engine.state.ArmedLeadershipEffect;
 import engine.state.Base;
 import engine.state.EventCardId;
 import engine.state.Frame;
 import engine.state.GameState;
+import engine.state.LeadershipCardId;
 import engine.state.OrderId;
 import engine.state.Player;
 import engine.state.PlayerId;
@@ -29,6 +31,8 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import org.pcollections.HashTreePSet;
+import org.pcollections.PMap;
+import org.pcollections.PSet;
 import org.pcollections.PVector;
 import org.pcollections.TreePVector;
 
@@ -90,9 +94,43 @@ public final class Decider {
         if (outcome instanceof DecideOutcome.Decided decided) {
             List<Event> combined = new ArrayList<>(setupPrelude);
             combined.addAll(appendHeroRetaliationTriggers(afterPrelude, catalog, decided.events()));
-            return new DecideOutcome.Decided(runAutoTransitions(state, catalog, combined));
+            return new DecideOutcome.Decided(appendArmedLeadershipExpiry(state, runAutoTransitions(state, catalog, combined)));
         }
         return outcome;
+    }
+
+    /**
+     * ({@code LEAD-BW-050}, BW11) an armed Stage III card's window is one phase long: once a
+     * finished batch contains the {@code Event.ExecutionPhaseBegan} that closes a Planning Phase,
+     * every card armed for {@code NEXT_PLANNING_PHASE} expires; once it contains the {@code
+     * Event.RegroupingPhaseBegan} that closes an Action Phase, every card armed for {@code
+     * NEXT_ACTION_PHASE} does. Like {@link #appendHeroRetaliationTriggers}, this scans the finished
+     * batch rather than threading itself into each of the several sites that emit those two phase
+     * transitions. The armed set is read from {@code state}, the batch's own pre-command snapshot:
+     * a card is only ever armed during a Regrouping Phase's Choose Leadership Cards step, never in
+     * the same batch as either transition, so nothing armed by this batch can be expired by it.
+     */
+    private static List<Event> appendArmedLeadershipExpiry(GameState state, List<Event> events) {
+        List<Event> expiries = new ArrayList<>();
+        for (Event event : events) {
+            ArmedLeadershipEffect.Window window = switch (event) {
+                case Event.ExecutionPhaseBegan ignored -> ArmedLeadershipEffect.Window.NEXT_PLANNING_PHASE;
+                case Event.RegroupingPhaseBegan ignored -> ArmedLeadershipEffect.Window.NEXT_ACTION_PHASE;
+                default -> null;
+            };
+            if (window != null) {
+                PMap<PlayerId, PSet<LeadershipCardId>> expired = LeadershipChoiceQuery.armedFor(state, window);
+                if (!expired.isEmpty()) {
+                    expiries.add(new Event.ArmedLeadershipCardsExpired(expired));
+                }
+            }
+        }
+        if (expiries.isEmpty()) {
+            return events;
+        }
+        List<Event> combined = new ArrayList<>(events);
+        combined.addAll(expiries);
+        return combined;
     }
 
     /**

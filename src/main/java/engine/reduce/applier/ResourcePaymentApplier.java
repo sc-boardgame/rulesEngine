@@ -96,7 +96,7 @@ public final class ResourcePaymentApplier {
                 player.technologyDeck(),
                 player.playAreaTechnologies(),
                 player.eliminated(),
-                resourceTokens, player.chosenLeadershipCards(), player.leadershipCardsInPlayArea(), player.specialOrderPool());
+                resourceTokens, player.chosenLeadershipCards(), player.leadershipCardsInPlayArea(), player.specialOrderPool(), player.armedLeadershipCards());
 
         return new GameState(
                 state.flow(),

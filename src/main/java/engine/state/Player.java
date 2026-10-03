@@ -3,6 +3,7 @@ package engine.state;
 import engine.catalog.Faction;
 import engine.catalog.ResourceType;
 import java.io.Serializable;
+import org.pcollections.HashTreePMap;
 import org.pcollections.PMap;
 import org.pcollections.PSet;
 import org.pcollections.PVector;
@@ -52,6 +53,16 @@ import org.pcollections.PVector;
  * special order sits in the pool, only how many. Cleared to empty every Regrouping Step 4
  * ({@code RuleId.REGR_BW_105}); empty for every base-game player and for a Brood War player who
  * hasn't yet executed a special order off a non-strategic-area planet.
+ *
+ * <p>{@code armedLeadershipCards} ({@code LEAD-BW-050}, BW11): the one-time Stage III Leadership
+ * cards {@code id} has resolved whose printed effect lands in a <em>later</em> phase rather than
+ * immediately — "during the next Planning Phase" (Subtle Influence) or "during the next Action
+ * Phase" (Deathblow) — keyed by card, each carrying the window it waits for and any target the card
+ * chose ({@link ArmedLeadershipEffect}). {@code Flow.round} never advances, so the window cannot be
+ * a round number: an entry is armed by {@code Event.LeadershipCardArmed} the instant its card
+ * resolves, read live while its window's phase is open, and removed by {@code
+ * Event.ArmedLeadershipCardsExpired} the instant that phase ends. Empty for every base-game player
+ * and for every Brood War player holding no such card.
  */
 public record Player(
         PlayerId id,
@@ -69,6 +80,27 @@ public record Player(
         PMap<ResourceType, Integer> resourceTokens,
         PSet<LeadershipCardId> chosenLeadershipCards,
         PSet<LeadershipCardId> leadershipCardsInPlayArea,
-        PMap<OrderType, Integer> specialOrderPool
+        PMap<OrderType, Integer> specialOrderPool,
+        PMap<LeadershipCardId, ArmedLeadershipEffect> armedLeadershipCards
 ) implements Serializable {
+
+    /** {@code armedLeadershipCards} starts empty — the pre-BW11 16-arg shape. */
+    public Player(
+            PlayerId id, Faction faction, int conquestPoints, WorkerPool workerPool,
+            PMap<BuildingType, Integer> buildingLevels, PMap<ModuleType, Integer> moduleCounts,
+            PVector<CardId> combatCardDrawPile, PSet<CardId> hand, PSet<CardId> discardPile,
+            PSet<CardId> technologyDeck, PSet<CardId> playAreaTechnologies, boolean eliminated,
+            PMap<ResourceType, Integer> resourceTokens, PSet<LeadershipCardId> chosenLeadershipCards,
+            PSet<LeadershipCardId> leadershipCardsInPlayArea, PMap<OrderType, Integer> specialOrderPool) {
+        this(id, faction, conquestPoints, workerPool, buildingLevels, moduleCounts, combatCardDrawPile, hand,
+                discardPile, technologyDeck, playAreaTechnologies, eliminated, resourceTokens, chosenLeadershipCards,
+                leadershipCardsInPlayArea, specialOrderPool, HashTreePMap.empty());
+    }
+
+    /** {@code this} with {@code armedLeadershipCards} replaced — every other field carried over verbatim. */
+    public Player withArmedLeadershipCards(PMap<LeadershipCardId, ArmedLeadershipEffect> armed) {
+        return new Player(id, faction, conquestPoints, workerPool, buildingLevels, moduleCounts, combatCardDrawPile,
+                hand, discardPile, technologyDeck, playAreaTechnologies, eliminated, resourceTokens,
+                chosenLeadershipCards, leadershipCardsInPlayArea, specialOrderPool, armed);
+    }
 }

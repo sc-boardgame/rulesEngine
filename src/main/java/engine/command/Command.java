@@ -62,7 +62,8 @@ public sealed interface Command {
      * frame and {@code player} still sits in its {@code awaiting} roster. Hidden from every other
      * player until the whole roster has committed, then revealed and resolved together in {@code
      * LEAD-BW-040}'s clockwise-from-first-player order. {@code resolution} carries the extra
-     * choice a card whose effect needs one requires (currently only Emperor Arcturus I, F15) —
+     * choice a card whose effect needs one requires (Emperor Arcturus I, F15; BW11's The Swarm
+     * Flies/Teeming Spawn/Subtle Influence targets, {@code RuleId.LEAD_BW_050}) —
      * validated eagerly at commit time (the effect isn't offered at all otherwise, {@code
      * LeadershipCardOfferingQuery.isOffered}) and stashed on the open {@code
      * PendingLeadershipChoice} for the later reveal-and-resolve step to read, since the command
@@ -144,6 +145,12 @@ public sealed interface Command {
      * entry is always {@code 0}) and never touches {@code EXEC-BW-055}'s Special Order Pool
      * bookkeeping at all. A convenience two-arg constructor defaults both — {@code
      * Optional.empty()}/{@code false} — for every non-Star call site, the overwhelming majority.
+     *
+     * <p>BW11 (Deathblow, {@code RuleId.LEAD_BW_050}) is the one non-Star use of both fields: while
+     * {@code player} holds an armed {@code MayExecuteRevealedOrdersAsSpecialNextActionPhase} grant,
+     * any revealed order of his may set {@code starEffectiveType} to the grant's type with {@code
+     * starTreatAsSpecial = true}; any other non-Star use is refused with {@code
+     * Rejection.OrderTypeOverrideNotGranted}.
      */
     record ExecuteOrder(
             PlayerId player, OrderId order, Optional<OrderType> starEffectiveType, boolean starTreatAsSpecial)

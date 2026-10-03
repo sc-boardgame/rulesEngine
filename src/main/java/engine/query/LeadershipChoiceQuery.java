@@ -12,12 +12,15 @@ import engine.catalog.ResourceCardDef;
 import engine.catalog.Stage;
 import engine.catalog.UnitDefId;
 import engine.catalog.UnitType;
+import engine.state.ArmedLeadershipEffect;
 import engine.state.Depletion;
 import engine.state.EventCardId;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.Installation;
 import engine.state.LeadershipCardId;
+import engine.state.OrderId;
+import engine.state.OrderType;
 import engine.state.Planet;
 import engine.state.PendingLeadershipChoice;
 import engine.state.PlanetId;
@@ -25,12 +28,16 @@ import engine.state.Player;
 import engine.state.PlayerId;
 import engine.state.ResourceCard;
 import engine.state.ResourceCardId;
+import engine.state.Unit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import org.pcollections.HashTreePMap;
 import org.pcollections.HashTreePSet;
+import org.pcollections.PMap;
 import org.pcollections.PSet;
+import org.pcollections.PVector;
 
 /**
  * Locates the {@link PendingLeadershipChoice} on whichever frame currently carries one — {@code
@@ -785,5 +792,159 @@ public final class LeadershipChoiceQuery {
             }
         }
         return roster;
+    }
+
+    /**
+     * (Teeming Spawn, BW11) the {@code OrderId.index} reserved for a Leadership card's own token-less
+     * Build order — never minted by {@code PlanningDecider.nextOrderId}, which counts up from 0, so it
+     * can never collide with a real token in {@code GameState.orders()}.
+     */
+    public static final int LEADERSHIP_BUILD_ORDER_INDEX = -1;
+
+    /** (Teeming Spawn, BW11) the token-less Build order {@code player}'s Leadership card executes. */
+    public static OrderId leadershipBuildOrder(PlayerId player) {
+        return new OrderId(player, OrderType.BUILD, false, LEADERSHIP_BUILD_ORDER_INDEX);
+    }
+
+    /** (Teeming Spawn, BW11) whether {@code order} is a Leadership card's token-less Build order rather than a real token. */
+    public static boolean isLeadershipBuildOrder(OrderId order) {
+        return order.index() == LEADERSHIP_BUILD_ORDER_INDEX;
+    }
+
+    /**
+     * (Subtle Influence, BW11) "a planet on which you have more units than each individual player"
+     * — {@code player} controls ({@code UnitQuery#controllerOf}) strictly more of the units in
+     * {@code planet}'s areas than every other single player does. Off-board units (D11) never count.
+     */
+    public static boolean hasMoreUnitsThanEachOtherPlayer(GameState state, PlayerId player, PlanetId planet) {
+        Map<PlayerId, Integer> counts = new java.util.HashMap<>();
+        for (Unit unit : state.units().values()) {
+            if (UnitLocationQuery.isOnPlanet(unit, planet)) {
+                counts.merge(UnitQuery.controllerOf(unit), 1, Integer::sum);
+            }
+        }
+        int own = counts.getOrDefault(player, 0);
+        if (own == 0) {
+            return false;
+        }
+        for (Map.Entry<PlayerId, Integer> entry : counts.entrySet()) {
+            if (!entry.getKey().equals(player) && entry.getValue() >= own) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * (Subtle Influence, BW11) the tightest order cap an opponent's armed card currently places on
+     * {@code placer}'s orders on {@code planet}: only while a {@code Frame.PlanningFrame} is open
+     * (the armed window is "the next Planning Phase", and the card resolves during the Regrouping
+     * Phase before it), and never against the card's own holder. Empty when nothing caps him.
+     */
+    public static Optional<Integer> opponentOrderCap(GameState state, Catalog catalog, PlayerId placer, PlanetId planet) {
+        if (!planningPhaseOpen(state)) {
+            return Optional.empty();
+        }
+        Optional<Integer> cap = Optional.empty();
+        for (Player holder : state.players().values()) {
+            if (holder.id().equals(placer)) {
+                continue;
+            }
+            for (Map.Entry<LeadershipCardId, ArmedLeadershipEffect> entry : holder.armedLeadershipCards().entrySet()) {
+                if (entry.getValue().window() != ArmedLeadershipEffect.Window.NEXT_PLANNING_PHASE
+                        || !entry.getValue().planets().contains(planet)) {
+                    continue;
+                }
+                LeadershipCardDef def = catalog.leadershipCards().get(entry.getKey());
+                if (def != null && !def.effects().isEmpty() && def.effects().get(0)
+                        instanceof LeadershipCardEffect.CapsOpponentOrdersOnChosenPlanetNextPlanningPhase capEffect) {
+                    int max = capEffect.maxOpponentOrders();
+                    cap = Optional.of(cap.map(existing -> Math.min(existing, max)).orElse(max));
+                }
+            }
+        }
+        return cap;
+    }
+
+    /** {@code placer}'s own order tokens currently sitting on {@code planet}'s stack — this round's placements. */
+    public static int ordersOnPlanet(GameState state, PlayerId placer, PlanetId planet) {
+        PVector<OrderId> stack = state.orderStacks().get(planet);
+        if (stack == null) {
+            return 0;
+        }
+        int count = 0;
+        for (OrderId id : stack) {
+            if (id.owner().equals(placer)) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    /**
+     * (Deathblow, BW11; the same shape serves Terran Civilization's order clause) the armed card
+     * letting {@code player} execute each revealed order "as if it were a special (gold) {@code
+     * asType} order", and that type — present only while the Action Phase it was armed for is
+     * underway (an {@code Frame.ExecutionFrame} anywhere on the stack).
+     */
+    public static Optional<Map.Entry<LeadershipCardId, OrderType>> revealedOrderOverride(
+            GameState state, Catalog catalog, PlayerId player) {
+        if (!executionPhaseOpen(state)) {
+            return Optional.empty();
+        }
+        Player p = state.players().get(player);
+        if (p == null) {
+            return Optional.empty();
+        }
+        for (Map.Entry<LeadershipCardId, ArmedLeadershipEffect> entry : p.armedLeadershipCards().entrySet()) {
+            if (entry.getValue().window() != ArmedLeadershipEffect.Window.NEXT_ACTION_PHASE) {
+                continue;
+            }
+            LeadershipCardDef def = catalog.leadershipCards().get(entry.getKey());
+            if (def != null && !def.effects().isEmpty() && def.effects().get(0)
+                    instanceof LeadershipCardEffect.MayExecuteRevealedOrdersAsSpecialNextActionPhase grant) {
+                return Optional.of(Map.entry(entry.getKey(), grant.asType()));
+            }
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * ({@code LEAD-BW-050}, BW11) every armed card, per holder, waiting for {@code window} — what
+     * {@code Event.ArmedLeadershipCardsExpired} removes when that window's phase ends. Empty map
+     * when nothing waits for it.
+     */
+    public static PMap<PlayerId, PSet<LeadershipCardId>> armedFor(GameState state, ArmedLeadershipEffect.Window window) {
+        PMap<PlayerId, PSet<LeadershipCardId>> result = HashTreePMap.empty();
+        for (Player player : state.players().values()) {
+            PSet<LeadershipCardId> cards = HashTreePSet.empty();
+            for (Map.Entry<LeadershipCardId, ArmedLeadershipEffect> entry : player.armedLeadershipCards().entrySet()) {
+                if (entry.getValue().window() == window) {
+                    cards = cards.plus(entry.getKey());
+                }
+            }
+            if (!cards.isEmpty()) {
+                result = result.plus(player.id(), cards);
+            }
+        }
+        return result;
+    }
+
+    private static boolean planningPhaseOpen(GameState state) {
+        for (Frame frame : state.flow().stack()) {
+            if (frame instanceof Frame.PlanningFrame) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean executionPhaseOpen(GameState state) {
+        for (Frame frame : state.flow().stack()) {
+            if (frame instanceof Frame.ExecutionFrame) {
+                return true;
+            }
+        }
+        return false;
     }
 }

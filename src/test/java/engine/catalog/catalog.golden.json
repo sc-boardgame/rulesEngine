@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 69,
+  "schemaVersion": 70,
   "cards": [
     {
       "kind": "Standard",
@@ -16505,7 +16505,12 @@
       "specialVictoryTrait": false,
       "heroTrait": false,
       "keepInPlayArea": false,
-      "effects": []
+      "effects": [
+        {
+          "kind": "CapsOpponentOrdersOnChosenPlanetNextPlanningPhase",
+          "maxOpponentOrders": 1
+        }
+      ]
     },
     {
       "id": {
@@ -16523,7 +16528,12 @@
       "specialVictoryTrait": false,
       "heroTrait": false,
       "keepInPlayArea": false,
-      "effects": []
+      "effects": [
+        {
+          "kind": "MayExecuteRevealedOrdersAsSpecialNextActionPhase",
+          "asType": "MOBILIZE"
+        }
+      ]
     },
     {
       "id": {
@@ -16865,7 +16875,11 @@
       "specialVictoryTrait": false,
       "heroTrait": false,
       "keepInPlayArea": false,
-      "effects": []
+      "effects": [
+        {
+          "kind": "DestroysUpToOneEnemyTransportPerRoute"
+        }
+      ]
     },
     {
       "id": {
@@ -16883,7 +16897,11 @@
       "specialVictoryTrait": false,
       "heroTrait": false,
       "keepInPlayArea": false,
-      "effects": []
+      "effects": [
+        {
+          "kind": "ExecutesBuildOrderOnAnyPlanetThenRetrievesWorkers"
+        }
+      ]
     },
     {
       "id": {

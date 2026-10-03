@@ -9,6 +9,7 @@ import engine.catalog.PlanetDefId;
 import engine.catalog.ResourceType;
 import engine.catalog.Stage;
 import engine.query.ResourcePaymentQuery.CardPayment;
+import engine.state.ArmedLeadershipEffect;
 import engine.state.BaseId;
 import engine.state.BattleOutcome;
 import engine.state.BattleSide;
@@ -1196,5 +1197,23 @@ public sealed interface RedactedEvent {
 
     /** {@code KEY-BG-190}/{@code KEY-BG-210}/{@code BTL-BG-240}: a triggered splash entry resolving is public. */
     record SplashCasualtyResolved(TriggeredSplash resolved, boolean returnedToTechnologyDeck) implements RedactedEvent {
+    }
+
+    /** ({@code LEAD-BW-050}, BW11) a resolved Stage III card arming for a later phase is public. */
+    record LeadershipCardArmed(PlayerId player, LeadershipCardId card, ArmedLeadershipEffect effect)
+            implements RedactedEvent {
+    }
+
+    /** ({@code LEAD-BW-050}, BW11) armed Stage III cards whose phase just ended — public. */
+    record ArmedLeadershipCardsExpired(PMap<PlayerId, PSet<LeadershipCardId>> expired) implements RedactedEvent {
+    }
+
+    /** ({@code LEAD-BW-050}, BW11: Deathblow) an execution-time "as a special {@code asType} order" choice is public. */
+    record OrderExecutedAsSpecialByLeadershipCard(OrderId order, LeadershipCardId card, OrderType asType)
+            implements RedactedEvent {
+    }
+
+    /** ({@code LEAD-BW-050}, BW11: Teeming Spawn) a Leadership card's token-less Build order closing is public. */
+    record LeadershipBuildOrderFinished(OrderId order) implements RedactedEvent {
     }
 }

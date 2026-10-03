@@ -577,6 +577,8 @@ class RuleCoverageReportTest {
             // Player.leadershipCardsInPlayArea and refuses a player not on it.
             // BW10.12 (Tactical Mastery): the first reveal-time resolution to cite LEAD-BW-050's
             // "take effect immediately" — its special conquest-point tokens are placed before Step 6.
+            // BW11 (docs/plans/bw11-zerg-stage-three-leadership-plan.md): the Zerg Stage III cards
+            // — one-time effects that resolve at reveal or arm for a later phase (LEAD-BW-050).
             "LEAD-BW-050");
 
     @Test

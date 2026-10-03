@@ -11,6 +11,7 @@ import engine.command.Rejection;
 import engine.event.Event;
 import engine.query.BattleQuery;
 import engine.query.BuildOrderQuery;
+import engine.query.LeadershipChoiceQuery;
 import engine.query.OrderPlacementQuery;
 import engine.query.RoundQuery;
 import engine.query.SpecialOrderQuery;
@@ -277,7 +278,22 @@ final class ExecutionDecider {
             return new Decider.DecideOutcome.Refused(new Rejection.OrderRevealReactionPending(RuleId.EXEC_BG_030));
         }
         Order order = state.orders().get(id);
-        if (state.ruleset().broodWar() && id.special()
+        // BW11 (Deathblow, LEAD-BW-050): a non-Star order may name another type only under an
+        // armed "execute it as if it were a special (gold) <type> order" grant, for exactly that
+        // type and always treated as special — never a plain retype.
+        Optional<LeadershipCardId> overrideCard = Optional.empty();
+        if (id.type() != OrderType.STAR && execute.starEffectiveType().isPresent()) {
+            var grant = LeadershipChoiceQuery.revealedOrderOverride(state, catalog, id.owner());
+            if (grant.isEmpty() || grant.get().getValue() != execute.starEffectiveType().get()
+                    || !execute.starTreatAsSpecial()) {
+                return new Decider.DecideOutcome.Refused(
+                        new Rejection.OrderTypeOverrideNotGranted(id, RuleId.LEAD_BW_050));
+            }
+            overrideCard = Optional.of(grant.get().getKey());
+        }
+        // The pool gate guards a gold token being spent as itself; one executed under the
+        // Deathblow grant above goes back to unused instead, so it never needs pool room.
+        if (state.ruleset().broodWar() && id.special() && overrideCard.isEmpty()
                 && !SpecialOrderQuery.controlsStrategicAreaOn(state, catalog, id.owner(), order.planet())) {
             int poolSize = SpecialOrderQuery.poolSize(state, id.owner());
             int poolCapacity = SpecialOrderQuery.poolCapacity(state, catalog, id.owner());
@@ -298,6 +314,10 @@ final class ExecutionDecider {
         if (id.type() == OrderType.STAR && execute.starTreatAsSpecial()) {
             leading.add(new Event.StarOrderTreatedAsSpecial(id));
         }
+        if (overrideCard.isPresent()) {
+            effectiveType = execute.starEffectiveType().get();
+            leading.add(new Event.OrderExecutedAsSpecialByLeadershipCard(id, overrideCard.get(), effectiveType));
+        }
         if (effectiveType == OrderType.BUILD) {
             Optional<BuildStep> firstStep = BuildOrderQuery.firstReachableStep(state, catalog, id.owner(), order.planet());
             if (firstStep.isPresent()) {
@@ -317,8 +337,8 @@ final class ExecutionDecider {
             leading.add(new Event.EventCardDrawn(id.owner(), card));
             return new Decider.DecideOutcome.Decided(leading);
         }
-        leading.add(new Event.OrderReturned(id, order.planet(),
-                SpecialOrderQuery.returnsToSpecialOrderPool(state, catalog, id, order.planet())));
+        leading.add(new Event.OrderReturned(id, order.planet(), overrideCard.isEmpty()
+                && SpecialOrderQuery.returnsToSpecialOrderPool(state, catalog, id, order.planet())));
         return new Decider.DecideOutcome.Decided(leading);
     }
 

@@ -80,6 +80,7 @@ import engine.catalog.Side;
 import engine.state.Transport;
 import engine.state.TransportId;
 import engine.state.LeadershipCardId;
+import engine.state.LeadershipCardResolution;
 import engine.state.Unit;
 import engine.state.UnitId;
 import engine.state.UnitLocation;
@@ -247,13 +248,62 @@ final class LegalCommandGenerator {
      */
     private List<Command> legalChooseLeadershipCards(GameState state, PlayerId player) {
         List<Command> legal = new ArrayList<>();
-        for (LeadershipCardId cardId : catalog.leadershipCards().keySet()) {
-            Command candidate = new Command.ChooseLeadershipCard(player, cardId);
-            if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
-                legal.add(candidate);
+        for (Map.Entry<LeadershipCardId, LeadershipCardDef> entry : catalog.leadershipCards().entrySet()) {
+            LeadershipCardId cardId = entry.getKey();
+            List<Command> candidates = new ArrayList<>();
+            candidates.add(new Command.ChooseLeadershipCard(player, cardId));
+            for (LeadershipCardResolution resolution : leadershipResolutionCandidates(state, player, entry.getValue())) {
+                candidates.add(new Command.ChooseLeadershipCard(player, cardId, Optional.of(resolution)));
+            }
+            for (Command candidate : candidates) {
+                if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                    legal.add(candidate);
+                }
             }
         }
         return legal;
+    }
+
+    /**
+     * (BW11, the Zerg Stage III cards) representative commit-time resolutions for a card whose
+     * printed text asks its holder to choose a target — one per placed planet for a planet choice
+     * (Subtle Influence, Teeming Spawn), and for The Swarm Flies the "destroy as many as allowed"
+     * set (the first opposing transport on each route, in id order) beside the bare no-resolution
+     * command that destroys nothing. Not every legal target set is enumerated, exactly as {@link
+     * #canonicalPayment} offers one payment rather than every assignment; {@code decide} still
+     * filters each candidate. Empty for every other card.
+     */
+    private List<LeadershipCardResolution> leadershipResolutionCandidates(
+            GameState state, PlayerId player, LeadershipCardDef def) {
+        if (def.effects().isEmpty()) {
+            return List.of();
+        }
+        return switch (def.effects().get(0)) {
+            case LeadershipCardEffect.ExecutesBuildOrderOnAnyPlanetThenRetrievesWorkers ignored ->
+                    planetChoices(state);
+            case LeadershipCardEffect.CapsOpponentOrdersOnChosenPlanetNextPlanningPhase ignored ->
+                    planetChoices(state);
+            case LeadershipCardEffect.DestroysUpToOneEnemyTransportPerRoute ignored -> {
+                Map<RouteId, TransportId> firstPerRoute = new LinkedHashMap<>();
+                state.transports().values().stream()
+                        .filter(transport -> !transport.id().owner().equals(player))
+                        .sorted(Comparator.comparing((Transport transport) -> transport.id().owner().leader())
+                                .thenComparingInt(transport -> transport.id().index()))
+                        .forEach(transport -> firstPerRoute.putIfAbsent(transport.route(), transport.id()));
+                yield firstPerRoute.isEmpty()
+                        ? List.of()
+                        : List.of(new LeadershipCardResolution.DestroysTransports(
+                                HashTreePSet.from(firstPerRoute.values())));
+            }
+            default -> List.of();
+        };
+    }
+
+    private static List<LeadershipCardResolution> planetChoices(GameState state) {
+        return GalaxyPlacementQuery.placedPlanets(state).stream()
+                .sorted(Comparator.comparing(PlanetId::name))
+                .<LeadershipCardResolution>map(LeadershipCardResolution.ChoosesPlanet::new)
+                .toList();
     }
 
     /**
@@ -728,6 +778,15 @@ final class LegalCommandGenerator {
                 if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
                     legal.add(candidate);
                 }
+                // BW11 (Deathblow): the armed "as if it were a special (gold) <type> order" option.
+                Optional<OrderType> overrideType = LeadershipChoiceQuery.revealedOrderOverride(state, catalog, player)
+                        .map(Map.Entry::getValue);
+                if (overrideType.isPresent()) {
+                    Command override = new Command.ExecuteOrder(player, id, overrideType, true);
+                    if (Decider.decide(state, catalog, override) instanceof DecideOutcome.Decided) {
+                        legal.add(override);
+                    }
+                }
             }
         }
         return legal;
@@ -762,12 +821,15 @@ final class LegalCommandGenerator {
      * one whose {@code Frame.BuildFrame} is currently open for {@code player}.
      */
     private List<Command> legalPassBuildSteps(GameState state, PlayerId player) {
-        List<OrderId> candidateIds = state.orders().keySet().stream()
+        List<OrderId> candidateIds = new ArrayList<>(state.orders().keySet().stream()
                 .filter(id -> id.owner().equals(player))
                 .sorted(Comparator.comparing(OrderId::type)
                         .thenComparing(OrderId::special)
                         .thenComparingInt(OrderId::index))
-                .toList();
+                .toList());
+        // BW11 (Teeming Spawn): a Leadership card's token-less Build order has no entry in
+        // state.orders() at all.
+        candidateIds.add(LeadershipChoiceQuery.leadershipBuildOrder(player));
 
         List<Command> legal = new ArrayList<>();
         for (OrderId id : candidateIds) {

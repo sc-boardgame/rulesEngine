@@ -12,6 +12,7 @@ import static engine.catalog.AbilityFixtures.sacrifice;
 import static engine.catalog.AbilityFixtures.usesMajorCombatCardValues;
 
 import engine.state.LeadershipCardId;
+import engine.state.OrderType;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -367,28 +368,34 @@ final class LeadershipCardFixtures {
         };
     }
 
-    /** Each faction's two Stage III cards — not yet authored (BW11); transcribed for their printed data alone. */
+    /**
+     * Each faction's two Stage III cards — printed data for all twelve; the Zerg factions' four
+     * (Overmind, Kerrigan) carry their BW11 effects, the rest are left empty until authored.
+     */
     private static List<LeadershipCardDef> stageIII(Faction faction) {
         return switch (faction) {
             case OVERMIND -> List.of(
                     laterStageCard(faction, Stage.III, "The Swarm Flies",
-                            "Destroy up to 1 enemy transport on each navigation route.", false, false),
+                            "Destroy up to 1 enemy transport on each navigation route.", false, false,
+                            new LeadershipCardEffect.DestroysUpToOneEnemyTransportPerRoute()),
                     laterStageCard(faction, Stage.III, "Teeming Spawn",
                             "Immediately execute a Build order on any planet. Then, take all of your workers "
                                     + "from resource cards and permanent resources and place them into your "
                                     + "Worker Pool.",
-                            false, false));
+                            false, false, new LeadershipCardEffect.ExecutesBuildOrderOnAnyPlanetThenRetrievesWorkers()));
             case KERRIGAN -> List.of(
                     laterStageCard(faction, Stage.III, "Subtle Influence",
                             "Choose a planet on which you have more units than each individual player. "
                                     + "During the next Planning Phase, each opponent may not place more than 1 "
                                     + "order token on this planet.",
-                            false, false),
+                            false, false, new LeadershipCardEffect.CapsOpponentOrdersOnChosenPlanetNextPlanningPhase(1)),
                     laterStageCard(faction, Stage.III, "Deathblow",
                             "Each time you reveal an order during the next Action Phase, you may execute it "
                                     + "as if it were a special (gold) Mobilize order. Then place it back in "
                                     + "your pile of unused order tokens.",
-                            false, false));
+                            false, false,
+                            new LeadershipCardEffect.MayExecuteRevealedOrdersAsSpecialNextActionPhase(
+                                    OrderType.MOBILIZE)));
             case RAYNOR -> List.of(
                     laterStageCard(faction, Stage.III, "Psi-Disruptor",
                             "Choose a planet with at least 1 friendly unit on it. All opposing units on the "

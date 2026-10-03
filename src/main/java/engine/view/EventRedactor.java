@@ -400,6 +400,15 @@ public final class EventRedactor {
             case Event.CardRecharged recharged -> new RedactedEvent.CardRecharged(
                     recharged.skirmishIndex(), recharged.side(), recharged.slot(), recharged.card(),
                     recharged.grantingTechnology());
+            case Event.LeadershipCardArmed armed -> new RedactedEvent.LeadershipCardArmed(
+                    armed.player(), armed.card(), armed.effect());
+            case Event.ArmedLeadershipCardsExpired expired -> new RedactedEvent.ArmedLeadershipCardsExpired(
+                    expired.expired());
+            case Event.OrderExecutedAsSpecialByLeadershipCard executed ->
+                    new RedactedEvent.OrderExecutedAsSpecialByLeadershipCard(
+                            executed.order(), executed.card(), executed.asType());
+            case Event.LeadershipBuildOrderFinished finished -> new RedactedEvent.LeadershipBuildOrderFinished(
+                    finished.order());
         };
     }
 

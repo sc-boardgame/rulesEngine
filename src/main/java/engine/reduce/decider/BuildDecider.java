@@ -19,6 +19,7 @@ import engine.command.Rejection;
 import engine.event.Event;
 import engine.query.AreaRestrictionQuery;
 import engine.query.BuildOrderQuery;
+import engine.query.LeadershipChoiceQuery;
 import engine.query.CatalogAvailabilityQuery;
 import engine.query.ComponentLimitQuery;
 import engine.query.ConstructionQuery;
@@ -87,6 +88,13 @@ final class BuildDecider {
                 state, catalog, pass.player(), buildFrame.planet(), buildFrame.step());
         if (next.isPresent()) {
             return new Decider.DecideOutcome.Decided(List.of(new Event.BuildStepAdvanced(pass.order(), next.get())));
+        }
+        if (LeadershipChoiceQuery.isLeadershipBuildOrder(pass.order())) {
+            // BW11 (Teeming Spawn): no token to return; "then, take all of your workers from
+            // resource cards and permanent resources and place them into your Worker Pool".
+            return new Decider.DecideOutcome.Decided(List.of(
+                    new Event.LeadershipBuildOrderFinished(pass.order()),
+                    new Event.WorkersRetrieved(pass.player())));
         }
         return new Decider.DecideOutcome.Decided(List.of(new Event.OrderReturned(pass.order(), buildFrame.planet(),
                 SpecialOrderQuery.returnsToSpecialOrderPool(state, catalog, pass.order(), buildFrame.planet()))));
@@ -682,10 +690,13 @@ final class BuildDecider {
                 || !buildFrame.order().equals(order)) {
             return new BuildFrameCheck.Refused(new Rejection.NoBuildInProgress(order, RuleId.BLD_BG_020));
         }
-        Frame.ExecutionFrame executionFrame = (Frame.ExecutionFrame) stack.get(1);
-        if (!executionFrame.current().equals(player)) {
-            return new BuildFrameCheck.Refused(
-                    new Rejection.NotYourTurn(executionFrame.current(), player, RuleId.EXEC_BG_010));
+        // BW11 (Teeming Spawn): a Leadership card's token-less Build order runs above the
+        // RegroupingFrame instead, where there is no turn — only its own owner may act on it.
+        PlayerId acting = stack.get(1) instanceof Frame.ExecutionFrame executionFrame
+                ? executionFrame.current()
+                : buildFrame.order().owner();
+        if (!acting.equals(player)) {
+            return new BuildFrameCheck.Refused(new Rejection.NotYourTurn(acting, player, RuleId.EXEC_BG_010));
         }
         return new BuildFrameCheck.Ok(buildFrame);
     }

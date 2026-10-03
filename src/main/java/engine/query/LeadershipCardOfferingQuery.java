@@ -103,6 +103,14 @@ public final class LeadershipCardOfferingQuery {
             // Player.leadershipCardsInPlayArea at their own call sites, never through this switch.
             case LeadershipCardEffect.GrantsFreeWorkerOrTransportPerBuildAndDoublesResearchAndSupplyModules ignored ->
                     true;
+            // BW11 (the Zerg Stage III cards: The Swarm Flies, Teeming Spawn, Subtle Influence,
+            // Deathblow): targets ride on the commit-time resolution; resolution either acts at
+            // once (transport destruction, the Build order) or arms the card for a later phase
+            // (Player.armedLeadershipCards), read from PlanningDecider/ExecutionDecider.
+            case LeadershipCardEffect.DestroysUpToOneEnemyTransportPerRoute ignored -> true;
+            case LeadershipCardEffect.ExecutesBuildOrderOnAnyPlanetThenRetrievesWorkers ignored -> true;
+            case LeadershipCardEffect.CapsOpponentOrdersOnChosenPlanetNextPlanningPhase ignored -> true;
+            case LeadershipCardEffect.MayExecuteRevealedOrdersAsSpecialNextActionPhase ignored -> true;
             default -> false;
         };
     }

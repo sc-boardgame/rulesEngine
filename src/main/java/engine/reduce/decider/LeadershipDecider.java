@@ -14,6 +14,8 @@ import engine.command.Command;
 import engine.command.Rejection;
 import engine.event.Event;
 import engine.query.AreaRestrictionQuery;
+import engine.query.BuildOrderQuery;
+import engine.query.GalaxyPlacementQuery;
 import engine.query.CatalogAvailabilityQuery;
 import engine.query.ComponentLimitQuery;
 import engine.query.ConstructionQuery;
@@ -27,6 +29,7 @@ import engine.query.UnitLocationQuery;
 import engine.query.UnitQuery;
 import engine.reduce.applier.Applier;
 import engine.rules.RuleId;
+import engine.state.ArmedLeadershipEffect;
 import engine.state.Base;
 import engine.state.BuildStep;
 import engine.state.CardId;
@@ -44,10 +47,15 @@ import engine.state.PlayerId;
 import engine.state.RegroupingStep;
 import engine.state.ResourceCard;
 import engine.state.ResourceCardId;
+import engine.state.RouteId;
 import engine.state.TechnologyDestination;
+import engine.state.Transport;
+import engine.state.TransportId;
 import engine.state.Unit;
 import engine.state.UnitId;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -115,7 +123,7 @@ final class LeadershipDecider {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.LeadershipCardEffectNotYetAvailable(command.card(), RuleId.LEAD_BW_020));
         }
-        if (!validResolution(state, catalog, def, command.resolution())) {
+        if (!validResolution(state, catalog, command.player(), def, command.resolution())) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.IllegalLeadershipCardResolution(command.card(), RuleId.LEAD_BW_020));
         }
@@ -141,14 +149,28 @@ final class LeadershipDecider {
         events.add(new Event.LeadershipCardsRevealed(choice.stage(), allChosen, keptInPlayArea));
 
         GameState working = Applier.applyAll(state, events);
+        List<PlayerId> deferredBuildOrders = new ArrayList<>();
         for (PlayerId seated : RoundQuery.seatingOrder(working)) {
             LeadershipCardId cardId = allChosen.get(seated);
             if (cardId == null) {
                 continue;
             }
             LeadershipCardDef chosenDef = catalog.leadershipCards().get(cardId);
-            List<Event> resolution = resolveEffect(
-                    working, catalog, seated, cardId, chosenDef, Optional.ofNullable(resolutions.get(seated)));
+            Optional<LeadershipCardResolution> chosenResolution = Optional.ofNullable(resolutions.get(seated));
+            // BW11 (Teeming Spawn): its Build order pushes a Frame.BuildFrame above the
+            // RegroupingFrame, so it opens only once every other card in this reveal has resolved
+            // — a later card's own fold may still expect the RegroupingFrame on top.
+            if (!chosenDef.effects().isEmpty() && chosenDef.effects().get(0)
+                    instanceof LeadershipCardEffect.ExecutesBuildOrderOnAnyPlanetThenRetrievesWorkers) {
+                deferredBuildOrders.add(seated);
+                continue;
+            }
+            List<Event> resolution = resolveEffect(working, catalog, seated, cardId, chosenDef, chosenResolution);
+            events.addAll(resolution);
+            working = Applier.applyAll(working, resolution);
+        }
+        for (PlayerId holder : deferredBuildOrders) {
+            List<Event> resolution = resolveTeemingSpawn(working, catalog, holder, resolutions.get(holder));
             events.addAll(resolution);
             working = Applier.applyAll(working, resolution);
         }
@@ -160,7 +182,8 @@ final class LeadershipDecider {
      * I's or Storage Facilities' own — every other effect requires {@code resolution} to be empty.
      */
     private static boolean validResolution(
-            GameState state, Catalog catalog, LeadershipCardDef def, Optional<LeadershipCardResolution> resolution) {
+            GameState state, Catalog catalog, PlayerId player, LeadershipCardDef def,
+            Optional<LeadershipCardResolution> resolution) {
         LeadershipCardEffect effect = def.effects().isEmpty() ? null : def.effects().get(0);
         if (effect instanceof LeadershipCardEffect.SelectsOwnStartingPlanetsAndMayReassignFirstPlayer) {
             return validArcturusResolution(state, catalog, resolution);
@@ -168,8 +191,46 @@ final class LeadershipDecider {
         if (effect instanceof LeadershipCardEffect.GrantsResourceTokensAtGameStartAndEachRegroupingPhase grant) {
             return validStorageFacilitiesGameStartResolution(grant, resolution);
         }
+        if (effect instanceof LeadershipCardEffect.DestroysUpToOneEnemyTransportPerRoute) {
+            return validSwarmFliesResolution(state, player, resolution);
+        }
+        if (effect instanceof LeadershipCardEffect.ExecutesBuildOrderOnAnyPlanetThenRetrievesWorkers) {
+            return resolution.isPresent()
+                    && resolution.get() instanceof LeadershipCardResolution.ChoosesPlanet chosen
+                    && GalaxyPlacementQuery.placedPlanets(state).contains(chosen.planet());
+        }
+        if (effect instanceof LeadershipCardEffect.CapsOpponentOrdersOnChosenPlanetNextPlanningPhase) {
+            return resolution.isPresent()
+                    && resolution.get() instanceof LeadershipCardResolution.ChoosesPlanet chosen
+                    && GalaxyPlacementQuery.placedPlanets(state).contains(chosen.planet())
+                    && LeadershipChoiceQuery.hasMoreUnitsThanEachOtherPlayer(state, player, chosen.planet());
+        }
         return resolution.isEmpty();
     }
+
+    /**
+     * (The Swarm Flies, BW11) "up to" — an empty {@code resolution} destroys nothing and is always
+     * valid; a present one must be {@code DestroysTransports} naming only transports currently on
+     * the board, none of them the holder's own, and at most one per navigation route.
+     */
+    private static boolean validSwarmFliesResolution(
+            GameState state, PlayerId player, Optional<LeadershipCardResolution> resolution) {
+        if (resolution.isEmpty()) {
+            return true;
+        }
+        if (!(resolution.get() instanceof LeadershipCardResolution.DestroysTransports destroys)) {
+            return false;
+        }
+        Set<RouteId> routes = new HashSet<>();
+        for (TransportId id : destroys.transports()) {
+            Transport transport = state.transports().get(id);
+            if (transport == null || id.owner().equals(player) || !routes.add(transport.route())) {
+                return false;
+            }
+        }
+        return true;
+    }
+
 
     /**
      * (Emperor Arcturus I, F15) both printed powers are independently optional, so an empty
@@ -333,6 +394,27 @@ final class LeadershipDecider {
                         ? List.of()
                         : List.of(new Event.ConquestPointTokenPlacementPending(player, cardId, owed));
             }
+            // BW11 (The Swarm Flies): the commit-time targets, re-read against the board as it
+            // stands at this card's own turn in LEAD-BW-040's order — a target an earlier card
+            // already removed is skipped. Reuses Event.TransportDestroyed verbatim, the same event
+            // the Event card DestroysTransportsOnChosenRoute already emits for a forced destruction.
+            case LeadershipCardEffect.DestroysUpToOneEnemyTransportPerRoute ignored ->
+                    resolveSwarmFlies(state, player, resolution);
+            // BW11 (Teeming Spawn): resolved after every other card in the reveal instead, by
+            // decideChooseLeadershipCard itself (resolveTeemingSpawn) — never reaches this switch.
+            case LeadershipCardEffect.ExecutesBuildOrderOnAnyPlanetThenRetrievesWorkers ignored ->
+                    throw new IllegalStateException("Teeming Spawn resolves via resolveTeemingSpawn");
+            // BW11 (Subtle Influence): re-checks the "more units than each individual player"
+            // condition on the board as it stands now; if an earlier card in this reveal broke it,
+            // the card resolves with no effect. Otherwise arms it for the next Planning Phase,
+            // where PlanningDecider.placementLegality reads the cap.
+            case LeadershipCardEffect.CapsOpponentOrdersOnChosenPlanetNextPlanningPhase ignored ->
+                    resolveSubtleInfluence(state, player, cardId, resolution);
+            // BW11 (Deathblow): arms the card for the next Action Phase, where
+            // ExecutionDecider.decideExecuteOrder reads it per revealed order.
+            case LeadershipCardEffect.MayExecuteRevealedOrdersAsSpecialNextActionPhase ignored -> List.of(
+                    new Event.LeadershipCardArmed(player, cardId, new ArmedLeadershipEffect(
+                            ArmedLeadershipEffect.Window.NEXT_ACTION_PHASE, HashTreePSet.empty())));
             default -> throw new IllegalStateException(
                     "LeadershipCardEffect resolution not yet authored (unreachable via LeadershipCardOfferingQuery): "
                             + effect);
@@ -358,6 +440,53 @@ final class LeadershipDecider {
             events.add(new Event.EventCardDrawn(player, state.eventDeck().get(i)));
         }
         return events;
+    }
+
+    /** (The Swarm Flies, BW11) one {@code Event.TransportDestroyed} per named target still on the board. */
+    private static List<Event> resolveSwarmFlies(
+            GameState state, PlayerId player, Optional<LeadershipCardResolution> resolution) {
+        if (resolution.isEmpty()) {
+            return List.of();
+        }
+        var destroys = (LeadershipCardResolution.DestroysTransports) resolution.get();
+        List<Event> events = new ArrayList<>();
+        destroys.transports().stream()
+                .filter(id -> state.transports().containsKey(id) && !id.owner().equals(player))
+                .sorted(Comparator.comparing((TransportId id) -> id.owner().leader())
+                        .thenComparingInt(TransportId::index))
+                .forEach(id -> events.add(new Event.TransportDestroyed(id.owner(), id)));
+        return events;
+    }
+
+    /** (Subtle Influence, BW11) arms the card on its chosen planet, if the unit-majority condition still holds. */
+    private static List<Event> resolveSubtleInfluence(
+            GameState state, PlayerId player, LeadershipCardId cardId, Optional<LeadershipCardResolution> resolution) {
+        PlanetId planet = ((LeadershipCardResolution.ChoosesPlanet) resolution.orElseThrow()).planet();
+        if (!LeadershipChoiceQuery.hasMoreUnitsThanEachOtherPlayer(state, player, planet)) {
+            return List.of();
+        }
+        return List.of(new Event.LeadershipCardArmed(player, cardId, new ArmedLeadershipEffect(
+                ArmedLeadershipEffect.Window.NEXT_PLANNING_PHASE, HashTreePSet.singleton(planet))));
+    }
+
+    /**
+     * (Teeming Spawn, BW11) "Immediately execute a Build order on any planet": opens a {@code
+     * Frame.BuildFrame} on the chosen planet for {@code player}'s token-less Build order ({@code
+     * LeadershipChoiceQuery#leadershipBuildOrder}) at its first reachable sub-step, exactly as an
+     * Action-Phase Build order would ({@code BLD-BG-020}); its last {@code Command.PassBuildStep}
+     * then retrieves the workers ({@code BuildDecider#decidePassBuildStep}). With no reachable
+     * sub-step at all ({@code BLD-BG-070}'s shape: nothing of his on the planet), the Build order
+     * does nothing and the workers are retrieved straight away.
+     */
+    private static List<Event> resolveTeemingSpawn(
+            GameState state, Catalog catalog, PlayerId player, LeadershipCardResolution resolution) {
+        PlanetId planet = ((LeadershipCardResolution.ChoosesPlanet) resolution).planet();
+        Optional<BuildStep> firstStep = BuildOrderQuery.firstReachableStep(state, catalog, player, planet);
+        if (firstStep.isPresent()) {
+            return List.of(new Event.BuildingStarted(
+                    LeadershipChoiceQuery.leadershipBuildOrder(player), planet, firstStep.get()));
+        }
+        return List.of(new Event.WorkersRetrieved(player));
     }
 
     private static List<Event> resolveEmperorArcturusI(

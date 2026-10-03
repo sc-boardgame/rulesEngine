@@ -5,6 +5,7 @@ import engine.catalog.ResourceType;
 import java.io.Serializable;
 import java.util.Map;
 import java.util.Optional;
+import org.pcollections.PSet;
 import org.pcollections.PVector;
 
 /**
@@ -42,5 +43,16 @@ public sealed interface LeadershipCardResolution extends Serializable {
      * wrapping it here, since that choice is never bundled with a Leadership-card commit).
      */
     record GrantsResourceTokensChoice(Map<ResourceType, Integer> tokens) implements LeadershipCardResolution {
+    }
+
+    /**
+     * (The Swarm Flies, BW11) the opposing transports to destroy — at most one per navigation
+     * route, possibly none ("up to").
+     */
+    record DestroysTransports(PSet<TransportId> transports) implements LeadershipCardResolution {
+    }
+
+    /** (Subtle Influence, Teeming Spawn, BW11) the one planet the card's printed text asks its holder to choose. */
+    record ChoosesPlanet(PlanetId planet) implements LeadershipCardResolution {
     }
 }

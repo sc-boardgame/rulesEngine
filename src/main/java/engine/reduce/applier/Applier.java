@@ -87,6 +87,13 @@ public final class Applier {
             case Event.ExecutionTurnAdvanced advanced -> ExecutionApplier.applyExecutionTurnAdvanced(state, advanced);
             case Event.StarOrderTreatedAsSpecial treated ->
                     ExecutionApplier.applyStarOrderTreatedAsSpecial(state, treated);
+            case Event.OrderExecutedAsSpecialByLeadershipCard executed ->
+                    ExecutionApplier.applyOrderExecutedAsSpecialByLeadershipCard(state, executed);
+            case Event.LeadershipCardArmed armed -> LeadershipApplier.applyLeadershipCardArmed(state, armed);
+            case Event.ArmedLeadershipCardsExpired expired ->
+                    LeadershipApplier.applyArmedLeadershipCardsExpired(state, expired);
+            case Event.LeadershipBuildOrderFinished finished ->
+                    BuildApplier.applyLeadershipBuildOrderFinished(state, finished);
             case Event.EventCardDrawn drawn -> ExecutionApplier.applyEventCardDrawn(state, drawn);
             case Event.BuildingStarted started -> BuildApplier.applyBuildingStarted(state, started);
             case Event.BuildStepAdvanced advanced -> BuildApplier.applyBuildStepAdvanced(state, advanced);
@@ -639,7 +646,7 @@ public final class Applier {
                 player.discardPile(),
                 player.technologyDeck(),
                 player.playAreaTechnologies(),
-                player.eliminated(), player.resourceTokens(), player.chosenLeadershipCards(), player.leadershipCardsInPlayArea(), player.specialOrderPool());
+                player.eliminated(), player.resourceTokens(), player.chosenLeadershipCards(), player.leadershipCardsInPlayArea(), player.specialOrderPool(), player.armedLeadershipCards());
     }
 
     static Player withWorkerPool(Player player, WorkerPool pool) {
@@ -655,7 +662,7 @@ public final class Applier {
                 player.discardPile(),
                 player.technologyDeck(),
                 player.playAreaTechnologies(),
-                player.eliminated(), player.resourceTokens(), player.chosenLeadershipCards(), player.leadershipCardsInPlayArea(), player.specialOrderPool());
+                player.eliminated(), player.resourceTokens(), player.chosenLeadershipCards(), player.leadershipCardsInPlayArea(), player.specialOrderPool(), player.armedLeadershipCards());
     }
 
     static Player withBuildingLevels(Player player, PMap<BuildingType, Integer> buildingLevels) {
@@ -671,7 +678,7 @@ public final class Applier {
                 player.discardPile(),
                 player.technologyDeck(),
                 player.playAreaTechnologies(),
-                player.eliminated(), player.resourceTokens(), player.chosenLeadershipCards(), player.leadershipCardsInPlayArea(), player.specialOrderPool());
+                player.eliminated(), player.resourceTokens(), player.chosenLeadershipCards(), player.leadershipCardsInPlayArea(), player.specialOrderPool(), player.armedLeadershipCards());
     }
 
     /** {@code RuleId.REGR_BG_180}: installs a new hand/discard-pile pair, e.g. after a Combat-card discard. */
@@ -688,7 +695,7 @@ public final class Applier {
                 discardPile,
                 player.technologyDeck(),
                 player.playAreaTechnologies(),
-                player.eliminated(), player.resourceTokens(), player.chosenLeadershipCards(), player.leadershipCardsInPlayArea(), player.specialOrderPool());
+                player.eliminated(), player.resourceTokens(), player.chosenLeadershipCards(), player.leadershipCardsInPlayArea(), player.specialOrderPool(), player.armedLeadershipCards());
     }
 
     /**
@@ -708,7 +715,7 @@ public final class Applier {
                 discardPile,
                 technologyDeck,
                 player.playAreaTechnologies(),
-                player.eliminated(), player.resourceTokens(), player.chosenLeadershipCards(), player.leadershipCardsInPlayArea(), player.specialOrderPool());
+                player.eliminated(), player.resourceTokens(), player.chosenLeadershipCards(), player.leadershipCardsInPlayArea(), player.specialOrderPool(), player.armedLeadershipCards());
     }
 
     /**
@@ -720,7 +727,7 @@ public final class Applier {
         return new Player(
                 player.id(), player.faction(), player.conquestPoints(), player.workerPool(), player.buildingLevels(),
                 player.moduleCounts(), player.combatCardDrawPile(), hand, player.discardPile(),
-                player.technologyDeck(), player.playAreaTechnologies(), player.eliminated(), player.resourceTokens(), player.chosenLeadershipCards(), player.leadershipCardsInPlayArea(), player.specialOrderPool());
+                player.technologyDeck(), player.playAreaTechnologies(), player.eliminated(), player.resourceTokens(), player.chosenLeadershipCards(), player.leadershipCardsInPlayArea(), player.specialOrderPool(), player.armedLeadershipCards());
     }
 
     /**
@@ -741,7 +748,7 @@ public final class Applier {
                 player.discardPile(),
                 technologyDeck,
                 playAreaTechnologies,
-                player.eliminated(), player.resourceTokens(), player.chosenLeadershipCards(), player.leadershipCardsInPlayArea(), player.specialOrderPool());
+                player.eliminated(), player.resourceTokens(), player.chosenLeadershipCards(), player.leadershipCardsInPlayArea(), player.specialOrderPool(), player.armedLeadershipCards());
     }
 
     /**
@@ -763,7 +770,7 @@ public final class Applier {
                 discardPile,
                 technologyDeck,
                 player.playAreaTechnologies(),
-                player.eliminated(), player.resourceTokens(), player.chosenLeadershipCards(), player.leadershipCardsInPlayArea(), player.specialOrderPool());
+                player.eliminated(), player.resourceTokens(), player.chosenLeadershipCards(), player.leadershipCardsInPlayArea(), player.specialOrderPool(), player.armedLeadershipCards());
     }
 
     /** {@code RuleId.SET_BG_090}: installs the split technology deck/combat draw pile pair. */
@@ -781,7 +788,7 @@ public final class Applier {
                 player.discardPile(),
                 technologyDeck,
                 player.playAreaTechnologies(),
-                player.eliminated(), player.resourceTokens(), player.chosenLeadershipCards(), player.leadershipCardsInPlayArea(), player.specialOrderPool());
+                player.eliminated(), player.resourceTokens(), player.chosenLeadershipCards(), player.leadershipCardsInPlayArea(), player.specialOrderPool(), player.armedLeadershipCards());
     }
 
     /** {@code RuleId.SET_BG_100}: installs the starting hand and draw pile's shuffled remainder. */
@@ -798,7 +805,7 @@ public final class Applier {
                 player.discardPile(),
                 player.technologyDeck(),
                 player.playAreaTechnologies(),
-                player.eliminated(), player.resourceTokens(), player.chosenLeadershipCards(), player.leadershipCardsInPlayArea(), player.specialOrderPool());
+                player.eliminated(), player.resourceTokens(), player.chosenLeadershipCards(), player.leadershipCardsInPlayArea(), player.specialOrderPool(), player.armedLeadershipCards());
     }
 
     /**
@@ -820,7 +827,7 @@ public final class Applier {
                 discardPile,
                 player.technologyDeck(),
                 player.playAreaTechnologies(),
-                player.eliminated(), player.resourceTokens(), player.chosenLeadershipCards(), player.leadershipCardsInPlayArea(), player.specialOrderPool());
+                player.eliminated(), player.resourceTokens(), player.chosenLeadershipCards(), player.leadershipCardsInPlayArea(), player.specialOrderPool(), player.armedLeadershipCards());
     }
 
     static Player withModuleCounts(Player player, PMap<ModuleType, Integer> moduleCounts) {
@@ -836,7 +843,7 @@ public final class Applier {
                 player.discardPile(),
                 player.technologyDeck(),
                 player.playAreaTechnologies(),
-                player.eliminated(), player.resourceTokens(), player.chosenLeadershipCards(), player.leadershipCardsInPlayArea(), player.specialOrderPool());
+                player.eliminated(), player.resourceTokens(), player.chosenLeadershipCards(), player.leadershipCardsInPlayArea(), player.specialOrderPool(), player.armedLeadershipCards());
     }
 
     /** {@code RuleId.WIN_BG_090}: sets {@code Player.eliminated}; {@code decide} already judged the fact. */
@@ -853,7 +860,7 @@ public final class Applier {
                 player.discardPile(),
                 player.technologyDeck(),
                 player.playAreaTechnologies(),
-                eliminated, player.resourceTokens(), player.chosenLeadershipCards(), player.leadershipCardsInPlayArea(), player.specialOrderPool());
+                eliminated, player.resourceTokens(), player.chosenLeadershipCards(), player.leadershipCardsInPlayArea(), player.specialOrderPool(), player.armedLeadershipCards());
     }
 
     /**
@@ -876,7 +883,7 @@ public final class Applier {
                 player.technologyDeck(),
                 player.playAreaTechnologies(),
                 player.eliminated(), player.resourceTokens(), player.chosenLeadershipCards(),
-                player.leadershipCardsInPlayArea(), specialOrderPool);
+                player.leadershipCardsInPlayArea(), specialOrderPool, player.armedLeadershipCards());
     }
 
     static GameState withEventCards(GameState state, PMap<EventCardId, EventCard> eventCards) {

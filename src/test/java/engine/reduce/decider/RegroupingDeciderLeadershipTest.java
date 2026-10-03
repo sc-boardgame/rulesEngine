@@ -144,20 +144,23 @@ class RegroupingDeciderLeadershipTest {
      * {@code RuleId.LEAD_BW_030} (rulesEngine#27 deadlock 1): the step is SKIPPED for a stage no
      * seat could answer, instead of opening a roster that nothing can drain.
      *
-     * <p>Every Stage III card is printed in the catalog but none is authored yet (BW11), so {@code
-     * LeadershipCardOfferingQuery.isOffered} rejects all of them and {@code legalCommands} offers
+     * <p>When this was found, no Stage III card was authored yet, so {@code
+     * LeadershipCardOfferingQuery.isOffered} rejected all of them and {@code legalCommands} offered
      * no {@code ChooseLeadershipCard} to anybody. Opening the roster anyway parked the game with
      * zero legal commands for EVERY seat — 26 of 40 bot-driven Brood War games ended there, and a
-     * live game was reported stuck in exactly this position (ui-browser#68).
+     * live game was reported stuck in exactly this position (ui-browser#68). BW11 authors Stage III
+     * card by card, so the position is rebuilt here against a catalog whose Stage III effects are
+     * stripped, keeping the guard tested however many of the real cards are authored.
      */
     @Test
     void aStageNoSeatCanAnswerSkipsStepFiveInsteadOfDeadlocking() {
         GameState state = stageIIIRegroupingState();
+        Catalog unauthored = catalogWithStageIIIUnauthored();
 
-        assertFalse(LeadershipChoiceQuery.needsChoiceThisRegroupingPhase(state, CATALOG));
-        assertTrue(LeadershipChoiceQuery.awaitingChoiceFor(state, CATALOG, Stage.III).isEmpty());
+        assertFalse(LeadershipChoiceQuery.needsChoiceThisRegroupingPhase(state, unauthored));
+        assertTrue(LeadershipChoiceQuery.awaitingChoiceFor(state, unauthored, Stage.III).isEmpty());
 
-        List<Event> events = RegroupingDecider.resolveSteps1Through7(state, CATALOG);
+        List<Event> events = RegroupingDecider.resolveSteps1Through7(state, unauthored);
 
         assertFalse(events.stream().anyMatch(
                 e -> e.equals(new Event.RegroupingStepAdvanced(RegroupingStep.CHOOSE_LEADERSHIP_CARDS))));
@@ -208,6 +211,22 @@ class RegroupingDeciderLeadershipTest {
     @Test
     void theBaseGameNeverOpensStepFive() {
         assertFalse(LeadershipChoiceQuery.needsChoiceThisRegroupingPhase(freshRegroupingState(false), CATALOG));
+    }
+
+    /** {@link #CATALOG} with every Stage III Leadership card's effects emptied — "printed, not yet authored". */
+    private static Catalog catalogWithStageIIIUnauthored() {
+        java.util.Map<LeadershipCardId, engine.catalog.LeadershipCardDef> cards = new java.util.LinkedHashMap<>();
+        CATALOG.leadershipCards().forEach((id, def) -> cards.put(id, id.stage() != Stage.III ? def
+                : new engine.catalog.LeadershipCardDef(def.faction(), def.stage(), def.printedName(),
+                        def.startingUnits(), def.startingWorkers(), def.startingTransports(), def.cardText(),
+                        def.specialVictoryTrait(), def.heroTrait(), def.keepInPlayArea(),
+                        org.pcollections.TreePVector.empty())));
+        return new Catalog(CATALOG.cards(), CATALOG.units(), CATALOG.planets(), CATALOG.buildings(),
+                CATALOG.workers(), CATALOG.transports(), CATALOG.bases(), CATALOG.modules(), CATALOG.resourceCards(),
+                CATALOG.permanentResources(), CATALOG.eventCards(), CATALOG.ordersPerRound(),
+                CATALOG.factionCardPool(), CATALOG.eventDeckRemovalCounts(), CATALOG.specialVictoryObjectives(),
+                CATALOG.factionSheets(), CATALOG.broodWarFactionSheets(), CATALOG.broodWarUnitOverlays(),
+                CATALOG.installations(), cards, CATALOG.guardTokenComponentLimit());
     }
 
     /** Any real catalog Stage III Event card, so {@code currentStage} reads Stage III. */

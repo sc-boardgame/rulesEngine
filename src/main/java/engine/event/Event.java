@@ -9,6 +9,7 @@ import engine.catalog.PlanetDefId;
 import engine.catalog.ResourceType;
 import engine.catalog.Stage;
 import engine.query.ResourcePaymentQuery.CardPayment;
+import engine.state.ArmedLeadershipEffect;
 import engine.state.BaseId;
 import engine.state.BattleOutcome;
 import engine.state.BattleSide;
@@ -27,6 +28,7 @@ import engine.state.InstallationId;
 import engine.state.LeadershipCardId;
 import engine.state.LeadershipCardResolution;
 import engine.state.OrderId;
+import engine.state.OrderType;
 import engine.state.PlanetId;
 import engine.state.PlayerId;
 import engine.state.RegroupingStep;
@@ -2885,5 +2887,49 @@ public sealed interface Event {
      */
     record SplashCasualtyResolved(OrderId order, TriggeredSplash resolved, boolean returnedToTechnologyDeck)
             implements Event {
+    }
+
+    /**
+     * ({@code LEAD-BW-050}, BW11: Subtle Influence, Deathblow) {@code player}'s just-resolved
+     * one-time Stage III {@code card} waits for a later phase: {@code Applier} records {@code effect}
+     * under {@code card} on {@code Player.armedLeadershipCards}. Fully public — the card itself was
+     * just revealed to everyone, and so is the planet it chose.
+     */
+    record LeadershipCardArmed(PlayerId player, LeadershipCardId card, ArmedLeadershipEffect effect)
+            implements Event {
+    }
+
+    /**
+     * ({@code LEAD-BW-050}, BW11) the phase every listed armed card was waiting for has just ended
+     * — emitted by {@code decide} right after the {@link ExecutionPhaseBegan} that closes a Planning
+     * Phase ({@code NEXT_PLANNING_PHASE} entries) or the {@link RegroupingPhaseBegan} that closes an
+     * Action Phase ({@code NEXT_ACTION_PHASE} entries). {@code Applier} removes each listed card from
+     * its player's {@code Player.armedLeadershipCards}. Fully public.
+     */
+    record ArmedLeadershipCardsExpired(PMap<PlayerId, PSet<LeadershipCardId>> expired) implements Event {
+    }
+
+    /**
+     * ({@code LEAD-BW-050}, BW11: Deathblow) the revealed {@code order}'s owner chose to execute it
+     * "as if it were a special (gold) {@code asType} order" under his armed {@code card} —
+     * emitted by {@code decide} ahead of the {@code asType} branch's own start event, exactly where
+     * {@link StarOrderTreatedAsSpecial} sits for a Star order, and folded the same way: {@code
+     * Applier} sets {@code Frame.ExecutionFrame.starTreatedAsSpecial}, which {@code
+     * engine.query.SpecialOrderQuery#executesAsSpecial} reads for the rest of this execution and
+     * which keeps the token out of the Special Order Pool when it returns ("then place it back in
+     * your pile of unused order tokens"). Fully public, like every execution-time choice.
+     */
+    record OrderExecutedAsSpecialByLeadershipCard(OrderId order, LeadershipCardId card, OrderType asType)
+            implements Event {
+    }
+
+    /**
+     * ({@code LEAD-BW-050}, BW11: Teeming Spawn) the token-less Build order a Leadership card
+     * opened above the {@code Frame.RegroupingFrame} passed its last reachable sub-step. {@code
+     * Applier} pops the matching {@code Frame.BuildFrame}; no order token exists to return, so this
+     * stands in for {@link OrderReturned}. {@code decide} follows it with {@link WorkersRetrieved}
+     * for the card's own "then take all of your workers ... into your Worker Pool". Fully public.
+     */
+    record LeadershipBuildOrderFinished(OrderId order) implements Event {
     }
 }

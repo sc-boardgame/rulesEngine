@@ -1,5 +1,6 @@
 package engine.catalog;
 
+import engine.state.OrderType;
 import java.io.Serializable;
 import java.util.Optional;
 import org.pcollections.PVector;
@@ -280,6 +281,55 @@ public sealed interface LeadershipCardEffect extends Serializable {
             UnitDefId figure, PVector<Ability> abilities, PVector<Ability> suppressedTraits,
             Optional<String> freeResearchTechName, boolean respawnsAtEndOfRegrouping,
             boolean searchesCombatDeckForOneCard)
+            implements LeadershipCardEffect {
+    }
+
+    /**
+     * (The Swarm Flies, BW11) "Destroy up to 1 enemy transport on each navigation route" — the
+     * holder names his targets on {@code Command.ChooseLeadershipCard#resolution} ({@code
+     * LeadershipCardResolution.DestroysTransports}, the Emperor Arcturus I commit-time precedent):
+     * any set of opposing transports, at most one per route, possibly empty. Re-checked when the
+     * card actually resolves ({@code LEAD-BW-040}'s order can let an earlier card change the board
+     * first): a named transport no longer on the board is simply skipped.
+     */
+    record DestroysUpToOneEnemyTransportPerRoute() implements LeadershipCardEffect {
+    }
+
+    /**
+     * (Teeming Spawn, BW11) "Immediately execute a Build order on any planet. Then, take all of your
+     * workers from resource cards and permanent resources and place them into your Worker Pool" —
+     * the planet rides on {@code LeadershipCardResolution.ChoosesPlanet} (any planet on the board,
+     * no order token and no placement rule involved). Resolution opens an ordinary {@code
+     * Frame.BuildFrame} above the {@code Frame.RegroupingFrame} for a token-less Build order
+     * ({@code engine.query.LeadershipChoiceQuery#leadershipBuildOrder}), driven by the same build
+     * commands an Action-Phase Build order uses; its last {@code Command.PassBuildStep} closes with
+     * {@code Event.LeadershipBuildOrderFinished} and {@code Event.WorkersRetrieved} instead of an
+     * {@code Event.OrderReturned}.
+     */
+    record ExecutesBuildOrderOnAnyPlanetThenRetrievesWorkers() implements LeadershipCardEffect {
+    }
+
+    /**
+     * (Subtle Influence, BW11) "Choose a planet on which you have more units than each individual
+     * player. During the next Planning Phase, each opponent may not place more than {@code
+     * maxOpponentOrders} order token on this planet" — the planet rides on {@code
+     * LeadershipCardResolution.ChoosesPlanet}; resolution arms the card ({@code
+     * Player.armedLeadershipCards}, {@code ArmedLeadershipEffect.Window.NEXT_PLANNING_PHASE}) and
+     * {@code PlanningDecider.placementLegality} reads it.
+     */
+    record CapsOpponentOrdersOnChosenPlanetNextPlanningPhase(int maxOpponentOrders) implements LeadershipCardEffect {
+    }
+
+    /**
+     * (Deathblow, BW11; Terran Civilization's order clause has the same shape with {@code BUILD})
+     * "Each time you reveal an order during the next Action Phase, you may execute it as if it were
+     * a special (gold) {@code asType} order. Then place it back in your pile of unused order tokens"
+     * — resolution arms the card ({@code ArmedLeadershipEffect.Window.NEXT_ACTION_PHASE}); the
+     * per-order choice is {@code Command.ExecuteOrder}'s own trailing {@code starEffectiveType}/
+     * {@code starTreatAsSpecial} pair, now also meaningful on a non-Star order while this grant is
+     * armed ({@code engine.query.LeadershipChoiceQuery#revealedOrderOverrideType}).
+     */
+    record MayExecuteRevealedOrdersAsSpecialNextActionPhase(OrderType asType)
             implements LeadershipCardEffect {
     }
 }

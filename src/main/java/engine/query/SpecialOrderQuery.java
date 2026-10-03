@@ -8,7 +8,6 @@ import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.ModuleType;
 import engine.state.OrderId;
-import engine.state.OrderType;
 import engine.state.PlanetId;
 import engine.state.Player;
 import engine.state.PlayerId;
@@ -79,7 +78,9 @@ public final class SpecialOrderQuery {
      * {@code planet}, the planet {@code order} is currently open on ({@code SPO-BW-037}: every
      * order executed on a strategic-area planet, gold or not, is treated as special), or — D13's
      * third disjunct, BW5.3 — a Star order currently executing with {@code
-     * Frame.ExecutionFrame#starTreatedAsSpecial} set. Takes {@code planet} directly rather than
+     * Frame.ExecutionFrame#starTreatedAsSpecial} set, or (BW11, Deathblow) any order its owner chose
+     * to execute "as if it were a special (gold) order" under an armed Leadership card, which sets
+     * the same flag ({@code Event.OrderExecutedAsSpecialByLeadershipCard}). Takes {@code planet} directly rather than
      * resolving it via {@code state.orders()} — every type-specific frame ({@code
      * Frame.BuildFrame}/{@code MobilizeFrame}/{@code ResearchFrame}/{@code BattleFrame}) already
      * carries its own {@code planet()}, and requiring the order's token to still be present in
@@ -90,7 +91,7 @@ public final class SpecialOrderQuery {
         if (order.special() || controlsStrategicAreaOn(state, catalog, order.owner(), planet)) {
             return true;
         }
-        return order.type() == OrderType.STAR && starOrderTreatedAsSpecial(state, order);
+        return starOrderTreatedAsSpecial(state, order);
     }
 
     /**
@@ -119,11 +120,16 @@ public final class SpecialOrderQuery {
      * strategic-area-promoted ordinary order, or a gold order executed <em>on</em> a strategic-area
      * planet, both return directly to unused per {@code SPO-BW-037}'s own exemption). Always
      * {@code false} under the base game ({@code order.special()} is never Brood-War-poolable
-     * without {@code state.ruleset().broodWar()}).
+     * without {@code state.ruleset().broodWar()}). Also {@code false} (BW11, Deathblow) for a gold
+     * token its owner executed "as if it were a special order" under an armed Leadership card —
+     * "then place it back in your pile of unused order tokens" — which the execution-time flag
+     * {@link #executesAsSpecial} already reads identifies; a Star order never reaches this case,
+     * since its own {@code special()} is always {@code false}.
      */
     public static boolean returnsToSpecialOrderPool(GameState state, Catalog catalog, OrderId order, PlanetId planet) {
         return state.ruleset().broodWar()
                 && order.special()
-                && !controlsStrategicAreaOn(state, catalog, order.owner(), planet);
+                && !controlsStrategicAreaOn(state, catalog, order.owner(), planet)
+                && !starOrderTreatedAsSpecial(state, order);
     }
 }

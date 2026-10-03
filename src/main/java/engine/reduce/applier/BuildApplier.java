@@ -39,6 +39,19 @@ final class BuildApplier {
     }
 
     /**
+     * ({@code LEAD-BW-050}, BW11: Teeming Spawn) pops the top-of-stack {@code BuildFrame} opened for
+     * {@code event.order()} — a token-less Build order, so there is no order token to remove.
+     */
+    static GameState applyLeadershipBuildOrderFinished(GameState state, Event.LeadershipBuildOrderFinished event) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.BuildFrame frame) || !frame.order().equals(event.order())) {
+            return state;
+        }
+        Flow flow = state.flow();
+        return Applier.withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), stack.minus(0)));
+    }
+
+    /**
      * {@code RuleId.BLD_BG_030}: replaces the open {@code BuildFrame}'s step.
      * Per-order tallies carry over unchanged.
      */
