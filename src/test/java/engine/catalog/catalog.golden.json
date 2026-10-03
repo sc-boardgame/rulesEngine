@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 75,
+  "schemaVersion": 76,
   "cards": [
     {
       "kind": "Standard",
@@ -15185,7 +15185,11 @@
       "cardText": "Place in your play area. During the “Choose Leadership cards” step of the Regrouping Phase, you may discard this card to choose your Leadership card after all other players have revealed theirs.",
       "abilities": [],
       "strategy": false,
-      "effects": [],
+      "effects": [
+        {
+          "kind": "DefersOwnLeadershipChoiceUntilOthersReveal"
+        }
+      ],
       "availability": "BROOD_WAR_ONLY"
     },
     {

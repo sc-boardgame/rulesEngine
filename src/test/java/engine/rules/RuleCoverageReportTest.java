@@ -586,7 +586,12 @@ class RuleCoverageReportTest {
             // BW11 (docs/plans/bw11-protoss-stage-three-leadership-plan.md): the four Protoss
             // Stage III cards — one-time abilities (LEAD-BW-010) that take effect the instant
             // they are revealed (LEAD-BW-050, cited above).
-            "LEAD-BW-010");
+            "LEAD-BW-010",
+            // BW11 (Subtle Planning, docs/plans/bw11-brood-war-event-cards-plan.md): its first
+            // typed citation — the card works only at the Regrouping Phase's Choose Leadership
+            // Cards step (REGR-BW-107), never Setup's.
+            "REGR-BW-107");
+
 
     @Test
     void m3ThroughM104AreImplementedAndTestedAndNothingElseIsYet() {

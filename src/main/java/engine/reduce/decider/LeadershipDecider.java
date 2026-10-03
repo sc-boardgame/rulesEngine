@@ -2,6 +2,7 @@ package engine.reduce.decider;
 
 import engine.catalog.Catalog;
 import engine.catalog.Cost;
+import engine.catalog.EventCardEffect;
 import engine.catalog.LeadershipCardDef;
 import engine.catalog.LeadershipCardEffect;
 import engine.catalog.PlanetDef;
@@ -130,15 +131,87 @@ final class LeadershipDecider {
 
         List<Event> events = new ArrayList<>();
         events.add(new Event.LeadershipCardCommitted(command.player(), command.card(), command.resolution()));
-        PSet<PlayerId> stillAwaiting = choice.awaiting().minus(command.player());
-        PMap<PlayerId, LeadershipCardResolution> resolutions = command.resolution()
-                .map(r -> choice.resolutions().plus(command.player(), r))
-                .orElse(choice.resolutions());
-        if (!stillAwaiting.isEmpty()) {
+        if (!choice.awaiting().minus(command.player()).isEmpty()) {
             return new Decider.DecideOutcome.Decided(events);
         }
+        events.addAll(closeRoster(Applier.applyAll(state, events), catalog));
+        return new Decider.DecideOutcome.Decided(events);
+    }
 
-        PMap<PlayerId, LeadershipCardId> allChosen = choice.committed().plus(command.player(), command.card());
+    /**
+     * (Subtle Planning, BW11, {@code RuleId.LEAD_BW_020}) {@code command.player()} discards {@code
+     * command.card()} — his own play-area Subtle Planning card — to step out of the open roster
+     * and choose after everyone else has revealed. Legal only while the roster sits on a {@code
+     * Frame.RegroupingFrame} ({@code RuleId.REGR_BW_107}: the card names the Regrouping Phase's
+     * step, never Setup's) and he is still in {@code awaiting}, i.e. has not committed yet. If he
+     * was the last one {@code awaiting}, the roster closes in this same command ({@link
+     * #closeRoster}).
+     */
+    static Decider.DecideOutcome decideUseSubtlePlanning(
+            GameState state, Catalog catalog, Command.UseSubtlePlanning command) {
+        var pending = LeadershipChoiceQuery.pendingChoice(state);
+        if (pending.isEmpty() || !(state.flow().stack().get(0) instanceof Frame.RegroupingFrame)) {
+            return new Decider.DecideOutcome.Refused(new Rejection.NoLeadershipChoicePending(RuleId.REGR_BW_107));
+        }
+        if (!pending.get().awaiting().contains(command.player())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.NotAwaitingLeadershipChoice(command.player(), RuleId.LEAD_BW_020));
+        }
+        if (EventCardDecider.inPlayAreaEffectOfType(state, catalog, command.player(), command.card(),
+                EventCardEffect.DefersOwnLeadershipChoiceUntilOthersReveal.class).isEmpty()) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.WrongEventCardEffectCommand(command.card(), RuleId.LEAD_BW_020));
+        }
+        List<Event> events = new ArrayList<>();
+        events.add(new Event.SubtlePlanningUsed(command.player(), command.card()));
+        if (pending.get().awaiting().minus(command.player()).isEmpty()) {
+            events.addAll(closeRoster(Applier.applyAll(state, events), catalog));
+        }
+        return new Decider.DecideOutcome.Decided(events);
+    }
+
+    /**
+     * {@code LEAD-BW-020}/{@code LEAD-BW-040}: the open roster's {@code awaiting} has just emptied
+     * in {@code state} — reveals every committed card and resolves each in clockwise-from-first-
+     * player order. If anyone deferred (Subtle Planning), the roster then re-opens for the
+     * deferred players alone ({@code Event.LeadershipChoiceOpened}), after every revealed card has
+     * resolved but before any Teeming Spawn Build order opens its {@code Frame.BuildFrame}, so
+     * the deferred choice waits until that Build order finishes too. With nobody committed (every
+     * remaining player deferred) there is nothing to reveal, and only the re-open fires.
+     */
+    private static List<Event> closeRoster(GameState state, Catalog catalog) {
+        PendingLeadershipChoice choice = LeadershipChoiceQuery.pendingChoice(state).orElseThrow();
+        PMap<PlayerId, LeadershipCardId> allChosen = choice.committed();
+        PMap<PlayerId, LeadershipCardResolution> resolutions = choice.resolutions();
+        List<Event> events = new ArrayList<>();
+        GameState working = state;
+        List<PlayerId> deferredBuildOrders = new ArrayList<>();
+        if (!allChosen.isEmpty()) {
+            events.addAll(revealAndResolve(working, catalog, choice, deferredBuildOrders));
+            working = Applier.applyAll(working, events);
+        }
+        if (!choice.deferred().isEmpty()) {
+            Event reopened = new Event.LeadershipChoiceOpened(choice.stage(), choice.deferred());
+            events.add(reopened);
+            working = Applier.apply(working, reopened);
+        }
+        for (PlayerId holder : deferredBuildOrders) {
+            List<Event> resolution = resolveTeemingSpawn(working, catalog, holder, resolutions.get(holder));
+            events.addAll(resolution);
+            working = Applier.applyAll(working, resolution);
+        }
+        return events;
+    }
+
+    /**
+     * Reveals {@code choice.committed()} and resolves each card but Teeming Spawn, whose holders
+     * are appended to {@code deferredBuildOrders} for {@link #closeRoster} to open last.
+     */
+    private static List<Event> revealAndResolve(
+            GameState state, Catalog catalog, PendingLeadershipChoice choice, List<PlayerId> deferredBuildOrders) {
+        PMap<PlayerId, LeadershipCardId> allChosen = choice.committed();
+        PMap<PlayerId, LeadershipCardResolution> resolutions = choice.resolutions();
+        List<Event> events = new ArrayList<>();
         PSet<PlayerId> keptInPlayArea = HashTreePSet.empty();
         for (Map.Entry<PlayerId, LeadershipCardId> entry : allChosen.entrySet()) {
             LeadershipCardDef chosenDef = catalog.leadershipCards().get(entry.getValue());
@@ -149,7 +222,6 @@ final class LeadershipDecider {
         events.add(new Event.LeadershipCardsRevealed(choice.stage(), allChosen, keptInPlayArea));
 
         GameState working = Applier.applyAll(state, events);
-        List<PlayerId> deferredBuildOrders = new ArrayList<>();
         for (PlayerId seated : RoundQuery.seatingOrder(working)) {
             LeadershipCardId cardId = allChosen.get(seated);
             if (cardId == null) {
@@ -169,12 +241,7 @@ final class LeadershipDecider {
             events.addAll(resolution);
             working = Applier.applyAll(working, resolution);
         }
-        for (PlayerId holder : deferredBuildOrders) {
-            List<Event> resolution = resolveTeemingSpawn(working, catalog, holder, resolutions.get(holder));
-            events.addAll(resolution);
-            working = Applier.applyAll(working, resolution);
-        }
-        return new Decider.DecideOutcome.Decided(events);
+        return events;
     }
 
     /**

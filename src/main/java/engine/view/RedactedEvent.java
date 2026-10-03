@@ -781,6 +781,13 @@ public sealed interface RedactedEvent {
     }
 
     /**
+     * (Subtle Planning, BW11) fully public — discarding a play-area card and stepping out of the
+     * roster reveal nothing about anyone's committed choice.
+     */
+    record SubtlePlanningUsed(PlayerId player, EventCardId card) implements RedactedEvent {
+    }
+
+    /**
      * {@code RuleId.SET_BG_050}/{@code RuleId.SET_BG_060}/{@code RuleId.SET_BG_070}: Event deck
      * assembled. {@code deckSize} is public; deck order never exposed.
      */

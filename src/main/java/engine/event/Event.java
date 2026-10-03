@@ -1365,6 +1365,19 @@ public sealed interface Event {
     }
 
     /**
+     * (Subtle Planning, BW11, {@code LEAD-BW-020}) {@code player} discards {@code card} from his
+     * play area ({@code EventCardLocation.Discarded}) and moves from the open {@code
+     * PendingLeadershipChoice}'s {@code awaiting} roster to its {@code deferred} one. If that
+     * empties {@code awaiting}, the same command's trailing events reveal and resolve everyone
+     * else's committed card ({@link LeadershipCardsRevealed}, omitted when nobody had committed)
+     * and then re-open the roster for the deferred players alone ({@link LeadershipChoiceOpened}).
+     * Fully public — discarding a play-area card is an open act, and it reveals nothing about any
+     * committed choice.
+     */
+    record SubtlePlanningUsed(PlayerId player, EventCardId card) implements Event {
+    }
+
+    /**
      * {@code RuleId.RES_BW_105} (Storage Facilities): {@code player} gains {@code tokens} — one
      * shape backing two distinct timings: the mandatory one-time "at the start of the game" grant
      * ({@code LeadershipDecider.resolveEffect}, folded as part of the Stage I roster's own reveal,

@@ -262,6 +262,7 @@ public final class EventRedactor {
                     committed.player().equals(viewer) ? committed.resolution() : Optional.empty());
             case Event.LeadershipCardsRevealed revealed -> new RedactedEvent.LeadershipCardsRevealed(
                     revealed.stage(), revealed.chosen(), revealed.keptInPlayArea());
+            case Event.SubtlePlanningUsed used -> new RedactedEvent.SubtlePlanningUsed(used.player(), used.card());
             case Event.EventDeckAssembled assembled -> new RedactedEvent.EventDeckAssembled(
                     assembled.deckOrder().size());
             case Event.PlanetsDrawn drawn -> new RedactedEvent.PlanetsDrawn(drawn.hands());

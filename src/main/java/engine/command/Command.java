@@ -80,6 +80,19 @@ public sealed interface Command {
     }
 
     /**
+     * (Subtle Planning, BW11) {@code player} — still in the {@code awaiting} roster of a {@code
+     * PendingLeadershipChoice} open on a {@code Frame.RegroupingFrame} ({@code REGR-BW-107}; never
+     * Setup's {@code SET-BW-075} roster) — discards {@code card}, his own currently {@code
+     * EventCardLocation.InPlayArea} Subtle Planning card, to choose his Leadership card only after
+     * every other player in the roster has revealed theirs. He moves from {@code awaiting} to
+     * {@code deferred}; once {@code awaiting} empties, the others' cards are revealed and resolved
+     * ({@code LEAD-BW-040}) and a second roster opens for the deferred players alone, answered
+     * with ordinary {@link ChooseLeadershipCard}s.
+     */
+    record UseSubtlePlanning(PlayerId player, EventCardId card) implements Command {
+    }
+
+    /**
      * {@code special} ({@code SPO-BW-025}): a special (gold) order token of {@code type},
      * physically distinct from an ordinary one ({@code OrderId#special}'s own reasoning) — gated
      * at placement by {@code RuleId.SPO_BG_020}'s "no more than his R&D module count" cap (base

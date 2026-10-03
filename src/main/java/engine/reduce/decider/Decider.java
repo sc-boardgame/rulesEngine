@@ -331,6 +331,7 @@ public final class Decider {
             case Command.ChooseFaction choose -> SetupDecider.decideChooseFaction(state, catalog, choose);
             case Command.ChooseLeadershipCard choose ->
                     LeadershipDecider.decideChooseLeadershipCard(state, catalog, choose);
+            case Command.UseSubtlePlanning use -> LeadershipDecider.decideUseSubtlePlanning(state, catalog, use);
             case Command.ChooseRegroupingResourceTokens choose ->
                     LeadershipDecider.decideChooseRegroupingResourceTokens(state, catalog, choose);
             case Command.UndepleteResourceCards undeplete ->

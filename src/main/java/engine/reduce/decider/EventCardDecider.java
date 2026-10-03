@@ -1493,7 +1493,7 @@ final class EventCardDecider {
      * non-Strategy-scoped sibling of {@link #activeEffectOfType} that Preemptive Action/Unexpected
      * Action/Double Time's own single-card grants need.
      */
-    private static <T extends EventCardEffect> Optional<T> inPlayAreaEffectOfType(
+    static <T extends EventCardEffect> Optional<T> inPlayAreaEffectOfType(
             GameState state, Catalog catalog, PlayerId player, EventCardId card, Class<T> effectType) {
         EventCard eventCard = state.eventCards().get(card);
         if (eventCard == null || !(eventCard.location() instanceof EventCardLocation.InPlayArea inPlayArea)

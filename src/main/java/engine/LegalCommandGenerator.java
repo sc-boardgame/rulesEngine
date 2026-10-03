@@ -125,6 +125,7 @@ final class LegalCommandGenerator {
         List<Command> legal = new ArrayList<>();
         legal.addAll(legalChooseFactions(state, player));
         legal.addAll(legalChooseLeadershipCards(state, player));
+        legal.addAll(legalUseSubtlePlanning(state, player));
         legal.addAll(legalPlacePlanets(state, player));
         legal.addAll(legalPlaceBases(state, player));
         legal.addAll(legalDeclineBasePlacements(state, player));
@@ -246,6 +247,20 @@ final class LegalCommandGenerator {
             }
         }
         return legal;
+    }
+
+    /**
+     * (Subtle Planning) Tried only for {@code player}'s own active Subtle Planning card; {@code
+     * Decider.decide} checks the open Regrouping roster and that he hasn't committed yet.
+     */
+    private List<Command> legalUseSubtlePlanning(GameState state, PlayerId player) {
+        Optional<EventCardId> active = EventCardTurnQuery.heldInPlayAreaCardWithEffect(
+                state, catalog, player, EventCardEffect.DefersOwnLeadershipChoiceUntilOthersReveal.class);
+        if (active.isEmpty()) {
+            return List.of();
+        }
+        Command candidate = new Command.UseSubtlePlanning(player, active.get());
+        return Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided ? List.of(candidate) : List.of();
     }
 
     /**

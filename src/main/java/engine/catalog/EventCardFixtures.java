@@ -260,8 +260,9 @@ final class EventCardFixtures {
                             HashTreePMap.empty(), 1, HashTreePMap.from(Map.of(
                                     Race.ZERG, "Parasite", Race.PROTOSS, "Cloaking Field", Race.TERRAN, "Restoration"))))
                     .broodWarOnly(),
-            event("Subtle Planning", 1, true,
-                    "Place in your play area. During the \u201cChoose Leadership cards\u201d step of the Regrouping Phase, you may discard this card to choose your Leadership card after all other players have revealed theirs.")
+            eventWithEffects("Subtle Planning", 1, true,
+                    "Place in your play area. During the \u201cChoose Leadership cards\u201d step of the Regrouping Phase, you may discard this card to choose your Leadership card after all other players have revealed theirs.",
+                    new EventCardEffect.DefersOwnLeadershipChoiceUntilOthersReveal())
                     .broodWarOnly()
     );
 

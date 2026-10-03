@@ -101,3 +101,46 @@ closes. Rules cited: `EXEC-BW-055`, `SPO-BW-035`. `CATALOG_SCHEMA_VERSION` 74→
   with `NotASpecialOrder`.
 - **One card per order.** The command discards exactly one Desperate Measures card; there is only
   one printed copy.
+
+### Subtle Planning
+
+*"Place in your play area. During the 'Choose Leadership cards' step of the Regrouping Phase, you
+may discard this card to choose your Leadership card after all other players have revealed
+theirs."*
+
+- **Effect.** `EventCardEffect.DefersOwnLeadershipChoiceUntilOthersReveal()`, a marker like Double
+  Time's: executing the card at Step 9 only puts it in the play area (`REGR-BG-150`).
+- **Command.** `Command.UseSubtlePlanning(player, card)` → `Event.SubtlePlanningUsed(player, card)`:
+  the card is discarded and the player moves from `PendingLeadershipChoice.awaiting` to `deferred`
+  (BW3's seam). Refused with `NoLeadershipChoicePending(REGR-BW-107)` unless a roster is open on a
+  `RegroupingFrame`, `NotAwaitingLeadershipChoice(LEAD-BW-020)` once the player has committed, and
+  `WrongEventCardEffectCommand(LEAD-BW-020)` unless the card is his own play-area Subtle Planning.
+- **Two waves.** `LeadershipDecider.closeRoster` runs whenever `awaiting` empties, from either a
+  commit or a deferral. It reveals and resolves everyone who committed (`LEAD-BW-040`, unchanged),
+  then emits `LeadershipChoiceOpened(stage, deferred)`: a fresh roster for the deferred players,
+  answered with ordinary `ChooseLeadershipCard`s. The Regrouping cascade already waits on an open
+  roster, so Step 6 runs only once the second wave has closed.
+- **Teeming Spawn.** A revealed Teeming Spawn's Build order still opens last, after the re-opened
+  roster, so its `BuildFrame` sits above the `RegroupingFrame` and the deferred player chooses once
+  that Build order ends.
+- **Legal commands.** `LegalCommandGenerator.legalUseSubtlePlanning` offers the command to the
+  card's holder while `decide` accepts it.
+- Schema 75→76 (the effect on the card's catalog entry). `REGR-BW-107` gains its first typed
+  citation.
+
+#### Readings adopted for Subtle Planning
+
+- **Use it before committing.** "Choose after all other players have revealed" only makes sense for
+  a player who hasn't chosen yet, so a player who already committed can't use it.
+- **Any time while still awaiting.** The holder may use it even after everyone else has committed;
+  commits are secret, so this is no different from using it first. The first wave then reveals in
+  the same command.
+- **"Revealed" includes resolved.** The other cards are revealed and resolved together
+  (`LEAD-BW-020`), so the deferred player chooses after their effects are on the board, including a
+  Teeming Spawn Build order.
+- **Deferred cards resolve last.** The deferred player's card resolves on its own after the first
+  wave, not in its seat's clockwise slot.
+- **Regrouping only.** The card names the Regrouping Phase's step, so Setup's Stage I roster
+  (`SET-BW-075`) refuses it. It cannot be held then anyway.
+- **A lone holder.** If nobody else is choosing, the card can still be used; nothing is revealed and
+  the roster re-opens for the holder.

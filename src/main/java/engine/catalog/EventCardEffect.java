@@ -89,6 +89,16 @@ public sealed interface EventCardEffect extends Serializable {
     }
 
     /**
+     * (Subtle Planning, BW11) {@code RuleId.LEAD_BW_020}'s simultaneous choice gains an opt-out
+     * for the card holder: during a Regrouping Phase's "Choose Leadership Cards" step ({@code
+     * RuleId.REGR_BW_107}) he may discard this card to choose only after every other player has
+     * revealed — resolved via {@code Command.UseSubtlePlanning}, which fills {@code
+     * engine.state.PendingLeadershipChoice#deferred}.
+     */
+    record DefersOwnLeadershipChoiceUntilOthersReveal() implements EventCardEffect {
+    }
+
+    /**
      * (Scouting Party/Air Support/Reinforcements/Flagship) "Immediately gain the following units
      * in one friendly or empty area" — the printed OR-list of {@code options}. {@code
      * engine.command.EventCardResolution.GainUnitsChoice} (carried on {@code

@@ -264,6 +264,7 @@ public final class Applier {
                     LeadershipApplier.applyLeadershipCardCommitted(state, committed);
             case Event.LeadershipCardsRevealed revealed ->
                     LeadershipApplier.applyLeadershipCardsRevealed(state, revealed);
+            case Event.SubtlePlanningUsed used -> LeadershipApplier.applySubtlePlanningUsed(state, used);
             case Event.ResourceTokensGranted granted -> LeadershipApplier.applyResourceTokensGranted(state, granted);
             case Event.UndepleteChoiceOpened opened -> LeadershipApplier.applyUndepleteChoiceOpened(state, opened);
             case Event.ResourceCardsUndepletedByLeadershipCard undepleted ->

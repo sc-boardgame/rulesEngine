@@ -4,6 +4,8 @@ import engine.catalog.ResourceType;
 import engine.event.Event;
 import engine.query.LeadershipChoiceQuery;
 import engine.state.ConquestPointToken;
+import engine.state.EventCard;
+import engine.state.EventCardLocation;
 import engine.state.Flow;
 import engine.state.Frame;
 import engine.state.GameState;
@@ -66,6 +68,23 @@ final class LeadershipApplier {
         working = StageThreeLeadershipApplier.recordRevealedThisPhase(
                 working, org.pcollections.HashTreePSet.from(event.chosen().values()));
         return withPendingLeadershipChoice(working, Optional.empty());
+    }
+
+    /**
+     * (Subtle Planning, BW11) discards {@code event.card()} and moves {@code event.player()} from
+     * the open roster's {@code awaiting} to its {@code deferred}.
+     */
+    static GameState applySubtlePlanningUsed(GameState state, Event.SubtlePlanningUsed event) {
+        GameState afterDiscard = Applier.withEventCards(state, state.eventCards().plus(
+                event.card(), new EventCard(event.card(), new EventCardLocation.Discarded())));
+        PendingLeadershipChoice choice = LeadershipChoiceQuery.pendingChoice(afterDiscard).orElseThrow();
+        PendingLeadershipChoice updated = new PendingLeadershipChoice(
+                choice.stage(),
+                choice.committed(),
+                choice.awaiting().minus(event.player()),
+                choice.deferred().plus(event.player()),
+                choice.resolutions());
+        return withPendingLeadershipChoice(afterDiscard, Optional.of(updated));
     }
 
     private static Player withChosenCard(Player player, LeadershipCardId card, boolean keepInPlayArea) {
