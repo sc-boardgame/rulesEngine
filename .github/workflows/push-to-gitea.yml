@@ -1,6 +1,6 @@
 name: Push to Gitea Repository
 
-# GitHub is the source of truth. This job mirrors every branch and tag push to the self-hosted
+# GitHub is the source of truth. This job mirrors default-branch and tag pushes to the self-hosted
 # Gitea. The engine has no pipeline of its own — this exists because the SERVER's image cannot be
 # built without it: `server/Dockerfile`'s build context must contain both checkouts side by side
 # (server/settings.gradle.kts locates the engine by walking up to a shared ancestor), so the
@@ -17,8 +17,11 @@ name: Push to Gitea Repository
 
 on:
   push:
+    # Only what Gitea builds: the default branch and tags. Feature and bot
+    # branches get rebased and force-pushed, which this no-force-push mirror would reject, and
+    # Gitea has no use for them.
     branches:
-      - "**"
+      - main
     tags:
       - "*"
 
