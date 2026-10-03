@@ -1060,7 +1060,7 @@ own text and one timing decision the plan left open.
   `Applier.withConquestPointTokens` is the one writer.
 - **Catalog**: `LeadershipCardEffect.PlacesConquestPointTokensAtResolution(int tokens)`, authored
   on Tactical Mastery with `tokens = 2`, paired in `LeadershipCardOfferingQuery`/`LeadershipDecider
-  #resolveEffect` (F2). `CATALOG_SCHEMA_VERSION` 65→66.
+  #resolveEffect` (F2). `CATALOG_SCHEMA_VERSION` 68→69 (rebased past BW10.10/BW10.11/BW10.13).
 - **Timing — placement blocks Step 6.** `REGR-BW-107`'s Choose Leadership Cards step precedes the
   conquest-point gain, and a token "is considered to provide 1 conquest point," so a token placed
   after the tally would silently miss the phase it was gained in. `RegroupingDecider
