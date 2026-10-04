@@ -8191,6 +8191,121 @@ class BattleDeciderTest {
     }
 
     /**
+     * {@code RuleId.KEY_BG_150}/{@code RuleId.KEY_BG_160} — regression for sc-boardgame/ui-browser#138:
+     * a splash card triggers only from a destruction in <em>its own</em> skirmish. The reported
+     * battle had the attacker kill a defender in skirmish 0 with a plain card while its Irradiate
+     * (splash) sat in skirmish 1, where nothing died; the player expected Irradiate to destroy the
+     * last surviving defender at Step 8. This pins the rules' answer: skirmish 0's destruction
+     * credits its side ({@code SplashTriggerCredited}) but triggers nothing, skirmish 1's splash
+     * card is discarded untriggered, and Step 8 passes with no casualty owed.
+     */
+    @Test
+    void splashCardDoesNotTriggerFromADestructionInAnotherSkirmish() {
+        CardId plainStrongCardId = new CardId(9027);
+        CardDef.CombatCard.Standard plainStrongCard = new CardDef.CombatCard.Standard(
+                plainStrongCardId, "Test Plain Strong", 6, 8, 1, 1, UnitIconSet.of(CatalogFixtures.ZERG_ZERGLING), "",
+                TreePVector.empty());
+        CardId plainWeakCardId = new CardId(9028);
+        CardDef.CombatCard.Standard plainWeakCard = new CardDef.CombatCard.Standard(
+                plainWeakCardId, "Test Plain Weak", 1, 8, 1, 1, UnitIconSet.of(CatalogFixtures.ZERG_ZERGLING), "",
+                TreePVector.empty());
+        Skirmish killingSkirmish = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(plainStrongCardId), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        Skirmish splashSkirmish = new Skirmish(
+                ATTACKER_UNIT_2, DEFENDER_UNIT_2, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(plainWeakCardId), Optional.of(SPLASH_REINFORCEMENT_CARD), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_3), Optional.empty(), false));
+        Catalog testCatalog = withExtraCards(plainStrongCard, plainWeakCard, SPLASH_REINFORCEMENT);
+        GameState state = resolveSkirmishesState(
+                        TreePVector.<Skirmish>empty().plus(killingSkirmish).plus(splashSkirmish), Optional.empty())
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT_2, PLANET, 0)
+                .build();
+
+        DecideOutcome first = Decider.decide(state, testCatalog, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+        DecideOutcome.Decided firstDecided = assertInstanceOf(DecideOutcome.Decided.class, first);
+        assertTrue(firstDecided.events().contains(new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT)));
+        assertTrue(firstDecided.events().contains(new Event.SplashTriggerCredited(ORDER, 0, BattleSide.ATTACKER)));
+        assertEquals(TreePVector.empty(), onlySkirmishResolved(firstDecided.events()).triggeredSplash());
+
+        GameState midBattle = Applier.applyAll(state, firstDecided.events());
+        DecideOutcome second = Decider.decide(midBattle, testCatalog, new Command.ResolveSkirmish(ATTACKER, ORDER, 1));
+        DecideOutcome.Decided secondDecided = assertInstanceOf(DecideOutcome.Decided.class, second);
+        assertEquals(TreePVector.empty(), onlySkirmishResolved(secondDecided.events()).triggeredSplash());
+        assertFalse(
+                secondDecided.events().contains(new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT_2)),
+                "the surviving defender is never splashed: the splash card's own skirmish destroyed nothing");
+        assertFalse(secondDecided.events().stream().anyMatch(Event.SplashCasualtyResolved.class::isInstance));
+
+        GameState after = Applier.applyAll(midBattle, secondDecided.events());
+        assertTrue(after.units().containsKey(DEFENDER_UNIT_2));
+        assertTrue(
+                after.players().get(ATTACKER).discardPile().contains(SPLASH_REINFORCEMENT_CARD),
+                "an untriggered splash card is discarded normally (KEY-BG-170)");
+        assertFalse(
+                after.flow().stack().get(0) instanceof Frame.BattleFrame frame
+                        && frame.step() == BattleStep.RESOLVE_SPLASH_DAMAGE,
+                "Step 8 owes no splash casualty, so the battle moves past it on its own");
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_160} — the positive mirror of {@link
+     * #splashCardDoesNotTriggerFromADestructionInAnotherSkirmish}: the same splash card in the
+     * skirmish that does destroy the defender triggers, and Step 8 then owes the defender a casualty
+     * from the units still standing in the area (sc-boardgame/ui-browser#138).
+     */
+    @Test
+    void splashCardInTheDestroyingSkirmishTriggersAndStep8OwesACasualty() {
+        CardId plainStrongCardId = new CardId(9027);
+        CardDef.CombatCard.Standard plainStrongCard = new CardDef.CombatCard.Standard(
+                plainStrongCardId, "Test Plain Strong", 6, 8, 1, 1, UnitIconSet.of(CatalogFixtures.ZERG_ZERGLING), "",
+                TreePVector.empty());
+        CardId plainWeakCardId = new CardId(9028);
+        CardDef.CombatCard.Standard plainWeakCard = new CardDef.CombatCard.Standard(
+                plainWeakCardId, "Test Plain Weak", 1, 8, 1, 1, UnitIconSet.of(CatalogFixtures.ZERG_ZERGLING), "",
+                TreePVector.empty());
+        Skirmish killingSkirmish = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(plainStrongCardId), Optional.of(SPLASH_REINFORCEMENT_CARD), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        Skirmish quietSkirmish = new Skirmish(
+                ATTACKER_UNIT_2, DEFENDER_UNIT_2, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(plainWeakCardId), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_3), Optional.empty(), false));
+        Catalog testCatalog = withExtraCards(plainStrongCard, plainWeakCard, SPLASH_REINFORCEMENT);
+        GameState state = resolveSkirmishesState(
+                        TreePVector.<Skirmish>empty().plus(killingSkirmish).plus(quietSkirmish), Optional.empty())
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT_2, PLANET, 0)
+                .build();
+
+        DecideOutcome first = Decider.decide(state, testCatalog, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+        DecideOutcome.Decided firstDecided = assertInstanceOf(DecideOutcome.Decided.class, first);
+        assertEquals(
+                TreePVector.<TriggeredSplash>empty()
+                        .plus(new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, SPLASH_REINFORCEMENT_CARD)),
+                onlySkirmishResolved(firstDecided.events()).triggeredSplash());
+
+        GameState midBattle = Applier.applyAll(state, firstDecided.events());
+        DecideOutcome second = Decider.decide(midBattle, testCatalog, new Command.ResolveSkirmish(ATTACKER, ORDER, 1));
+        DecideOutcome.Decided secondDecided = assertInstanceOf(DecideOutcome.Decided.class, second);
+        GameState awaiting = Applier.applyAll(midBattle, secondDecided.events());
+        Frame.BattleFrame frame = assertInstanceOf(Frame.BattleFrame.class, awaiting.flow().stack().get(0));
+        assertEquals(BattleStep.RESOLVE_SPLASH_DAMAGE, frame.step());
+
+        DecideOutcome choice = Decider.decide(
+                awaiting, testCatalog, new Command.ChooseSplashCasualty(DEFENDER, ORDER, DEFENDER_UNIT_2));
+        DecideOutcome.Decided choiceDecided = assertInstanceOf(DecideOutcome.Decided.class, choice);
+        assertTrue(choiceDecided.events().contains(new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT_2)));
+    }
+
+    /**
      * {@code KEY-BG-140}…{@code 220} (M9.8, Spider Mines): {@code Ability.Splash.
      * requiresOpposingLacksDetector} triggers normally when the opposing side carries no active
      * Detector at all.
