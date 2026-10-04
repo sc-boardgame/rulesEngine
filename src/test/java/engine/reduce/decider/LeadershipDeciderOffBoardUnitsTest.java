@@ -191,6 +191,105 @@ class LeadershipDeciderOffBoardUnitsTest {
                 decided.events());
     }
 
+    private static final PlayerId KERRIGAN = new PlayerId("kerrigan");
+
+    /**
+     * Raynor holding both Ghosts on Covert Operations mid-Mobilize on Tarsonis, with Kerrigan's
+     * Zerglings in area 2 and, when {@code alreadyAttackingArea1}, a Raynor Marine already moved in
+     * against a Zergling in area 1.
+     */
+    private static GameState covertOperationsAgainstKerrigan(boolean alreadyAttackingArea1) {
+        OrderId order = new OrderId(RAYNOR, OrderType.MOBILIZE, false, 0);
+        engine.catalog.UnitDefId zergling = new engine.catalog.UnitDefId("zerg_zergling");
+        GameStateBuilder builder = new GameStateBuilder()
+                .broodWar(true)
+                .firstPlayer(RAYNOR)
+                .turnOrder(RAYNOR, KERRIGAN)
+                .player(withChosenCard(PlaytestFixtures.minimalPlayer(RAYNOR, Faction.RAYNOR), COVERT_OPERATIONS))
+                .player(PlaytestFixtures.minimalPlayer(KERRIGAN, Faction.KERRIGAN))
+                .planet(TARSONIS, 3)
+                .base(new BaseId(RAYNOR, 0), TARSONIS, 0)
+                .unit(new UnitId(KERRIGAN, zergling, 0), TARSONIS, 2)
+                .stack(new Frame.MobilizeFrame(order, TARSONIS), new Frame.ExecutionFrame(RAYNOR, Optional.of(order)))
+                .order(order, TARSONIS);
+        if (alreadyAttackingArea1) {
+            builder = builder
+                    .unit(new UnitId(KERRIGAN, zergling, 1), TARSONIS, 1)
+                    .unit(new UnitId(RAYNOR, new engine.catalog.UnitDefId("terran_marine"), 0), TARSONIS, 1);
+        }
+        return Applier.apply(builder.build(), new Event.UnitsMintedOnLeadershipCard(RAYNOR, COVERT_OPERATIONS,
+                HashTreePSet.from(List.of(new UnitId(RAYNOR, GHOST, 0), new UnitId(RAYNOR, GHOST, 1)))));
+    }
+
+    /** {@code MOB-BG-060}: the held Ghosts may be the attack itself, into an enemy area. */
+    @Test
+    void movingHeldGhostsIntoAnEnemyAreaAsTheAttackIsAccepted() {
+        GameState state = covertOperationsAgainstKerrigan(false);
+        OrderId order = new OrderId(RAYNOR, OrderType.MOBILIZE, false, 0);
+        var ghosts = HashTreePSet.from(List.of(new UnitId(RAYNOR, GHOST, 0), new UnitId(RAYNOR, GHOST, 1)));
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.MoveUnitsFromLeadershipCard(RAYNOR, order, ghosts, 2));
+
+        assertInstanceOf(DecideOutcome.Decided.class, outcome);
+    }
+
+    /**
+     * rulesEngine#51, {@code MOB-BG-060}: once Raynor attacks area 1, the Ghosts may not land in a
+     * second enemy area (area 2) — they move "as if they were on the planet".
+     */
+    @Test
+    void movingHeldGhostsIntoASecondEnemyAreaIsRefused() {
+        GameState state = covertOperationsAgainstKerrigan(true);
+        OrderId order = new OrderId(RAYNOR, OrderType.MOBILIZE, false, 0);
+        var ghosts = HashTreePSet.from(List.of(new UnitId(RAYNOR, GHOST, 0), new UnitId(RAYNOR, GHOST, 1)));
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.MoveUnitsFromLeadershipCard(RAYNOR, order, ghosts, 2));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.SecondEnemyAreaThisOrder(TARSONIS, 2, RuleId.MOB_BG_060), refused.rejection());
+    }
+
+    /** {@code MOB-BG-090}: joining the one attacked area uses the attacker's own count against the expanded limit. */
+    @Test
+    void movingHeldGhostsIntoTheAttackedAreaIsAccepted() {
+        GameState state = covertOperationsAgainstKerrigan(true);
+        OrderId order = new OrderId(RAYNOR, OrderType.MOBILIZE, false, 0);
+        var ghosts = HashTreePSet.from(List.of(new UnitId(RAYNOR, GHOST, 0), new UnitId(RAYNOR, GHOST, 1)));
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.MoveUnitsFromLeadershipCard(RAYNOR, order, ghosts, 1));
+
+        assertInstanceOf(DecideOutcome.Decided.class, outcome);
+    }
+
+    /** {@code UNIT-BW-015}: the (ground) Ghosts may not land in Moria's flying-only area 4. */
+    @Test
+    void movingHeldGhostsIntoAFlyingOnlyAreaIsRefused() {
+        OrderId order = new OrderId(RAYNOR, OrderType.MOBILIZE, false, 0);
+        PlanetId moria = new PlanetId(CatalogFixtures.MORIA.name());
+        UnitId ghost0 = new UnitId(RAYNOR, GHOST, 0);
+        GameState state = new GameStateBuilder()
+                .broodWar(true)
+                .firstPlayer(RAYNOR)
+                .turnOrder(RAYNOR)
+                .player(withChosenCard(PlaytestFixtures.minimalPlayer(RAYNOR, Faction.RAYNOR), COVERT_OPERATIONS))
+                .planet(moria, 5)
+                .base(new BaseId(RAYNOR, 0), moria, 0)
+                .stack(new Frame.MobilizeFrame(order, moria), new Frame.ExecutionFrame(RAYNOR, Optional.of(order)))
+                .order(order, moria)
+                .build();
+        state = Applier.apply(state, new Event.UnitsMintedOnLeadershipCard(
+                RAYNOR, COVERT_OPERATIONS, HashTreePSet.singleton(ghost0)));
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG,
+                new Command.MoveUnitsFromLeadershipCard(RAYNOR, order, HashTreePSet.singleton(ghost0), 4));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.AreaRestrictsUnitType(moria, 4, RuleId.UNIT_BW_015), refused.rejection());
+    }
+
     // -- Conclave Fleet: D12 reaction --
 
     private static GameState reactionStateWithUnitsHeld() {

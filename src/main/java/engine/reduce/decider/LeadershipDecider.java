@@ -708,7 +708,11 @@ final class LeadershipDecider {
      * (Covert Operations, D11) {@code command.player()} — resolving his own {@code command.order()},
      * a {@code Frame.MobilizeFrame} for it genuinely open — moves {@code command.units()}, all
      * currently held on the same Covert-Operations-style card of his own, onto {@code
-     * command.areaIndex()} of the frame's active planet, obeying the ordinary area unit limit.
+     * command.areaIndex()} of the frame's active planet. The card moves them "as if they were on the
+     * planet", so the destination follows ordinary Move Units rules ({@link
+     * #covertOperationsDestinationRejection}): {@code UNIT-BW-015}'s area restriction, a Maelstrom
+     * block, and — for an area holding an enemy unit — {@code MOB-BG-060}'s one-attacked-area cap
+     * and {@code MOB-BG-090}'s attacker limit; otherwise the ordinary area unit limit.
      */
     static Decider.DecideOutcome decideMoveUnitsFromLeadershipCard(
             GameState state, Catalog catalog, Command.MoveUnitsFromLeadershipCard command) {
@@ -728,10 +732,10 @@ final class LeadershipDecider {
         if (card.isEmpty()) {
             return new Decider.DecideOutcome.Refused(new Rejection.UnitNotHeldOnLeadershipCard(RuleId.MOB_BG_030));
         }
-        Optional<Rejection> limitRejection = areaUnitLimitRejection(
-                state, catalog, command.player(), frame.planet(), command.areaIndex(), command.units().size());
-        if (limitRejection.isPresent()) {
-            return new Decider.DecideOutcome.Refused(limitRejection.get());
+        Optional<Rejection> destinationRejection = covertOperationsDestinationRejection(
+                state, catalog, command.player(), frame.planet(), command.areaIndex(), command.units());
+        if (destinationRejection.isPresent()) {
+            return new Decider.DecideOutcome.Refused(destinationRejection.get());
         }
         return new Decider.DecideOutcome.Decided(List.of(new Event.UnitsMovedFromLeadershipCard(
                 command.player(), card.get(), command.units(), frame.planet(), command.areaIndex())));
@@ -1376,6 +1380,51 @@ final class LeadershipDecider {
             case ILLEGAL_DESTROY -> Optional.of(new Rejection.IllegalLeadershipCardResolution(card, RuleId.HERO_BW_050));
         };
     }
+    /**
+     * The destination legality {@link #decideMoveUnitsFromLeadershipCard} shares with {@code
+     * MobilizeDecider.decideDestination}, applied to the whole held set at once: every unit must be
+     * permitted by the area's {@code UNIT-BW-015} restriction and the area must not be Maelstrom
+     * blocked. An area holding an enemy unit is an attack, legal only if {@code player} is not
+     * already engaged in a different area of this planet ({@code MOB-BG-060}) and his own units
+     * there plus the arrivals stay within the printed limit plus {@code
+     * ConstructionQuery.attackerUnitLimitBonus} ({@code MOB-BG-090}); any other area takes the
+     * ordinary per-area limit.
+     */
+    private static Optional<Rejection> covertOperationsDestinationRejection(
+            GameState state, Catalog catalog, PlayerId player, PlanetId planet, int areaIndex, Set<UnitId> units) {
+        PlanetDef planetDef = catalog.planets().get(new PlanetDefId(planet.name()));
+        if (areaIndex < 0 || areaIndex >= planetDef.areaCount()) {
+            return Optional.of(new Rejection.AreaIndexOutOfRange(planet, areaIndex, RuleId.MOB_BG_030));
+        }
+        for (UnitId unit : units) {
+            UnitType unitType = catalog.units().get(unit.type()).type();
+            if (!AreaRestrictionQuery.permitsUnit(planetDef.areas().get(areaIndex), unitType)) {
+                return Optional.of(new Rejection.AreaRestrictsUnitType(planet, areaIndex, RuleId.UNIT_BW_015));
+            }
+        }
+        Optional<Rejection> blocked = MobilizeDecider.maelstromRejection(
+                state, catalog, MobilizeDecider.maelstromBlockers(state), planet, areaIndex, RuleId.MOB_BG_030);
+        if (blocked.isPresent()) {
+            return blocked;
+        }
+        if (!ConstructionQuery.hasEnemyUnitInArea(state, player, planet, areaIndex)) {
+            return areaUnitLimitRejection(state, catalog, player, planet, areaIndex, units.size());
+        }
+        Optional<Integer> engaged = ConstructionQuery.enemyEngagementArea(state, player, planet);
+        if (engaged.isPresent() && engaged.get().intValue() != areaIndex) {
+            return Optional.of(new Rejection.SecondEnemyAreaThisOrder(planet, areaIndex, RuleId.MOB_BG_060));
+        }
+        int limit = planetDef.unitLimitPerArea().get(areaIndex)
+                + ConstructionQuery.attackerUnitLimitBonus(state, catalog, player);
+        // The held units are off the board, so excluding any one of them excludes nothing.
+        int projected = ConstructionQuery.effectiveOwnUnitCountInAreaExcluding(
+                state, catalog, player, planet, areaIndex, units.iterator().next()) + units.size();
+        if (projected > limit) {
+            return Optional.of(new Rejection.AreaUnitLimitExceeded(planet, areaIndex, limit, RuleId.MOB_BG_090));
+        }
+        return Optional.empty();
+    }
+
     private static Optional<Rejection> areaUnitLimitRejection(
             GameState state, Catalog catalog, PlayerId player, PlanetId planet, int areaIndex, int incoming) {
         PlanetDef planetDef = catalog.planets().get(new PlanetDefId(planet.name()));

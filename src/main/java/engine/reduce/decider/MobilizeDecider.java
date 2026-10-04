@@ -170,7 +170,7 @@ final class MobilizeDecider {
      * established a {@code Frame.MobilizeFrame} directly above one. Empty on every base-game replay
      * and every Brood War game with no Maelstrom in play, by construction.
      */
-    private static PSet<PlayerId> maelstromBlockers(GameState state) {
+    static PSet<PlayerId> maelstromBlockers(GameState state) {
         return ((Frame.ExecutionFrame) state.flow().stack().get(1)).maelstromBlockers();
     }
 
@@ -251,14 +251,9 @@ final class MobilizeDecider {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.AreaRestrictsUnitType(planet, destAreaIndex, RuleId.UNIT_BW_015));
         }
-        if (!maelstromBlockers.isEmpty()) {
-            UnitDefId blockedUnitType = maelstromBlockedUnitType(catalog);
-            for (PlayerId blocker : maelstromBlockers) {
-                if (hasFriendlyUnitOfTypeInArea(state, blocker, planet, destAreaIndex, blockedUnitType)) {
-                    return new Decider.DecideOutcome.Refused(
-                            new Rejection.BlockedByMaelstrom(planet, destAreaIndex, rule));
-                }
-            }
+        Optional<Rejection> blocked = maelstromRejection(state, catalog, maelstromBlockers, planet, destAreaIndex, rule);
+        if (blocked.isPresent()) {
+            return new Decider.DecideOutcome.Refused(blocked.get());
         }
         int limit = planetDef.unitLimitPerArea().get(destAreaIndex);
         RuleId limitRule = RuleId.UNIT_BG_010;
@@ -285,6 +280,26 @@ final class MobilizeDecider {
         }
         return new Decider.DecideOutcome.Decided(List.of(new Event.UnitMoved(
                 unit, planet, destAreaIndex, usedAssistModuleForAttack, offensiveModuleTransportUsed)));
+    }
+
+    /**
+     * (Decisions D8/D12, BW9.14, {@code KEY-BG-120}) {@code Rejection.BlockedByMaelstrom} if {@code
+     * destAreaIndex} currently holds a Dark Archon of any player in {@code maelstromBlockers}.
+     * Shared with {@code LeadershipDecider}'s Covert Operations move-off-card, which follows the
+     * same Move Units destination rules.
+     */
+    static Optional<Rejection> maelstromRejection(
+            GameState state, Catalog catalog, PSet<PlayerId> maelstromBlockers, PlanetId planet, int destAreaIndex,
+            RuleId rule) {
+        if (!maelstromBlockers.isEmpty()) {
+            UnitDefId blockedUnitType = maelstromBlockedUnitType(catalog);
+            for (PlayerId blocker : maelstromBlockers) {
+                if (hasFriendlyUnitOfTypeInArea(state, blocker, planet, destAreaIndex, blockedUnitType)) {
+                    return Optional.of(new Rejection.BlockedByMaelstrom(planet, destAreaIndex, rule));
+                }
+            }
+        }
+        return Optional.empty();
     }
 
     /**
