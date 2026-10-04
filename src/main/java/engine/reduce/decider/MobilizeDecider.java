@@ -55,7 +55,8 @@ final class MobilizeDecider {
      * {@code RuleId.CORE_BG_040}/{@code RuleId.MOB_BG_030}: {@code move.unit()} must be {@code
      * move.player()}'s own and currently on the open {@code Frame.MobilizeFrame}'s active planet
      * ({@code Rejection.UnitNotOnActivePlanet} — no adjacency constraint applies within one
-     * planet); the destination is then checked by {@link #decideDestination} exactly as {@code
+     * planet); the destination must be an <em>other</em> area than the one the unit is already in
+     * ({@code Rejection.UnitAlreadyInArea}); the destination is then checked by {@link #decideDestination} exactly as {@code
      * Command.TransportUnit} checks its own.
      */
     static Decider.DecideOutcome decideMoveUnit(GameState state, Catalog catalog, Command.MoveUnit move) {
@@ -73,6 +74,10 @@ final class MobilizeDecider {
         if (!UnitLocationQuery.isOnPlanet(unit, frame.planet())) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.UnitNotOnActivePlanet(move.unit(), frame.planet(), RuleId.CORE_BG_040));
+        }
+        if (UnitLocationQuery.isInArea(unit, frame.planet(), move.destAreaIndex())) {
+            return new Decider.DecideOutcome.Refused(new Rejection.UnitAlreadyInArea(
+                    move.unit(), frame.planet(), move.destAreaIndex(), RuleId.MOB_BG_030));
         }
 
         return decideDestination(

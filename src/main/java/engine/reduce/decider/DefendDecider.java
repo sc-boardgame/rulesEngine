@@ -156,6 +156,10 @@ final class DefendDecider {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.UnitNotOnActivePlanet(move.unit(), frame.planet(), RuleId.DEF_BW_030));
         }
+        if (UnitLocationQuery.isInArea(unit, frame.planet(), frame.areaIndex())) {
+            return new Decider.DecideOutcome.Refused(new Rejection.UnitAlreadyInArea(
+                    move.unit(), frame.planet(), frame.areaIndex(), RuleId.DEF_BW_030));
+        }
         return MobilizeDecider.decideDestination(
                 state, catalog, move.player(), frame.planet(), frame.movedThisOrder(), move.unit(), frame.areaIndex(),
                 RuleId.DEF_BW_030, false, Optional.empty(), HashTreePSet.empty());

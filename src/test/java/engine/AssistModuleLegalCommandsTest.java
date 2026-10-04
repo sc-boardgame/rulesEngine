@@ -91,4 +91,14 @@ class AssistModuleLegalCommandsTest {
 
         assertFalse(offered.contains(new Command.MoveUnit(KERRIGAN, ORDER, QUEEN_0, 0)));
     }
+
+    /** {@code RuleId.MOB_BG_030}: a unit is never offered a move into the area it already stands in (ui-browser#99). */
+    @Test
+    void legalCommandsNeverOffersMovingAUnitIntoItsOwnArea() {
+        GameState state = fiveUnitState(true);
+
+        List<Command> offered = engine.legalCommands(state, KERRIGAN);
+
+        assertFalse(offered.contains(new Command.MoveUnit(KERRIGAN, ORDER, QUEEN_0, 1)));
+    }
 }

@@ -501,6 +501,7 @@
     { "name": "TransportNotOwnedByPlayer", "fields": ["transport", "rule"] },
     { "name": "UnitAlreadyAssignedAsSupport", "fields": ["unit", "rule"] },
     { "name": "UnitAlreadyFrontLine", "fields": ["unit", "rule"] },
+    { "name": "UnitAlreadyInArea", "fields": ["unit", "planet", "areaIndex", "rule"] },
     { "name": "UnitAlreadyMovedThisOrder", "fields": ["unit", "rule"] },
     { "name": "UnitAlreadyOnActivePlanet", "fields": ["unit", "activePlanet", "rule"] },
     { "name": "UnitBuildLimitExceeded", "fields": ["limit", "rule"] },

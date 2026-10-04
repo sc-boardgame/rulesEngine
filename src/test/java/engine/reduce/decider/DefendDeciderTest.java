@@ -159,6 +159,21 @@ class DefendDeciderTest {
     }
 
     @Test
+    void moveUnitForDefendRefusesAUnitAlreadyInTheDefendedArea() {
+        GameState state = baseFixture()
+                .unit(ZERGLING_0, PRIDEWATER, 2)
+                .stack(
+                        new Frame.DefendFrame(KERRIGAN, PRIDEWATER, 2),
+                        new Frame.PlanningFrame(TreePVector.from(List.of(KERRIGAN, RAYNOR))))
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.MoveUnitForDefend(KERRIGAN, ZERGLING_0));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.UnitAlreadyInArea(ZERGLING_0, PRIDEWATER, 2, RuleId.DEF_BW_030), refused.rejection());
+    }
+
+    @Test
     void moveUnitForDefendRefusesAUnitAlreadyMovedThisOrder() {
         GameState state = baseFixture()
                 .unit(ZERGLING_0, PRIDEWATER, 0)

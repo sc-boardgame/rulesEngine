@@ -917,27 +917,6 @@ class MobilizeDeciderTest {
     }
 
     /**
-     * {@code RuleId.CORE_BG_040}: moving a unit to the exact area it already occupies is a legal,
-     * if pointless, no-op — even when that area already sits at its printed limit — since {@code
-     * ConstructionQuery.unitCountInAreaExcluding} doesn't double-count the mover's own prior
-     * presence.
-     */
-    @Test
-    void moveUnitToTheSameAreaItAlreadyOccupiesIsLegalEvenAtTheLimit() {
-        OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
-        GameState state = mobilizeFrameState(order)
-                .unit(ZERGLING_0, ABADDON, 0)
-                .unit(ZERGLING_1, ABADDON, 0)
-                .unit(ZERGLING_2, ABADDON, 0)
-                .build();
-
-        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.MoveUnit(KERRIGAN, order, ZERGLING_0, 0));
-
-        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
-        assertEquals(List.of(new Event.UnitMoved(ZERGLING_0, ABADDON, 0)), decided.events());
-    }
-
-    /**
      * {@code RuleId.MOB_BG_060}: a three-faction, three-race extension
      * of {@link #moveUnitIntoASecondDifferentEnemyAreaIsRefused} — the order's one legal enemy
      * area is already engaged with Raynor (Terran) in area 1; a second, {@code
@@ -1401,6 +1380,25 @@ class MobilizeDeciderTest {
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.UnitAlreadyMovedThisOrder(ZERGLING_0, RuleId.MOB_BG_030), refused.rejection());
+    }
+
+    /**
+     * {@code RuleId.MOB_BG_030}: Move Units relocates a unit to an <em>other</em> area of the
+     * active planet, so naming the area {@code ZERGLING_0} already stands in is refused ({@code
+     * Rejection.UnitAlreadyInArea}) instead of emitting a no-op move that spends the unit's one
+     * relocation this order (ui-browser#99).
+     */
+    @Test
+    void moveUnitIntoTheAreaTheUnitIsAlreadyInIsRefused() {
+        OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
+        GameState state = mobilizeFrameState(order)
+                .unit(ZERGLING_0, ABADDON, 0)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.MoveUnit(KERRIGAN, order, ZERGLING_0, 0));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.UnitAlreadyInArea(ZERGLING_0, ABADDON, 0, RuleId.MOB_BG_030), refused.rejection());
     }
 
     // -- MOD-BW-140/MOB-BW-135 (BW7.3, Offensive module): Command.TransportUnit's own override --

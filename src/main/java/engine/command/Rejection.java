@@ -915,6 +915,16 @@ public sealed interface Rejection {
     }
 
     /**
+     * {@code Command.MoveUnit}/{@code Command.MoveUnitForDefend} named a destination {@code
+     * areaIndex} of {@code planet} that {@code unit} already occupies ({@code RuleId.MOB_BG_030}:
+     * Move Units relocates a unit to an <em>other</em> area of the active planet; {@code
+     * RuleId.DEF_BW_030}: a unit already in the defended area has nothing to move into). Staying
+     * put is not a move, so it is refused rather than spending the unit's one relocation this order.
+     */
+    record UnitAlreadyInArea(UnitId unit, PlanetId planet, int areaIndex, RuleId rule) implements Rejection {
+    }
+
+    /**
      * {@code Command.TransportUnit} named a {@code unit} held on a Stage I Leadership card
      * (docs/brood-war-plan.md §3 Decision D11) rather than sitting on any planet — transporting
      * needs a source planet to check route connectivity against, which an off-board unit has
