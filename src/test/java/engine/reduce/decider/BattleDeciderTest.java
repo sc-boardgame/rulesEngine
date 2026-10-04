@@ -3848,6 +3848,89 @@ class BattleDeciderTest {
                 flying.events().subList(0, 2));
     }
 
+    /**
+     * {@code RuleId.BTL_BG_260} after {@code RuleId.BTL_BG_290}'s Assist exception (ui-browser#98):
+     * the attacker made his attack at {@code MOB-BG-090}'s limit-plus-two, five Zerglings in
+     * Pridewater's area 0 (printed unit limit 4). Once the defender's Queen retreats, the attacker
+     * solely occupies the area and owes the excess-only retreat for his one unit over the limit,
+     * instead of the battle closing with the area over its limit for the rest of the game.
+     */
+    @Test
+    void theDefendersAssistRetreatLeavesTheAttackerOwingHisExcessRetreat() {
+        OrderId defenderOrder = new OrderId(DEFENDER, OrderType.MOBILIZE, false, 0);
+        GameStateBuilder builder = retreatState(new PendingBattleDecision.Retreat(BattleSide.DEFENDER, 1))
+                .unit(DEFENDER_QUEEN, PLANET, 0)
+                .order(defenderOrder, PLANET)
+                .order(ORDER, PLANET);
+        for (int i = 0; i < 5; i++) {
+            builder.unit(new UnitId(ATTACKER, CatalogFixtures.ZERG_ZERGLING, i), PLANET, 0);
+        }
+        GameState state = builder.build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.Retreat(DEFENDER, ORDER, List.of(DEFENDER_QUEEN), Optional.empty(), 1));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(
+                        new Event.UnitMoved(DEFENDER_QUEEN, PLANET, 1),
+                        new Event.RetreatPending(ORDER, BattleSide.ATTACKER, 1)),
+                decided.events());
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_260}/{@code RuleId.BTL_BG_310}: the fixture above, but every other area
+     * the attacker could retreat into is the defender's — his excess Zergling cannot retreat
+     * anywhere and is destroyed, and the battle closes within the area's limit.
+     */
+    @Test
+    void theAttackersExcessIsDestroyedWhenHeHasNowhereToRetreatAfterTheDefendersAssistRetreat() {
+        OrderId defenderOrder = new OrderId(DEFENDER, OrderType.MOBILIZE, false, 0);
+        GameStateBuilder builder = retreatState(new PendingBattleDecision.Retreat(BattleSide.DEFENDER, 1))
+                .unit(DEFENDER_QUEEN, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 2)
+                .order(defenderOrder, PLANET)
+                .order(ORDER, PLANET);
+        for (int i = 0; i < 5; i++) {
+            builder.unit(new UnitId(ATTACKER, CatalogFixtures.ZERG_ZERGLING, i), PLANET, 0);
+        }
+        GameState state = builder.build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.Retreat(DEFENDER, ORDER, List.of(DEFENDER_QUEEN), Optional.empty(), 1));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(new Event.UnitMoved(DEFENDER_QUEEN, PLANET, 1), decided.events().get(0));
+        assertEquals(new Event.UnitDestroyed(ATTACKER, ATTACKER_UNIT), decided.events().get(1));
+        assertTrue(decided.events().stream().noneMatch(Event.RetreatPending.class::isInstance));
+        assertTrue(decided.events().contains(new Event.BattleConcluded(ORDER, PLANET, 0, ATTACKER, DEFENDER)));
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_260}: the attacker's own excess retreat, once the defender's has
+     * resolved, closes the battle — it never asks for a further retreat.
+     */
+    @Test
+    void theAttackersExcessRetreatAfterTheDefendersAssistRetreatClosesTheBattle() {
+        OrderId defenderOrder = new OrderId(DEFENDER, OrderType.MOBILIZE, false, 0);
+        GameStateBuilder builder = retreatState(new PendingBattleDecision.Retreat(BattleSide.ATTACKER, 1))
+                .unit(DEFENDER_QUEEN, PLANET, 1)
+                .order(defenderOrder, PLANET)
+                .order(ORDER, PLANET);
+        for (int i = 0; i < 5; i++) {
+            builder.unit(new UnitId(ATTACKER, CatalogFixtures.ZERG_ZERGLING, i), PLANET, 0);
+        }
+        GameState state = builder.build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.Retreat(ATTACKER, ORDER, List.of(ATTACKER_UNIT), Optional.empty(), 2));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(new Event.UnitMoved(ATTACKER_UNIT, PLANET, 2), decided.events().get(0));
+        assertTrue(decided.events().stream().noneMatch(Event.RetreatPending.class::isInstance));
+        assertTrue(decided.events().contains(new Event.BattleConcluded(ORDER, PLANET, 0, ATTACKER, DEFENDER)));
+    }
+
     @Test
     void retreatRefusesOutsideStepNine() {
         GameState state = battleState(BattleStep.RESOLVE_SKIRMISHES, Optional.empty(), TreePVector.empty())
@@ -7245,6 +7328,51 @@ class BattleDeciderTest {
                         new Event.EventCardDiscardedFromPlayArea(ATTACKER, RETREAT_EVENT_CARD),
                         new Event.UnitMoved(ATTACKER_UNIT, PLANET, 1),
                         new Event.UnitMoved(ATTACKER_UNIT_2, PLANET, 1),
+                        new Event.BattleConcluded(ORDER, PLANET, 0, ATTACKER, DEFENDER),
+                        new Event.OrderReturned(ORDER, PLANET),
+                        new Event.ExecutionTurnAdvanced(DEFENDER)),
+                decided.events());
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_260}/{@code RuleId.UNIT_BG_010} (ui-browser#98): the attacker moved five
+     * Zerglings into Pridewater's area 0 (printed unit limit 4) at {@code MOB-BG-090}'s
+     * limit-plus-two, and the DEFENDER plays Retreat. Per {@code
+     * docs/reference/Ambiguous_rules_HQ_revised.pdf} ("Retreat Event Card") the attacker skips
+     * Steps 2-9, Step 9's retreat included, so his unit over the limit is destroyed rather than
+     * left in the area for the rest of the game.
+     */
+    @Test
+    void useRetreatEventCardByTheDefenderDestroysTheAttackersUnitsOverTheLimit() {
+        OrderId defenderOrder = new OrderId(DEFENDER, OrderType.MOBILIZE, false, 0);
+        GameStateBuilder builder = new GameStateBuilder()
+                .firstPlayer(ATTACKER)
+                .turnOrder(ATTACKER, DEFENDER)
+                .player(player(ATTACKER, Faction.RAYNOR, List.of(), List.of()))
+                .player(player(DEFENDER, Faction.TASSADAR, List.of(), List.of()))
+                .planet(PLANET, 2)
+                .unit(DEFENDER_UNIT, PLANET, 0)
+                .eventCard(RETREAT_EVENT_CARD, new EventCardLocation.InPlayArea(DEFENDER))
+                .order(defenderOrder, PLANET)
+                .order(ORDER, PLANET)
+                .stack(
+                        new Frame.BattleFrame(BattleStep.START_OF_BATTLE_ABILITIES, ORDER, PLANET, 0, ATTACKER, DEFENDER)
+                                .withAwaiting(Optional.of(BattleSide.DEFENDER)),
+                        new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)));
+        for (int i = 0; i < 5; i++) {
+            builder.unit(new UnitId(ATTACKER, CatalogFixtures.ZERG_ZERGLING, i), PLANET, 0);
+        }
+        GameState state = builder.build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.UseRetreatEventCard(DEFENDER, ORDER, RETREAT_EVENT_CARD, 1));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(
+                        new Event.EventCardDiscardedFromPlayArea(DEFENDER, RETREAT_EVENT_CARD),
+                        new Event.UnitMoved(DEFENDER_UNIT, PLANET, 1),
+                        new Event.UnitDestroyed(ATTACKER, ATTACKER_UNIT),
                         new Event.BattleConcluded(ORDER, PLANET, 0, ATTACKER, DEFENDER),
                         new Event.OrderReturned(ORDER, PLANET),
                         new Event.ExecutionTurnAdvanced(DEFENDER)),

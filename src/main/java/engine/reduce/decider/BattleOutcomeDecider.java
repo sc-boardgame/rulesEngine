@@ -16,6 +16,7 @@ import engine.query.BattleQuery;
 import engine.query.ComponentLimitQuery;
 import engine.query.ConstructionQuery;
 import engine.query.SpecialOrderQuery;
+import engine.reduce.applier.Applier;
 import engine.rules.RuleId;
 import engine.state.Base;
 import engine.state.BattleOutcome;
@@ -98,10 +99,64 @@ final class BattleOutcomeDecider {
             for (UnitId unit : retreatingSurvivors.subList(0, requiredRetreatCount)) {
                 events.add(new Event.UnitDestroyed(retreatingPlayer, unit));
             }
+            if (retreatingSide == BattleSide.DEFENDER) {
+                openAttackerExcessRetreat(Applier.applyAll(state, events), catalog, frame, events);
+            }
             return events;
         }
         events.add(new Event.RetreatPending(frame.order(), retreatingSide, requiredRetreatCount));
         return events;
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_260}/{@code RuleId.UNIT_BG_010}: how many of the attacker's own units in
+     * the contested area exceed its printed unit limit once the defender is gone ({@code
+     * MOB-BG-090}'s +2 allowance ends with the battle), less {@code MOD-BW-130}'s Assist-module
+     * discount — the same count {@link #requiredRetreatCount} owes for {@code ATTACKER_WINS}.
+     */
+    static int attackerExcess(GameState state, Catalog catalog, Frame.BattleFrame frame) {
+        PlanetDef planetDef = catalog.planets().get(new PlanetDefId(frame.planet().name()));
+        int limit = planetDef.unitLimitPerArea().get(frame.areaIndex());
+        int count = BattleQuery.unitsInContestedArea(state, frame, frame.attacker()).size();
+        int discount = ConstructionQuery.assistModuleDiscount(state, catalog, frame.attacker(), frame.planet(), frame.areaIndex());
+        return Math.max(0, (count - discount) - limit);
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_260}: the attacker is victorious by {@code KEY-BG-100}'s Assist exception
+     * ({@code BTL-BG-290}), and {@code after} is the state once the defender's own retreat (or its
+     * {@code BTL-BG-310} destruction) has resolved. The attacker now solely occupies the area, so
+     * he owes {@code BTL-BG-260}'s excess-only retreat exactly as an ordinary {@code ATTACKER_WINS}
+     * does — without this, an attack made at {@code MOB-BG-090}'s limit-plus-two stayed over the
+     * limit for the rest of the game (ui-browser#98). Appends {@link Event.RetreatPending} for the
+     * attacker and returns {@code true} when he has somewhere to retreat to; destroys the excess
+     * directly ({@code BTL-BG-310}) and returns {@code false} when he doesn't, or when nothing is
+     * in excess.
+     */
+    private static boolean openAttackerExcessRetreat(
+            GameState after, Catalog catalog, Frame.BattleFrame frame, List<Event> events) {
+        int excess = attackerExcess(after, catalog, frame);
+        if (excess == 0) {
+            return false;
+        }
+        if (!hasAnyRetreatDestination(after, catalog, frame.attacker(), frame.planet(), frame.areaIndex())) {
+            destroyAttackerExcess(after, frame, excess, events);
+            return false;
+        }
+        events.add(new Event.RetreatPending(frame.order(), BattleSide.ATTACKER, excess));
+        return true;
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_310}: destroys {@code excess} of the attacker's own units in the contested
+     * area, in {@code BattleQuery.unitsInContestedArea}'s order — the same automatic pick {@link
+     * #concludeBattleOutcome} already makes when a retreat has no eligible destination.
+     */
+    static void destroyAttackerExcess(GameState state, Frame.BattleFrame frame, int excess, List<Event> events) {
+        List<UnitId> attackers = BattleQuery.unitsInContestedArea(state, frame, frame.attacker());
+        for (UnitId unit : attackers.subList(0, Math.min(excess, attackers.size()))) {
+            events.add(new Event.UnitDestroyed(frame.attacker(), unit));
+        }
     }
 
     /**
@@ -344,7 +399,11 @@ final class BattleOutcomeDecider {
                 events.add(new Event.UnitDestroyed(retreat.player(), unit));
             }
         }
-        return new Decider.DecideOutcome.Decided(concludeBattle(state, catalog, frame, events));
+        GameState after = Applier.applyAll(state, events);
+        if (pending.side() == BattleSide.DEFENDER && openAttackerExcessRetreat(after, catalog, frame, events)) {
+            return new Decider.DecideOutcome.Decided(events);
+        }
+        return new Decider.DecideOutcome.Decided(concludeBattle(after, catalog, frame, events));
     }
 
     /** Rule evaluation's result for a {@code Command.WithdrawCloakedUnit}/{@code DeclineCloakWithdrawal}: the frame, acting side, and the pending unit, or why it's refused. */
