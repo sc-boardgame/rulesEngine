@@ -6,12 +6,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import engine.Engine;
 import engine.EngineImpl;
+import engine.catalog.Catalog;
 import engine.catalog.CatalogFixtures;
+import engine.catalog.Stage;
 import engine.event.Event;
 import engine.reduce.applier.Applier;
 import engine.state.BattleSide;
 import engine.state.CardId;
 import engine.state.EventCard;
+import engine.state.EventCardId;
 import engine.state.EventCardLocation;
 import engine.state.Flow;
 import engine.state.Frame;
@@ -27,6 +30,8 @@ import engine.state.Rng;
 import engine.state.Skirmish;
 import engine.state.UnitId;
 import engine.state.WorkerPool;
+import java.util.Comparator;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.pcollections.HashTreePMap;
@@ -400,6 +405,50 @@ class PlayerViewTest {
 
         assertTrue(view.state().eventDeck().isEmpty());
         assertEquals(2, view.eventDeckSize());
+    }
+
+    /**
+     * {@code RuleId.REGR_BW_107}/{@code RuleId.WIN_BG_060}/{@code RuleId.SET_BG_050} (ui-browser#139):
+     * the printed stage on the top card's back is public, so the view carries it — the deck turning
+     * to Stage III mid-round is what tells a player a Stage III Leadership choice is due at the next
+     * Regrouping Phase. Everything below it stays hidden.
+     */
+    @Test
+    void eventDeckTopStageIsTheTopCardsPrintedStage() {
+        Catalog catalog = CatalogFixtures.m1Stub();
+        EventCardId stageII = firstEventCardOfStage(catalog, Stage.II);
+        EventCardId stageIII = firstEventCardOfStage(catalog, Stage.III);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .stack(new Frame.RegroupingFrame(RegroupingStep.PLAY_EVENT_CARDS))
+                .eventDeck(stageIII, stageII)
+                .build();
+
+        PlayerView view = engine.viewFor(state, GameStateFixtures.RAYNOR);
+
+        assertEquals(Stage.III, view.eventDeckTopStage());
+        assertTrue(view.state().eventDeck().isEmpty());
+    }
+
+    /** An empty Event deck has no top card, so no stage (ui-browser#139). */
+    @Test
+    void eventDeckTopStageIsNullForAnEmptyDeck() {
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .stack(new Frame.RegroupingFrame(RegroupingStep.PLAY_EVENT_CARDS))
+                .build();
+
+        assertNull(engine.viewFor(state, GameStateFixtures.KERRIGAN).eventDeckTopStage());
+    }
+
+    private static EventCardId firstEventCardOfStage(Catalog catalog, Stage stage) {
+        return catalog.eventCards().entrySet().stream()
+                .filter(entry -> entry.getValue().stage() == stage)
+                .map(Map.Entry::getKey)
+                .min(Comparator.comparingInt(EventCardId::index))
+                .orElseThrow();
     }
 
     /**

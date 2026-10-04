@@ -43,7 +43,7 @@ public final class EngineImpl implements Engine {
 
     @Override
     public PlayerView viewFor(GameState state, PlayerId player) {
-        return PlayerView.of(state, player);
+        return PlayerView.of(state, player, catalog);
     }
 
     @Override

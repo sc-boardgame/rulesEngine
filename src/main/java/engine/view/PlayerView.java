@@ -1,5 +1,8 @@
 package engine.view;
 
+import engine.catalog.Catalog;
+import engine.catalog.EventCardDef;
+import engine.catalog.Stage;
 import engine.state.CardId;
 import engine.state.EventCard;
 import engine.state.EventCardId;
@@ -37,6 +40,12 @@ import org.pcollections.TreePVector;
  * non-players; draw-pile order hidden for all players via blanked {@code combatCardDrawPile}; all
  * public board state ({@code technologyDeck}, discard piles, units, bases, routes) shown verbatim.
  * See docs/architecture.md §6 for full visibility design rationale.
+ *
+ * <p>{@code eventDeckTopStage} is the one fact about the deck's order that is public: the printed
+ * stage on the top card's back ({@code SET-BG-050} stacks the deck Stage I over II over III). It is
+ * what tells a player the game has reached a new stage, so a Brood War player can see that the
+ * Leadership choice for it is due at the next Regrouping Phase ({@code REGR-BW-107}), and whether
+ * {@code WIN-BG-060}'s Stage III restriction is lifted. {@code null} once the deck is empty.
  */
 public record PlayerView(
         PlayerId player,
@@ -46,12 +55,13 @@ public record PlayerView(
         PMap<PlayerId, Integer> handSizes,
         PMap<PlayerId, Integer> combatCardDrawPileSizes,
         PMap<PlayerId, Integer> technologyDeckSizes,
-        int eventDeckSize
+        int eventDeckSize,
+        Stage eventDeckTopStage
 ) {
 
     private static final Rng BLANKED_RNG = Rng.seeded(0);
 
-    public static PlayerView of(GameState state, PlayerId player) {
+    public static PlayerView of(GameState state, PlayerId player, Catalog catalog) {
         GameState working = withoutOrders(state);
         working = withoutHiddenEventCards(working, player);
         working = withoutHiddenCards(working, player);
@@ -66,7 +76,20 @@ public record PlayerView(
                 handSizes(state, player),
                 pileSizes(state, Player::combatCardDrawPile),
                 pileSizes(state, Player::technologyDeck),
-                state.eventDeck().size());
+                state.eventDeck().size(),
+                eventDeckTopStage(state, catalog));
+    }
+
+    /**
+     * {@code RuleId.REGR_BW_107}/{@code RuleId.WIN_BG_060}: the printed stage of the Event deck's top
+     * card — public because it is printed on the card's back — or {@code null} for an empty deck.
+     */
+    static Stage eventDeckTopStage(GameState state, Catalog catalog) {
+        if (state.eventDeck().isEmpty()) {
+            return null;
+        }
+        EventCardDef top = catalog.eventCards().get(state.eventDeck().get(0));
+        return top == null ? null : top.stage();
     }
 
     /**

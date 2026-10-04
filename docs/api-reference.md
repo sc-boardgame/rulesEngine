@@ -2632,6 +2632,7 @@ bootstrap and reconnection (not the steady-state channel, which is `RedactedEven
 | `drawnEventCardCounts` | `PMap<PlayerId, Integer>` | Opaque count of face-down/unread Event cards each *other* player holds. |
 | `handSizes` | `PMap<PlayerId, Integer>` | Opaque Combat-card hand size of each *other* player. |
 | `eventDeckSize` | `int` | Remaining Event-deck size (the deck order itself is blanked to empty). |
+| `eventDeckTopStage` | `Stage` (nullable) | (ui-browser#139) The printed stage (`I`/`II`/`III`) of the Event deck's top card — public, because it is printed on the card's back (`SET-BG-050`). It is how a player sees that a new stage has been reached, so the Leadership choice for it is due at the next Regrouping Phase (`REGR-BW-107`), and whether `WIN-BG-060`'s Stage III restriction is lifted. `null` when the deck is empty. |
 
 What the embedded `state` has stripped, per `PlayerView.of`:
 
