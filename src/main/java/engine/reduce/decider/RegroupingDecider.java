@@ -279,7 +279,10 @@ final class RegroupingDecider {
                 && LeadershipChoiceQuery.pendingConquestPointTokenRoster(current, catalog).isEmpty()
                 && frame.pendingFreeUnitPlacement().isEmpty() && frame.pendingPsiDisruptor().isEmpty()
                 // BW11: Return To Aiur / Ultimate Sacrifice resolve "immediately", before Step 6 too.
-                && frame.pendingLeadershipCardResolutions().isEmpty()) {
+                && frame.pendingLeadershipCardResolutions().isEmpty()
+                // Cerebrate Doggath (LEAD-BW-050, "take effect immediately"): its token is placed
+                // at Step 5, before Step 9's Event cards, not alongside them (ui-browser#100).
+                && frame.pendingInstallationDecision().isEmpty()) {
             List<Event> continued = continueFromGainConquestPoints(current, catalog);
             events.addAll(continued);
             current = Applier.applyAll(current, continued);

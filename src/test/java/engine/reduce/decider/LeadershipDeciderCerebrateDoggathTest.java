@@ -1,6 +1,7 @@
 package engine.reduce.decider;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -85,6 +86,42 @@ class LeadershipDeciderCerebrateDoggathTest {
         assertEquals(
                 Optional.of(new Frame.PendingInstallationDecision(OVERMIND_PLAYER, CatalogFixtures.CEREBRATE_TOKEN)),
                 frame.pendingInstallationDecision());
+        // The open decision holds Step 5: Step 6 onward (and Step 9's Event cards) wait for the token.
+        assertEquals(RegroupingStep.CHOOSE_LEADERSHIP_CARDS, frame.step());
+        assertFalse(decided.events().contains(new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS)));
+    }
+
+    /**
+     * Placing the token at Step 5 resumes the Regrouping cascade from Step 6 in the same call, so
+     * the token is on the board before Step 9's Event cards are read (ui-browser#100).
+     */
+    @Test
+    void placingTheCerebrateTokenAtStepFiveResumesTheRegroupingPhaseAtStepSix() {
+        GameState state = new GameStateBuilder()
+                .broodWar(true)
+                .firstPlayer(OVERMIND_PLAYER)
+                .turnOrder(OVERMIND_PLAYER)
+                .stack(new Frame.RegroupingFrame(
+                        RegroupingStep.CHOOSE_LEADERSHIP_CARDS, HashTreePSet.empty(), HashTreePSet.empty(),
+                        Optional.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                        HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                        Optional.of(new Frame.PendingInstallationDecision(
+                                OVERMIND_PLAYER, CatalogFixtures.CEREBRATE_TOKEN))))
+                .player(PlaytestFixtures.minimalPlayer(OVERMIND_PLAYER, Faction.OVERMIND))
+                .planet(ABADDON, 2)
+                .base(new BaseId(OVERMIND_PLAYER, 0), ABADDON, 0)
+                .unit(new engine.state.UnitId(OVERMIND_PLAYER, CatalogFixtures.ZERG_ZERGLING, 0), ABADDON, 1)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.PlaceInstallation(OVERMIND_PLAYER, ABADDON, 1));
+
+        List<Event> events = assertInstanceOf(DecideOutcome.Decided.class, outcome).events();
+        int placed = events.indexOf(new Event.InstallationPlaced(
+                OVERMIND_PLAYER, new InstallationId(OVERMIND_PLAYER, CatalogFixtures.CEREBRATE_TOKEN, 0),
+                ABADDON, 1));
+        int step6 = events.indexOf(new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS));
+        assertTrue(placed >= 0 && step6 > placed, events.toString());
     }
 
     // -- Command.PlaceInstallation, resolved against a Frame.RegroupingFrame rather than SetupFrame --
