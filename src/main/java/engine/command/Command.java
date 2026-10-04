@@ -1516,9 +1516,29 @@ public sealed interface Command {
      * destAreaIndex} of the same planet (the card's own "on the same planet" text, unlike {@code
      * Command.Retreat}'s own Step 9 route option) — friendly-or-empty, with any beyond its own unit
      * limit destroyed instead.
+     *
+     * <p>{@code units} is {@code player}'s own priority order for which units survive when the
+     * destination can't take them all (ui-browser#97): either empty (the engine's default, {@code
+     * BattleQuery.unitsInContestedArea}'s own order) or every one of his units in the contested
+     * area exactly once, in the order he wants them kept — the same priority-list shape {@code
+     * Command.Retreat.units} already uses. A unit the destination's own area restriction excludes
+     * ({@code RuleId.UNIT_BW_015}: a ground unit never enters a flying-only area, or vice versa)
+     * cannot retreat and is destroyed ({@code BTL-BG-310}), taking up none of the capacity; a
+     * destination that admits none of his units is refused outright ({@code
+     * Rejection.AreaRestrictsUnitType}). A {@code null} {@code units} (an older client's JSON that
+     * omits the field) reads as empty.
      */
-    record UseRetreatEventCard(PlayerId player, OrderId order, EventCardId card, int destAreaIndex)
+    record UseRetreatEventCard(
+            PlayerId player, OrderId order, EventCardId card, int destAreaIndex, List<UnitId> units)
             implements Command {
+        public UseRetreatEventCard {
+            units = units == null ? List.of() : List.copyOf(units);
+        }
+
+        /** The engine's default survivor order — every pre-ui-browser#97 call site's shape. */
+        public UseRetreatEventCard(PlayerId player, OrderId order, EventCardId card, int destAreaIndex) {
+            this(player, order, card, destAreaIndex, List.of());
+        }
     }
 
     /**

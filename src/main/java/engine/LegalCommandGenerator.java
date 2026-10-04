@@ -1502,6 +1502,9 @@ final class LegalCommandGenerator {
         }
         Frame.BattleFrame frame = frameOpt.get();
         PlanetDef planetDef = catalog.planets().get(new PlanetDefId(frame.planet().name()));
+        // Offered with the units spelled out in the engine's default priority order, so a client
+        // has the exact list to reorder (ui-browser#97) without deriving it; any reordering is legal.
+        List<UnitId> units = BattleQuery.unitsInContestedArea(state, frame, player);
 
         List<Command> legal = new ArrayList<>();
         for (EventCardId card : EventCardTurnQuery.heldInPlayAreaCards(state, player)) {
@@ -1513,7 +1516,7 @@ final class LegalCommandGenerator {
                 if (area == frame.areaIndex()) {
                     continue;
                 }
-                Command candidate = new Command.UseRetreatEventCard(player, frame.order(), card, area);
+                Command candidate = new Command.UseRetreatEventCard(player, frame.order(), card, area, units);
                 if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
                     legal.add(candidate);
                 }

@@ -7251,6 +7251,122 @@ class BattleDeciderTest {
                 decided.events());
     }
 
+    // -- ui-browser#97: the Retreat card's area restriction and survivor order --
+
+    private static final PlanetId HYDRAX = new PlanetId(CatalogFixtures.HYDRAX.name());
+    private static final UnitId HYDRALISK_0 = new UnitId(ATTACKER, CatalogFixtures.ZERG_HYDRALISK, 0);
+    private static final UnitId HYDRALISK_1 = new UnitId(ATTACKER, CatalogFixtures.ZERG_HYDRALISK, 1);
+    private static final UnitId MUTALISK_0 = new UnitId(ATTACKER, CatalogFixtures.ZERG_MUTALISK, 0);
+
+    /**
+     * Hydrax (Brood War): area 0 any/limit 3, area 1 flying-only/limit 2, area 2 any/limit 2 (the
+     * contested area here), area 3 flying-only/limit 3. {@code attackers} start in area 2.
+     */
+    private static GameState hydraxRetreatCardState(UnitId... attackers) {
+        return hydraxRetreatCardBuilder(attackers).build();
+    }
+
+    private static GameStateBuilder hydraxRetreatCardBuilder(UnitId... attackers) {
+        OrderId defenderOrder = new OrderId(DEFENDER, OrderType.MOBILIZE, false, 0);
+        GameStateBuilder builder = new GameStateBuilder()
+                .broodWar(true)
+                .firstPlayer(ATTACKER)
+                .turnOrder(ATTACKER, DEFENDER)
+                .player(player(ATTACKER, Faction.OVERMIND, List.of(), List.of()))
+                .player(player(DEFENDER, Faction.RAYNOR, List.of(), List.of()))
+                .planet(HYDRAX, 4)
+                .unit(DEFENDER_UNIT, HYDRAX, 2)
+                .eventCard(RETREAT_EVENT_CARD, new EventCardLocation.InPlayArea(ATTACKER))
+                .order(defenderOrder, HYDRAX)
+                .order(ORDER, HYDRAX)
+                .stack(
+                        new Frame.BattleFrame(BattleStep.START_OF_BATTLE_ABILITIES, ORDER, HYDRAX, 2, ATTACKER, DEFENDER)
+                                .withAwaiting(Optional.of(BattleSide.ATTACKER)),
+                        new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)));
+        for (UnitId unit : attackers) {
+            builder.unit(unit, HYDRAX, 2);
+        }
+        return builder;
+    }
+
+    /**
+     * {@code RuleId.UNIT_BW_015} (ui-browser#97): an all-ground stack can't retreat into a
+     * flying-only area at all, so the card refuses that destination instead of parking a Hydralisk
+     * there.
+     */
+    @Test
+    void useRetreatEventCardRefusesAFlyingOnlyAreaForAnAllGroundStack() {
+        GameState state = hydraxRetreatCardState(HYDRALISK_0, HYDRALISK_1);
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.UseRetreatEventCard(ATTACKER, ORDER, RETREAT_EVENT_CARD, 1));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.AreaRestrictsUnitType(HYDRAX, 1, RuleId.UNIT_BW_015), refused.rejection());
+    }
+
+    /**
+     * {@code RuleId.UNIT_BW_015}/{@code RuleId.BTL_BG_310}: a mixed stack retreating into a
+     * flying-only area moves its flying unit and loses the ground unit that cannot go there.
+     */
+    @Test
+    void useRetreatEventCardDestroysGroundUnitsTheFlyingOnlyDestinationExcludes() {
+        GameState state = hydraxRetreatCardState(HYDRALISK_0, MUTALISK_0);
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.UseRetreatEventCard(ATTACKER, ORDER, RETREAT_EVENT_CARD, 3));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertTrue(decided.events().contains(new Event.UnitMoved(MUTALISK_0, HYDRAX, 3)));
+        assertTrue(decided.events().contains(new Event.UnitDestroyed(ATTACKER, HYDRALISK_0)));
+        assertFalse(decided.events().contains(new Event.UnitMoved(HYDRALISK_0, HYDRAX, 3)));
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_030} (ui-browser#97): the player's own {@code units} order decides which
+     * unit survives when the destination has room for only one — here the second Hydralisk, not
+     * the engine's default first.
+     */
+    @Test
+    void useRetreatEventCardKeepsUnitsInThePlayersOwnPriorityOrder() {
+        UnitId resident0 = new UnitId(ATTACKER, CatalogFixtures.ZERG_ZERGLING, 0);
+        UnitId resident1 = new UnitId(ATTACKER, CatalogFixtures.ZERG_ZERGLING, 1);
+        GameState state = hydraxRetreatCardBuilder(HYDRALISK_0, HYDRALISK_1)
+                .unit(resident0, HYDRAX, 0)
+                .unit(resident1, HYDRAX, 0)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.UseRetreatEventCard(
+                ATTACKER, ORDER, RETREAT_EVENT_CARD, 0, List.of(HYDRALISK_1, HYDRALISK_0)));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(new Event.UnitMoved(HYDRALISK_1, HYDRAX, 0), decided.events().get(1));
+        assertEquals(new Event.UnitDestroyed(ATTACKER, HYDRALISK_0), decided.events().get(2));
+    }
+
+    @Test
+    void useRetreatEventCardRefusesAPriorityListMissingAUnit() {
+        GameState state = hydraxRetreatCardState(HYDRALISK_0, HYDRALISK_1);
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.UseRetreatEventCard(
+                ATTACKER, ORDER, RETREAT_EVENT_CARD, 0, List.of(HYDRALISK_1)));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.RetreatUnitCountMismatch(2, 1, RuleId.BTL_BG_030), refused.rejection());
+    }
+
+    @Test
+    void useRetreatEventCardRefusesAPriorityListNamingAUnitOutsideTheContestedArea() {
+        GameState state = hydraxRetreatCardState(HYDRALISK_0, HYDRALISK_1);
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.UseRetreatEventCard(
+                ATTACKER, ORDER, RETREAT_EVENT_CARD, 0, List.of(HYDRALISK_0, MUTALISK_0)));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(
+                new Rejection.UnitNotInContestedArea(MUTALISK_0, HYDRAX, 2, RuleId.BTL_BG_030), refused.rejection());
+    }
+
     @Test
     void useRetreatEventCardRefusesTheContestedAreaItself() {
         GameState state = startOfBattleState(BattleSide.ATTACKER, HashTreePSet.empty(), HashTreePSet.empty())

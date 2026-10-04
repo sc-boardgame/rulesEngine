@@ -104,7 +104,7 @@
     { "name": "UseProgressiveStrategy", "fields": ["player", "card"] },
     { "name": "UseRecall", "fields": ["player", "order", "unit", "destAreaIndex"] },
     { "name": "UseRecharge", "fields": ["player", "order", "skirmishIndex"] },
-    { "name": "UseRetreatEventCard", "fields": ["player", "order", "card", "destAreaIndex"] },
+    { "name": "UseRetreatEventCard", "fields": ["player", "order", "card", "destAreaIndex", "units"] },
     { "name": "UseReturnToAiur", "fields": ["player", "destroyedFirst", "routes"] },
     { "name": "UseSpecializedStrategy", "fields": ["player", "card", "cards"] },
     { "name": "UseStartOfBattleAbility", "fields": ["player", "order", "ability", "payment"] },

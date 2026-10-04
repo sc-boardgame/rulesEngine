@@ -1280,13 +1280,63 @@ class EngineTest {
         assertTrue(raynorOffered.contains(new Command.UseEventCardStartOfBattleAbility(
                 GameStateFixtures.RAYNOR, order, flawlessDefensePlan)));
         assertTrue(raynorOffered.contains(
-                new Command.UseRetreatEventCard(GameStateFixtures.RAYNOR, order, retreatCard, 1)));
+                new Command.UseRetreatEventCard(GameStateFixtures.RAYNOR, order, retreatCard, 1, List.of(marine))));
 
         List<Command> kerriganOffered = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
         assertTrue(kerriganOffered.stream().noneMatch(command ->
                         command instanceof Command.UseEventCardStartOfBattleAbility
                                 || command instanceof Command.UseRetreatEventCard),
                 "Kerrigan isn't awaited yet: " + kerriganOffered);
+    }
+
+    /**
+     * {@code RuleId.UNIT_BW_015} (ui-browser#97): a Retreat card is never offered into a
+     * flying-only area for an all-ground stack — on Hydrax, only area 0 (any units) remains once
+     * area 2 is the contested one and areas 1 and 3 are flying-only.
+     */
+    @Test
+    void legalCommandsNeverOfferARetreatCardIntoAFlyingOnlyAreaForGroundUnits() {
+        PlanetId hydrax = new PlanetId(CatalogFixtures.HYDRAX.name());
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0);
+        UnitId hydralisk = new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_HYDRALISK, 0);
+        UnitId marine = new UnitId(GameStateFixtures.RAYNOR, CatalogFixtures.TERRAN_MARINE, 0);
+        EventCardId retreatCard = eventCardNamed("Retreat");
+        Player raynorPlayer = new Player(
+                GameStateFixtures.RAYNOR, GameStateFixtures.factionOf(GameStateFixtures.RAYNOR), 0,
+                new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
+                TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                HashTreePSet.empty(), false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePMap.empty());
+        Player kerriganPlayer = new Player(
+                GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
+                new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
+                TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                HashTreePSet.empty(), false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePMap.empty());
+        GameState state = new GameStateBuilder()
+                .broodWar(true)
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .player(raynorPlayer)
+                .player(kerriganPlayer)
+                .planet(hydrax, 4)
+                .unit(hydralisk, hydrax, 2)
+                .unit(marine, hydrax, 2)
+                .eventCard(retreatCard, new EventCardLocation.InPlayArea(GameStateFixtures.KERRIGAN))
+                .stack(
+                        new Frame.BattleFrame(
+                                BattleStep.START_OF_BATTLE_ABILITIES, order, hydrax, 2,
+                                GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                                .withAwaiting(Optional.of(BattleSide.ATTACKER)),
+                        new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
+                .order(order, hydrax)
+                .build();
+
+        List<Command> offered = engine.legalCommands(state, GameStateFixtures.KERRIGAN).stream()
+                .filter(command -> command instanceof Command.UseRetreatEventCard)
+                .toList();
+        assertEquals(
+                List.of(new Command.UseRetreatEventCard(
+                        GameStateFixtures.KERRIGAN, order, retreatCard, 0, List.of(hydralisk))),
+                offered);
     }
 
     /**

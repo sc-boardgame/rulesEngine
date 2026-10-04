@@ -2,6 +2,7 @@ package engine.reduce.decider;
 
 import engine.catalog.Ability;
 import engine.catalog.AbilityTiming;
+import engine.catalog.AreaDef;
 import engine.catalog.Catalog;
 import engine.catalog.CardDef;
 import engine.catalog.Cost;
@@ -9,11 +10,13 @@ import engine.catalog.EventCardDef;
 import engine.catalog.PlanetDef;
 import engine.catalog.PlanetDefId;
 import engine.catalog.TechnologyOutcome;
+import engine.catalog.UnitType;
 import engine.command.Command;
 import engine.command.Rejection;
 import engine.effect.HookPoint;
 import engine.effect.HookRegistry;
 import engine.event.Event;
+import engine.query.AreaRestrictionQuery;
 import engine.query.BattleQuery;
 import engine.query.ConstructionQuery;
 import engine.query.SpecialOrderQuery;
@@ -41,9 +44,11 @@ import engine.state.Rng;
 import engine.state.Unit;
 import engine.state.UnitId;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.pcollections.HashTreePSet;
 import org.pcollections.PSet;
 
@@ -556,6 +561,10 @@ final class BattleAbilityDecider {
      * rejected if that's the contested area itself (not a retreat), out of range, or occupied by an
      * enemy — with any beyond the destination's own unit limit destroyed instead, the same
      * capacity-vs-destroy shape {@code Command.Retreat}'s own Step 9 forced retreat already uses.
+     * Survivors are taken in {@code use.units()}'s own priority order when it names one. A unit the
+     * destination's area restriction excludes ({@code RuleId.UNIT_BW_015}) is destroyed too, and a
+     * destination admitting none of his units is refused (ui-browser#97: a Hydralisk used to land
+     * in Hydrax's flying-only area).
      * Unlike every other Step 2 action, this doesn't call {@link #closeStartOfBattleTurn} at all: the
      * battle is over, so it closes via {@link BattleOutcomeDecider#concludeBattle} directly instead,
      * mirroring {@code decideRetreat}'s own tail.
@@ -591,16 +600,52 @@ final class BattleAbilityDecider {
                     new Rejection.AreaOccupiedByEnemy(frame.planet(), use.destAreaIndex(), RuleId.BTL_BG_030));
         }
 
-        List<UnitId> units = BattleQuery.unitsInContestedArea(state, frame, use.player());
+        List<UnitId> inArea = BattleQuery.unitsInContestedArea(state, frame, use.player());
+        List<UnitId> units;
+        if (use.units().isEmpty()) {
+            units = inArea;
+        } else {
+            // The player's own priority order (ui-browser#97): every one of his units in the
+            // contested area exactly once, the same shape Command.Retreat.units already checks.
+            if (use.units().size() != inArea.size() || new HashSet<>(use.units()).size() != use.units().size()) {
+                return new Decider.DecideOutcome.Refused(
+                        new Rejection.RetreatUnitCountMismatch(inArea.size(), use.units().size(), RuleId.BTL_BG_030));
+            }
+            Set<UnitId> inAreaSet = new HashSet<>(inArea);
+            for (UnitId unit : use.units()) {
+                if (!inAreaSet.contains(unit)) {
+                    return new Decider.DecideOutcome.Refused(new Rejection.UnitNotInContestedArea(
+                            unit, frame.planet(), frame.areaIndex(), RuleId.BTL_BG_030));
+                }
+            }
+            units = use.units();
+        }
+
+        // RuleId.UNIT_BW_015: a ground unit never enters a flying-only area (or vice versa). Such a
+        // unit cannot retreat and is destroyed (BTL-BG-310), exactly as BattleOutcomeDecider
+        // .decideRetreat's own Step 9 retreat treats it. Unlike Step 9's retreat, though, playing
+        // this card is optional, so a destination that admits NONE of the player's units is not a
+        // retreat at all and is refused rather than offered as a way to lose the whole stack.
+        AreaDef destArea = planetDef.areas().get(use.destAreaIndex());
+        boolean anyAdmitted = units.stream().anyMatch(
+                unit -> AreaRestrictionQuery.permitsUnit(destArea, catalog.units().get(unit.type()).type()));
+        if (!units.isEmpty() && !anyAdmitted) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.AreaRestrictsUnitType(frame.planet(), use.destAreaIndex(), RuleId.UNIT_BW_015));
+        }
+
         int limit = planetDef.unitLimitPerArea().get(use.destAreaIndex());
         int occupied = ConstructionQuery.effectiveUnitCountInArea(state, catalog, use.player(), frame.planet(), use.destAreaIndex());
         int capacity = Math.max(0, limit - occupied);
 
         List<Event> events = new ArrayList<>();
         events.add(new Event.EventCardDiscardedFromPlayArea(use.player(), use.card()));
-        for (int i = 0; i < units.size(); i++) {
-            UnitId unit = units.get(i);
-            if (i < capacity) {
+        int placed = 0;
+        for (UnitId unit : units) {
+            // UnitType never differs under broodWarUnitOverlays() (SET-BW-008).
+            UnitType type = catalog.units().get(unit.type()).type();
+            if (AreaRestrictionQuery.permitsUnit(destArea, type) && placed < capacity) {
+                placed++;
                 events.add(new Event.UnitMoved(unit, frame.planet(), use.destAreaIndex()));
             } else {
                 events.add(new Event.UnitDestroyed(use.player(), unit));
