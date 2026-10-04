@@ -242,7 +242,8 @@ class DefendDeciderTest {
         assertInstanceOf(Frame.PlanningFrame.class, folded.flow().stack().get(0));
         Frame.PlanningFrame planningFrame = (Frame.PlanningFrame) folded.flow().stack().get(0);
         assertTrue(planningFrame.usedDefendOrderThisPhase().contains(KERRIGAN));
-        assertEquals(TreePVector.from(List.of(KERRIGAN, RAYNOR, KERRIGAN)), planningFrame.pending());
+        // PLAN-BW-055: the Defend order was Kerrigan's placement this turn — Raynor is up next.
+        assertEquals(TreePVector.from(List.of(RAYNOR, KERRIGAN)), planningFrame.pending());
     }
 
     /**

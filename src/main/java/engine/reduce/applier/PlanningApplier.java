@@ -72,9 +72,11 @@ final class PlanningApplier {
      * {@code DEF-BW-040}/{@code 050}: mints {@code event.token()} into {@code
      * GameState.guardTokens()} and pops the open {@code Frame.DefendFrame} back to the frame
      * beneath it. When that frame is the open {@code Frame.PlanningFrame}, also marks {@code
-     * event.player()} on its {@code usedDefendOrderThisPhase} roster — {@code DEF-BW-050}'s cap is
-     * per Planning Phase, so a Defend order resolved over a {@code Frame.RegroupingFrame} (BW11's
-     * Fortified Position) has no roster to mark. A structural fold on the frame type already
+     * event.player()} on its {@code usedDefendOrderThisPhase} roster and consumes his turn at the
+     * head of its {@code pending} schedule, exactly as {@link #applyOrderPlaced} does ({@code
+     * PLAN-BW-055}'s adopted interpretation: a Defend order counts as one of his four placements) —
+     * {@code DEF-BW-050}'s cap is per Planning Phase, so a Defend order resolved over a {@code
+     * Frame.RegroupingFrame} (BW11's Fortified Position) has no roster to mark and no turn to consume. A structural fold on the frame type already
      * there, the same shape {@code MobilizeApplier.applyUnitMoved} uses, not a rule judgment.
      */
     static GameState applyGuardTokenPlaced(GameState state, Event.GuardTokenPlaced event) {
@@ -84,8 +86,9 @@ final class PlanningApplier {
         PVector<Frame> poppedStack = flow.stack().minus(0);
         PVector<Frame> newStack = poppedStack;
         if (!poppedStack.isEmpty() && poppedStack.get(0) instanceof Frame.PlanningFrame planningFrame) {
-            Frame.PlanningFrame updated = planningFrame.withUsedDefendOrderThisPhase(
-                    planningFrame.usedDefendOrderThisPhase().plus(event.player()));
+            Frame.PlanningFrame updated = planningFrame
+                    .withUsedDefendOrderThisPhase(planningFrame.usedDefendOrderThisPhase().plus(event.player()))
+                    .withPending(planningFrame.pending().minus(0));
             newStack = poppedStack.with(0, updated);
         }
         return Applier.withFlow(withToken, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));

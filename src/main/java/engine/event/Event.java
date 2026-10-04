@@ -2261,10 +2261,12 @@ public sealed interface Event {
      * Frame.DefendFrame}'s Move Units sub-step — one bundled fact, since {@code
      * Command.PassDefendMoveUnits} always produces all three together with no independent
      * producer: mints {@code token} in the frame's own {@code planet}/{@code areaIndex}, pops
-     * {@code Frame.DefendFrame} back to the enclosing {@code Frame.PlanningFrame}, and marks
-     * {@code player} on that frame's {@code usedDefendOrderThisPhase} roster ({@code DEF-BW-050}).
-     * A Fortified Position Defend order (BW11) pops back to the {@code Frame.RegroupingFrame}
-     * instead, with no roster to mark; the Step 8 turn-close follows as separate events.
+     * {@code Frame.DefendFrame} back to the enclosing {@code Frame.PlanningFrame}, marks
+     * {@code player} on that frame's {@code usedDefendOrderThisPhase} roster ({@code DEF-BW-050}),
+     * and consumes his turn at the head of its {@code pending} schedule, as {@link
+     * engine.event.Event.OrderPlaced} does ({@code PLAN-BW-055}: a Defend order counts as one of his
+     * four placements). A Fortified Position Defend order (BW11) pops back to the {@code
+     * Frame.RegroupingFrame} instead, with no roster to mark or turn to consume; the Step 8 turn-close follows as separate events.
      * The Planning turn-advance tail (whether this closes the round) is a separate, later event in
      * the same {@code Decided} list — mirroring {@link engine.event.Event.OrderPlaced}'s own split
      * from {@link ExecutionPhaseBegan}/{@link PlanningPhaseCloseChoicesOpened} — since a Defend

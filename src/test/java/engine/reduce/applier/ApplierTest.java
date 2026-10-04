@@ -151,9 +151,9 @@ class ApplierTest {
 
     /**
      * {@code DEF-BW-040}/{@code 050} (BW6): mints the guard token, pops the {@code
-     * Frame.DefendFrame} back to the enclosing {@code Frame.PlanningFrame}, and marks the player on
-     * that frame's {@code usedDefendOrderThisPhase} roster — all three facts {@code
-     * Event.GuardTokenPlaced} bundles.
+     * Frame.DefendFrame} back to the enclosing {@code Frame.PlanningFrame}, marks the player on
+     * that frame's {@code usedDefendOrderThisPhase} roster and consumes his {@code pending} turn
+     * ({@code PLAN-BW-055}) — the facts {@code Event.GuardTokenPlaced} bundles.
      */
     @Test
     void guardTokenPlacedMintsTheTokenPopsTheFrameAndMarksTheRoster() {
@@ -172,7 +172,9 @@ class ApplierTest {
         assertEquals(1, next.flow().stack().size());
         Frame.PlanningFrame planningFrame = assertInstanceOf(Frame.PlanningFrame.class, next.flow().stack().get(0));
         assertTrue(planningFrame.usedDefendOrderThisPhase().contains(GameStateFixtures.RAYNOR));
-        assertEquals(base.flow().stack().get(0), planningFrame.withUsedDefendOrderThisPhase(HashTreePSet.empty()));
+        // PLAN-BW-055: the Defend order consumed Raynor's placement turn, as an OrderPlaced would.
+        Frame.PlanningFrame before = (Frame.PlanningFrame) base.flow().stack().get(0);
+        assertEquals(before.withPending(before.pending().minus(0)), planningFrame.withUsedDefendOrderThisPhase(HashTreePSet.empty()));
     }
 
     /**
