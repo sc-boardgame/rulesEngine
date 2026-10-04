@@ -190,9 +190,21 @@ final class SkirmishResolutionDecider {
         if (!remaining.isEmpty()) {
             ctx.events.add(new Event.SkirmishTargetChoiceAwaited(choose.order(), choose.skirmishIndex(), remaining));
         }
+        int choiceSettledAt = ctx.events.size();
         ctx.targetChoicesRemaining = remaining;
-        return new Decider.DecideOutcome.Decided(SkirmishPipeline.resolveFrom(
-                ctx, SkirmishPipeline.Cursor.at(SkirmishPipeline.Stage.AWAIT_TARGET_CHOICES)));
+        List<Event> events = SkirmishPipeline.resolveFrom(
+                ctx, SkirmishPipeline.Cursor.at(SkirmishPipeline.Stage.AWAIT_TARGET_CHOICES));
+        // rulesEngine#52: the last choice in, but the pipeline parked on something else before
+        // Event.SkirmishResolved could blanket-clear pending (a cloak withdrawal destroyOrCloak just
+        // opened for the chosen target, an end-of-Destroy-Units ability) — publish the now-empty
+        // set so the pending record stops offering a choice this command already discharged.
+        boolean resolved = events.stream().anyMatch(event -> event instanceof Event.SkirmishResolved settled
+                && settled.skirmishIndex() == choose.skirmishIndex());
+        if (remaining.isEmpty() && !resolved) {
+            events.add(choiceSettledAt,
+                    new Event.SkirmishTargetChoiceAwaited(choose.order(), choose.skirmishIndex(), remaining));
+        }
+        return new Decider.DecideOutcome.Decided(events);
     }
 
     /**

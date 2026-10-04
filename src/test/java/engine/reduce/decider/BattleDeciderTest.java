@@ -7868,6 +7868,75 @@ class BattleDeciderTest {
                 "with both obligations discharged the skirmish finally resolves: " + chosen.events());
     }
 
+    /**
+     * {@code RuleId.GVF_BG_040}/{@code RuleId.KEY_BG_020} (rulesEngine#52): choosing a cloaked
+     * supporting unit as the {@code GVF-BG-040} target diverts its destruction into a cloak
+     * withdrawal, which parks the pipeline at its cloak barrier. The target choice itself is
+     * discharged by that command, so the pending record must say so: it used to keep {@code
+     * awaitingTargetChoice} set (only a non-empty remainder was ever published), so {@code
+     * legalCommands} re-offered the same {@code ChooseSkirmishTarget} instead of the withdrawal
+     * decision, and a bot picking the cloaked unit again looped forever.
+     */
+    @Test
+    void choosingACloakedSupportingUnitAsTargetConsumesTheTargetChoice() {
+        UnitId lurker = new UnitId(ATTACKER, CatalogFixtures.ZERG_LURKER, 0);
+        UnitId cloakedSupport = new UnitId(DEFENDER, CatalogFixtures.ZERG_LURKER, 1);
+        // cloakWithdrawalAndTargetChoiceBothOutstandingState's own shape, but the Wraith's ground
+        // supporting unit is itself cloaked (a Lurker): the defender's only target candidate.
+        CardId lurkerStandard = CATALOG.factionCardPool().get(Faction.OVERMIND).get(45);
+        CardId wraithStandard = CATALOG.factionCardPool().get(Faction.RAYNOR).get(10);
+        Skirmish skirmish = new Skirmish(
+                lurker, WRAITH_UNIT, HashTreePSet.singleton(cloakedSupport),
+                new Skirmish.CardPlacement(Optional.of(lurkerStandard), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(wraithStandard), Optional.empty(), false));
+        GameState opened = resolveSkirmishesState(TreePVector.singleton(skirmish), Optional.empty())
+                .unit(lurker, PLANET, 0)
+                .unit(WRAITH_UNIT, PLANET, 0)
+                .unit(cloakedSupport, PLANET, 0)
+                .order(ORDER, PLANET)
+                .build();
+        DecideOutcome.Decided resolve = assertInstanceOf(
+                DecideOutcome.Decided.class,
+                Decider.decide(opened, CATALOG, new Command.ResolveSkirmish(ATTACKER, ORDER, 0)));
+        GameState awaitingChoice = Applier.applyAll(opened, resolve.events());
+        Frame.BattleFrame before = assertInstanceOf(Frame.BattleFrame.class, awaitingChoice.flow().stack().get(0));
+        assertEquals(
+                HashTreePSet.singleton(BattleSide.DEFENDER),
+                before.resolvingSkirmish().orElseThrow().awaitingTargetChoice(),
+                "the defender owes a target choice among his supporting units: " + resolve.events());
+
+        DecideOutcome.Decided chosen = assertInstanceOf(
+                DecideOutcome.Decided.class,
+                Decider.decide(awaitingChoice, CATALOG, new Command.ChooseSkirmishTarget(DEFENDER, ORDER, 0, cloakedSupport)));
+        assertTrue(
+                chosen.events().contains(new Event.CloakWithdrawalAwaited(ORDER, 0, BattleSide.DEFENDER, cloakedSupport)),
+                "the cloaked target withdraws rather than dies: " + chosen.events());
+        GameState afterChoice = Applier.applyAll(awaitingChoice, chosen.events());
+        PendingBattleDecision.SkirmishResolution pending = assertInstanceOf(
+                Frame.BattleFrame.class, afterChoice.flow().stack().get(0)).resolvingSkirmish().orElseThrow();
+        assertEquals(HashTreePSet.empty(), pending.awaitingTargetChoice(), "the target choice is consumed");
+        assertEquals(cloakedSupport, pending.awaitingCloakWithdrawal().get(BattleSide.DEFENDER));
+
+        List<Command> offered = new engine.EngineImpl(CATALOG).legalCommands(afterChoice, DEFENDER);
+        assertTrue(offered.stream().noneMatch(Command.ChooseSkirmishTarget.class::isInstance),
+                "no target choice is re-offered: " + offered);
+        assertTrue(offered.contains(new Command.DeclineCloakWithdrawal(DEFENDER, ORDER, 0)),
+                "the withdrawal decision is what the defender owes now: " + offered);
+        assertInstanceOf(DecideOutcome.Refused.class, Decider.decide(
+                afterChoice, CATALOG, new Command.ChooseSkirmishTarget(DEFENDER, ORDER, 0, cloakedSupport)));
+
+        // Both withdrawal decisions settle the skirmish.
+        GameState state = afterChoice;
+        for (PlayerId player : List.of(DEFENDER, ATTACKER)) {
+            DecideOutcome.Decided declined = assertInstanceOf(
+                    DecideOutcome.Decided.class,
+                    Decider.decide(state, CATALOG, new Command.DeclineCloakWithdrawal(player, ORDER, 0)));
+            state = Applier.applyAll(state, declined.events());
+        }
+        assertTrue(assertInstanceOf(Frame.BattleFrame.class, state.flow().stack().get(0)).resolvingSkirmish().isEmpty(),
+                "the skirmish resolved once both cloak decisions were in");
+    }
+
     // -- Parasite's own second clause (post-M11.6 gap-fix): forces the opponent to place faceup
     // in skirmishes containing the defender's own Queen unit --
 

@@ -2773,7 +2773,10 @@ public sealed interface Event {
      * fired once when {@code Command.ResolveSkirmish} finds one or both sides need {@code
      * Command.ChooseSkirmishTarget} (sufficient strength, but the front-line unit can't target the
      * opposing front-line unit, only one or more of its present supporting units), and again if a
-     * side's own choice still leaves the other side pending. Mirrors {@link BattleSideAwaited}'s
+     * side's own choice still leaves the other side pending — or, empty, once the last choice is in
+     * but the skirmish parks on something else before resolving (a cloak withdrawal the chosen
+     * target opened, rulesEngine#52), so the pending record stops offering the discharged choice.
+     * Mirrors {@link BattleSideAwaited}'s
      * own "computed fact carried on the event" shape, scoped to one skirmish rather than the whole
      * step.
      */
