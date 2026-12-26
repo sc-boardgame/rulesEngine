@@ -1,10 +1,15 @@
 # SC Board Game Engine
 
+[![CI](https://github.com/sc-boardgame/rulesEngine/actions/workflows/ci.yml/badge.svg)](https://github.com/sc-boardgame/rulesEngine/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/sc-boardgame/rulesEngine/actions/workflows/codeql.yml/badge.svg)](https://github.com/sc-boardgame/rulesEngine/security/code-scanning)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/sc-boardgame/rulesEngine/badge)](https://scorecard.dev/viewer/?uri=github.com/sc-boardgame/rulesEngine)
+[![License](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
+
 A standalone, deterministic rules engine for a digital implementation of *StarCraft: The Board
 Game* (Fantasy Flight, 2007) and its *Brood War* expansion.
 
 This is the engine only — a pure, self-contained core with no networking or UI. It knows the
-rules and nothing else: the [`server`](../server) wraps it to make a game playable over the
+rules and nothing else: the [`server`](https://github.com/sc-boardgame/server) wraps it to make a game playable over the
 network.
 
 ## What it solves
@@ -40,8 +45,8 @@ Requires a **Java 21+** JDK. The Gradle wrapper is committed.
 ```
 
 There is no `main` — the engine is a library. To drive it, start from
-[`docs/api-reference.md`](docs/api-reference.md), or run the [`server`](../server) and play
-through the [`ui-console`](../ui-console) terminal client.
+[`docs/api-reference.md`](docs/api-reference.md), or run the [`server`](https://github.com/sc-boardgame/server) and play
+through the [`ui-console`](https://github.com/sc-boardgame/ui-console) terminal client.
 
 ## Docs
 
@@ -53,3 +58,8 @@ through the [`ui-console`](../ui-console) terminal client.
 - [`docs/implementation-plan.md`](docs/implementation-plan.md) — the build roadmap and milestone
   status.
 - [`CLAUDE.md`](CLAUDE.md) — contributor/agent guidance.
+
+## License
+
+[AGPL-3.0-or-later](LICENSE). Unofficial fan project, not affiliated with Blizzard
+Entertainment or Fantasy Flight Games; see [NOTICE](NOTICE).
