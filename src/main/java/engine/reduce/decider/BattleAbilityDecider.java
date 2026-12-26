@@ -655,7 +655,7 @@ final class BattleAbilityDecider {
         }
         // RuleId.BTL_BG_260/UNIT_BG_010: when the defender retreats this way, the attacker is left
         // alone in the area, and MOB-BG-090's limit-plus-two allowance ends with the canceled
-        // battle. Per docs/reference/Ambiguous_rules_HQ_revised.pdf ("Retreat Event Card"), Steps
+        // battle. Per Ambiguous_rules_HQ_revised.pdf ("Retreat Event Card"), Steps
         // 2-9 are canceled for the attacker, Step 9's retreat included, so his excess units are
         // destroyed rather than retreated. Without this an attack at limit-plus-two stayed over
         // the limit for the rest of the game (ui-browser#98).

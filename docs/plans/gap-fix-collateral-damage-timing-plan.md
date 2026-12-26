@@ -6,7 +6,7 @@ event-card work, which added Heroic Strategy as a further Collateral Damage sour
 
 ## The gap
 
-Timo's rules reference, `docs/reference/Ambiguous_rules_HQ_revised.pdf` ("Collateral Damage Timing
+Timo's rules reference, `Ambiguous_rules_HQ_revised.pdf` ("Collateral Damage Timing
 (Brood War)"), rules:
 
 > Collateral damage is checked for and triggered after ALL skirmishes are resolved (rather than

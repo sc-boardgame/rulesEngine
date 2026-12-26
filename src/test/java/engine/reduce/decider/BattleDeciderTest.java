@@ -4632,7 +4632,7 @@ class BattleDeciderTest {
 
     // -- BW8.3 (RuleId.KEY_BW_240): Collateral Damage --
     //
-    // Timing per docs/reference/Ambiguous_rules_HQ_revised.pdf ("Collateral Damage Timing"):
+    // Timing per Ambiguous_rules_HQ_revised.pdf ("Collateral Damage Timing"):
     // checked for and triggered after ALL skirmishes are resolved, not after each one. A skirmish
     // only records the trigger (Event.CollateralDamageTriggered); the owner's choice waits for the
     // end of the Resolve Skirmishes step.
@@ -7338,7 +7338,7 @@ class BattleDeciderTest {
      * {@code RuleId.BTL_BG_260}/{@code RuleId.UNIT_BG_010} (ui-browser#98): the attacker moved five
      * Zerglings into Pridewater's area 0 (printed unit limit 4) at {@code MOB-BG-090}'s
      * limit-plus-two, and the DEFENDER plays Retreat. Per {@code
-     * docs/reference/Ambiguous_rules_HQ_revised.pdf} ("Retreat Event Card") the attacker skips
+     * Ambiguous_rules_HQ_revised.pdf} ("Retreat Event Card") the attacker skips
      * Steps 2-9, Step 9's retreat included, so his unit over the limit is destroyed rather than
      * left in the area for the rest of the game.
      */

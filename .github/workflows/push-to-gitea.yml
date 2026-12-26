@@ -8,8 +8,7 @@ name: Push to Gitea Repository
 # named in `server/.engine-ref`. Without this mirror that checkout has nothing to read.
 #
 # Required GitHub configuration (Settings -> Secrets and variables -> Actions):
-#   Variable  GITEA_HOST   public host of the Gitea instance — gitea.example.com
-#                          (must be reachable from GitHub-hosted runners)
+#   Secret    GITEA_HOST   public host of the Gitea instance, reachable from GitHub-hosted runners
 #   Secret    GITEA_TOKEN  a Gitea access token with write:repository on gitea_admin/rulesEngine
 #
 # One-way mirror, no force-push: a diverged branch on Gitea fails loudly instead of being
@@ -42,7 +41,7 @@ jobs:
       - name: Push to Gitea repository
         env:
           GITEA_TOKEN: ${{ secrets.GITEA_TOKEN }}
-          GITEA_HOST: ${{ vars.GITEA_HOST }}
+          GITEA_HOST: ${{ secrets.GITEA_HOST || vars.GITEA_HOST }}
         run: |
           set -euo pipefail
           git config --global user.name  "github-actions[bot]"

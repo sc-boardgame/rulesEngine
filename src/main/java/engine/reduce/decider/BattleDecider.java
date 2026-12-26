@@ -196,7 +196,7 @@ final class BattleDecider {
     /**
      * {@code RuleId.KEY_BW_240} (end of Step 7): {@code entry} is the next triggered Collateral
      * Damage grant due ({@code BattleQuery.nextCollateralDamageEntry}). Per {@code
-     * docs/reference/Ambiguous_rules_HQ_revised.pdf} it is only now, with every skirmish resolved,
+     * Ambiguous_rules_HQ_revised.pdf} it is only now, with every skirmish resolved,
      * checked for: if its front-line unit was destroyed during the step, or nothing is left in the
      * area to destroy, it fizzles ({@link Event.CollateralDamageResolved} alone); otherwise this
      * returns no events at all — its owner owes {@code Command.ChooseCollateralDamageTarget}.

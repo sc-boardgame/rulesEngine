@@ -1217,7 +1217,7 @@ _Base game (`BG`):_
   choose one of: destroy one enemy base in the area; destroy one enemy installation in the area;
   or destroy all enemy workers in the area (on the corresponding Resource card). This triggers
   immediately, even if the unit is later forced to retreat or withdraw from the area.
-  _Clarification (`docs/reference/Ambiguous_rules_HQ_revised.pdf`, "Collateral Damage Timing"):
+  _Clarification (`Ambiguous_rules_HQ_revised.pdf`, "Collateral Damage Timing"):
   Collateral Damage is checked for and triggered after **all** skirmishes are resolved, rather than
   after each individual skirmish — a front line destroyed in any skirmish of the step does not
   trigger it, and the owner chooses only once the last skirmish has resolved._

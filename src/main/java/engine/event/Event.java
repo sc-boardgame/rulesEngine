@@ -2930,7 +2930,7 @@ public sealed interface Event {
      * front-line unit in the skirmish at {@code triggered.skirmishIndex()} survived that skirmish's
      * Destroy Units step with an active Collateral Damage grant whose own conditions hold, so the
      * trigger is appended to the open {@code Frame.BattleFrame.triggeredCollateralDamage}. Nothing
-     * is chosen yet: per {@code docs/reference/Ambiguous_rules_HQ_revised.pdf} ("Collateral Damage
+     * is chosen yet: per {@code Ambiguous_rules_HQ_revised.pdf} ("Collateral Damage
      * Timing"), the owner's choice waits until every skirmish of the battle has resolved — see
      * {@link CollateralDamageResolved}. Emitted the moment the skirmish's own abilities run (like
      * {@link ExtraCasualtiesScheduled}) so it survives a later pause within that same skirmish.
