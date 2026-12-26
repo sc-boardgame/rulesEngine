@@ -775,7 +775,7 @@ final class SkirmishPipeline {
      * rather than destroying anything itself — this event, not a local accumulator, is what survives
      * a possible pause on a later side in the very same call. Collateral Damage is recorded the same
      * way ({@link Event.CollateralDamageTriggered}) and never pauses here: its owner chooses only
-     * once every skirmish has resolved ({@code Ambiguous_rules_HQ_revised.pdf}).
+     * once every skirmish has resolved ({@code docs/reference/Ambiguous_rules_HQ_revised.pdf}).
      */
     private static StageResult resolveEndOfDestroyUnitsAbilities(Ctx ctx, BattleSide side, int fromIndex) {
         Set<UnitId> destroyed = destroyedUnitsSoFar(ctx.events);
@@ -845,7 +845,7 @@ final class SkirmishPipeline {
                 }
             } else if (ability instanceof Ability.GrantsCollateralDamage grantsCollateralDamage) {
                 // Recorded, never paused on: the owner's choice waits until every skirmish has
-                // resolved (Ambiguous_rules_HQ_revised.pdf, "Collateral Damage
+                // resolved (docs/reference/Ambiguous_rules_HQ_revised.pdf, "Collateral Damage
                 // Timing"), where survival and candidates are checked again.
                 if (!SkirmishResolutionDecider.isDestroyed(ctx.state, destroyed, ownFrontLine)
                         && SkirmishResolutionDecider.collateralDamageConditionsHold(

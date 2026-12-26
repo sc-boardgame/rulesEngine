@@ -383,7 +383,7 @@ public final class BattleQuery {
     /**
      * {@code RuleId.KEY_BW_240}: whether the Resolve Skirmishes step has reached the point where
      * triggered Collateral Damage is settled — every skirmish resolved and no skirmish resolution
-     * still open. Per {@code Ambiguous_rules_HQ_revised.pdf}, Collateral Damage is
+     * still open. Per {@code docs/reference/Ambiguous_rules_HQ_revised.pdf}, Collateral Damage is
      * checked for and triggered only after <em>all</em> skirmishes are resolved.
      */
     public static boolean collateralDamageDue(Frame.BattleFrame frame) {

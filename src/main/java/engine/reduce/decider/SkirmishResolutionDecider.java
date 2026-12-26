@@ -843,7 +843,7 @@ final class SkirmishResolutionDecider {
 
     /**
      * {@code RuleId.KEY_BW_240}, checked once every skirmish has resolved ({@code
-     * Ambiguous_rules_HQ_revised.pdf}, "Collateral Damage Timing"): whether {@code
+     * docs/reference/Ambiguous_rules_HQ_revised.pdf}, "Collateral Damage Timing"): whether {@code
      * entry} still owes its owner a choice — its front-line unit was not destroyed at any point
      * during the Resolve Skirmishes step (it is still in play; a later withdrawal or retreat does
      * not matter, the printed text triggers "even if the unit is later forced to retreat or

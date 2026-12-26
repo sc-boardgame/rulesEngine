@@ -57,7 +57,7 @@ Built small, so the Zerg and Terran Stage III cards can reuse them:
    controls no unit on the board. The chosen area may be the sacrificed unit's own area. Every unit
    there is destroyed, friendly or enemy, **except heroes**. Owner ruling (2026-10-03): heroes
    cannot die to Ultimate Sacrifice. This matches the designer ruling compiled in
-   `Ambiguous_rules_HQ_revised.pdf` ("Killing a Hero with Abilities": heroes are
+   `docs/reference/Ambiguous_rules_HQ_revised.pdf` ("Killing a Hero with Abilities": heroes are
    immune to opponents' cards that kill through card text, Leadership cards included). The owner's
    ruling covers the player's own heroes in the area too. A hero may still be the sacrificed unit:
    the ruling is about dying to the wipe, and paying the cost is voluntary destruction (our

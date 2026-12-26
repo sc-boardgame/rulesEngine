@@ -1255,7 +1255,7 @@
 > next paragraph). `CATALOG_SCHEMA_VERSION` 76→77.
 >
 > **Gap-fix (Collateral Damage timing, `KEY-BW-240`)** — per Timo's rules reference
-> (`Ambiguous_rules_HQ_revised.pdf`, "Collateral Damage Timing"), Collateral Damage is
+> (`docs/reference/Ambiguous_rules_HQ_revised.pdf`, "Collateral Damage Timing"), Collateral Damage is
 > checked for and triggered after **all** skirmishes are resolved, not after each one. A skirmish now
 > only records the trigger: `Event.CollateralDamageChoiceAwaited` is gone, replaced by
 > `CollateralDamageTriggered(order, triggered)` (appends to the new trailing
@@ -3203,7 +3203,7 @@ front-line unit; no secondary "opposing flying unit also destroyed" clause, unli
 `GrantsCollateralDamage` (BW8.3, `KEY-BW-240` — a card-granted-only ability, never `Ability.Innate`:
 if the card-playing side's own front-line unit isn't destroyed during Resolve Skirmishes, its owner
 chooses one of `engine.command.CollateralDamageChoice`'s three variants once every skirmish of the
-battle has resolved (timing gap-fix, `Ambiguous_rules_HQ_revised.pdf`); resolved by
+battle has resolved (timing gap-fix, `docs/reference/Ambiguous_rules_HQ_revised.pdf`); resolved by
 `SkirmishResolutionDecider.decideChooseCollateralDamageTarget` via `Command.
 ChooseCollateralDamageTarget`. BW9.4, F6 added a `PVector<GainCondition> conditions` field —
 empty for every printed carrier before *Improved Flyer attack* (`Siege Mode`, `Increased Reaver

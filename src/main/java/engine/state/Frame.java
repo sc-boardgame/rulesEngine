@@ -1096,7 +1096,7 @@ public sealed interface Frame extends Serializable {
      * <p>{@code triggeredCollateralDamage} ({@code KEY-BW-240}): every Collateral Damage grant
      * triggered so far this battle — see {@link TriggeredCollateralDamage}. Like {@code
      * triggeredSplash} it is an accumulator while skirmishes resolve and a resolution queue once
-     * the last one has: per {@code Ambiguous_rules_HQ_revised.pdf}, Collateral
+     * the last one has: per {@code docs/reference/Ambiguous_rules_HQ_revised.pdf}, Collateral
      * Damage is checked for and triggered after <em>all</em> skirmishes are resolved, so no owner
      * chooses a target while any skirmish of the battle is still unresolved.
      */
