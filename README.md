@@ -3,6 +3,7 @@
 [![CI](https://github.com/sc-boardgame/rulesEngine/actions/workflows/ci.yml/badge.svg)](https://github.com/sc-boardgame/rulesEngine/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/sc-boardgame/rulesEngine/actions/workflows/codeql.yml/badge.svg)](https://github.com/sc-boardgame/rulesEngine/security/code-scanning)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/sc-boardgame/rulesEngine/badge)](https://scorecard.dev/viewer/?uri=github.com/sc-boardgame/rulesEngine)
+[![Security Rating](https://sonarcloud.io/api/project_badges/measure?project=sc-boardgame_rulesEngine&metric=security_rating)](https://sonarcloud.io/summary/overall?id=sc-boardgame_rulesEngine)
 [![License](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
 
 A standalone, deterministic rules engine for a digital implementation of *StarCraft: The Board
