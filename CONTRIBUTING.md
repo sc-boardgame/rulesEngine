@@ -2,7 +2,7 @@
 
 Read [`CLAUDE.md`](CLAUDE.md) and the design docs it points to ([`docs/rules.md`](docs/rules.md), [`docs/architecture.md`](docs/architecture.md)). Every rule is ID-tagged; code and tests cite those IDs.
 
-A Java 24 JDK (the build pins the toolchain).
+A Java 25 JDK (the build pins the toolchain).
 
 ```sh
 ./gradlew verify        # compile + all tests + rule-coverage report (the gate)

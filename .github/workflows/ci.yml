@@ -48,16 +48,16 @@ jobs:
     if: ${{ github.server_url == 'https://github.com' }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up the JDK
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
-          # build.gradle.kts pins the toolchain to 24 and gradle.properties forbids Gradle from
+          # build.gradle.kts pins the toolchain to 25 and gradle.properties forbids Gradle from
           # downloading a JDK itself (`auto-download=false`), so the toolchain has to already be
           # on the machine. This step is what puts it there.
-          java-version: '24'
+          java-version: '25'
           cache: gradle
 
       - name: Verify
@@ -84,7 +84,7 @@ jobs:
 
       - name: Upload the rule-coverage report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: rule-coverage
           path: build/reports/rule-coverage/coverage.md
@@ -92,7 +92,7 @@ jobs:
 
       - name: Upload the test report
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: test-report
           path: build/reports/tests/test

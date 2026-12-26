@@ -4,7 +4,7 @@ plugins {
 
 java {
     toolchain {
-        languageVersion = JavaLanguageVersion.of(24)
+        languageVersion = JavaLanguageVersion.of(25)
     }
 }
 
@@ -15,9 +15,9 @@ repositories {
 dependencies {
     // Persistent (structure-sharing immutable) collections for the normalized state maps.
     // docs/architecture.md §2 / CLAUDE.md tech-stack decision. Not yet used at M0, wired for M1.
-    implementation("org.pcollections:pcollections:4.0.2")
+    implementation("org.pcollections:pcollections:5.0.0")
 
-    testImplementation(platform("org.junit:junit-bom:5.11.3"))
+    testImplementation(platform("org.junit:junit-bom:6.1.3"))
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
