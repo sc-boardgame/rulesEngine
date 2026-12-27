@@ -88,7 +88,9 @@ import engine.state.Unit;
 import engine.state.UnitId;
 import engine.state.UnitLocation;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -296,7 +298,8 @@ final class LegalCommandGenerator {
      * set (the first opposing transport on each route, in id order) beside the bare no-resolution
      * command that destroys nothing. Not every legal target set is enumerated, exactly as {@link
      * #canonicalPayment} offers one payment rather than every assignment; {@code decide} still
-     * filters each candidate. Empty for every other card.
+     * filters each candidate. (Storage Facilities, {@code RuleId.RES_BW_105}) every split of the
+     * mandatory game-start tokens between the two types. Empty for every other card.
      */
     private List<LeadershipCardResolution> leadershipResolutionCandidates(
             GameState state, PlayerId player, LeadershipCardDef def) {
@@ -320,8 +323,26 @@ final class LegalCommandGenerator {
                         : List.of(new LeadershipCardResolution.DestroysTransports(
                                 HashTreePSet.from(firstPerRoute.values())));
             }
+            case LeadershipCardEffect.GrantsResourceTokensAtGameStartAndEachRegroupingPhase grant ->
+                    resourceTokenSplits(grant.atGameStart());
             default -> List.of();
         };
+    }
+
+    /** Every way to take exactly {@code total} resource tokens, from all mineral to all gas. */
+    private static List<LeadershipCardResolution> resourceTokenSplits(int total) {
+        List<LeadershipCardResolution> splits = new ArrayList<>();
+        for (int gas = 0; gas <= total; gas++) {
+            Map<ResourceType, Integer> tokens = new EnumMap<>(ResourceType.class);
+            if (gas < total) {
+                tokens.put(ResourceType.MINERAL, total - gas);
+            }
+            if (gas > 0) {
+                tokens.put(ResourceType.GAS, gas);
+            }
+            splits.add(new LeadershipCardResolution.GrantsResourceTokensChoice(Collections.unmodifiableMap(tokens)));
+        }
+        return splits;
     }
 
     private static List<LeadershipCardResolution> planetChoices(GameState state) {
