@@ -42,7 +42,7 @@ final class RandomPlayout {
         }
 
         String describe() {
-            return "seed=" + seed + " players=" + players + " broodWar=" + ruleset.broodWar() + " " + outcome
+            return "seed=" + seed + " players=" + players + " broodWar=" + ruleset.broodWar() + " " + ruleset.variants() + " " + outcome
                     + " after " + commands + " commands" + detail.map(d -> ": " + d).orElse("")
                     + "\n  last commands:\n    " + String.join("\n    ", lastCommands);
         }
@@ -52,6 +52,10 @@ final class RandomPlayout {
     }
 
     static Result play(Engine engine, int players, Ruleset ruleset, long seed) {
+        return play(engine, players, ruleset, seed, STEP_CAP);
+    }
+
+    static Result play(Engine engine, int players, Ruleset ruleset, long seed, int stepCap) {
         List<PlayerId> seats = new ArrayList<>();
         for (int i = 1; i <= players; i++) {
             seats.add(new PlayerId("player" + i));
@@ -60,7 +64,7 @@ final class RandomPlayout {
         GameState state = GameState.newGame(TreePVector.from(seats), ruleset, seed);
         int commands = 0;
         Deque<String> history = new ArrayDeque<>();
-        while (commands < STEP_CAP) {
+        while (commands < stepCap) {
             if (isOver(state)) {
                 return new Result(seed, ruleset, players, Outcome.FINISHED, commands, Optional.empty(), state, List.copyOf(history));
             }
@@ -147,6 +151,6 @@ final class RandomPlayout {
             return "<empty flow stack>";
         }
         String frame = state.flow().stack().get(0).toString(); // index 0 is the top frame
-        return frame.length() > 400 ? frame.substring(0, 400) + "…" : frame;
+        return frame;
     }
 }

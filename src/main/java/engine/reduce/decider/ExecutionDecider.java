@@ -16,6 +16,7 @@ import engine.query.LeadershipChoiceQuery;
 import engine.query.OrderPlacementQuery;
 import engine.query.RoundQuery;
 import engine.query.SpecialOrderQuery;
+import engine.query.VariantQuery;
 import engine.rules.RuleId;
 import engine.state.BuildStep;
 import engine.state.EventCard;
@@ -295,11 +296,32 @@ final class ExecutionDecider {
                     new Rejection.WrongEventCardEffectCommand(use.card(), RuleId.EXEC_BW_055));
         }
         return decideExecuteOrder(state, catalog, new Command.ExecuteOrder(use.player(), use.order()),
-                Optional.of(use.card()));
+                Optional.of(new Event.DesperateMeasuresUsed(use.player(), use.card(), use.order())));
+    }
+
+    /**
+     * {@code RuleId.VAR_BW_170}: "whenever he executes a special order and cannot or does not wish to
+     * place it in his Special Order Pool, he removes the token from the game." Offered only for a
+     * token that would go to the pool; one that returns to him for free cannot be thrown away.
+     */
+    static Decider.DecideOutcome decideExecuteOrderRemovingToken(
+            GameState state, Catalog catalog, Command.ExecuteOrderRemovingToken execute) {
+        Order order = state.orders().get(execute.order());
+        if (order == null) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.OrderNotRevealed(execute.order(), RuleId.EXEC_BG_030));
+        }
+        if (!VariantQuery.allowsDisposableSpecialOrders(state)
+                || !SpecialOrderQuery.returnsToSpecialOrderPool(state, catalog, execute.order(), order.planet())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.SpecialOrderTokenNotRemovable(execute.order(), RuleId.VAR_BW_170));
+        }
+        return decideExecuteOrder(state, catalog, new Command.ExecuteOrder(execute.player(), execute.order()),
+                Optional.of(new Event.SpecialOrderTokenRemoved(execute.order())));
     }
 
     private static Decider.DecideOutcome decideExecuteOrder(
-            GameState state, Catalog catalog, Command.ExecuteOrder execute, Optional<EventCardId> desperateMeasures) {
+            GameState state, Catalog catalog, Command.ExecuteOrder execute, Optional<Event> outsidePool) {
         TurnCheck check = currentPlayerExecutionFrame(state, execute.player());
         if (check instanceof TurnCheck.Refused refused) {
             return new Decider.DecideOutcome.Refused(refused.rejection());
@@ -327,9 +349,10 @@ final class ExecutionDecider {
             overrideCard = Optional.of(grant.get().getKey());
         }
         // The pool gate guards a gold token being spent as itself; one executed under the
-        // Deathblow grant above, or through Desperate Measures, goes back to unused instead, so it
-        // never needs pool room.
-        if (state.ruleset().broodWar() && id.special() && overrideCard.isEmpty() && desperateMeasures.isEmpty()
+        // Deathblow grant above, through Desperate Measures, or at the cost of its token
+        // (RuleId.VAR_BW_170) never enters the pool, so it
+        // needs no room there.
+        if (state.ruleset().broodWar() && id.special() && overrideCard.isEmpty() && outsidePool.isEmpty()
                 && !SpecialOrderQuery.controlsStrategicAreaOn(state, catalog, id.owner(), order.planet())) {
             int poolSize = SpecialOrderQuery.poolSize(state, id.owner());
             int poolCapacity = SpecialOrderQuery.poolCapacity(state, catalog, id.owner());
@@ -347,7 +370,7 @@ final class ExecutionDecider {
             effectiveType = execute.starEffectiveType().get();
         }
         List<Event> leading = new ArrayList<>();
-        desperateMeasures.ifPresent(card -> leading.add(new Event.DesperateMeasuresUsed(id.owner(), card, id)));
+        outsidePool.ifPresent(leading::add);
         if (id.type() == OrderType.STAR && execute.starTreatAsSpecial()) {
             leading.add(new Event.StarOrderTreatedAsSpecial(id));
         }
@@ -377,7 +400,7 @@ final class ExecutionDecider {
             }
             return new Decider.DecideOutcome.Decided(leading);
         }
-        leading.add(new Event.OrderReturned(id, order.planet(), overrideCard.isEmpty() && desperateMeasures.isEmpty()
+        leading.add(new Event.OrderReturned(id, order.planet(), overrideCard.isEmpty() && outsidePool.isEmpty()
                 && SpecialOrderQuery.returnsToSpecialOrderPool(state, catalog, id, order.planet())));
         return new Decider.DecideOutcome.Decided(leading);
     }

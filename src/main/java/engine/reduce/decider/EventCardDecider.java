@@ -5,6 +5,7 @@ import engine.catalog.BuildingDef;
 import engine.catalog.Catalog;
 import engine.catalog.Cost;
 import engine.catalog.EventCardDef;
+import engine.catalog.EventCardKind;
 import engine.catalog.EventCardEffect;
 import engine.catalog.ModuleDef;
 import engine.catalog.PlanetDef;
@@ -150,10 +151,12 @@ final class EventCardDecider {
             return new Decider.DecideOutcome.Refused(failed.rejection());
         }
         BuildDecider.PaymentResult.Ok ok = (BuildDecider.PaymentResult.Ok) paymentResult;
-        return new Decider.DecideOutcome.Decided(List.of(
-                new Event.IndustrialStrategyUsed(command.player(), command.card(), ok.payments(), ok.tokensSpent()),
-                new Event.ConquestPointsGained(command.player(), effect.get().conquestPoints()),
-                new Event.StrategyChoiceResolved(command.player())));
+        List<Event> events = new ArrayList<>();
+        events.add(new Event.IndustrialStrategyUsed(
+                command.player(), command.card(), ok.payments(), ok.tokensSpent()));
+        events.addAll(VariantDecider.conquestPoints(state, command.player(), effect.get().conquestPoints()));
+        events.add(new Event.StrategyChoiceResolved(command.player()));
+        return new Decider.DecideOutcome.Decided(events);
     }
 
     /**
@@ -369,10 +372,11 @@ final class EventCardDecider {
      * {@code Command.DeclineEventCards} ({@code RuleId.REGR_BG_140}): {@code player} declines to
      * execute any of his currently-held Event cards, force-discarding all of them unexecuted and
      * closing out his Step 8 turn. Refused outright ({@code RuleId.REGR_BG_160}) if he holds any
-     * "The End Draws Near" card — those must be played, never declined. Also refused ({@code
-     * RuleId.REGR_BG_140}) while he owes a {@code EventCardTurnQuery#pendingRecursiveResolution} —
-     * declining doesn't discharge an already-drawn Accelerated Progress card; only {@code
-     * Command.ResolveDrawnEventCard} does.
+     * "The End Draws Near" card — those must be played, never declined. While he owes a {@code
+     * EventCardTurnQuery#pendingRecursiveResolution}, declining discards the card Accelerated
+     * Progress drew without effect: not every card can be executed in every position (a Flagship
+     * with no room for it, a Technological Breakthrough nobody can pay for), and the game must not
+     * stop there.
      */
     static Decider.DecideOutcome decideDeclineEventCards(GameState state, Catalog catalog, Command.DeclineEventCards command) {
         Optional<Rejection> precondition = step8Precondition(state, command.player());
@@ -380,9 +384,16 @@ final class EventCardDecider {
             return new Decider.DecideOutcome.Refused(precondition.get());
         }
         PlayerId player = command.player();
-        Optional<Rejection> pendingGuard = rejectIfRecursiveResolutionPending(state, player);
-        if (pendingGuard.isPresent()) {
-            return new Decider.DecideOutcome.Refused(pendingGuard.get());
+        Optional<EventCardId> drawn = EventCardTurnQuery.pendingRecursiveResolution(state, player);
+        if (drawn.isPresent()) {
+            if (catalog.eventCards().get(drawn.get()).kind() == EventCardKind.END_DRAWS_NEAR) {
+                return new Decider.DecideOutcome.Refused(
+                        new Rejection.RecursiveEventCardResolutionMustBeResolvedFirst(RuleId.REGR_BG_140));
+            }
+            List<Event> events = new ArrayList<>();
+            events.add(new Event.EventCardsDiscardedUnexecuted(player, HashTreePSet.singleton(drawn.get())));
+            events.addAll(finishEventCardTurn(Applier.applyAll(state, events), catalog, player));
+            return new Decider.DecideOutcome.Decided(events);
         }
         List<EventCardId> mandatory = EventCardTurnQuery.mandatoryCards(state, catalog, player);
         if (!mandatory.isEmpty()) {
@@ -430,10 +441,9 @@ final class EventCardDecider {
     }
 
     /**
-     * Shared by {@code decidePlayEventCard}/{@code decideDeclineEventCards}: refuses either with
-     * {@code Rejection.RecursiveEventCardResolutionMustBeResolvedFirst} while {@code player} owes a
-     * {@code EventCardTurnQuery#pendingRecursiveResolution} — {@code Command.ResolveDrawnEventCard}
-     * naming that exact card is the only legal move until it resolves.
+     * Refuses {@code decidePlayEventCard} while {@code player} owes a {@code
+     * EventCardTurnQuery#pendingRecursiveResolution}: he resolves ({@code
+     * Command.ResolveDrawnEventCard}) or passes up that card first.
      */
     private static Optional<Rejection> rejectIfRecursiveResolutionPending(GameState state, PlayerId player) {
         if (EventCardTurnQuery.pendingRecursiveResolution(state, player).isPresent()) {
@@ -758,9 +768,10 @@ final class EventCardDecider {
         List<EventCardId> combined = new ArrayList<>(state.eventDeck());
         combined.add(card);
         BattleDecider.Shuffled<EventCardId> shuffled = BattleDecider.shuffle(state.rng(), combined);
-        return new Decider.DecideOutcome.Decided(List.of(
-                new Event.ConquestPointsGained(player, effect.conquestPoints()),
-                new Event.EventCardShuffledBackIntoDeck(player, card, TreePVector.from(shuffled.items()), shuffled.next())));
+        List<Event> events = new ArrayList<>(VariantDecider.conquestPoints(state, player, effect.conquestPoints()));
+        events.add(new Event.EventCardShuffledBackIntoDeck(
+                player, card, TreePVector.from(shuffled.items()), shuffled.next()));
+        return new Decider.DecideOutcome.Decided(events);
     }
 
     /**
@@ -777,7 +788,7 @@ final class EventCardDecider {
             Map<EventCardId, EventCardResolution> resolutions) {
         if (resolution instanceof EventCardResolution.GainConquestPointChoice) {
             return new Decider.DecideOutcome.Decided(
-                    List.of(new Event.ConquestPointsGained(player, effect.conquestPoints())));
+                    VariantDecider.conquestPoints(state, player, effect.conquestPoints()));
         }
         if (resolution instanceof EventCardResolution.ExecuteAnotherEventCardChoice choice) {
             EventCardId another = choice.card();

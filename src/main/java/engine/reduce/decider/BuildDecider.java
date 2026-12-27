@@ -453,7 +453,7 @@ final class BuildDecider {
         Player basePlayer = state.players().get(build.player());
         Faction faction = basePlayer.faction();
         Cost cost = catalog.bases().get(faction.race()).cost();
-        int baseLimit = ComponentLimitQuery.baseComponentLimit(catalog, basePlayer);
+        int baseLimit = ComponentLimitQuery.baseComponentLimit(state, catalog, basePlayer);
         if (ComponentLimitQuery.basesInPlay(state, build.player()) + 1 > baseLimit) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.BaseComponentLimitExceeded(baseLimit, RuleId.UNIT_BG_050));

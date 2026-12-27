@@ -440,6 +440,17 @@ public final class EventRedactor {
                             executed.order(), executed.card(), executed.asType());
             case Event.LeadershipBuildOrderFinished finished -> new RedactedEvent.LeadershipBuildOrderFinished(
                     finished.order());
+            case Event.FactionDealt dealt -> new RedactedEvent.FactionDealt(dealt.player(), dealt.faction());
+            case Event.UnplacedPlanetsReturned returned ->
+                    new RedactedEvent.UnplacedPlanetsReturned(returned.planets());
+            case Event.SpecialOrderTokenRemoved removed -> new RedactedEvent.SpecialOrderTokenRemoved(removed.order());
+            case Event.EventDeckRebuilt rebuilt -> new RedactedEvent.EventDeckRebuilt(rebuilt.deck().size());
+            case Event.ResourceTokensOwed owed -> new RedactedEvent.ResourceTokensOwed(owed.player(), owed.amount());
+            case Event.OwedResourceTokensTaken taken ->
+                    new RedactedEvent.OwedResourceTokensTaken(taken.player(), taken.tokens());
+            case Event.EliminatedPlayerPiecesRemoved removed -> new RedactedEvent.EliminatedPlayerPiecesRemoved(
+                    removed.player(), removed.units(), removed.installations(), removed.transports(),
+                    removed.guardTokens());
             case Event.UnusedLeadershipCardExecuted executed -> new RedactedEvent.UnusedLeadershipCardExecuted(
                     executed.player(), executed.eventCard(), executed.card(), executed.keptInPlayArea());
         };

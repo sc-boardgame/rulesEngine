@@ -63,6 +63,9 @@ import org.pcollections.PVector;
  * resolves, read live while its window's phase is open, and removed by {@code
  * Event.ArmedLeadershipCardsExpired} the instant that phase ends. Empty for every base-game player
  * and for every Brood War player holding no such card.
+ *
+ * <p>{@code lostComponents}: physical pieces {@code id} no longer has available for the rest of the
+ * game under an optional rule — see {@link LostComponents}.
  */
 public record Player(
         PlayerId id,
@@ -81,8 +84,23 @@ public record Player(
         PSet<LeadershipCardId> chosenLeadershipCards,
         PSet<LeadershipCardId> leadershipCardsInPlayArea,
         PMap<OrderType, Integer> specialOrderPool,
-        PMap<LeadershipCardId, ArmedLeadershipEffect> armedLeadershipCards
+        PMap<LeadershipCardId, ArmedLeadershipEffect> armedLeadershipCards,
+        LostComponents lostComponents
 ) implements Serializable {
+
+    /** {@code lostComponents} starts empty — the pre-BW12 17-arg shape. */
+    public Player(
+            PlayerId id, Faction faction, int conquestPoints, WorkerPool workerPool,
+            PMap<BuildingType, Integer> buildingLevels, PMap<ModuleType, Integer> moduleCounts,
+            PVector<CardId> combatCardDrawPile, PSet<CardId> hand, PSet<CardId> discardPile,
+            PSet<CardId> technologyDeck, PSet<CardId> playAreaTechnologies, boolean eliminated,
+            PMap<ResourceType, Integer> resourceTokens, PSet<LeadershipCardId> chosenLeadershipCards,
+            PSet<LeadershipCardId> leadershipCardsInPlayArea, PMap<OrderType, Integer> specialOrderPool,
+            PMap<LeadershipCardId, ArmedLeadershipEffect> armedLeadershipCards) {
+        this(id, faction, conquestPoints, workerPool, buildingLevels, moduleCounts, combatCardDrawPile, hand,
+                discardPile, technologyDeck, playAreaTechnologies, eliminated, resourceTokens, chosenLeadershipCards,
+                leadershipCardsInPlayArea, specialOrderPool, armedLeadershipCards, LostComponents.NONE);
+    }
 
     /** {@code armedLeadershipCards} starts empty — the pre-BW11 16-arg shape. */
     public Player(
@@ -101,6 +119,13 @@ public record Player(
     public Player withArmedLeadershipCards(PMap<LeadershipCardId, ArmedLeadershipEffect> armed) {
         return new Player(id, faction, conquestPoints, workerPool, buildingLevels, moduleCounts, combatCardDrawPile,
                 hand, discardPile, technologyDeck, playAreaTechnologies, eliminated, resourceTokens,
-                chosenLeadershipCards, leadershipCardsInPlayArea, specialOrderPool, armed);
+                chosenLeadershipCards, leadershipCardsInPlayArea, specialOrderPool, armed, lostComponents);
+    }
+
+    /** {@code this} with {@code lostComponents} replaced — every other field carried over verbatim. */
+    public Player withLostComponents(LostComponents lost) {
+        return new Player(id, faction, conquestPoints, workerPool, buildingLevels, moduleCounts, combatCardDrawPile,
+                hand, discardPile, technologyDeck, playAreaTechnologies, eliminated, resourceTokens,
+                chosenLeadershipCards, leadershipCardsInPlayArea, specialOrderPool, armedLeadershipCards, lost);
     }
 }

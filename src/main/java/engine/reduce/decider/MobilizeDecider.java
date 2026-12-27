@@ -18,6 +18,7 @@ import engine.query.ConstructionQuery;
 import engine.query.SpecialOrderQuery;
 import engine.query.UnitLocationQuery;
 import engine.query.UnitQuery;
+import engine.query.VariantQuery;
 import engine.rules.RuleId;
 import engine.state.Base;
 import engine.state.CardId;
@@ -250,6 +251,10 @@ final class MobilizeDecider {
         if (!AreaRestrictionQuery.permitsUnit(planetDef.areas().get(destAreaIndex), unitType)) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.AreaRestrictsUnitType(planet, destAreaIndex, RuleId.UNIT_BW_015));
+        }
+        if (VariantQuery.isHeldByTeammate(state, player, planet, destAreaIndex)) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.AreaHeldByTeammate(planet, destAreaIndex, RuleId.VAR_BG_080));
         }
         Optional<Rejection> blocked = maelstromRejection(state, catalog, maelstromBlockers, planet, destAreaIndex, rule);
         if (blocked.isPresent()) {

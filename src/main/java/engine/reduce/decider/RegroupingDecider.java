@@ -14,6 +14,7 @@ import engine.query.RegroupingQuery;
 import engine.query.RegroupingQuery.RoutePlanets;
 import engine.query.RoundQuery;
 import engine.query.StageThreeLeadershipQuery;
+import engine.query.VariantQuery;
 import engine.query.VictoryOutcome;
 import engine.query.WinQuery;
 import engine.reduce.applier.Applier;
@@ -86,6 +87,9 @@ final class RegroupingDecider {
                 && step1Elimination.get(step1Elimination.size() - 1) instanceof Event.GameEnded) {
             return events;
         }
+        List<Event> eliminatedPieces = VariantDecider.removeEliminatedPlayersPieces(state);
+        events.addAll(eliminatedPieces);
+        state = Applier.applyAll(state, eliminatedPieces);
 
         Event advanceToStep2 = new Event.RegroupingStepAdvanced(RegroupingStep.LOSE_RESOURCE_CARDS);
         events.add(advanceToStep2);
@@ -349,7 +353,9 @@ final class RegroupingDecider {
                 // BW10.9 (Cerebrate Doggath): the installation-placement decision opens the instant
                 // the card resolves at Step 5's own reveal — same "must still drain before the
                 // round can close" reasoning as pendingHeroPlacements above.
-                && frameAtStep10.pendingInstallationDecision().isEmpty()) {
+                && frameAtStep10.pendingInstallationDecision().isEmpty()
+                // RuleId.VAR_BW_200: tokens owed in place of conquest points would be lost with this frame.
+                && !VariantDecider.owesResourceTokens(current, frameAtStep10)) {
             events.addAll(resolveStep10(current, catalog));
         }
 
@@ -499,7 +505,7 @@ final class RegroupingDecider {
         for (PlayerId playerId : RoundQuery.seatingOrder(state)) {
             int amount = RegroupingQuery.conquestPointsControlled(state, catalog, playerId);
             if (amount > 0) {
-                events.add(new Event.ConquestPointsGained(playerId, amount));
+                events.addAll(VariantDecider.conquestPoints(state, playerId, amount));
             }
         }
         return events;
@@ -517,16 +523,21 @@ final class RegroupingDecider {
      * this check on its own ({@code RuleId.WIN_BG_100}: he may not qualify for any victory
      * condition). Every crosser is collected, not just the first one found: {@code
      * VictoryResolution.Normal.crossers} carries the whole set onto the event, so a client can say
-     * who tripped the condition as well as who ultimately won it.
+     * who tripped the condition as well as who ultimately won it. Never in Galactic Conquest, whose
+     * only way to win is elimination ({@code RuleId.VAR_BG_010}); by combined totals under Team Play
+     * ({@code RuleId.VAR_BG_140}).
      */
     private static Optional<Event.GameEnded> checkNormalVictory(GameState state, Catalog catalog) {
+        if (VariantQuery.galacticConquest(state)) {
+            return Optional.empty();
+        }
         PSet<PlayerId> crossers = HashTreePSet.empty();
         for (Player player : state.players().values()) {
             if (player.eliminated()) {
                 continue;
             }
             int threshold = WinQuery.normalVictoryThreshold(state, catalog, player.id());
-            if (player.conquestPoints() >= threshold) {
+            if (WinQuery.conquestPointsTowardVictory(state, player.id()) >= threshold) {
                 crossers = crossers.plus(player.id());
             }
         }
@@ -548,10 +559,10 @@ final class RegroupingDecider {
      * onto {@code VictoryResolution.Special.qualifiers}. {@code RuleId.WIN_BG_130}:
      * Aldaris carries no catalog objective at all ({@code SpecialVictoryObjective}'s own Javadoc
      * explains why), so his being in play never gates or suppresses another faction's own check
-     * here — nothing in this method reads {@code WinQuery.isAldarisInPlay}.
+     * here. Never in Galactic Conquest ({@code RuleId.VAR_BG_010}).
      */
     private static Optional<Event.GameEnded> checkSpecialVictory(GameState state, Catalog catalog) {
-        if (!WinQuery.isTopEventCardStageIII(state, catalog)) {
+        if (VariantQuery.galacticConquest(state) || !WinQuery.isTopEventCardStageIII(state, catalog)) {
             return Optional.empty();
         }
         PSet<PlayerId> qualifiers = HashTreePSet.empty();

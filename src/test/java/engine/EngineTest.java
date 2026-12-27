@@ -4331,6 +4331,10 @@ class EngineTest {
                 .unit(marine0, pridewater, 1)
                 .unit(marine1, tarsonis, 0)
                 .unit(zergling1, tarsonis, 1)
+                // Both players' last units die at once in Battle B; their bases keep them in the game.
+                .planet(new PlanetId("abaddon"), 2)
+                .base(new BaseId(kerrigan, 0), new PlanetId("abaddon"), 0)
+                .base(new BaseId(raynor, 0), new PlanetId("abaddon"), 1)
                 .stack(
                         new Frame.MobilizeFrame(kerriganOrder, pridewater),
                         new Frame.ExecutionFrame(kerrigan, Optional.of(kerriganOrder)))

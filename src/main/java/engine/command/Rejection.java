@@ -334,11 +334,10 @@ public sealed interface Rejection {
     }
 
     /**
-     * {@code Command.PlayEventCard}/{@code Command.DeclineEventCards} submitted while the acting
-     * player owes a {@code engine.query.EventCardTurnQuery#pendingRecursiveResolution} (Accelerated
+     * {@code Command.PlayEventCard} (or, over a drawn "The End Draws Near", {@code
+     * Command.DeclineEventCards}) submitted while the acting player owes a {@code engine.query.EventCardTurnQuery#pendingRecursiveResolution} (Accelerated
      * Progress: a card he already drew but hasn't finished executing) — {@code
-     * Command.ResolveDrawnEventCard} naming that exact card is the only legal move until it
-     * resolves, the same "must be resolved first" precedence {@link EndDrawsNearCardMustBePlayedFirst}
+     * Command.ResolveDrawnEventCard} naming that exact card comes first, the same "must be resolved first" precedence {@link EndDrawsNearCardMustBePlayedFirst}
      * already gives a mandatory "The End Draws Near" card.
      */
     record RecursiveEventCardResolutionMustBeResolvedFirst(RuleId rule) implements Rejection {
@@ -1788,5 +1787,17 @@ public sealed interface Rejection {
      * the grant is "as if it were a special (gold) order", never a plain retype.
      */
     record OrderTypeOverrideNotGranted(OrderId order, RuleId rule) implements Rejection {
+    }
+
+    /** ({@code VAR-BG-080}) a teammate controls this area or has units in it: it may not be attacked or entered. */
+    record AreaHeldByTeammate(PlanetId planet, int areaIndex, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * ({@code VAR-BW-170}) {@code order}'s token cannot be given up to execute it: the game is not
+     * played with Disposable Special Orders, or the token would not go to the Special Order Pool
+     * anyway (an ordinary order, or one executed on a planet with a controlled strategic area).
+     */
+    record SpecialOrderTokenNotRemovable(OrderId order, RuleId rule) implements Rejection {
     }
 }

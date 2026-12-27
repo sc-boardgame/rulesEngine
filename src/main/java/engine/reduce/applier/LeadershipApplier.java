@@ -18,6 +18,7 @@ import engine.state.UnitId;
 import engine.state.UnitLocation;
 import java.util.Map;
 import java.util.Optional;
+import org.pcollections.HashTreePMap;
 import org.pcollections.PMap;
 import org.pcollections.PSet;
 import org.pcollections.PVector;
@@ -95,7 +96,7 @@ final class LeadershipApplier {
                 player.id(), player.faction(), player.conquestPoints(), player.workerPool(), player.buildingLevels(),
                 player.moduleCounts(), player.combatCardDrawPile(), player.hand(), player.discardPile(),
                 player.technologyDeck(), player.playAreaTechnologies(), player.eliminated(), player.resourceTokens(),
-                chosen, playArea, player.specialOrderPool(), player.armedLeadershipCards());
+                chosen, playArea, player.specialOrderPool(), player.armedLeadershipCards(), player.lostComponents());
     }
 
     /**
@@ -143,11 +144,7 @@ final class LeadershipApplier {
             int current = tokens.get(entry.getKey()) == null ? 0 : tokens.get(entry.getKey());
             tokens = tokens.plus(entry.getKey(), current + entry.getValue());
         }
-        Player updated = new Player(
-                player.id(), player.faction(), player.conquestPoints(), player.workerPool(), player.buildingLevels(),
-                player.moduleCounts(), player.combatCardDrawPile(), player.hand(), player.discardPile(),
-                player.technologyDeck(), player.playAreaTechnologies(), player.eliminated(), tokens,
-                player.chosenLeadershipCards(), player.leadershipCardsInPlayArea(), player.specialOrderPool(), player.armedLeadershipCards());
+        Player updated = withResourceTokens(player, tokens);
         GameState withPlayer = Applier.withPlayers(state, state.players().plus(event.player(), updated));
 
         PVector<Frame> stack = withPlayer.flow().stack();
@@ -441,5 +438,15 @@ final class LeadershipApplier {
         };
         Flow flow = state.flow();
         return Applier.withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), stack.with(0, updated)));
+    }
+
+    /** {@code player} with {@code resourceTokens} replaced — every other field carried over verbatim. */
+    static Player withResourceTokens(Player player, Map<ResourceType, Integer> tokens) {
+        return new Player(
+                player.id(), player.faction(), player.conquestPoints(), player.workerPool(), player.buildingLevels(),
+                player.moduleCounts(), player.combatCardDrawPile(), player.hand(), player.discardPile(),
+                player.technologyDeck(), player.playAreaTechnologies(), player.eliminated(), HashTreePMap.from(tokens),
+                player.chosenLeadershipCards(), player.leadershipCardsInPlayArea(), player.specialOrderPool(),
+                player.armedLeadershipCards(), player.lostComponents());
     }
 }

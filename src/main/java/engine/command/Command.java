@@ -1681,4 +1681,22 @@ public sealed interface Command {
      */
     record UseDesperateMeasures(PlayerId player, OrderId order, EventCardId card) implements Command {
     }
+
+    /**
+     * (Disposable Special Orders, {@code RuleId.VAR_BW_170}) {@code player} — {@code
+     * Frame.ExecutionFrame.current}, with {@code order}, one of his gold order tokens, currently
+     * revealed — executes it exactly as {@code Command.ExecuteOrder} would, whether or not his
+     * Special Order Pool has room, and loses the token for the rest of the game.
+     */
+    record ExecuteOrderRemovingToken(PlayerId player, OrderId order) implements Command {
+    }
+
+    /**
+     * (Survival, {@code RuleId.VAR_BW_200}) {@code player} takes the resource tokens {@code
+     * Frame.RegroupingFrame.owedResourceTokens} owes him in place of conquest points. {@code tokens}
+     * must add up to the whole amount owed; how it splits between minerals and gas is his choice.
+     * Legal at any time in the Regrouping Phase, which cannot end before he has taken them.
+     */
+    record TakeOwedResourceTokens(PlayerId player, Map<ResourceType, Integer> tokens) implements Command {
+    }
 }

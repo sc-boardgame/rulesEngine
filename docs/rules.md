@@ -1381,6 +1381,8 @@ _Base game (`BG`):_
   Team 2, Team 1, Team 2. Six players: Team 1, Team 2, Team 3, Team 1, Team 2, Team 3.
 - **[VAR-BG-080]** Team Play: a player may not attack his teammates nor move into areas controlled
   by a teammate.
+  > **Adopted interpretation:** an area is a teammate's while he controls it or has units in it. An
+  > opponent's units standing on a teammate's base are neither, and may be attacked.
 - **[VAR-BG-090]** Team Play: a teammate's areas are considered enemy areas for all game purposes.
 - **[VAR-BG-100]** Team Play: a teammate's units, bases, and areas do not count toward a player's own
   special victory objective.
@@ -1416,6 +1418,8 @@ _Base game (`BG`):_
   three starting planet tokens (and the corresponding tiles) instead of two during setup, but
   still places only two planets during Galaxy Setup; after each player has placed two, all other
   planet tiles are returned to the box.
+  > **Adopted interpretation:** a player may keep any of the three back, and Emperor Arcturus I
+  > chooses three planets instead of two.
 - **[VAR-BW-185]** _(Brood War, optional)_ **Larger Galaxy:** each player receives three starting
   planet tokens/tiles; after each player has placed two planets, each player (starting with the
   first player, clockwise) places his third planet tile into the galaxy. Players still place only
@@ -1423,6 +1427,9 @@ _Base game (`BG`):_
   required for Normal Victory is raised to **25**, and players do not use their special-victory
   Leadership card. If combined with "No Leadership Cards", each player simply starts with the
   units listed on his special-victory Leadership card.
+  > **Adopted interpretation:** the special-victory card can't be chosen at all, so a Larger Galaxy
+  > has no Special Victory. The base may wait for the third planet, where it becomes mandatory. In Team
+  > Play the team needs 50 points.
 - **[VAR-BW-190]** _(Brood War, optional)_ **No Leadership Cards:** each player begins the game
   with his **special-victory** Leadership card, and the "Choose Leadership Cards" steps of setup
   (`SET-BW-075`) and Regrouping (`REGR-BW-107`) are skipped. Additionally, during event-deck
@@ -1434,6 +1441,9 @@ _Base game (`BG`):_
   at any time he has no bases in play; a destroyed base is removed from the game (returned to the
   box, not rebuildable); and conquest points are not accumulated — each time a player would gain
   a conquest point he instead gains a resource token of his choice (see `RES-BW-105`).
+  > **Adopted interpretation:** a player takes the resource tokens owed to him during the Regrouping
+  > Phase in which he earned them. The rest of his pieces leave the board with his last base. If the
+  > last players left lose their last bases at the same moment, they share the victory.
 - **[VAR-BW-210]** _(Brood War)_ The **game modes** (Survival `VAR-BW-200` and Scenario
   `SCEN-BW-*`) may not be used together with the optional rules (`VAR-BW-150`…`VAR-BW-190`), and
   at most one game mode may be used in a given game.

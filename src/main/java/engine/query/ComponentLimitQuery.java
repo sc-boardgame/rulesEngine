@@ -40,9 +40,13 @@ public final class ComponentLimitQuery {
         return (int) state.bases().keySet().stream().filter(id -> id.owner().equals(owner)).count();
     }
 
-    /** The printed physical base-token count for {@code player}'s race. */
-    public static int baseComponentLimit(Catalog catalog, Player player) {
-        return catalog.bases().get(player.faction().race()).componentCount();
+    /**
+     * The printed physical base-token count for {@code player}'s race. In Survival, less the bases he
+     * has lost, which are never built again ({@code RuleId.VAR_BW_200}).
+     */
+    public static int baseComponentLimit(GameState state, Catalog catalog, Player player) {
+        int printed = catalog.bases().get(player.faction().race()).componentCount();
+        return VariantQuery.survival(state) ? printed - player.lostComponents().bases() : printed;
     }
 
     /** {@code owner}'s live count of one specific installation type ({@code INST-BW-040}) — a pure

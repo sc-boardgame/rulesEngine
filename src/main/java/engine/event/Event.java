@@ -3167,4 +3167,58 @@ public sealed interface Event {
             PlayerId player, EventCardId eventCard, LeadershipCardId card, boolean keptInPlayArea)
             implements Event {
     }
+
+    /**
+     * {@code RuleId.VAR_BW_160}/{@code RuleId.VAR_BG_060}: {@code player} was dealt {@code faction}
+     * at random instead of choosing it. {@code Applier} seats him exactly as {@link FactionChosen}
+     * does and installs {@code rng}, stripped on the way out like every other event's. Fully public.
+     */
+    record FactionDealt(PlayerId player, Faction faction, Rng rng) implements Event {
+    }
+
+    /**
+     * {@code RuleId.VAR_BW_180}: every player has placed his two planets, so {@code planets}, the
+     * tiles still in hand, go back to the box. Fully public, as drawn planets always are.
+     */
+    record UnplacedPlanetsReturned(PSet<PlanetId> planets) implements Event {
+    }
+
+    /**
+     * {@code RuleId.VAR_BW_170}: {@code order}'s owner executes it and gives its token up for the
+     * rest of the game. Leads the events {@code Command.ExecuteOrder} would have produced. {@code
+     * Applier} counts the token as lost and marks the open {@code Frame.ExecutionFrame} so that the
+     * order's own {@link OrderReturned} keeps it out of the Special Order Pool. Fully public.
+     */
+    record SpecialOrderTokenRemoved(OrderId order) implements Event {
+    }
+
+    /**
+     * {@code RuleId.VAR_BG_030}: the Event deck ran out, so the discarded Stage III cards, shuffled,
+     * form {@code deck}. {@code Applier} takes them out of the discard pile. Clients see only how
+     * many cards the new deck holds.
+     */
+    record EventDeckRebuilt(PVector<EventCardId> deck, Rng rng) implements Event {
+    }
+
+    /**
+     * {@code RuleId.VAR_BW_200}: {@code player} would have gained {@code amount} conquest points and
+     * is owed that many resource tokens of his choice instead ({@code Command.TakeOwedResourceTokens},
+     * {@code Frame.RegroupingFrame.owedResourceTokens}). Fully public.
+     */
+    record ResourceTokensOwed(PlayerId player, int amount) implements Event {
+    }
+
+    /** {@code RuleId.VAR_BW_200}: {@code player} took everything {@link ResourceTokensOwed} owed him. Fully public. */
+    record OwedResourceTokensTaken(PlayerId player, Map<ResourceType, Integer> tokens) implements Event {
+    }
+
+    /**
+     * {@code RuleId.VAR_BW_200}: {@code player} was eliminated for having no base while pieces of his
+     * were still on the board. They leave the game with him ({@code RuleId.WIN_BG_100}: he may not
+     * otherwise affect it). Fully public.
+     */
+    record EliminatedPlayerPiecesRemoved(
+            PlayerId player, PSet<UnitId> units, PSet<InstallationId> installations, PSet<TransportId> transports,
+            PSet<GuardTokenId> guardTokens) implements Event {
+    }
 }

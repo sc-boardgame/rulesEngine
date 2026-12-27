@@ -1,17 +1,23 @@
 package engine.query;
 
 import engine.catalog.Catalog;
+import engine.catalog.EventCardDef;
+import engine.catalog.EventCardKind;
 import engine.catalog.Faction;
 import engine.catalog.FactionSheetDef;
 import engine.catalog.Stage;
 import engine.catalog.UnitDefId;
+import engine.state.EventCardId;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.Planet;
 import engine.state.Player;
 import engine.state.PlayerId;
 import engine.state.SetupStep;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.pcollections.PVector;
 
 /**
@@ -23,6 +29,10 @@ import org.pcollections.PVector;
  * planets follow.
  */
 public final class SetupQuery {
+
+    /** The three Event cards {@code RuleId.VAR_BW_190} removes by name, one per stage. */
+    private static final Set<String> ABOUT_LEADERSHIP_CARDS =
+            Set.of("Subtle Planning", "Heroic Strategy", "Inspiring Leadership");
 
     private SetupQuery() {
     }
@@ -69,17 +79,14 @@ public final class SetupQuery {
         if (setupFrame.pendingBaseDecision().isPresent()) {
             return Optional.empty();
         }
-        int expectedRemaining;
-        PVector<PlayerId> order;
-        if (setupFrame.step() == SetupStep.PLACE_PLANETS_ROUND_1) {
-            expectedRemaining = 2;
-            order = RoundQuery.seatingOrder(state);
-        } else if (setupFrame.step() == SetupStep.PLACE_PLANETS_ROUND_2) {
-            expectedRemaining = 1;
-            order = RoundQuery.reverseSeatingOrder(state);
-        } else {
+        int round = planetPlacementRound(setupFrame.step());
+        if (round == 0) {
             return Optional.empty();
         }
+        // Placement turns back on itself every round: GAL-BG-030, then GAL-BG-070's reverse order,
+        // then VAR-BW-185's third planets "starting with the first player, clockwise" again.
+        int expectedRemaining = VariantQuery.startingPlanetsDealt(state) - (round - 1);
+        PVector<PlayerId> order = round == 2 ? RoundQuery.reverseSeatingOrder(state) : RoundQuery.seatingOrder(state);
         for (PlayerId player : order) {
             if (planetsStillInHand(state, player) == expectedRemaining) {
                 return Optional.of(player);
@@ -177,6 +184,34 @@ public final class SetupQuery {
                 .map(def -> new StartingRoster(def.startingUnits(), def.startingWorkers()));
     }
 
+    /** Which round of planet placement {@code step} is, 1 to 3 ({@code RuleId.VAR_BW_185} has the third), or 0 for none. */
+    public static int planetPlacementRound(SetupStep step) {
+        return switch (step) {
+            case PLACE_PLANETS_ROUND_1 -> 1;
+            case PLACE_PLANETS_ROUND_2 -> 2;
+            case PLACE_PLANETS_ROUND_3 -> 3;
+            default -> 0;
+        };
+    }
+
+    /**
+     * {@code RuleId.GAL_BG_030}/{@code RuleId.GAL_BG_080}: how many of his starting bases {@code
+     * player} has yet to place — one for everybody, two for Forward Planning's holder.
+     */
+    public static int startingBasesOwed(GameState state, Catalog catalog, PlayerId player) {
+        int granted = LeadershipChoiceQuery.grantsSecondBasePerPlanet(state, catalog, player) ? 2 : 1;
+        return Math.max(0, granted - ComponentLimitQuery.basesInPlay(state, player));
+    }
+
+    /**
+     * {@code RuleId.GAL_BG_080}: whether the base decision {@code player} faces in {@code step} is not
+     * his to decline, because he has too few planets left to place for the bases he owes.
+     */
+    public static boolean mustPlaceBaseNow(GameState state, Catalog catalog, PlayerId player, SetupStep step) {
+        int planetsLeft = VariantQuery.startingPlanetsPlaced(state) - planetPlacementRound(step);
+        return startingBasesOwed(state, catalog, player) > planetsLeft;
+    }
+
     /** How many of {@code player}'s originally-drawn planets are still in his hand (unplaced). */
     public static int planetsStillInHand(GameState state, PlayerId player) {
         int count = 0;
@@ -186,5 +221,20 @@ public final class SetupQuery {
             }
         }
         return count;
+    }
+
+    /**
+     * The Event cards a game under {@code state}'s ruleset can draw from, before the random ones are
+     * returned to the box: the seven Brood War designs only under Brood War ({@code
+     * RuleId.SET_BW_009}), no "The End Draws Near" under Galactic Conquest ({@code
+     * RuleId.VAR_BG_020}), no cards about Leadership cards when there are none ({@code
+     * RuleId.VAR_BW_190}).
+     */
+    public static Map<EventCardId, EventCardDef> eventCardsInGame(GameState state, Catalog catalog) {
+        Map<EventCardId, EventCardDef> cards = new HashMap<>(CatalogAvailabilityQuery.reachable(state, catalog.eventCards()));
+        cards.values().removeIf(def ->
+                VariantQuery.galacticConquest(state) && def.kind() == EventCardKind.END_DRAWS_NEAR
+                        || VariantQuery.withoutLeadershipCards(state) && ABOUT_LEADERSHIP_CARDS.contains(def.printedName()));
+        return cards;
     }
 }

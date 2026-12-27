@@ -36,9 +36,9 @@ public sealed interface EventCardLocation extends Serializable {
      * known to {@code player} the instant it's drawn (he's the one drawing it), still secret from
      * every other viewer, the same asymmetric visibility {@link Revealed} gets. Deliberately a
      * distinct location rather than reusing {@link Revealed}: unlike an ordinary held card, this one
-     * is never optional (no {@code Command.DeclineEventCards} target) and never independently
-     * playable as an ordinary {@code Command.PlayEventCard} candidate — the only legal continuation
-     * is {@code Command.ResolveDrawnEventCard} naming this exact card, which finishes executing it.
+     * is never independently playable as an ordinary {@code Command.PlayEventCard} candidate — the
+     * holder executes it ({@code Command.ResolveDrawnEventCard}) or passes it up ({@code
+     * Command.DeclineEventCards}).
      */
     record DrawnForImmediateExecution(PlayerId player) implements EventCardLocation {
     }

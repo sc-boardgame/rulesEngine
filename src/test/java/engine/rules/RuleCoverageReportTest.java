@@ -592,7 +592,12 @@ class RuleCoverageReportTest {
             // BW11 (Subtle Planning, docs/plans/bw11-brood-war-event-cards-plan.md): its first
             // typed citation — the card works only at the Regrouping Phase's Choose Leadership
             // Cards step (REGR-BW-107), never Setup's.
-            "REGR-BW-107");
+            "REGR-BW-107",
+            // BW12 (docs/plans/bw12-optional-rules-plan.md): the optional rules and game modes.
+            "VAR-BG-010", "VAR-BG-020", "VAR-BG-030", "VAR-BG-040", "VAR-BG-050", "VAR-BG-060",
+            "VAR-BG-070", "VAR-BG-080", "VAR-BG-090", "VAR-BG-100", "VAR-BG-110", "VAR-BG-120",
+            "VAR-BG-130", "VAR-BG-140", "VAR-BW-150", "VAR-BW-160", "VAR-BW-170", "VAR-BW-180",
+            "VAR-BW-185", "VAR-BW-190", "VAR-BW-200", "VAR-BW-210");
 
 
     @Test

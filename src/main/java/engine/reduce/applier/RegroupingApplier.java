@@ -55,7 +55,8 @@ final class RegroupingApplier {
         PVector<Frame> stack = flow.stack();
         Frame regroupingFrame = new Frame.RegroupingFrame(
                 RegroupingStep.DESTROY_BASES_AND_TRANSPORTS, HashTreePSet.empty(),
-                HashTreePSet.from(event.pendingStrategyChoices()));
+                HashTreePSet.from(event.pendingStrategyChoices()))
+                .withPendingResourceTokenChoices(HashTreePSet.from(event.pendingResourceTokenChoices()));
         PVector<Frame> newStack = stack.isEmpty() ? stack.plus(0, regroupingFrame) : stack.with(0, regroupingFrame);
         return Applier.withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
     }

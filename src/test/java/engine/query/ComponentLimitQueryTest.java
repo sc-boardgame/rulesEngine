@@ -104,7 +104,9 @@ class ComponentLimitQueryTest {
     void baseComponentLimitReadsThePlayersRaceFromCatalog() {
         Player player = kerrigan(new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty());
 
-        assertEquals(BASE_COMPONENT_LIMIT, ComponentLimitQuery.baseComponentLimit(CATALOG, player));
+        GameState state = new GameStateBuilder().firstPlayer(KERRIGAN).turnOrder(KERRIGAN).player(player).build();
+
+        assertEquals(BASE_COMPONENT_LIMIT, ComponentLimitQuery.baseComponentLimit(state, CATALOG, player));
     }
 
     @Test

@@ -287,9 +287,11 @@ final class PlanningDecider {
         }
         int placed = placedCount(state, player, type, special);
         int pooled = special && state.ruleset().broodWar() ? pooledCount(state, player, type) : 0;
+        // RuleId.VAR_BW_170: a token given up to execute it is gone for the rest of the game.
+        int lost = special ? state.players().get(player).lostComponents().specialOrders().getOrDefault(type, 0) : 0;
         FactionSheetDef sheet = FactionSheetQuery.forPlayer(state, catalog, player);
         int max = special ? sheet.specialOrderTokenCounts().get(type) : sheet.normalOrderTokenCounts().get(type);
-        if (placed + pooled >= max) {
+        if (placed + pooled + lost >= max) {
             return Optional.of(new Rejection.OrderTypeExhausted(type, RuleId.PLAN_BG_015));
         }
         return Optional.empty();

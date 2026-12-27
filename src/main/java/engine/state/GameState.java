@@ -72,7 +72,8 @@ public record GameState(
      * fixture-building role. Evaluates no rule at all — {@code players}' seating order, {@code
      * ruleset}, and {@code seed} are exactly what the caller hands in — so this lives here as a
      * pure factory outside {@code Decider}/{@code Applier}, the same way {@link Rng#seeded} is a
-     * pure factory rather than a reducer step.
+     * pure factory rather than a reducer step. The one thing it refuses is a combination of variants
+     * nobody may play ({@link Ruleset#violation}), which is a caller's mistake, not a move.
      *
      * <p>Nothing has been minted yet: no {@code Player} (a seat with no entry reads as "hasn't
      * chosen a faction yet," the same "never minted until real" discipline {@code GAL-BG-020}'s
@@ -86,6 +87,9 @@ public record GameState(
         if (players.isEmpty()) {
             throw new IllegalArgumentException("newGame requires at least one player");
         }
+        ruleset.violation(players.size()).ifPresent(violation -> {
+            throw new IllegalArgumentException(violation.reason() + " (" + violation.rule() + ")");
+        });
         PVector<Frame> stack = TreePVector.<Frame>empty().plus(new Frame.SetupFrame(SetupStep.DETERMINE_FIRST_PLAYER));
         Flow flow = new Flow(1, players.get(0), players, stack);
         return new GameState(

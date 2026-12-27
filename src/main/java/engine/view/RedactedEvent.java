@@ -1321,4 +1321,34 @@ public sealed interface RedactedEvent {
             PlayerId player, EventCardId eventCard, LeadershipCardId card, boolean keptInPlayArea)
             implements RedactedEvent {
     }
+
+    /** ({@code VAR-BW-160}/{@code VAR-BG-060}) a randomly dealt faction is public; the {@code Rng} is stripped. */
+    record FactionDealt(PlayerId player, Faction faction) implements RedactedEvent {
+    }
+
+    /** ({@code VAR-BW-180}) planets returned to the box are public. */
+    record UnplacedPlanetsReturned(PSet<PlanetId> planets) implements RedactedEvent {
+    }
+
+    /** ({@code VAR-BW-170}) giving up a special order token is public, like executing the order. */
+    record SpecialOrderTokenRemoved(OrderId order) implements RedactedEvent {
+    }
+
+    /** ({@code VAR-BG-030}) only the new deck's size is public, never its order. */
+    record EventDeckRebuilt(int eventDeckSize) implements RedactedEvent {
+    }
+
+    /** ({@code VAR-BW-200}) resource tokens owed in place of conquest points are public. */
+    record ResourceTokensOwed(PlayerId player, int amount) implements RedactedEvent {
+    }
+
+    /** ({@code VAR-BW-200}) resource tokens changing hands are always public. */
+    record OwedResourceTokensTaken(PlayerId player, Map<ResourceType, Integer> tokens) implements RedactedEvent {
+    }
+
+    /** ({@code VAR-BW-200}) an eliminated player's pieces leaving the board are public. */
+    record EliminatedPlayerPiecesRemoved(
+            PlayerId player, PSet<UnitId> units, PSet<InstallationId> installations, PSet<TransportId> transports,
+            PSet<GuardTokenId> guardTokens) implements RedactedEvent {
+    }
 }

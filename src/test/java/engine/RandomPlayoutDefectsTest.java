@@ -110,7 +110,8 @@ class RandomPlayoutDefectsTest {
                 .build();
         Command resolve = new Command.ResolveDrawnEventCard(KERRIGAN, informant, Map.of());
 
-        assertEquals(List.of(resolve), ENGINE.legalCommands(state, KERRIGAN), RuleId.REGR_BG_140::toString);
+        assertEquals(List.of(new Command.DeclineEventCards(KERRIGAN), resolve),
+                ENGINE.legalCommands(state, KERRIGAN), RuleId.REGR_BG_140::toString);
         List<Event> events = assertInstanceOf(ReduceResult.Reduced.class, ENGINE.reduce(state, resolve)).events();
         assertTrue(events.stream().anyMatch(e -> e instanceof Event.EventCardExecuted executed
                 && executed.card().equals(informant)), events::toString);

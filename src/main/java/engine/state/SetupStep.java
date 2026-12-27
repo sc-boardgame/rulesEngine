@@ -28,6 +28,8 @@ public enum SetupStep {
     PLACE_PLANETS_ROUND_1,
     /** Step 6: second round of planet placement, reversed order, with mandatory base placement if not already placed — {@code GAL-BG-070}/{@code GAL-BG-080}. */
     PLACE_PLANETS_ROUND_2,
+    /** Larger Galaxy only ({@code VAR-BW-185}): third round of planet placement, clockwise from the first player again; the base becomes mandatory here rather than in round 2. */
+    PLACE_PLANETS_ROUND_3,
     /** Step 7: starting with the first player and clockwise, each player places one z-axis navigation route — {@code GAL-BG-090}/{@code GAL-BG-100}/{@code GAL-BG-110}/{@code GAL-BG-120}. */
     PLACE_Z_AXIS_ROUTES,
     /** Step 8: starting with the first player and clockwise, each player places his starting units, transport, and receives his starting workers — {@code GAL-BG-140}/{@code GAL-BG-150}/{@code GAL-BG-160}. */

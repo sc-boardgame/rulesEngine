@@ -2,6 +2,7 @@ package engine.query;
 
 import engine.catalog.LeadershipCardDef;
 import engine.catalog.LeadershipCardEffect;
+import engine.state.GameState;
 
 /**
  * Which Leadership cards are legal to choose right now — narrower than "this card exists in the
@@ -16,6 +17,14 @@ import engine.catalog.LeadershipCardEffect;
 public final class LeadershipCardOfferingQuery {
 
     private LeadershipCardOfferingQuery() {
+    }
+
+    /**
+     * Whether {@code def} may be chosen in this game: {@link #isOffered(LeadershipCardDef)}, except
+     * that nobody uses his special-victory card in a Larger Galaxy ({@code RuleId.VAR_BW_185}).
+     */
+    public static boolean isOffered(GameState state, LeadershipCardDef def) {
+        return isOffered(def) && !(def.specialVictoryTrait() && VariantQuery.specialVictoryCardsUnused(state));
     }
 
     /** Whether {@code def} may legally be chosen via {@code Command.ChooseLeadershipCard}. */

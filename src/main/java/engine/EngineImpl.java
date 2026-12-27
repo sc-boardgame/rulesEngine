@@ -43,11 +43,11 @@ public final class EngineImpl implements Engine {
 
     @Override
     public PlayerView viewFor(GameState state, PlayerId player) {
-        return PlayerView.of(state, player, catalog);
+        return PlayerView.of(Decider.opened(state, catalog), player, catalog);
     }
 
     @Override
     public List<Command> legalCommands(GameState state, PlayerId player) {
-        return legalCommandGenerator.generate(state, player);
+        return legalCommandGenerator.generate(Decider.opened(state, catalog), player);
     }
 }

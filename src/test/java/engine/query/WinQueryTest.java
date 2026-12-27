@@ -72,9 +72,9 @@ class WinQueryTest {
                 eliminated, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePMap.empty());
     }
 
-    /** {@code RuleId.WIN_BG_110}: Aldaris's presence is a bare seat lookup, no catalog data needed. */
+    /** {@code RuleId.WIN_BG_110}. */
     @Test
-    void isAldarisInPlayReflectsWhetherTheSeatExists() {
+    void aldarisInPlayFindsTheSeatPlayingAldaris() {
         GameState withAldaris = new GameStateBuilder()
                 .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, ALDARIS)
                 .player(player(KERRIGAN, 0)).player(player(ALDARIS, 0))
@@ -84,8 +84,8 @@ class WinQueryTest {
                 .player(player(KERRIGAN, 0)).player(player(RAYNOR, 0))
                 .build();
 
-        assertTrue(WinQuery.isAldarisInPlay(withAldaris, CATALOG));
-        assertFalse(WinQuery.isAldarisInPlay(withoutAldaris, CATALOG));
+        assertTrue(WinQuery.aldarisInPlay(withAldaris, CATALOG).isPresent());
+        assertFalse(WinQuery.aldarisInPlay(withoutAldaris, CATALOG).isPresent());
     }
 
     /** {@code RuleId.WIN_BG_020}/{@code RuleId.WIN_BG_110}: 15 normally, 20 for a non-Aldaris player while Aldaris is in play. */
@@ -668,8 +668,8 @@ class WinQueryTest {
                 .player(withChosenLeadershipCard(player(ALDARIS, 0), predestined)).player(player(KERRIGAN, 0))
                 .build();
 
-        assertFalse(WinQuery.isAldarisInPlay(withoutCard, CATALOG));
-        assertTrue(WinQuery.isAldarisInPlay(withCard, CATALOG));
+        assertFalse(WinQuery.aldarisInPlay(withoutCard, CATALOG).isPresent());
+        assertTrue(WinQuery.aldarisInPlay(withCard, CATALOG).isPresent());
         assertEquals(15, WinQuery.normalVictoryThreshold(withoutCard, CATALOG, KERRIGAN));
         assertEquals(20, WinQuery.normalVictoryThreshold(withCard, CATALOG, KERRIGAN));
     }

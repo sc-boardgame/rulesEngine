@@ -202,7 +202,7 @@ public record PlayerView(
                     player.technologyDeck(),
                     player.playAreaTechnologies(),
                     player.eliminated(),
-                    player.resourceTokens(), player.chosenLeadershipCards(), player.leadershipCardsInPlayArea(), player.specialOrderPool(), player.armedLeadershipCards());
+                    player.resourceTokens(), player.chosenLeadershipCards(), player.leadershipCardsInPlayArea(), player.specialOrderPool(), player.armedLeadershipCards(), player.lostComponents());
             redacted = redacted.plus(player.id(), visible);
         }
         return new GameState(

@@ -239,6 +239,8 @@ final class LegalCommandGenerator {
         legal.addAll(legalDeclineOrderStackRotation(state, player));
         legal.addAll(legalUseDoubleTime(state, player));
         legal.addAll(legalUseDesperateMeasures(state, player));
+        legal.addAll(legalExecuteOrdersRemovingToken(state, player));
+        legal.addAll(legalTakeOwedResourceTokens(state, player));
         return legal;
     }
 
@@ -331,7 +333,14 @@ final class LegalCommandGenerator {
 
     /** Every way to take exactly {@code total} resource tokens, from all mineral to all gas. */
     private static List<LeadershipCardResolution> resourceTokenSplits(int total) {
-        List<LeadershipCardResolution> splits = new ArrayList<>();
+        return tokenSplits(total).stream()
+                .<LeadershipCardResolution>map(LeadershipCardResolution.GrantsResourceTokensChoice::new)
+                .toList();
+    }
+
+    /** Every way to divide {@code total} resource tokens between minerals and gas. */
+    private static List<Map<ResourceType, Integer>> tokenSplits(int total) {
+        List<Map<ResourceType, Integer>> splits = new ArrayList<>();
         for (int gas = 0; gas <= total; gas++) {
             Map<ResourceType, Integer> tokens = new EnumMap<>(ResourceType.class);
             if (gas < total) {
@@ -340,7 +349,7 @@ final class LegalCommandGenerator {
             if (gas > 0) {
                 tokens.put(ResourceType.GAS, gas);
             }
-            splits.add(new LeadershipCardResolution.GrantsResourceTokensChoice(Collections.unmodifiableMap(tokens)));
+            splits.add(Collections.unmodifiableMap(tokens));
         }
         return splits;
     }
@@ -3055,7 +3064,7 @@ final class LegalCommandGenerator {
                 .toList();
         for (LeadershipCardId card : unused) {
             LeadershipCardDef def = catalog.leadershipCards().get(card);
-            if (!LeadershipCardOfferingQuery.isOffered(def)) {
+            if (!LeadershipCardOfferingQuery.isOffered(state, def)) {
                 continue;
             }
             GameState executed = Applier.apply(
@@ -4518,5 +4527,31 @@ final class LegalCommandGenerator {
                         .thenComparingInt(c -> c.id().areaIndex()))
                 .forEach(card -> candidates.add(card.id()));
         return candidates;
+    }
+
+    /** {@code RuleId.VAR_BW_170}: executing the revealed gold order at the cost of its token. */
+    private List<Command> legalExecuteOrdersRemovingToken(GameState state, PlayerId player) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.ExecutionFrame frame) || frame.revealed().isEmpty()) {
+            return List.of();
+        }
+        Command candidate = new Command.ExecuteOrderRemovingToken(player, frame.revealed().get());
+        return Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided ? List.of(candidate) : List.of();
+    }
+
+    /** {@code RuleId.VAR_BW_200}: every way to split the resource tokens {@code player} is owed. */
+    private List<Command> legalTakeOwedResourceTokens(GameState state, PlayerId player) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.RegroupingFrame frame)) {
+            return List.of();
+        }
+        List<Command> legal = new ArrayList<>();
+        for (Map<ResourceType, Integer> tokens : tokenSplits(frame.owedResourceTokens().getOrDefault(player, 0))) {
+            Command candidate = new Command.TakeOwedResourceTokens(player, tokens);
+            if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                legal.add(candidate);
+            }
+        }
+        return legal;
     }
 }

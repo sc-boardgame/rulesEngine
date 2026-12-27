@@ -9,6 +9,7 @@ import engine.query.HeroRetaliationQuery;
 import engine.query.LeadershipChoiceQuery;
 import engine.query.RoundQuery;
 import engine.query.UnitQuery;
+import engine.query.VariantQuery;
 import engine.query.WinQuery;
 import engine.reduce.applier.Applier;
 import engine.rules.RuleId;
@@ -21,6 +22,7 @@ import engine.state.OrderId;
 import engine.state.Player;
 import engine.state.PlayerId;
 import engine.state.RegroupingStep;
+import engine.state.SetupStep;
 import engine.state.Transport;
 import engine.state.Unit;
 import engine.state.VictoryKind;
@@ -61,6 +63,22 @@ public final class Decider {
 
         record Refused(Rejection rejection) implements DecideOutcome {
         }
+    }
+
+    /**
+     * A brand-new game as its players see it: {@code SetupDecider.resolveAutoSteps} folded, so the
+     * first player ({@code RuleId.SET_BG_010}) and anything dealt out at random before the first
+     * choice ({@code RuleId.VAR_BW_160}, {@code RuleId.VAR_BW_190}) are visible before anybody has
+     * sent a command. The events themselves still lead the first accepted command ({@link #decide}).
+     * Every later state is returned unchanged.
+     */
+    public static GameState opened(GameState state, Catalog catalog) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.SetupFrame setup)
+                || setup.step() != SetupStep.DETERMINE_FIRST_PLAYER) {
+            return state;
+        }
+        return Applier.applyAll(state, SetupDecider.resolveAutoSteps(state, catalog));
     }
 
     /**
@@ -243,6 +261,14 @@ public final class Decider {
         if (!eliminationEvents.isEmpty()) {
             return eliminationEvents;
         }
+        List<Event> eliminatedPieces = VariantDecider.removeEliminatedPlayersPieces(state);
+        if (!eliminatedPieces.isEmpty()) {
+            return eliminatedPieces;
+        }
+        List<Event> rebuiltDeck = VariantDecider.rebuildEventDeck(state, catalog);
+        if (!rebuiltDeck.isEmpty()) {
+            return rebuiltDeck;
+        }
         if (stack.isEmpty()) {
             return List.of();
         }
@@ -306,7 +332,7 @@ public final class Decider {
      */
     private static List<Event> overmindConquestPointGrant(GameState state, Catalog catalog) {
         return LeadershipChoiceQuery.overmindConquestPointGrantHolder(state, catalog)
-                .<List<Event>>map(holder -> List.of(new Event.ConquestPointsGained(holder, 1)))
+                .map(holder -> VariantDecider.conquestPoints(state, holder, 1))
                 .orElse(List.of());
     }
 
@@ -493,6 +519,9 @@ public final class Decider {
                     PlanningDecider.decideDeclineOrderStackRotation(state, decline);
             case Command.UseDoubleTime use -> EventCardDecider.decideUseDoubleTime(state, catalog, use);
             case Command.UseDesperateMeasures use -> ExecutionDecider.decideUseDesperateMeasures(state, catalog, use);
+            case Command.ExecuteOrderRemovingToken execute ->
+                    ExecutionDecider.decideExecuteOrderRemovingToken(state, catalog, execute);
+            case Command.TakeOwedResourceTokens take -> VariantDecider.decideTakeOwedResourceTokens(state, take);
         };
     }
 
@@ -581,6 +610,9 @@ public final class Decider {
                     Event.EventCardDrawn drawn = new Event.EventCardDrawn(current, state.eventDeck().get(0));
                     result.add(drawn);
                     state = Applier.apply(state, drawn);
+                    List<Event> rebuilt = VariantDecider.rebuildEventDeck(state, catalog);
+                    result.addAll(rebuilt);
+                    state = Applier.applyAll(state, rebuilt);
                 }
                 Event.ExecutionTurnAdvanced advanced = new Event.ExecutionTurnAdvanced(next);
                 result.add(advanced);
@@ -640,24 +672,27 @@ public final class Decider {
      * Normal Victory check already sees accurate {@code Player.eliminated} flags.
      */
     static List<Event> resolveEliminationAgainst(GameState before, GameState after) {
-        List<Event> events = new ArrayList<>();
-        GameState current = after;
-        for (PlayerId playerId : RoundQuery.seatingOrder(current)) {
-            Player player = current.players().get(playerId);
+        List<PlayerId> remaining = new ArrayList<>();
+        List<PlayerId> falling = new ArrayList<>();
+        for (PlayerId playerId : RoundQuery.seatingOrder(after)) {
+            Player player = after.players().get(playerId);
             if (player == null || player.eliminated()) {
                 continue;
             }
-            if (!WinQuery.isEliminated(before, playerId) && WinQuery.isEliminated(current, playerId)) {
-                Event.PlayerEliminated eliminated = new Event.PlayerEliminated(playerId);
-                events.add(eliminated);
-                current = Applier.apply(current, eliminated);
-            }
+            boolean falls = !WinQuery.isEliminated(before, playerId) && WinQuery.isEliminated(after, playerId);
+            (falls ? falling : remaining).add(playerId);
         }
-        Optional<PlayerId> survivor = WinQuery.eliminationVictoryWinner(current);
-        if (survivor.isPresent()) {
-            events.add(new Event.GameEnded(
-                    new VictoryResolution.Elimination(survivor.get()), HashTreePSet.singleton(survivor.get())));
+        if (remaining.isEmpty() && falling.size() > 1) {
+            // Survival (RuleId.VAR_BW_200) can take the last bases of everybody left at one stroke.
+            // Somebody has to win, and nobody among them lasted longer: they all do.
+            return List.of(new Event.GameEnded(new VictoryResolution.Elimination(falling.get(0)),
+                    VariantQuery.withTeammates(after, falling)));
         }
+        List<Event> events = new ArrayList<>();
+        falling.forEach(playerId -> events.add(new Event.PlayerEliminated(playerId)));
+        WinQuery.eliminationVictoryWinner(Applier.applyAll(after, events)).ifPresent(survivor ->
+                events.add(new Event.GameEnded(new VictoryResolution.Elimination(survivor),
+                        VariantQuery.withTeammates(after, List.of(survivor)))));
         return events;
     }
 

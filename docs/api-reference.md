@@ -1289,8 +1289,20 @@
 > `Command.RespawnHero`, `ResearchFreeHeroTechnology` and `SearchCombatDeck` find their card by the
 > hero clause they serve. `CATALOG_SCHEMA_VERSION` 78→79.
 >
-> The rest of the expansion (BW10.14…BW14, apart from the BW11 cards above) is not yet implemented — commands/fields for it are noted
-> where relevant. Rule IDs like `PLAN-BG-040` reference [`rules.md`](rules.md).
+> **BW12/BW13 — the optional rules and game modes** (`docs/plans/bw12-optional-rules-plan.md`,
+> [§3.20](#320-the-optional-rules-and-game-modes-bw12bw13)). Every `Variant` except `SCENARIO` now
+> does what the rulebook says; before, all of them were accepted and ignored. New commands
+> `ExecuteOrderRemovingToken` and `TakeOwedResourceTokens`; rejections `AreaHeldByTeammate` and
+> `SpecialOrderTokenNotRemovable`; events `FactionDealt`, `UnplacedPlanetsReturned`,
+> `SpecialOrderTokenRemoved`, `EventDeckRebuilt`, `ResourceTokensOwed`, `OwedResourceTokensTaken`,
+> `EliminatedPlayerPiecesRemoved` (§5.11); `SetupStep.PLACE_PLANETS_ROUND_3`; trailing fields
+> `Player.lostComponents` and `Frame.RegroupingFrame.owedResourceTokens`. `GameState.newGame` throws
+> for a `Ruleset` whose `violation(playerCount)` is present. `viewFor`/`legalCommands` on a brand-new
+> game now answer as if Setup's automatic opening steps had already run (§2). `Aldaris` is recognised
+> by faction, not by a seat called "aldaris", so `WIN-BG-110`/`120` apply in real games.
+> `DeclineEventCards` may pass up a card drawn by Accelerated Progress. No catalog change.
+>
+> Scenario mode (BW14) is not yet implemented. Rule IDs like `PLAN-BG-040` reference [`rules.md`](rules.md).
 >
 > **Keeping this current:** this document has no build-time check keeping it honest — nothing
 > fails if it drifts from the actual `Command`/`Event`/`Rejection`/`PlayerView`/`GameState`/
@@ -1345,6 +1357,10 @@ The five **non-negotiable properties** that shape the whole contract:
   redacted event stream are produced by the **same** redaction mechanism, so they never disagree.
 - **Deciding what's actionable:** call `legalCommands(state, me)` → the exact list of `Command`
   objects this seat may submit right now. This drives buttons/affordances, bots, and validation.
+
+Setup's opening steps (first player, a random faction deal) need no command. On a brand-new game
+`viewFor` and `legalCommands` already show their outcome, while their events still lead the first
+accepted command's event list, so a client must tolerate events its bootstrap view already contains.
 
 ---
 
@@ -1644,7 +1660,7 @@ discard) are interactive.
 | `UseSpecializedStrategy` | `(PlayerId player, EventCardId card, Set<CardId> cards)` | (M11.2) Pre-Step-1: recovers up to 2 Combat cards from your discard pile or draw pile into hand. | `NoStrategyChoiceOwed`, `WrongStrategyChoiceCommand`, `IllegalCombatCardRecoverySelection` |
 | `DeclineStrategyChoice` | `(PlayerId player, EventCardId card)` | (M11.2) Pre-Step-1: declines the above; only closes your own roster entry. | `NoStrategyChoiceOwed` |
 | `PlayEventCard` | `(PlayerId player, PVector<EventCardId> cards, Map<EventCardId,EventCardResolution> resolutions)` | Step 8: execute one or more of your revealed Event cards, in order (mandatory "The End Draws Near" cards must resolve together as exactly `cards`; otherwise `cards` is 1 card, or up to `EventCardTurnQuery.eventCardExecutionLimit` — 2 under an active Versatile Strategy, M11.2). Leftover cards are force-discarded, turn ends. Executing a Strategy card while a different one is already in your play area discards the older one (`REGR-BG-145`, `Event.StrategyCardSuperseded`). `resolutions` (M11.3) carries the extra choice a card whose `EventCardEffect` needs one — keyed by the `EventCardId` it resolves, e.g. a unit-gift card's own `EventCardResolution.GainUnitsChoice`/`GainTransportsChoice` (§3.8.1) — empty/unread for every card that needs none. A recursive design (Informant's stolen card, The End Draws Near's "execute another") can carry a nested entry too, keyed by whichever further card its own resolution reaches into — but only when that target is already visible to the acting player before he plays anything (an opponent's public `InPlayArea` card, or one of his own other held cards); see `ResolveDrawnEventCard` below for the one recursive design (Accelerated Progress) this never covers. Refused outright while `EventCardTurnQuery.pendingRecursiveResolution` names a card for you — resolve that first. Convenience constructors `(PlayerId, EventCardId)`, `(PlayerId, PVector<EventCardId>)`, and `(PlayerId, EventCardId, EventCardResolution)` still exist, each defaulting `resolutions` as appropriate. | `NoEventCardTurnPending`, `RecursiveEventCardResolutionMustBeResolvedFirst`, `EventCardNotHeld`, `EndDrawsNearCardMustBePlayedFirst`, `IllegalEventCardSelection`, `IllegalEventCardResolution`, `WrongRaceUpgrade` |
-| `DeclineEventCards` | `(PlayerId player)` | Step 8: execute none; all held cards force-discarded. Refused if you hold a mandatory card, or while `EventCardTurnQuery.pendingRecursiveResolution` names a card for you. | `NoEventCardTurnPending`, `RecursiveEventCardResolutionMustBeResolvedFirst`, `EndDrawsNearCardMustBePlayedFirst` |
+| `DeclineEventCards` | `(PlayerId player)` | Step 8: execute none; all held cards force-discarded. Refused if you hold a mandatory card. While `EventCardTurnQuery.pendingRecursiveResolution` names a card for you, discards that card without effect instead (refused if it is "The End Draws Near"), since not every drawn card can be executed. | `NoEventCardTurnPending`, `RecursiveEventCardResolutionMustBeResolvedFirst`, `EndDrawsNearCardMustBePlayedFirst` |
 | `ResolveDrawnEventCard` | `(PlayerId player, EventCardId card, Map<EventCardId,EventCardResolution> resolutions)` | (Gap-fix, GitHub issue #23) Step 8 continuation: finishes executing `card` — the one card `EventCardTurnQuery.pendingRecursiveResolution` currently names for you, drawn by an earlier `PlayEventCard`'s own Accelerated Progress effect (`Event.EventCardDrawnForImmediateExecution`) but not yet resolved. Split into its own command specifically because `card`'s identity is genuinely unknowable to any caller before the draw already happened — unlike Informant/The End Draws Near's own recursive targets (always already visible), so folding this into the same atomic `PlayEventCard` that drew it would force `legalCommands` to either leak `GameState.eventDeck()`'s hidden order or guess. `resolutions` is the same shape `PlayEventCard.resolutions` uses; if `card`'s own resolution turns out to be another Accelerated Progress or an unresolved "The End Draws Near," this pauses again the same way, awaiting a further `ResolveDrawnEventCard`. Convenience constructor `(PlayerId, EventCardId)` defaults `resolutions` to empty. Accelerated Progress with the Event deck empty draws nothing and has no effect (`SET-BG-070`: the deck is never reshuffled), so it no longer answers `EventDeckExhausted`; every other draw (Research, the Event-card option, an obstructed order, Progressive Strategy, the Special Research capability) likewise draws nothing from an empty deck and the rest of the action still happens. | `NoEventCardTurnPending`, `NoRecursiveEventCardResolutionPending` |
 | `DiscardCombatCards` | `(PlayerId player, Set<CardId> cards)` | Step 9: discard `cards` from your hand toward your limit (`EventCardTurnQuery.combatCardHandLimit` — +1 under an active Aggressive Strategy, M11.2). May take several commands; `cards` may be empty. | `NoDiscardOwed`, `CardNotInHand` |
 
@@ -1772,18 +1788,18 @@ happens, so bundling its resolution into the same atomic `PlayEventCard` that dr
 `resolveDrawsAndExecutesTopEventCard` now draws and stops there, emitting `Event
 .EventCardDrawnForImmediateExecution(PlayerId player, EventCardId card)` — `card` present only for
 `player` (the same asymmetric redaction `EventCardsRevealedToOwner` already gets), installed at the
-new `EventCardLocation.DrawnForImmediateExecution(player)` rather than `Revealed` (never optional,
-never an ordinary `PlayEventCard`/`DeclineEventCards` target). `Command.ResolveDrawnEventCard`
-(above) is the only legal way to finish it, offered by `legalCommands` only once that reveal has
+new `EventCardLocation.DrawnForImmediateExecution(player)` rather than `Revealed` (never an ordinary
+`PlayEventCard` target). `Command.ResolveDrawnEventCard`
+(above) executes it, offered by `legalCommands` only once that reveal has
 already happened — by which point the card is exactly as safe to recurse into as an Informant/The
 End Draws Near target, so `LegalCommandGenerator` reuses the very same recursive-candidate logic.
 If the resolved card turns out to be itself another Accelerated Progress (or an unresolved "The End
 Draws Near"), this pauses again the same way, so a chain plays out over as many `ResolveDrawnEventCard`
 commands deep as it recurses. `EventCardTurnQuery.pendingRecursiveResolution(state, player)` is the
 new derived query naming the pending card, if any; `currentPlayer` now also treats it as keeping
-`player` on the clock even while he holds no ordinary `Revealed` card. An ordinary `PlayEventCard`/
-`DeclineEventCards` is refused (`RecursiveEventCardResolutionMustBeResolvedFirst`) the whole time a
-resolution is pending.
+`player` on the clock even while he holds no ordinary `Revealed` card. An ordinary `PlayEventCard`
+is refused (`RecursiveEventCardResolutionMustBeResolvedFirst`) the whole time a resolution is
+pending; `DeclineEventCards` passes the drawn card up, except "The End Draws Near".
 
 Preemptive Action/Unexpected Action/Double Time (§3.2/§3.3) are the three M11.6 designs that don't
 route through `PlayEventCard`/`resolveCard` at all — each is a genuinely different trigger point
@@ -1987,6 +2003,29 @@ Regrouping Phase. The Will Of The Conclave's bonus placement is optional, hence
 | `UseUltimateSacrifice` | `(PlayerId player, UnitId sacrificed, int areaIndex)` | (Ultimate Sacrifice) destroys `sacrificed` (a unit `player` controls on the board), then every non-hero unit, friendly or enemy, in `areaIndex` of that unit's planet (heroes never die to the wipe; a hero may still be `sacrificed`). Drains `pendingLeadershipCardResolutions`. | `NoLeadershipCardResolutionPending`, `IllegalLeadershipCardResolution`, `AreaIndexOutOfRange` |
 | `DeclineBonusOrderPlacement` | `(PlayerId player)` | (The Will Of The Conclave) skips the optional second placement of one of `player`'s doubled Planning turns (`Frame.PlanningFrame.doubleOrderPlacers`). If it was the schedule's last entry, the Planning Phase ends exactly as a last `PlaceOrder` would. | `NoBonusOrderPlacementPending` |
 
+### 3.20 The optional rules and game modes (BW12/BW13)
+
+`Ruleset.variants` turns them on. Ask `Ruleset.violation(playerCount)` first: it names the broken
+rule and a readable reason, and `GameState.newGame` throws for a ruleset that has one. Any optional
+rules combine; Survival takes none of them; Team Play needs four or six players; everything but
+Galactic Conquest and Team Play needs Brood War; `SCENARIO` is always refused for now.
+
+| `Variant` | What a client sees |
+|---|---|
+| `RANDOMIZED_FACTIONS` | No `ChooseFaction`: the factions are already dealt in the first view. |
+| `MORE_STARTING_PLANET_TOKENS` | Three planets in hand, two placed. |
+| `LARGER_GALAXY` | Three planets placed (`SetupStep.PLACE_PLANETS_ROUND_3`, in turn order), one base, 25 points to win, no special-victory Leadership card and no Special Victory. |
+| `NO_LEADERSHIP_CARDS` | Everybody holds his special-victory card from the start; nobody ever chooses one. |
+| `DISPOSABLE_SPECIAL_ORDERS` | `ExecuteOrderRemovingToken` next to `ExecuteOrder`. |
+| `TEAM_PLAY` | Factions are dealt. With `n` seats there are `n / 2` teams, and seat `i` of `Flow.turnOrder` is in team `i % (n / 2)`. Teammates win together with 30 combined points (40 against Aldaris' team, 50 in a Larger Galaxy); `VictoryStandings` hold the team's combined numbers and `GameEnded.winners` the whole team. |
+| `GALACTIC_CONQUEST` | No conquest points and no "The End Draws Near": last player or team standing. The Event deck is rebuilt when it runs out. |
+| `SURVIVAL` | Galactic Conquest, plus: no base means eliminated, destroyed bases can't be rebuilt, conquest points become resource tokens. |
+
+| Command | Components | What it does | Key rejections |
+|---|---|---|---|
+| `ExecuteOrderRemovingToken` | `(PlayerId player, OrderId order)` | (`VAR-BW-170`) Executes your revealed gold `order` as `ExecuteOrder` would, whether or not your Special Order Pool has room, and loses its token for the rest of the game. | `SpecialOrderTokenNotRemovable`, then every `ExecuteOrder` rejection except `SpecialOrderPoolExhausted` |
+| `TakeOwedResourceTokens` | `(PlayerId player, Map<ResourceType, Integer> tokens)` | (`VAR-BW-200`) Takes everything `Frame.RegroupingFrame.owedResourceTokens` owes you, split between minerals and gas as you like. Legal any time in the Regrouping Phase, which can't end before. | `NoResourceTokenChoicePending`, `InvalidResourceTokenChoice` |
+
 ---
 
 ## 4. Rejections (why a command was refused)
@@ -2093,7 +2132,7 @@ for brevity). Group by theme:
 | `NoEventCardTurnPending` | `()` | Nobody owes a Step 8 turn. |
 | `EventCardNotHeld` | `(EventCardId card)` | Card isn't currently revealed for you (also reused by `UseAdaptiveStrategy` for "not your active Adaptive Strategy card"). |
 | `EndDrawsNearCardMustBePlayedFirst` | `()` | A mandatory card must be played, not skipped/declined. |
-| `RecursiveEventCardResolutionMustBeResolvedFirst` | `()` | (Gap-fix, GitHub issue #23) `PlayEventCard`/`DeclineEventCards` submitted while `EventCardTurnQuery.pendingRecursiveResolution` names a card for you — `ResolveDrawnEventCard` naming that exact card is the only legal move until it resolves. |
+| `RecursiveEventCardResolutionMustBeResolvedFirst` | `()` | (Gap-fix, GitHub issue #23) `PlayEventCard` submitted while `EventCardTurnQuery.pendingRecursiveResolution` names a card for you, or `DeclineEventCards` while that card is "The End Draws Near". Submit `ResolveDrawnEventCard` naming that exact card. |
 | `NoRecursiveEventCardResolutionPending` | `(EventCardId card)` | (Gap-fix, GitHub issue #23) `ResolveDrawnEventCard` submitted while you owe no pending resolution at all, or naming a `card` other than the one you actually do. |
 | `EventDeckExhausted` | `()` | (Gap-fix, GitHub issue #23) No longer produced. Accelerated Progress refused with it when `GameState.eventDeck()` was empty; random playouts showed the deck does run dry, and a refusal there left a chained Accelerated Progress with no legal resolution, so it now draws nothing instead (`SET-BG-070`). Kept in the hierarchy so the wire contract does not move. |
 | `IllegalEventCardSelection` | `()` | (M11.2) `PlayEventCard.cards` was empty, named a duplicate, exceeded your execution limit, or (holding a mandatory card) wasn't exactly the mandatory set. |
@@ -2292,6 +2331,15 @@ for brevity). Group by theme:
 
 `ChooseForcedDestroyTarget`/`ChooseStartOfBattleForcedDestroyTarget`'s ineligible-target case reuses `UnitNotAnEligibleCasualty` (above, under `ChooseEndOfDestroyUnitsCasualty`) rather than a dedicated variant — same `(UnitId target, RuleId rule)` shape, just recomputed against F13's own candidate set (battle- or skirmish-scoped per D4/BW9.9) instead of Spawn Broodling's skirmish-scoped one.
 
+**Optional rules and game modes (BW12/BW13)**
+
+| Variant | Components | Meaning |
+|---|---|---|
+| `AreaHeldByTeammate` | `(PlanetId planet, int areaIndex)` | (`VAR-BG-080`) `MoveUnit`, `TransportUnit` or Covert Operations into an area a teammate controls or has units in. |
+| `SpecialOrderTokenNotRemovable` | `(OrderId order)` | (`VAR-BW-170`) `ExecuteOrderRemovingToken` without the option, or for a token that would not go to the Special Order Pool anyway. |
+
+`TakeOwedResourceTokens` reuses `NoResourceTokenChoicePending` and `InvalidResourceTokenChoice`.
+
 ---
 
 ## 5. Events (engine → client deltas)
@@ -2419,7 +2467,7 @@ never sent to clients). Events that override it are flagged **[rng]** below.
 | Event | Components | Meaning |
 |---|---|---|
 | `GameEnded` | `(VictoryResolution resolution, PSet<PlayerId> winners)` | Game over. `resolution` is the sealed per-ending explanation (see §8.7); `winners` may be several (shared victory, `WIN-BG-030`). Redacted identically for every viewer. |
-| `PlayerEliminated` | `(PlayerId player)` | `player` has no bases or units left. |
+| `PlayerEliminated` | `(PlayerId player)` | `player` has no bases or units left (in Survival: no bases). |
 
 ### 5.8 Setup & galaxy (mostly auto-cascaded)
 
@@ -2428,9 +2476,11 @@ never sent to clients). Events that override it are flagged **[rng]** below.
 | `SetupStepAdvanced` | `(SetupStep step)` | Setup cursor advanced. |
 | `FirstPlayerDetermined` **[rng]** | `(PlayerId player, Rng rng)` | Randomly-determined first player (`SET-BG-010`). |
 | `FactionChosen` | `(PlayerId player, Faction faction)` | Claimed a faction + starting building. |
+| `FactionDealt` **[rng]** | `(PlayerId player, Faction faction, Rng rng)` | (`VAR-BW-160`/`VAR-BG-060`) Was dealt a faction at random instead; otherwise the same as `FactionChosen`. |
 | `EventDeckAssembled` **[rng]** | `(PVector<EventCardId> deckOrder, Rng rng)` | Event deck shuffled/stacked; `deckOrder` never sent to clients. |
-| `PlanetsDrawn` **[rng]** | `(Map<PlayerId,PVector<PlanetDefId>> hands, Map<PlanetDefId,Integer> areaCounts, Rng rng)` | Each player drew two planets. |
+| `PlanetsDrawn` **[rng]** | `(Map<PlayerId,PVector<PlanetDefId>> hands, Map<PlanetDefId,Integer> areaCounts, Rng rng)` | Each player drew two planets, three with More Starting Planet Tokens or a Larger Galaxy. |
 | `PlanetPlaced` | `(PlayerId player, PlanetId planet)` | Placed a planet tile. |
+| `UnplacedPlanetsReturned` | `(PSet<PlanetId> planets)` | (`VAR-BW-180`) Everybody has placed two planets; the third tiles leave the hands and the game. |
 | `NavigationRouteCreated` | `(RouteId route, RouteEndpoint a, RouteEndpoint b)` | A normal route appeared. |
 | `BaseDecisionPending` | `(PlayerId player, PlanetId planet)` | Whose turn to decide a base. |
 | `BasePlaced` | `(PlayerId player, BaseId base, PlanetId planet, int areaIndex, PSet<ResourceCardId.AreaResourceCardId> claimedResourceCards)` | Founded a base + claimed cards. |
@@ -2569,6 +2619,18 @@ Units) — is documented in [§5.5](#55-mobilize--voluntary-destruction) instead
 | `BonusOrderPlacementDeclined` | `(PlayerId player)` | (BW11, The Will Of The Conclave) pops the head of `Frame.PlanningFrame.pending`. The turn-advance tail, if this was the last entry, is a separate later event. |
 | `UnusedLeadershipCardExecuted` | `(PlayerId player, EventCardId eventCard, LeadershipCardId card, boolean keptInPlayArea)` | (BW11, Inspiring Leadership, `LEAD-BW-050`) `player` played `eventCard` to execute his unused Stage II `card` — adds it to `Player.chosenLeadershipCards`, and to `leadershipCardsInPlayArea` when `keptInPlayArea`. Followed by the card's own resolution events, exactly those its reveal would emit (`HeroPlacementPending` then `HeroPlaced`, `InstallationDecisionPending` then `InstallationPlaced`, `ConquestPointTokenPlacementPending` then one `ConquestPointTokenPlaced` per token, `EventCardDrawn`, `HeroPlacementImpossible`, or nothing). Fully public. |
 
+### 5.11 Optional rules and game modes (BW12/BW13)
+
+Setup's `FactionDealt` and `UnplacedPlanetsReturned` are in §5.8.
+
+| Event | Components | Meaning |
+|---|---|---|
+| `SpecialOrderTokenRemoved` | `(OrderId order)` | (`VAR-BW-170`) Leads the events of `ExecuteOrderRemovingToken`: the gold token leaves the game (`Player.lostComponents.specialOrders`), and the order's `OrderReturned` later has `toSpecialOrderPool: false`. |
+| `EventDeckRebuilt` **[rng]** | `(PVector<EventCardId> deck, Rng rng)` | (`VAR-BG-030`) The Event deck ran out: the discarded Stage III cards are the new deck. |
+| `ResourceTokensOwed` | `(PlayerId player, int amount)` | (`VAR-BW-200`) In place of `ConquestPointsGained`: adds to `Frame.RegroupingFrame.owedResourceTokens`. |
+| `OwedResourceTokensTaken` | `(PlayerId player, Map<ResourceType, Integer> tokens)` | (`VAR-BW-200`) Took them all; `tokens` go into `Player.resourceTokens`. |
+| `EliminatedPlayerPiecesRemoved` | `(PlayerId player, PSet<UnitId> units, PSet<InstallationId> installations, PSet<TransportId> transports, PSet<GuardTokenId> guardTokens)` | (`VAR-BW-200`) What an eliminated player still had on the board leaves it. |
+
 ---
 
 ## 6. Redaction — the wire form (`RedactedEvent`)
@@ -2592,6 +2654,7 @@ which hides nothing but means nothing off-engine either). The handful of genuine
 | `EventCardDrawn` | `RedactedEvent.EventCardDrawn(PlayerId player)` — **which card is hidden from everyone**, including `player`. |
 | `EventCardsRevealedToOwner` | `(PlayerId player, PSet<EventCardId> cards)` — `cards` is full **only for `player`**, empty for everyone else. |
 | `EventCardDrawnForImmediateExecution` | `(PlayerId player, Optional<EventCardId> card)` — (Gap-fix, GitHub issue #23) `card` present **only for `player`**, empty for everyone else — the same asymmetric shape as `EventCardsRevealedToOwner`. |
+| `EventDeckRebuilt` | `(int eventDeckSize)` — only the size, like `EventDeckAssembled`. |
 | `EventDeckAssembled` | `(int deckSize)` — only the size; `deckOrder`/`rng` never sent (would leak all future draws). |
 | `PlanetsDrawn` | `(Map<PlayerId,PVector<PlanetDefId>> hands)` — hands are public; `areaCounts`/`rng` dropped. |
 | `FactionDecksSplit` | `(PlayerId player, PSet<CardId> technologyDeck, int combatCardDrawPileSize)` — `technologyDeck` is **public to every viewer** including non-owners (no player's technology deck is ever secret); `combatCardDrawPileSize` is an opaque count (draw-order secrecy), `rng` dropped. |
@@ -2755,7 +2818,7 @@ eliminated seats, so it is stored, not recomputed.
 | `PlanningFrame` | `(PVector<PlayerId> pending, PSet<PlayerId> pendingPreemptiveActionChoices, PSet<PlayerId> pendingUnexpectedActionChoices, PSet<PlayerId> usedDefendOrderThisPhase, PSet<PlayerId> pendingOrderStackRotationChoices, PSet<PlayerId> doubleOrderPlacers)` | Flat repeating cycle of whose turn to place an order. `pendingPreemptiveActionChoices` (M11.6, populated at phase-open): players still owing a Preemptive Action choice — ordinary `PlaceOrder` is paused until empty. `pendingUnexpectedActionChoices` (M11.6, populated the instant `pending` empties): players still owing an Unexpected Action choice — `ExecutionPhaseBegan` is paused until empty. `usedDefendOrderThisPhase` (Brood War, `DEF-BW-050`, BW6): players who have already resolved their one Defend order this Planning Phase — a Defend order never becomes a `state.orders()` entry, so this is its own per-phase tally, cleared implicitly every round (a fresh `PlanningFrame` is always constructed via the shorter constructors). `pendingOrderStackRotationChoices` (Brood War, BW10.13, Khala Devotee, populated once `pendingUnexpectedActionChoices` has drained): players still owing the optional end-of-Planning stack rotation — `ExecutionPhaseBegan` is paused until empty. `doubleOrderPlacers` (Brood War, BW11, The Will Of The Conclave): players whose entries in `pending` were doubled into adjacent pairs; the second entry of each pair may be skipped with `DeclineBonusOrderPlacement`. All empty in the common case. |
 | `ExecutionFrame` | `(PlayerId current, Optional<OrderId> revealed, PSet<PlayerId> pendingOrderRevealReactions, boolean starTreatedAsSpecial, PSet<CardId> rechargeDepletedThisPhase, PSet<PlayerId> maelstromBlockers)` | `current`'s turn; `revealed` = the order awaiting resolution (empty ⇒ must `RevealOrder`). `pendingOrderRevealReactions` (BW3, Decision D12): players with a live reaction to the just-revealed order (Conclave Fleet or, BW9.14, Maelstrom; Mobilize reveals only) — `ExecuteOrder`/`TakeEventCardOption` are paused until it drains. Empty in the common case. `starTreatedAsSpecial` (Decision D13, BW5.3): whether the Star order named by `revealed` was executed with `starTreatAsSpecial` — read by `SpecialOrderQuery.executesAsSpecial`'s third disjunct; always `false` except for the whole duration of such an execution. `rechargeDepletedThisPhase` (Brood War, BW8.5, `KEY-BW-270`): the play-area Technology cards whose `Ability.GrantsRecharge` has already returned a matching discarded card to hand once this Action (Execution) Phase. Unlike the two fields before it, this one spans the *whole* phase, not just the order currently mid-execution — every producer that reconstructs this frame for an unrelated reason (a fresh reveal, a turn advance) threads it through unchanged; it only starts empty when `ExecutionPhaseBegan` mints a fresh frame for the next round. `maelstromBlockers` (BW9.14, Decision D8): players who've played Maelstrom against the order named by `revealed` — `MobilizeDecider` refuses that order's own moves into any area holding a listed player's Dark Archon, recomputed live. Scoped to one order's resolution exactly like `pendingOrderRevealReactions`; empty in the common case. |
 | `BuildFrame` | `(BuildStep step, OrderId order, PlanetId planet, int unitsBuilt, boolean baseBuilt, boolean buildingPurchased, boolean modulePurchased, boolean specialDiscountUsed, PSet<UnitId> builtThisOrder, boolean freeBuildUsed)` | Build order sub-step cursor + per-order tallies. `freeBuildUsed` (BW10.11, Make Do With Little): whether this order's one free worker or transport was already claimed; the 9-arg legacy constructor defaults it to `false`. `specialDiscountUsed` (M10.4, `SPO-BG-060`): whether this special order's one-resource discount has already been claimed — always `false` for an ordinary order. `builtThisOrder` (`BLG-BG-090`, gap-fix): the `UnitId`s of every unit built so far this order — a tech-required unit's destroy-cost may only name a unit that predates the order, and `state.units()` alone can't tell a unit built earlier in this same order from one that was already there. Always empty for an ordinary build. |
-| `RegroupingFrame` | `(RegroupingStep step, PSet<PlayerId> owesDiscard, PSet<PlayerId> pendingStrategyChoices, Optional<PendingLeadershipChoice> pendingLeadershipChoice, PSet<PlayerId> pendingResourceTokenChoices, PSet<PlayerId> pendingUndepleteChoices, PSet<PlayerId> pendingWarpGateRelocationChoices, PSet<PlayerId> pendingHeroPlacements, PSet<PlayerId> pendingFreeHeroResearch, PSet<PlayerId> pendingHeroRespawn, PSet<PlayerId> pendingCombatDeckSearch, Optional<PendingInstallationDecision> pendingInstallationDecision, Optional<PendingFreeUnitPlacement> pendingFreeUnitPlacement, Optional<PendingPsiDisruptor> pendingPsiDisruptor, PSet<LeadershipCardId> leadershipCardsRevealedThisPhase, PSet<PlayerId> pendingLeadershipCardResolutions)` | Regrouping's 11-step cursor (Brood War). `owesDiscard` (Step 9, `REGR-BG-180`): players still over their hand limit — the one field reset to empty on every `RegroupingStepAdvanced` (repopulated from scratch at Step 9); every other pending-* field below carries over verbatim across step transitions (BW10.1 fix, extended to `pendingInstallationDecision` by a BW10.9 gap-fix to the same step-advance fold). `pendingStrategyChoices` (M11.2, pre-Step-1): players still owing an Industrial/Progressive/Specialized Strategy choice. `pendingLeadershipChoice` (BW3, `REGR-BW-107`, a new Step 5): the open "Choose Leadership Cards" roster for the current stage, if any — see below. `pendingResourceTokenChoices` (BW3, Storage Facilities, opened at phase-begin): the card's own holder, if he'd be granted at least one token this Regrouping Phase. `pendingUndepleteChoices` (BW3, Riches Of Aiur, opened the instant Step 9 opens): the card's own holder, if he owns an eligible `PARTIALLY_DEPLETED` card. `pendingWarpGateRelocationChoices` (BW4.4, Warp Gate, opened alongside `pendingUndepleteChoices`): the card's own holder, if his installation is still on the board with at least one unit sharing its area. `pendingHeroPlacements` (BW10.1, `HERO-BW-020`/`040`, opened by a Hero-trait card's own reveal at Step 5, well before Step 9): every player whose hero-granting card's reveal found him at least one legal area — drained by `Command.PlaceHero` (§3.10). `pendingFreeHeroResearch` (BW10.6, `HERO-BW-030`, Sarah Kerrigan, opened by `Command.PlaceHero`'s own tail the instant her hero actually takes the field): drained by `Command.ResearchFreeHeroTechnology`/`DeclineFreeHeroTechnology` (§3.14). `pendingHeroRespawn` (BW10.7, `HERO-BW-030`, Torrasque, opened alongside `pendingWarpGateRelocationChoices`): every player whose hero grants a respawn clause, whose hero is currently absent, and who has a legal respawn area right now — drained by `Command.RespawnHero`/`DeclineHeroRespawn` (§3.10). `pendingCombatDeckSearch` (BW10.8, `HERO-BW-030`, The Norad II, opened by `Command.PlaceHero`'s own tail the instant he actually takes the field, same juncture as `pendingFreeHeroResearch`): drained by `Command.SearchCombatDeck` (§3.15). `pendingInstallationDecision` (BW10.9, Cerebrate Doggath, opened by the card's own reveal at Step 5, well before Step 9, same juncture as `pendingHeroPlacements`): drained by `Command.PlaceInstallation` (§3.10) — the same `Frame.PendingInstallationDecision` shape `Frame.SetupFrame` already carries for The Overmind/Warp Gate. Like `pendingLeadershipCardResolutions`, it holds Step 5: Step 6 (and so Step 9's Event cards) waits until the token is placed. Step 10 gates on `pendingHeroPlacements`, `pendingFreeHeroResearch`, `pendingHeroRespawn`, `pendingCombatDeckSearch`, and `pendingInstallationDecision` all draining, exactly like `pendingUndepleteChoices`/`pendingWarpGateRelocationChoices` already do. All eleven empty outside their own step/reason. `pendingFreeUnitPlacement` (BW11, Scorched Earth Policy): `PendingFreeUnitPlacement(player, card, remaining)`, drained by `Command.PlaceFreeLeadershipUnit` (§3.18). `pendingPsiDisruptor` (BW11, Psi-Disruptor): sealed `PendingPsiDisruptor` — `ChoosingPlanet(player, card)`, then `Retreating(player, card, planet, PVector<PlayerId> retreatQueue)` — drained by `ChoosePsiDisruptorPlanet`/`RetreatFromPsiDisruptor` (§3.18). Both open at Step 5 and gate Step 6; a 12-arg legacy constructor defaults both to empty. `leadershipCardsRevealedThisPhase` (BW11): every Leadership card revealed at this phase's Step 5 — Destiny and The Will Of The Conclave act only when revealed during the same Regrouping Phase. `pendingLeadershipCardResolutions` (BW11, `LEAD-BW-050`): players owing a post-reveal Stage III choice (`UseReturnToAiur`/`UseUltimateSacrifice`, §3.19); Step 5 does not advance to Step 6 until it drains. The 12- and 14-arg legacy constructors default both to empty. |
+| `RegroupingFrame` | `(RegroupingStep step, PSet<PlayerId> owesDiscard, PSet<PlayerId> pendingStrategyChoices, Optional<PendingLeadershipChoice> pendingLeadershipChoice, PSet<PlayerId> pendingResourceTokenChoices, PSet<PlayerId> pendingUndepleteChoices, PSet<PlayerId> pendingWarpGateRelocationChoices, PSet<PlayerId> pendingHeroPlacements, PSet<PlayerId> pendingFreeHeroResearch, PSet<PlayerId> pendingHeroRespawn, PSet<PlayerId> pendingCombatDeckSearch, Optional<PendingInstallationDecision> pendingInstallationDecision, Optional<PendingFreeUnitPlacement> pendingFreeUnitPlacement, Optional<PendingPsiDisruptor> pendingPsiDisruptor, PSet<LeadershipCardId> leadershipCardsRevealedThisPhase, PSet<PlayerId> pendingLeadershipCardResolutions, PMap<PlayerId, Integer> owedResourceTokens)` | Regrouping's 11-step cursor (Brood War). `owesDiscard` (Step 9, `REGR-BG-180`): players still over their hand limit — the one field reset to empty on every `RegroupingStepAdvanced` (repopulated from scratch at Step 9); every other pending-* field below carries over verbatim across step transitions (BW10.1 fix, extended to `pendingInstallationDecision` by a BW10.9 gap-fix to the same step-advance fold). `pendingStrategyChoices` (M11.2, pre-Step-1): players still owing an Industrial/Progressive/Specialized Strategy choice. `pendingLeadershipChoice` (BW3, `REGR-BW-107`, a new Step 5): the open "Choose Leadership Cards" roster for the current stage, if any — see below. `pendingResourceTokenChoices` (BW3, Storage Facilities, opened at phase-begin): the card's own holder, if he'd be granted at least one token this Regrouping Phase. `pendingUndepleteChoices` (BW3, Riches Of Aiur, opened the instant Step 9 opens): the card's own holder, if he owns an eligible `PARTIALLY_DEPLETED` card. `pendingWarpGateRelocationChoices` (BW4.4, Warp Gate, opened alongside `pendingUndepleteChoices`): the card's own holder, if his installation is still on the board with at least one unit sharing its area. `pendingHeroPlacements` (BW10.1, `HERO-BW-020`/`040`, opened by a Hero-trait card's own reveal at Step 5, well before Step 9): every player whose hero-granting card's reveal found him at least one legal area — drained by `Command.PlaceHero` (§3.10). `pendingFreeHeroResearch` (BW10.6, `HERO-BW-030`, Sarah Kerrigan, opened by `Command.PlaceHero`'s own tail the instant her hero actually takes the field): drained by `Command.ResearchFreeHeroTechnology`/`DeclineFreeHeroTechnology` (§3.14). `pendingHeroRespawn` (BW10.7, `HERO-BW-030`, Torrasque, opened alongside `pendingWarpGateRelocationChoices`): every player whose hero grants a respawn clause, whose hero is currently absent, and who has a legal respawn area right now — drained by `Command.RespawnHero`/`DeclineHeroRespawn` (§3.10). `pendingCombatDeckSearch` (BW10.8, `HERO-BW-030`, The Norad II, opened by `Command.PlaceHero`'s own tail the instant he actually takes the field, same juncture as `pendingFreeHeroResearch`): drained by `Command.SearchCombatDeck` (§3.15). `pendingInstallationDecision` (BW10.9, Cerebrate Doggath, opened by the card's own reveal at Step 5, well before Step 9, same juncture as `pendingHeroPlacements`): drained by `Command.PlaceInstallation` (§3.10) — the same `Frame.PendingInstallationDecision` shape `Frame.SetupFrame` already carries for The Overmind/Warp Gate. Like `pendingLeadershipCardResolutions`, it holds Step 5: Step 6 (and so Step 9's Event cards) waits until the token is placed. Step 10 gates on `pendingHeroPlacements`, `pendingFreeHeroResearch`, `pendingHeroRespawn`, `pendingCombatDeckSearch`, and `pendingInstallationDecision` all draining, exactly like `pendingUndepleteChoices`/`pendingWarpGateRelocationChoices` already do. All eleven empty outside their own step/reason. `pendingFreeUnitPlacement` (BW11, Scorched Earth Policy): `PendingFreeUnitPlacement(player, card, remaining)`, drained by `Command.PlaceFreeLeadershipUnit` (§3.18). `pendingPsiDisruptor` (BW11, Psi-Disruptor): sealed `PendingPsiDisruptor` — `ChoosingPlanet(player, card)`, then `Retreating(player, card, planet, PVector<PlayerId> retreatQueue)` — drained by `ChoosePsiDisruptorPlanet`/`RetreatFromPsiDisruptor` (§3.18). Both open at Step 5 and gate Step 6; a 12-arg legacy constructor defaults both to empty. `leadershipCardsRevealedThisPhase` (BW11): every Leadership card revealed at this phase's Step 5 — Destiny and The Will Of The Conclave act only when revealed during the same Regrouping Phase. `pendingLeadershipCardResolutions` (BW11, `LEAD-BW-050`): players owing a post-reveal Stage III choice (`UseReturnToAiur`/`UseUltimateSacrifice`, §3.19); Step 5 does not advance to Step 6 until it drains. The 12- and 14-arg legacy constructors default both to empty. `owedResourceTokens` (BW13, Survival, `VAR-BW-200`): how many resource tokens each player still has to take in place of conquest points, drained by `Command.TakeOwedResourceTokens` (§3.20); Step 10 waits for it. |
 | ↳ `PendingLeadershipChoice` | `(Stage stage, PMap<PlayerId,LeadershipCardId> committed, PSet<PlayerId> awaiting, PSet<PlayerId> deferred, PMap<PlayerId,LeadershipCardResolution> resolutions)` | (BW3, Decision D3) The "Choose Leadership Cards" mechanism, shared verbatim between `SetupFrame`/`RegroupingFrame`. `committed`/`resolutions` are stored-and-redacted — see §7's own bullet. `deferred` (BW11, Subtle Planning): players who used `Command.UseSubtlePlanning` and will choose in a second roster once `awaiting` empties. |
 | ↳ `LeadershipCardResolution` | sealed: `SelectsStartingPlanetsAndReassignsFirstPlayer(Optional<PVector<PlanetDefId>> chosenPlanets, Optional<PlayerId> newFirstPlayer)` \| `GrantsResourceTokensChoice(Map<ResourceType,Integer> tokens)` \| `DestroysTransports(PSet<TransportId> transports)` \| `ChoosesPlanet(PlanetId planet)` | (BW3, `engine.state`; the last two BW11, §3.17, not `engine.command`) The extra choice `Command.ChooseLeadershipCard` needs for a card whose effect requires one — Emperor Arcturus I (both fields optional) or Storage Facilities' mandatory game-start grant. Lives in `engine.state` rather than alongside `EventCardResolution` because it must persist on `PendingLeadershipChoice` from commit until reveal, possibly a different player's later command. |
 | `MobilizeFrame` | `(OrderId order, PlanetId planet, boolean recallUsed, PSet<UnitId> movedThisOrder, boolean assistModuleUsedThisOrder, PSet<TransportId> offensiveModuleTransportsUsedThisOrder)` — 2-arg/3-arg convenience constructors default the trailing field(s) to `false`/empty | Mobilize order's Move Units step. `recallUsed` (M9.5, `KEY-BG-130`): whether `Command.UseRecall` has already fired this order — usable at most once. `movedThisOrder` (gap-fix): units already relocated (`MoveUnit`/`TransportUnit`/`UseRecall`) this order — each unit may be relocated at most once per order. `assistModuleUsedThisOrder` (Brood War, `MOD-BW-130`, BW7.2): whether `MOB-BG-090`'s attacker allowance has already exempted one arriving Assist unit from the destination's unit limit this order — usable at most once per order. `offensiveModuleTransportsUsedThisOrder` (Brood War, `MOD-BW-140`, BW7.3): the transports the Offensive module's override has spent so far this order — a set, not a count, so reusing the same physical transport twice still only destroys it once; `Command.PassMobilizeStep` destroys every member before closing the order. |
@@ -2802,8 +2865,13 @@ public record Player(
         PSet<LeadershipCardId> chosenLeadershipCards,       // public (BW3); every card ever chosen
         PSet<LeadershipCardId> leadershipCardsInPlayArea,   // public (BW3); the subset kept in play
         PMap<OrderType, Integer> specialOrderPool,  // public (BW5.1); per-type pooled gold tokens
-        PMap<LeadershipCardId, ArmedLeadershipEffect> armedLeadershipCards)  // public (BW11)
+        PMap<LeadershipCardId, ArmedLeadershipEffect> armedLeadershipCards,  // public (BW11)
+        LostComponents lostComponents)  // public (BW12)
 ```
+`lostComponents` is `LostComponents(PMap<OrderType, Integer> specialOrders, int bases)`: gold order
+tokens given up for good (`VAR-BW-170`), which he can no longer place, and how many of his bases were
+destroyed so far. The latter is counted in every game but only lowers his base limit in Survival
+(`VAR-BW-200`). Convenience constructors default it to `LostComponents.NONE`.
 `armedLeadershipCards` (BW11, `LEAD-BW-050`) holds a revealed card's effect that applies in a
 later phase: `ArmedLeadershipEffect(Window window, PSet<PlanetId> planets)`, `Window` one of
 `NEXT_PLANNING_PHASE`/`NEXT_ACTION_PHASE`. Installed by `Event.LeadershipCardArmed`, removed by
@@ -2904,7 +2972,7 @@ record ZAxisRoute(RouteId id, RouteEndpoint majorEnd, RouteEndpoint minorEnd)
 |---|---|---|
 | `DrawnUnread` | `(PlayerId player)` | Hidden from **everyone**, including the owner, until Step 8. |
 | `Revealed` | `(PlayerId player)` | Visible to `player` only (the one asymmetric case). |
-| `DrawnForImmediateExecution` | `(PlayerId player)` | (Gap-fix, GitHub issue #23) Visible to `player` only, same as `Revealed` — but drawn mid-resolution of Accelerated Progress rather than held ordinarily: never optional (`DeclineEventCards` never targets it), never independently playable via `PlayEventCard`; the only legal continuation is `Command.ResolveDrawnEventCard` naming this exact card. |
+| `DrawnForImmediateExecution` | `(PlayerId player)` | (Gap-fix, GitHub issue #23) Visible to `player` only, same as `Revealed` — but drawn mid-resolution of Accelerated Progress rather than held ordinarily: never independently playable via `PlayEventCard`. The holder either executes it (`Command.ResolveDrawnEventCard`) or passes it up (`Command.DeclineEventCards`). |
 | `InPlayArea` | `(PlayerId player)` | Public (kept card, `REGR-BG-150`). |
 | `InCommonPlayArea` | `()` | Public, ownerless ("The End Draws Near"). |
 | `Discarded` | `()` | Public. |
@@ -2992,7 +3060,7 @@ holding two grants records two equal entries.
 | `BattleSide` | `ATTACKER`, `DEFENDER` |
 | `BattleOutcome` | `ATTACKER_WINS`, `DEFENDER_WINS_BY_SURVIVAL`, `MUTUAL_DESTRUCTION`, `BOTH_SURVIVE`, `ATTACKER_WINS_BY_DEFENDER_ASSIST` |
 | `RegroupingStep` | `DESTROY_BASES_AND_TRANSPORTS`, `LOSE_RESOURCE_CARDS`, `GAIN_RESOURCE_CARDS`, `RETRIEVE_WORKERS`, `CHOOSE_LEADERSHIP_CARDS` (BW3, `REGR-BW-107` — Brood War only, skipped once already chosen for the reached stage), `GAIN_CONQUEST_POINTS`, `CHECK_NORMAL_VICTORY`, `CHECK_SPECIAL_VICTORY`, `PLAY_EVENT_CARDS`, `DISCARD_COMBAT_CARDS`, `PASS_FIRST_PLAYER_TOKEN` |
-| `SetupStep` | `DETERMINE_FIRST_PLAYER`, `CHOOSE_FACTIONS`, `ASSEMBLE_EVENT_DECK`, `CHOOSE_STAGE_I_LEADERSHIP_CARDS` (BW3, `SET-BW-075` — Brood War only, between `ASSEMBLE_EVENT_DECK` and `DRAW_PLANETS`), `DRAW_PLANETS`, `PLACE_PLANETS_ROUND_1`, `PLACE_PLANETS_ROUND_2`, `PLACE_Z_AXIS_ROUTES`, `PLACE_STARTING_FORCES`, `SPLIT_DECKS`, `DRAW_STARTING_HANDS` |
+| `SetupStep` | `DETERMINE_FIRST_PLAYER`, `CHOOSE_FACTIONS`, `ASSEMBLE_EVENT_DECK`, `CHOOSE_STAGE_I_LEADERSHIP_CARDS` (BW3, `SET-BW-075` — Brood War only, between `ASSEMBLE_EVENT_DECK` and `DRAW_PLANETS`), `DRAW_PLANETS`, `PLACE_PLANETS_ROUND_1`, `PLACE_PLANETS_ROUND_2`, `PLACE_PLANETS_ROUND_3` (`VAR-BW-185`, only in a Larger Galaxy), `PLACE_Z_AXIS_ROUTES`, `PLACE_STARTING_FORCES`, `SPLIT_DECKS`, `DRAW_STARTING_HANDS` |
 | `VictoryKind` | `NORMAL`, `SPECIAL`, `END_GAME`, `ELIMINATION` (the bare tag; `VictoryResolution.kind()` projects it — see §8.7) |
 | `Tiebreaker` | `CONQUEST_POINTS`, `TOTAL_RESOURCES`, `AREAS_CONTROLLED`, `BASES_IN_PLAY`, `WORKERS` (`WIN-BG-030`'s chain, in order) |
 | `BuildingType` | `FIRST`, `SECOND`, `THIRD` |

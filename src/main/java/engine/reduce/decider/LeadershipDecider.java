@@ -29,6 +29,7 @@ import engine.query.SpecialOrderQuery;
 import engine.query.UnitDefQuery;
 import engine.query.UnitLocationQuery;
 import engine.query.UnitQuery;
+import engine.query.VariantQuery;
 import engine.reduce.applier.Applier;
 import engine.rules.RuleId;
 import engine.state.ArmedLeadershipEffect;
@@ -122,7 +123,7 @@ final class LeadershipDecider {
             return new Decider.DecideOutcome.Refused(new Rejection.WrongLeadershipCardFactionOrStage(
                     command.player(), command.card(), RuleId.LEAD_BW_020));
         }
-        if (!LeadershipCardOfferingQuery.isOffered(def)) {
+        if (!LeadershipCardOfferingQuery.isOffered(state, def)) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.LeadershipCardEffectNotYetAvailable(command.card(), RuleId.LEAD_BW_020));
         }
@@ -304,8 +305,8 @@ final class LeadershipDecider {
     /**
      * (Emperor Arcturus I, F15) both printed powers are independently optional, so an empty
      * {@code resolution} (declining both) is always valid; a present one must carry, for each
-     * field that isn't empty, a genuinely legal choice: {@code chosenPlanets} names exactly two
-     * distinct planets from the reachable pool ({@code CatalogAvailabilityQuery.reachable});
+     * field that isn't empty, a genuinely legal choice: {@code chosenPlanets} names as many
+     * distinct planets as a player is dealt ({@code VariantQuery.startingPlanetsDealt}) from the reachable pool ({@code CatalogAvailabilityQuery.reachable});
      * {@code newFirstPlayer} names a currently seated player.
      */
     private static boolean validArcturusResolution(
@@ -320,8 +321,9 @@ final class LeadershipDecider {
         if (arcturus.chosenPlanets().isPresent()) {
             PVector<PlanetDefId> chosen = arcturus.chosenPlanets().get();
             Map<PlanetDefId, PlanetDef> reachable = CatalogAvailabilityQuery.reachable(state, catalog.planets());
-            if (chosen.size() != 2 || chosen.get(0).equals(chosen.get(1)) || !reachable.containsKey(chosen.get(0))
-                    || !reachable.containsKey(chosen.get(1))) {
+            if (chosen.size() != VariantQuery.startingPlanetsDealt(state)
+                    || new HashSet<>(chosen).size() != chosen.size()
+                    || !reachable.keySet().containsAll(chosen)) {
                 return false;
             }
         }
@@ -1175,7 +1177,7 @@ final class LeadershipDecider {
         LeadershipCardDef def = catalog.leadershipCards().get(cardId);
         Player holder = state.players().get(player);
         if (def == null || cardId.stage() != Stage.II || def.faction() != holder.faction()
-                || holder.chosenLeadershipCards().contains(cardId) || !LeadershipCardOfferingQuery.isOffered(def)) {
+                || holder.chosenLeadershipCards().contains(cardId) || !LeadershipCardOfferingQuery.isOffered(state, def)) {
             return new Decider.DecideOutcome.Refused(new Rejection.WrongLeadershipCardFactionOrStage(
                     player, cardId, RuleId.LEAD_BW_010));
         }
@@ -1401,6 +1403,9 @@ final class LeadershipDecider {
             if (!AreaRestrictionQuery.permitsUnit(planetDef.areas().get(areaIndex), unitType)) {
                 return Optional.of(new Rejection.AreaRestrictsUnitType(planet, areaIndex, RuleId.UNIT_BW_015));
             }
+        }
+        if (VariantQuery.isHeldByTeammate(state, player, planet, areaIndex)) {
+            return Optional.of(new Rejection.AreaHeldByTeammate(planet, areaIndex, RuleId.VAR_BG_080));
         }
         Optional<Rejection> blocked = MobilizeDecider.maelstromRejection(
                 state, catalog, MobilizeDecider.maelstromBlockers(state), planet, areaIndex, RuleId.MOB_BG_030);

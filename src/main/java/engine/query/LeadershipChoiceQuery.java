@@ -127,7 +127,7 @@ public final class LeadershipChoiceQuery {
             if (player.eliminated() || hasChosenForStage(player, stage)) {
                 continue;
             }
-            if (canAnswerStage(catalog, player.faction(), stage)) {
+            if (canAnswerStage(state, catalog, player.faction(), stage)) {
                 awaiting = awaiting.plus(player.id());
             }
         }
@@ -135,10 +135,10 @@ public final class LeadershipChoiceQuery {
     }
 
     /** Whether {@code faction} has any {@code stage} card the engine currently offers. */
-    private static boolean canAnswerStage(Catalog catalog, Faction faction, Stage stage) {
+    private static boolean canAnswerStage(GameState state, Catalog catalog, Faction faction, Stage stage) {
         for (Map.Entry<LeadershipCardId, LeadershipCardDef> entry : catalog.leadershipCards().entrySet()) {
             if (entry.getKey().faction() == faction && entry.getKey().stage() == stage
-                    && LeadershipCardOfferingQuery.isOffered(entry.getValue())) {
+                    && LeadershipCardOfferingQuery.isOffered(state, entry.getValue())) {
                 return true;
             }
         }
@@ -162,10 +162,10 @@ public final class LeadershipChoiceQuery {
      * {@code SET-BW-075}'s own Stage I choice at Setup), and only when at least one seat could
      * actually answer it ({@link #awaitingChoiceFor}). The last clause is what skips the step for a
      * stage whose cards no faction can be offered yet, instead of opening a roster that deadlocks
-     * the game.
+     * the game. Never when nobody chooses Leadership cards at all ({@code RuleId.VAR_BW_190}).
      */
     public static boolean needsChoiceThisRegroupingPhase(GameState state, Catalog catalog) {
-        if (!state.ruleset().broodWar()) {
+        if (!state.ruleset().broodWar() || VariantQuery.withoutLeadershipCards(state)) {
             return false;
         }
         Optional<Stage> stage = currentStage(state, catalog);

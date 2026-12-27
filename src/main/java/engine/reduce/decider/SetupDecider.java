@@ -2,8 +2,9 @@ package engine.reduce.decider;
 
 import engine.catalog.Catalog;
 import engine.catalog.CardDef;
-import engine.catalog.EventCardDef;
+import engine.catalog.Faction;
 import engine.catalog.InstallationDefId;
+import engine.catalog.LeadershipCardDef;
 import engine.catalog.PlanetDef;
 import engine.catalog.PlanetDefId;
 import engine.catalog.Side;
@@ -23,6 +24,7 @@ import engine.query.GridCoordinate;
 import engine.query.LeadershipChoiceQuery;
 import engine.query.RoundQuery;
 import engine.query.SetupQuery;
+import engine.query.VariantQuery;
 import engine.reduce.applier.Applier;
 import engine.rng.Prng;
 import engine.rules.RuleId;
@@ -33,6 +35,7 @@ import engine.state.EventCardId;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.InstallationId;
+import engine.state.LeadershipCardId;
 import engine.state.Planet;
 import engine.state.PlanetId;
 import engine.state.Player;
@@ -54,7 +57,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import org.pcollections.HashTreePMap;
 import org.pcollections.HashTreePSet;
+import org.pcollections.PMap;
 import org.pcollections.PSet;
 import org.pcollections.PVector;
 import org.pcollections.TreePVector;
@@ -151,10 +156,14 @@ final class SetupDecider {
                 case ASSEMBLE_EVENT_DECK -> assembleEventDeck(current, catalog);
                 case CHOOSE_STAGE_I_LEADERSHIP_CARDS -> resolveLeadershipChoiceStep(current, catalog, setupFrame);
                 case DRAW_PLANETS -> drawPlanets(current, catalog);
+                case CHOOSE_FACTIONS -> VariantQuery.dealsFactions(current) ? dealFactions(current) : null;
                 case PLACE_PLANETS_ROUND_1 ->
-                        maybeAdvancePastRound(current, setupFrame, 1, SetupStep.PLACE_PLANETS_ROUND_2);
-                case PLACE_PLANETS_ROUND_2 ->
-                        maybeAdvancePastRound(current, setupFrame, 0, SetupStep.PLACE_Z_AXIS_ROUTES);
+                        maybeAdvancePastRound(current, setupFrame, SetupStep.PLACE_PLANETS_ROUND_2);
+                case PLACE_PLANETS_ROUND_2 -> maybeAdvancePastRound(current, setupFrame,
+                        VariantQuery.placesThirdPlanet(current)
+                                ? SetupStep.PLACE_PLANETS_ROUND_3 : SetupStep.PLACE_Z_AXIS_ROUTES);
+                case PLACE_PLANETS_ROUND_3 ->
+                        maybeAdvancePastRound(current, setupFrame, SetupStep.PLACE_Z_AXIS_ROUTES);
                 case PLACE_Z_AXIS_ROUTES -> resolveZAxisRouteStep(current, catalog, setupFrame);
                 case PLACE_STARTING_FORCES -> resolveStartingForcesStep(current, setupFrame);
                 case SPLIT_DECKS -> splitFactionDecks(current, catalog);
@@ -184,6 +193,21 @@ final class SetupDecider {
     }
 
     /**
+     * {@code RuleId.VAR_BW_160}/{@code RuleId.VAR_BG_060}: deals every seat a random faction off one
+     * shuffle, in seating order, so nobody chooses ({@code RuleId.SET_BG_020}'s "or randomly
+     * determines") and Setup moves straight on.
+     */
+    private static List<Event> dealFactions(GameState state) {
+        Shuffled<Faction> shuffled = shuffle(state.rng(), List.of(Faction.values()));
+        List<Event> events = new ArrayList<>();
+        for (PlayerId player : RoundQuery.seatingOrder(state)) {
+            events.add(new Event.FactionDealt(player, shuffled.items().get(events.size()), shuffled.next()));
+        }
+        events.add(new Event.SetupStepAdvanced(SetupStep.ASSEMBLE_EVENT_DECK));
+        return events;
+    }
+
+    /**
      * {@code RuleId.SET_BG_050}/{@code RuleId.SET_BG_060}/{@code RuleId.SET_BG_070}: shuffles each
      * of the three {@code Stage} groups independently, removes {@code
      * Catalog.eventDeckRemovalCounts.get(playerCount)} random cards from the Stage I and Stage II
@@ -202,6 +226,11 @@ final class SetupDecider {
                 ? catalog.broodWarEventDeckRemovalCounts()
                 : catalog.eventDeckRemovalCounts();
         int removalCount = removalCounts.getOrDefault(playerCount, 0);
+        if (VariantQuery.withoutLeadershipCards(state)) {
+            // RuleId.VAR_BW_190: "remove one fewer than the normal number of random cards", having
+            // already set the three cards about Leadership cards aside (cardsOfStage).
+            removalCount = Math.max(0, removalCount - 1);
+        }
 
         Shuffled<EventCardId> stageI = shuffle(state.rng(), cardsOfStage(state, catalog, Stage.I));
         Shuffled<EventCardId> stageII = shuffle(stageI.next(), cardsOfStage(state, catalog, Stage.II));
@@ -222,18 +251,16 @@ final class SetupDecider {
     }
 
     /**
-     * Every {@code EventCardId} of {@code stage} reachable under {@code state}'s ruleset ({@code
-     * RuleId.SET_BW_009}: the seven Brood War designs join the deck only under Brood War), in
+     * Every {@code EventCardId} of {@code stage} among {@link SetupQuery#eventCardsInGame}, in
      * deterministic id order.
      */
     private static List<EventCardId> cardsOfStage(GameState state, Catalog catalog, Stage stage) {
         List<EventCardId> ids = new ArrayList<>();
-        for (Map.Entry<EventCardId, EventCardDef> entry
-                : CatalogAvailabilityQuery.reachable(state, catalog.eventCards()).entrySet()) {
-            if (entry.getValue().stage() == stage) {
-                ids.add(entry.getKey());
+        SetupQuery.eventCardsInGame(state, catalog).forEach((id, def) -> {
+            if (def.stage() == stage) {
+                ids.add(id);
             }
-        }
+        });
         ids.sort(Comparator.comparingInt(EventCardId::index));
         return ids;
     }
@@ -244,9 +271,9 @@ final class SetupDecider {
      * own pool stays exactly the 12 base-game planets, never one of BW1's 6 Brood War additions —
      * {@code GAL-BG-010}'s "randomize the planet tokens"), then deals two consecutive planets to
      * each player in seating order from {@code Flow.firstPlayer} ("starting with the first player
-     * and proceeding clockwise, each player draws two planet tokens"). Every planet past {@code
-     * seatingOrder.size() * 2} is left undrawn — {@code GAL-BG-020}'s "return... to the box" needs
-     * no fold, per {@code Event.PlanetsDrawn}'s own Javadoc. {@code areaCounts} carries {@code
+     * and proceeding clockwise, each player draws two planet tokens"), or three under {@code
+     * RuleId.VAR_BW_180}/{@code RuleId.VAR_BW_185}. Every planet past those is left undrawn — {@code
+     * GAL-BG-020}'s "return... to the box" needs no fold, per {@code Event.PlanetsDrawn}'s own Javadoc. {@code areaCounts} carries {@code
      * PlanetDef.areaCount()} for exactly the drawn planets, the one {@code Catalog} fact {@code
      * Applier} needs and cannot look up itself. Advances the step cursor to {@code
      * PLACE_PLANETS_ROUND_1}. Emperor Arcturus I's own holder (F15), if his printed power was
@@ -280,11 +307,13 @@ final class SetupDecider {
             if (alreadyDealt.contains(player)) {
                 continue;
             }
-            PlanetDefId first = drawOrder.get(index++);
-            PlanetDefId second = drawOrder.get(index++);
-            hands.put(player, TreePVector.<PlanetDefId>empty().plus(first).plus(second));
-            areaCounts.put(first, catalog.planets().get(first).areaCount());
-            areaCounts.put(second, catalog.planets().get(second).areaCount());
+            PVector<PlanetDefId> hand =
+                    TreePVector.from(drawOrder.subList(index, index + VariantQuery.startingPlanetsDealt(state)));
+            index += hand.size();
+            hands.put(player, hand);
+            for (PlanetDefId planet : hand) {
+                areaCounts.put(planet, catalog.planets().get(planet).areaCount());
+            }
         }
 
         Event.PlanetsDrawn drawn = new Event.PlanetsDrawn(hands, areaCounts, shuffled.next());
@@ -294,26 +323,37 @@ final class SetupDecider {
     /**
      * {@code RuleId.GAL_BG_070}/{@code RuleId.GAL_BG_080}: {@code null} unless {@code setupFrame}'s
      * round is genuinely finished — no {@code Frame.SetupFrame.pendingBaseDecision} pending, and
-     * every seated player currently holds exactly {@code expectedRemainingInHand} of his originally
-     * -drawn planets still unplaced (1 after round 1, 0 after round 2). Otherwise the same "awaiting
-     * a command" no-op every other {@code resolveAutoSteps} branch returns. When {@code nextStep} is
+     * every seated player has placed one planet a round so far. Otherwise the same "awaiting a
+     * command" no-op every other {@code resolveAutoSteps} branch returns. Planets dealt only to
+     * choose from go back to the box after the last round ({@code RuleId.VAR_BW_180}). When {@code
+     * nextStep} is
      * {@code SetupStep.PLACE_Z_AXIS_ROUTES}, also folds {@code Event.ZAxisRoutePlacementBegan} with
      * the fresh step's own seating-order schedule ({@code GAL-BG-100}) — the content event leads,
      * the generic step-advance trails, mirroring {@code determineFirstPlayer}/{@code drawPlanets}'s
      * own event-ordering convention.
      */
     private static List<Event> maybeAdvancePastRound(
-            GameState state, Frame.SetupFrame setupFrame, int expectedRemainingInHand, SetupStep nextStep) {
+            GameState state, Frame.SetupFrame setupFrame, SetupStep nextStep) {
         if (setupFrame.pendingBaseDecision().isPresent()) {
             return null;
         }
+        int leftInHand = VariantQuery.startingPlanetsDealt(state) - SetupQuery.planetPlacementRound(setupFrame.step());
         for (PlayerId player : state.flow().turnOrder()) {
-            if (SetupQuery.planetsStillInHand(state, player) != expectedRemainingInHand) {
+            if (SetupQuery.planetsStillInHand(state, player) != leftInHand) {
                 return null;
             }
         }
         List<Event> events = new ArrayList<>();
         if (nextStep == SetupStep.PLACE_Z_AXIS_ROUTES) {
+            PSet<PlanetId> unplaced = HashTreePSet.empty();
+            for (Planet planet : state.planets().values()) {
+                if (planet.inPlayerHand().isPresent()) {
+                    unplaced = unplaced.plus(planet.id());
+                }
+            }
+            if (!unplaced.isEmpty()) {
+                events.add(new Event.UnplacedPlanetsReturned(unplaced));
+            }
             events.add(new Event.ZAxisRoutePlacementBegan(RoundQuery.seatingOrder(state)));
         }
         events.add(new Event.SetupStepAdvanced(nextStep));
@@ -337,6 +377,9 @@ final class SetupDecider {
      */
     private static List<Event> resolveLeadershipChoiceStep(
             GameState state, Catalog catalog, Frame.SetupFrame setupFrame) {
+        if (VariantQuery.withoutLeadershipCards(state)) {
+            return dealSpecialVictoryCards(state, catalog);
+        }
         if (LeadershipChoiceQuery.alreadyChosenForStage(state, Stage.I)) {
             return List.of(new Event.SetupStepAdvanced(SetupStep.DRAW_PLANETS));
         }
@@ -347,6 +390,27 @@ final class SetupDecider {
             return List.of(new Event.SetupStepAdvanced(SetupStep.DRAW_PLANETS));
         }
         return LeadershipDecider.openChoice(state, catalog, Stage.I);
+    }
+
+    /**
+     * {@code RuleId.VAR_BW_190}: "each player begins the game with his special-victory Leadership
+     * card", which also lists his starting units ({@code RuleId.GAL_BW_145}). It reaches him through
+     * the same event a chosen card is revealed by.
+     */
+    private static List<Event> dealSpecialVictoryCards(GameState state, Catalog catalog) {
+        PMap<PlayerId, LeadershipCardId> dealt = HashTreePMap.empty();
+        for (Player player : state.players().values()) {
+            LeadershipCardId card = catalog.leadershipCards().entrySet().stream()
+                    .filter(entry -> entry.getKey().faction() == player.faction()
+                            && entry.getValue().specialVictoryTrait())
+                    .map(Map.Entry::getKey)
+                    .findFirst()
+                    .orElseThrow();
+            dealt = dealt.plus(player.id(), card);
+        }
+        return List.of(
+                new Event.LeadershipCardsRevealed(Stage.I, dealt, HashTreePSet.from(dealt.keySet())),
+                new Event.SetupStepAdvanced(SetupStep.DRAW_PLANETS));
     }
 
     /**
@@ -490,7 +554,7 @@ final class SetupDecider {
         if (stack.isEmpty() || !(stack.get(0) instanceof Frame.SetupFrame setupFrame)) {
             return new Decider.DecideOutcome.Refused(new Rejection.WrongPhase(RuleId.GAL_BG_030));
         }
-        if (setupFrame.step() != SetupStep.PLACE_PLANETS_ROUND_1 && setupFrame.step() != SetupStep.PLACE_PLANETS_ROUND_2) {
+        if (SetupQuery.planetPlacementRound(setupFrame.step()) == 0) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.WrongSetupStep(setupFrame.step(), RuleId.GAL_BG_030));
         }
@@ -568,9 +632,7 @@ final class SetupDecider {
             }
         }
 
-        boolean alreadyHasBase = state.bases().keySet().stream().anyMatch(id -> id.owner().equals(command.player()));
-        boolean forwardPlanning = LeadershipChoiceQuery.grantsSecondBasePerPlanet(state, catalog, command.player());
-        if (!alreadyHasBase || forwardPlanning) {
+        if (SetupQuery.startingBasesOwed(state, catalog, command.player()) > 0) {
             events.add(new Event.BaseDecisionPending(command.player(), command.planet()));
         }
         return new Decider.DecideOutcome.Decided(events);
@@ -619,11 +681,12 @@ final class SetupDecider {
 
     /**
      * {@code RuleId.GAL_BG_030}/{@code RuleId.GAL_BG_040}: {@code command.player()} declines to
-     * found a base on the planet he just placed — legal only in round 1, since {@code
-     * RuleId.GAL_BG_080} makes the decision mandatory (never declinable) by round 2. Also refused,
-     * in either round, for Forward Planning's own holder ({@code LeadershipChoiceQuery
-     * .grantsSecondBasePerPlanet}) — "you receive 2 bases... place 1 of them on each planet that
-     * you place" is never optional text, so his own base decision is mandatory every time.
+     * found a base on the planet he just placed — legal only while he has enough planets left to
+     * place for the bases he owes ({@code SetupQuery.mustPlaceBaseNow}). With one base and two
+     * planets that is round 1 alone ({@code RuleId.GAL_BG_080}); Larger Galaxy's third planet ({@code
+     * RuleId.VAR_BW_185}, the base "may be on any of their three planets") makes it round 1 and 2.
+     * Forward Planning's holder owes two ("place 1 of them on each planet that you place"), so with
+     * two planets his decision is mandatory every time.
      */
     static Decider.DecideOutcome decideDeclineBasePlacement(
             GameState state, Catalog catalog, Command.DeclineBasePlacement command) {
@@ -631,13 +694,12 @@ final class SetupDecider {
         if (stack.isEmpty() || !(stack.get(0) instanceof Frame.SetupFrame setupFrame)) {
             return new Decider.DecideOutcome.Refused(new Rejection.WrongPhase(RuleId.GAL_BG_030));
         }
-        if (setupFrame.step() == SetupStep.PLACE_PLANETS_ROUND_2) {
+        if (SetupQuery.mustPlaceBaseNow(state, catalog, command.player(), setupFrame.step())) {
+            boolean forwardPlanning = LeadershipChoiceQuery.grantsSecondBasePerPlanet(state, catalog, command.player());
             return new Decider.DecideOutcome.Refused(
-                    new Rejection.WrongSetupStep(setupFrame.step(), RuleId.GAL_BG_080));
-        }
-        if (LeadershipChoiceQuery.grantsSecondBasePerPlanet(state, catalog, command.player())) {
-            return new Decider.DecideOutcome.Refused(
-                    new Rejection.ForwardPlanningBaseIsMandatory(RuleId.GAL_BG_080));
+                    forwardPlanning && setupFrame.step() == SetupStep.PLACE_PLANETS_ROUND_1
+                            ? new Rejection.ForwardPlanningBaseIsMandatory(RuleId.GAL_BG_080)
+                            : new Rejection.WrongSetupStep(setupFrame.step(), RuleId.GAL_BG_080));
         }
         Optional<Frame.PendingBaseDecision> pending = setupFrame.pendingBaseDecision();
         if (pending.isEmpty() || !pending.get().player().equals(command.player())) {

@@ -2,6 +2,7 @@ package engine.query;
 
 import engine.catalog.Catalog;
 import engine.catalog.EventCardDef;
+import engine.catalog.Faction;
 import engine.catalog.LeadershipCardDef;
 import engine.catalog.PlanetDef;
 import engine.catalog.ResourceCardDef;
@@ -22,6 +23,7 @@ import engine.state.VictoryResolution;
 import engine.state.VictoryStandings;
 import engine.state.WorkerPool;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.ToIntFunction;
@@ -38,7 +40,10 @@ import org.pcollections.PSet;
  */
 public final class WinQuery {
 
-    private static final PlayerId ALDARIS = new PlayerId("aldaris");
+    /** {@code RuleId.WIN_BG_020}/{@code RuleId.WIN_BG_110}/{@code RuleId.VAR_BW_185}'s conquest-point totals. */
+    private static final int NORMAL_THRESHOLD = 15;
+    private static final int THRESHOLD_AGAINST_ALDARIS = 20;
+    private static final int LARGER_GALAXY_THRESHOLD = 25;
 
     private WinQuery() {
     }
@@ -68,8 +73,9 @@ public final class WinQuery {
      */
     public static boolean isEliminated(GameState state, PlayerId player) {
         boolean hasBase = state.bases().keySet().stream().anyMatch(id -> id.owner().equals(player));
-        if (hasBase) {
-            return false;
+        // RuleId.VAR_BW_200: in Survival units alone keep nobody in the game.
+        if (hasBase || VariantQuery.survival(state)) {
+            return !hasBase;
         }
         return state.units().values().stream().noneMatch(unit -> UnitQuery.controllerOf(unit).equals(player));
     }
@@ -83,7 +89,8 @@ public final class WinQuery {
      * players but one eliminated" presupposes at least two players to begin with — a single-player
      * fixture (common in tests exercising some other rule entirely) has exactly one non-eliminated
      * player trivially, with nobody ever actually eliminated, and must never read as an Elimination
-     * Victory.
+     * Victory. Under Team Play ({@code RuleId.VAR_BG_130}) the game ends as soon as everybody left is
+     * on one team; the survivor named is then its first in seating order.
      */
     public static Optional<PlayerId> eliminationVictoryWinner(GameState state) {
         if (state.players().size() < 2) {
@@ -92,40 +99,47 @@ public final class WinQuery {
         List<PlayerId> remaining = state.players().values().stream()
                 .filter(player -> !player.eliminated())
                 .map(Player::id)
+                .sorted(Comparator.comparingInt(state.flow().turnOrder()::indexOf))
                 .toList();
-        return remaining.size() == 1 ? Optional.of(remaining.get(0)) : Optional.empty();
+        boolean anybodyEliminated = remaining.size() < state.players().size();
+        return !remaining.isEmpty() && anybodyEliminated && onOneTeam(state, remaining)
+                ? Optional.of(remaining.get(0)) : Optional.empty();
     }
 
     /**
-     * {@code RuleId.WIN_BG_110}: whether Aldaris is in this game and — under Brood War only,
-     * {@code RuleId.WIN_BW_045} — has actually chosen his own Special-Victory-trait Stage I
-     * Leadership card ("Predestined"), since his own special objective ({@code WIN-BG-110}/{@code
-     * 120}) *is* a special victory objective in every sense but shape (a game-wide threshold/
-     * override rather than a Regrouping Step 8 achievement check), so {@code WIN-BW-045}'s "may
-     * achieve his Special Victory only if he chose his faction's Special Victory Leadership card"
-     * governs it exactly like any other faction's. Base game: a bare {@link PlayerId} lookup, since
-     * a leader's name already is the seat identity. Also feeds {@link #resolveEndGameVictory}'s
-     * {@code RuleId.WIN_BG_120} override.
+     * {@code RuleId.WIN_BG_110}: the player of the Aldaris faction, if his own rule applies: he has
+     * not been eliminated ({@code RuleId.WIN_BG_100}) and — under Brood War only, {@code
+     * RuleId.WIN_BW_045} — has actually chosen his own Special-Victory-trait Stage I Leadership card
+     * ("Predestined"), since his own special objective ({@code WIN-BG-110}/{@code 120}) <em>is</em> a
+     * special victory objective in every sense but shape (a game-wide threshold/override rather than
+     * a Regrouping Step 8 achievement check). Found by faction: a seat's {@link PlayerId} says
+     * nothing about who sits there. Also feeds {@link #resolveEndGameVictory}'s {@code
+     * RuleId.WIN_BG_120} override.
      */
-    public static boolean isAldarisInPlay(GameState state, Catalog catalog) {
-        if (!state.players().containsKey(ALDARIS)) {
-            return false;
-        }
-        if (!state.ruleset().broodWar()) {
-            return true;
-        }
-        return hasSpecialVictoryTraitCardChosen(state, catalog, ALDARIS);
+    public static Optional<PlayerId> aldarisInPlay(GameState state, Catalog catalog) {
+        return state.players().values().stream()
+                .filter(player -> player.faction() == Faction.ALDARIS && !player.eliminated())
+                .map(Player::id)
+                .filter(player -> !state.ruleset().broodWar()
+                        || hasSpecialVictoryTraitCardChosen(state, catalog, player))
+                .findFirst();
+    }
+
+    /** {@code RuleId.VAR_BG_130}: whether nobody in {@code players} opposes another of them. */
+    private static boolean onOneTeam(GameState state, List<PlayerId> players) {
+        return players.isEmpty() || VariantQuery.teamOf(state, players.get(0)).containsAll(players);
     }
 
     /**
-     * {@code RuleId.WIN_BW_045}: whether {@code player} has chosen a Leadership card carrying the
+     * {@code RuleId.WIN_BW_045}: whether {@code player} holds, and may use ({@code
+     * RuleId.VAR_BW_185}), a Leadership card carrying the
      * Special Victory trait ({@code LEAD-BW-070}) among {@code Player.chosenLeadershipCards} —
      * always {@code false} under the base game (the field is always empty there). Shared between
-     * {@link #isAldarisInPlay}'s own gate and {@link #meetsSpecialVictoryObjective}'s.
+     * {@link #aldarisInPlay}'s own gate and {@link #meetsSpecialVictoryObjective}'s.
      */
     private static boolean hasSpecialVictoryTraitCardChosen(GameState state, Catalog catalog, PlayerId player) {
         Player p = state.players().get(player);
-        if (p == null) {
+        if (p == null || VariantQuery.specialVictoryCardsUnused(state)) {
             return false;
         }
         for (LeadershipCardId cardId : p.chosenLeadershipCards()) {
@@ -140,10 +154,27 @@ public final class WinQuery {
     /**
      * {@code RuleId.WIN_BG_020}/{@code RuleId.WIN_BG_110}: the accumulated {@code
      * Player.conquestPoints} total {@code player} needs to trigger Normal Victory — 15, or 20 for
-     * every player other than Aldaris while Aldaris is in play (Aldaris himself always needs 15).
+     * every player other than Aldaris while Aldaris is in play (Aldaris himself always needs 15), or
+     * 25 in a Larger Galaxy ({@code RuleId.VAR_BW_185}), where Aldaris' special card is not used.
+     * Twice that for a team's {@link #conquestPointsTowardVictory combined total} ({@code
+     * RuleId.VAR_BG_140}), Aldaris' teammate counting as Aldaris.
      */
     public static int normalVictoryThreshold(GameState state, Catalog catalog, PlayerId player) {
-        return isAldarisInPlay(state, catalog) && !player.equals(ALDARIS) ? 20 : 15;
+        List<PlayerId> team = VariantQuery.teamOf(state, player);
+        int each = NORMAL_THRESHOLD;
+        if (VariantQuery.placesThirdPlanet(state)) {
+            each = LARGER_GALAXY_THRESHOLD;
+        } else if (aldarisInPlay(state, catalog).filter(aldaris -> !team.contains(aldaris)).isPresent()) {
+            each = THRESHOLD_AGAINST_ALDARIS;
+        }
+        return each * team.size();
+    }
+
+    /** {@code RuleId.VAR_BG_140}: {@code player}'s conquest points, combined with his teammate's under Team Play. */
+    public static int conquestPointsTowardVictory(GameState state, PlayerId player) {
+        return VariantQuery.teamOf(state, player).stream()
+                .mapToInt(member -> state.players().get(member).conquestPoints())
+                .sum();
     }
 
     /**
@@ -237,17 +268,19 @@ public final class WinQuery {
     /**
      * {@code RuleId.WIN_BG_070}/{@code RuleId.WIN_BG_120}: End-game Victory's winner(s) — Aldaris
      * alone, if Aldaris is in play, regardless of conquest points ({@code RuleId.WIN_BG_120}'s
-     * override, which short-circuits the chain entirely and so carries no {@link Tiebreak} at all);
+     * override, which short-circuits the chain entirely and so carries no {@link Tiebreak} at all), with
+     * his teammate if he has one ({@code RuleId.VAR_BG_120});
      * otherwise {@link #resolveNormalVictory}'s same {@code RuleId.WIN_BG_030} chain over every
      * non-eliminated player, per {@code RuleId.WIN_BG_070}'s "Normal Victory tiebreakers apply".
      * {@code endDrawsNearCards} is the common-play-area count that tripped the condition, passed in
      * by the caller that already counted it rather than re-derived here.
      */
     public static VictoryOutcome resolveEndGameVictory(GameState state, Catalog catalog, int endDrawsNearCards) {
-        if (isAldarisInPlay(state, catalog)) {
+        Optional<PlayerId> aldaris = aldarisInPlay(state, catalog);
+        if (aldaris.isPresent()) {
             return new VictoryOutcome(
                     new VictoryResolution.EndGame(endDrawsNearCards, true, Optional.empty()),
-                    HashTreePSet.singleton(ALDARIS));
+                    VariantQuery.withTeammates(state, List.of(aldaris.get())));
         }
         TiebreakChain chain = runTiebreakChain(state, catalog, nonEliminated(state));
         return new VictoryOutcome(
@@ -272,6 +305,9 @@ public final class WinQuery {
      * points, then most total resources, then most areas controlled, then most bases in play, then
      * most workers in the Worker Pool, sharing the victory if still tied after all five.
      *
+     * <p>Under Team Play teammates carry one combined standing and win together ({@code
+     * RuleId.VAR_BG_110}/{@code RuleId.VAR_BG_120}), so a tie within one team is none.
+     *
      * <p>Every metric is snapshotted for every candidate up front, and each rung then reads that
      * snapshot rather than re-querying state. Two reasons: the {@link Tiebreak#standings} a client
      * receives are then exactly the numbers the chain judged on, and the whole chain becomes a
@@ -285,16 +321,16 @@ public final class WinQuery {
         List<PlayerId> candidates = pool;
         Optional<Tiebreaker> decidedBy = Optional.empty();
         for (Tiebreaker rung : Tiebreaker.values()) {
-            if (candidates.size() <= 1) {
+            if (onOneTeam(state, candidates)) {
                 break;
             }
             candidates = narrowToMax(candidates, player -> metric(standings.get(player), rung));
-            if (candidates.size() == 1) {
+            if (onOneTeam(state, candidates)) {
                 decidedBy = Optional.of(rung);
                 break;
             }
         }
-        return new TiebreakChain(HashTreePSet.from(candidates), new Tiebreak(decidedBy, standings));
+        return new TiebreakChain(VariantQuery.withTeammates(state, candidates), new Tiebreak(decidedBy, standings));
     }
 
     /** {@link #standingsFor(GameState, Catalog, PlayerId)} over a whole candidate pool. */
@@ -309,12 +345,17 @@ public final class WinQuery {
 
     /** All five of {@link Tiebreaker}'s metrics for one candidate, read once. */
     private static VictoryStandings standingsFor(GameState state, Catalog catalog, PlayerId player) {
-        return new VictoryStandings(
-                state.players().get(player).conquestPoints(),
-                totalResources(state, catalog, player),
-                RegroupingQuery.controlledAreaCount(state, catalog, player),
-                basesInPlay(state, player),
-                workersInPool(state, player));
+        int resources = 0;
+        int areas = 0;
+        int bases = 0;
+        int workers = 0;
+        for (PlayerId member : VariantQuery.teamOf(state, player)) {
+            resources += totalResources(state, catalog, member);
+            areas += RegroupingQuery.controlledAreaCount(state, catalog, member);
+            bases += basesInPlay(state, member);
+            workers += workersInPool(state, member);
+        }
+        return new VictoryStandings(conquestPointsTowardVictory(state, player), resources, areas, bases, workers);
     }
 
     /** One {@link Tiebreaker} rung's reading off a candidate's {@link VictoryStandings}. */
@@ -456,7 +497,7 @@ public final class WinQuery {
     private static boolean meetsControlsMoreAreasThanEveryOpponent(GameState state, Catalog catalog, PlayerId player) {
         int own = RegroupingQuery.controlledAreaCount(state, catalog, player);
         for (Player other : state.players().values()) {
-            if (other.id().equals(player) || other.eliminated()) {
+            if (VariantQuery.teamOf(state, player).contains(other.id()) || other.eliminated()) {
                 continue;
             }
             if (own <= RegroupingQuery.controlledAreaCount(state, catalog, other.id())) {

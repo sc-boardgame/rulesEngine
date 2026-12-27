@@ -5,9 +5,9 @@ package engine.state;
  * {@code VAR-*}, {@code SCEN-BW-*}). {@code VAR-BW-210}'s mutual-exclusivity constraints (e.g.
  * {@code SURVIVAL}/{@code SCENARIO} can't combine with each other or with the optional-rule
  * flags, and no {@code VAR-BW-*} flag is legal unless {@code Ruleset.broodWar} is {@code true})
- * are deliberately not encoded here — they're cross-field legality checked by {@code decide}/
- * setup validation instead, the same way an {@code Order}'s legality is a query over state rather
- * than a type-level guarantee.
+ * are deliberately not encoded here — they're cross-field legality checked by {@link
+ * Ruleset#violation}, the same way an {@code Order}'s legality is a query over state rather than a
+ * type-level guarantee. What each flag changes is answered by {@code engine.query.VariantQuery}.
  */
 public enum Variant {
     GALACTIC_CONQUEST, TEAM_PLAY,
