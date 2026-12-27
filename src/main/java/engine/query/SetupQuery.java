@@ -7,14 +7,18 @@ import engine.catalog.Faction;
 import engine.catalog.FactionSheetDef;
 import engine.catalog.Stage;
 import engine.catalog.UnitDefId;
+import engine.state.Base;
 import engine.state.EventCardId;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.Planet;
+import engine.state.PlanetId;
 import engine.state.Player;
 import engine.state.PlayerId;
 import engine.state.SetupStep;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -135,6 +139,11 @@ public final class SetupQuery {
         if (setupFrame.pendingInstallationDecision().isPresent()) {
             return Optional.empty();
         }
+        if (ScenarioQuery.isScenario(state)) {
+            return ScenarioQuery.currentStartingForce(state)
+                    .filter(pending -> !ScenarioQuery.owesBase(state, pending))
+                    .map(Frame.PendingStartingForce::player);
+        }
         for (PlayerId player : RoundQuery.seatingOrder(state)) {
             boolean hasTransport = state.transports().keySet().stream()
                     .anyMatch(id -> id.owner().equals(player));
@@ -173,6 +182,11 @@ public final class SetupQuery {
      * property tests' instrument), so it needs to be able to answer "nothing" instead.
      */
     public static Optional<StartingRoster> startingRosterFor(GameState state, Catalog catalog, Player player) {
+        if (ScenarioQuery.isScenario(state)) {
+            return ScenarioQuery.currentStartingForce(state)
+                    .filter(pending -> pending.player().equals(player.id()))
+                    .map(pending -> new StartingRoster(pending.force().units(), pending.workers()));
+        }
         if (!state.ruleset().broodWar()) {
             FactionSheetDef sheet = FactionSheetQuery.of(catalog, player.faction(), false);
             return Optional.of(new StartingRoster(sheet.startingUnits(), sheet.startingWorkers()));
@@ -182,6 +196,22 @@ public final class SetupQuery {
                 .findFirst()
                 .map(catalog.leadershipCards()::get)
                 .map(def -> new StartingRoster(def.startingUnits(), def.startingWorkers()));
+    }
+
+    /** Where {@code player} places his starting forces: on the planet with his base, or where his scenario says. */
+    public static Optional<PlanetId> startingForcesPlanet(GameState state, PlayerId player) {
+        if (ScenarioQuery.isScenario(state)) {
+            return ScenarioQuery.currentStartingForce(state).map(pending -> pending.force().planet());
+        }
+        return state.bases().values().stream()
+                .filter(base -> base.id().owner().equals(player))
+                .map(Base::planet)
+                .findFirst();
+    }
+
+    /** Whether a transport comes with the starting forces to place now: always, but for some of a scenario's. */
+    public static boolean startingForcesHaveTransport(GameState state) {
+        return ScenarioQuery.currentStartingForce(state).map(pending -> pending.force().transport()).orElse(true);
     }
 
     /** Which round of planet placement {@code step} is, 1 to 3 ({@code RuleId.VAR_BW_185} has the third), or 0 for none. */
@@ -232,9 +262,22 @@ public final class SetupQuery {
      */
     public static Map<EventCardId, EventCardDef> eventCardsInGame(GameState state, Catalog catalog) {
         Map<EventCardId, EventCardDef> cards = new HashMap<>(CatalogAvailabilityQuery.reachable(state, catalog.eventCards()));
+        state.ruleset().scenario().ifPresent(def -> removeCopies(cards, def.removedEventCards()));
         cards.values().removeIf(def ->
                 VariantQuery.galacticConquest(state) && def.kind() == EventCardKind.END_DRAWS_NEAR
                         || VariantQuery.withoutLeadershipCards(state) && ABOUT_LEADERSHIP_CARDS.contains(def.printedName()));
         return cards;
+    }
+
+    /** {@code RuleId.SCEN_BW_020}: the Event cards a scenario takes out by name, lowest ids first. */
+    private static void removeCopies(Map<EventCardId, EventCardDef> cards, Map<String, Integer> copies) {
+        copies.forEach((name, count) -> {
+            List<EventCardId> named = cards.entrySet().stream()
+                    .filter(card -> card.getValue().printedName().equals(name))
+                    .map(Map.Entry::getKey)
+                    .sorted(Comparator.comparingInt(EventCardId::index))
+                    .toList();
+            cards.keySet().removeAll(named.subList(0, count));
+        });
     }
 }

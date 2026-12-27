@@ -15,6 +15,7 @@ import engine.query.AreaRestrictionQuery;
 import engine.query.BattleQuery;
 import engine.query.ComponentLimitQuery;
 import engine.query.ConstructionQuery;
+import engine.query.ScenarioQuery;
 import engine.query.SpecialOrderQuery;
 import engine.reduce.applier.Applier;
 import engine.rules.RuleId;
@@ -38,6 +39,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.IntStream;
 
 /**
  * {@code BTL-BG-010}'s Steps 9–10, once every skirmish is resolved: {@link
@@ -265,7 +267,10 @@ final class BattleOutcomeDecider {
                 continue;
             }
             Optional<PlanetId> other = ConstructionQuery.otherEndOfRoute(state, route, planet);
-            if (other.isPresent() && hasFriendlyOrEmptyAreaOtherThan(state, catalog, player, other.get(), -1)) {
+            if (other.isPresent() && IntStream.range(
+                    0, catalog.planets().get(new PlanetDefId(other.get().name())).areaCount()).anyMatch(area ->
+                            ConstructionQuery.isFriendlyOrEmptyArea(state, player, other.get(), area)
+                                    && !ScenarioQuery.isBridgeClosed(state, catalog, player, other.get(), area))) {
                 return true;
             }
         }
@@ -359,6 +364,12 @@ final class BattleOutcomeDecider {
         if (!ConstructionQuery.isFriendlyOrEmptyArea(state, retreat.player(), destinationPlanet, retreat.destAreaIndex())) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.AreaOccupiedByEnemy(destinationPlanet, retreat.destAreaIndex(), RuleId.BTL_BG_300));
+        }
+
+        if (retreat.route().isPresent() && ScenarioQuery.isBridgeClosed(
+                state, catalog, retreat.player(), destinationPlanet, retreat.destAreaIndex())) {
+            return new Decider.DecideOutcome.Refused(new Rejection.BridgeClosed(
+                    destinationPlanet, retreat.destAreaIndex(), RuleId.SCEN_BW_460));
         }
 
         int limit = destPlanetDef.unitLimitPerArea().get(retreat.destAreaIndex());

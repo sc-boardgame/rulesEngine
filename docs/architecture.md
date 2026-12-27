@@ -324,7 +324,9 @@ public enum Variant {
     GALACTIC_CONQUEST, TEAM_PLAY,                        // VAR-BG-*
     RANDOMIZED_FACTIONS, DISPOSABLE_SPECIAL_ORDERS,       // VAR-BW-* optional
     MORE_STARTING_PLANET_TOKENS, LARGER_GALAXY, NO_LEADERSHIP_CARDS,
-    SURVIVAL, SCENARIO                                     // VAR-BW-*/SCEN-BW-* game modes
+    SURVIVAL,                                              // VAR-BW-* game mode
+    QUEST_FOR_URAJ_AND_KHALIS, EYE_OF_THE_STORM,           // SCEN-BW-* scenarios
+    DESPERATE_ALLIANCE
 }
 ```
 
@@ -339,7 +341,7 @@ treating it as an ambient service. `ruleset` sits as a top-level sibling of `flo
 nested inside `Flow`, because unlike `flow`'s fields it never changes once the game starts, so it
 shares no lifecycle with the fields `Flow` groups together. Handlers gate on `Ruleset` rather
 than branching into a separate code path — elaborated in §7. `VAR-BW-210`'s mutual-exclusivity
-constraints (`SURVIVAL`/`SCENARIO` can't combine with each other or with the optional-rule flags,
+constraints (`SURVIVAL` and scenarios can't combine with each other or with the optional-rule flags,
 and no `VAR-BW-*` flag is legal unless `broodWar` is `true`) are deliberately **not** encoded in
 the type — they're exactly the kind of cross-field legality `decide`/setup validation checks, the
 same way an `Order`'s legality is a query over state rather than a type-level guarantee.
@@ -631,8 +633,8 @@ reasons entirely orthogonal to the frame stack's shape (a shuffle deep inside a 
 `BuildFrame` doesn't change `stack` at all), so it isn't part of "control flow" in the sense this
 record captures. `firstPlayer` rotates each round (`REGR-BG-190`, passing to the player on the
 left) — genuinely stateful once player elimination (`WIN-BG-090`) can skip seats, so it can't be
-recomputed from `round` by formula. `round` itself isn't read by any base-game rule; it's carried
-for `SCEN-BW-050` (Brood War scenarios that last a fixed number of rounds).
+recomputed from `round` by formula. `round` counts the game rounds; no base-game rule reads it, it's
+there for `SCEN-BW-050` (Brood War scenarios that last a fixed number of rounds).
 
 `stack` is the flow machine's continuation — its head is the frame currently being resolved.
 Pushing a frame means "to finish resolving what's on top, this sub-thing must resolve first";
@@ -865,7 +867,8 @@ public record Ruleset(boolean broodWar, Set<Variant> variants) {}
 public enum Variant {
     GALACTIC_CONQUEST, TEAM_PLAY,
     RANDOMIZED_FACTIONS, DISPOSABLE_SPECIAL_ORDERS, MORE_STARTING_PLANET_TOKENS,
-    LARGER_GALAXY, NO_LEADERSHIP_CARDS, SURVIVAL, SCENARIO
+    LARGER_GALAXY, NO_LEADERSHIP_CARDS, SURVIVAL,
+    QUEST_FOR_URAJ_AND_KHALIS, EYE_OF_THE_STORM, DESPERATE_ALLIANCE
 }
 ```
 

@@ -393,11 +393,7 @@ final class ExecutionDecider {
                         new Rejection.NoFriendlyBase(order.planet(), RuleId.RCH_BG_010));
             }
             leading.add(new Event.ResearchStarted(id, order.planet()));
-            // RuleId.SET_BG_070: the Event deck is never reshuffled, so a draw from an empty deck draws
-            // nothing and the rest of the action still happens (as Hasten The End already reads it).
-            if (!state.eventDeck().isEmpty()) {
-                leading.add(new Event.EventCardDrawn(id.owner(), state.eventDeck().get(0)));
-            }
+            leading.addAll(ScenarioDecider.drawEventCard(state, id.owner()));
             return new Decider.DecideOutcome.Decided(leading);
         }
         leading.add(new Event.OrderReturned(id, order.planet(), overrideCard.isEmpty() && outsidePool.isEmpty()
@@ -434,13 +430,9 @@ final class ExecutionDecider {
             return new Decider.DecideOutcome.Refused(new Rejection.OrderRevealReactionPending(RuleId.EXEC_BG_030));
         }
         PlanetId planet = state.orders().get(id).planet();
-        // RuleId.SET_BG_070: the Event deck is never reshuffled, so a draw from an empty deck draws
-        // nothing and the rest of the action still happens (as Hasten The End already reads it).
-        if (state.eventDeck().isEmpty()) {
-            return new Decider.DecideOutcome.Decided(List.of(new Event.OrderReturned(id, planet)));
-        }
-        return new Decider.DecideOutcome.Decided(List.of(
-                new Event.EventCardDrawn(take.player(), state.eventDeck().get(0)), new Event.OrderReturned(id, planet)));
+        List<Event> events = new ArrayList<>(ScenarioDecider.drawEventCard(state, take.player()));
+        events.add(new Event.OrderReturned(id, planet));
+        return new Decider.DecideOutcome.Decided(events);
     }
 
     /**

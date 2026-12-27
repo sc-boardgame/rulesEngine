@@ -24,9 +24,11 @@ import engine.state.EventCardId;
 import engine.state.EventCardLocation;
 import engine.state.GuardTokenId;
 import engine.state.HeroRetaliationTarget;
+import engine.state.Frame;
 import engine.state.InstallationId;
 import engine.state.LeadershipCardId;
 import engine.state.LeadershipCardResolution;
+import engine.state.ModuleType;
 import engine.state.OrderId;
 import engine.state.OrderType;
 import engine.state.PlanetId;
@@ -40,6 +42,8 @@ import engine.state.SetupStep;
 import engine.state.TechnologyDestination;
 import engine.state.TransportId;
 import engine.state.TriggeredSplash;
+import engine.state.ScenarioItem;
+import engine.state.ScenarioItemPlace;
 import engine.state.UnitId;
 import engine.state.VictoryResolution;
 import java.util.Map;
@@ -675,8 +679,8 @@ public sealed interface RedactedEvent {
      * public. {@code pendingPreemptiveActionChoices} likewise public.
      */
     record PlanningPhaseBegan(
-            PlayerId firstPlayer, PVector<PlayerId> pending, PVector<PlayerId> pendingPreemptiveActionChoices)
-            implements RedactedEvent {
+            int round, PlayerId firstPlayer, PVector<PlayerId> pending,
+            PVector<PlayerId> pendingPreemptiveActionChoices) implements RedactedEvent {
     }
 
     /** End-of-Planning-Phase choice whose turn it is is always public. */
@@ -854,7 +858,7 @@ public sealed interface RedactedEvent {
      */
     record StartingForcesPlaced(
             PlayerId player, PlanetId planet, Map<UnitId, Integer> unitAreas, Map<TransportId, RouteId> transports,
-            int workersGranted)
+            int workersGranted, Map<UnitId, LeadershipCardId> heroes)
             implements RedactedEvent {
     }
 
@@ -1350,5 +1354,33 @@ public sealed interface RedactedEvent {
     record EliminatedPlayerPiecesRemoved(
             PlayerId player, PSet<UnitId> units, PSet<InstallationId> installations, PSet<TransportId> transports,
             PSet<GuardTokenId> guardTokens) implements RedactedEvent {
+    }
+
+    /** Who sits where is always public. */
+    record PlayersSeated(PVector<PlayerId> turnOrder, PlayerId firstPlayer) implements RedactedEvent {
+    }
+
+    /** A scenario's starting forces are printed in the rulebook. */
+    record StartingForcesListed(PVector<Frame.PendingStartingForce> forces) implements RedactedEvent {
+    }
+
+    /** Scenario items lie face up. */
+    record ScenarioItemPlaced(ScenarioItem item, ScenarioItemPlace place) implements RedactedEvent {
+    }
+
+    /** A scenario's starting forces are printed in the rulebook. */
+    record StartingUpgradesGranted(
+            PlayerId player, PMap<BuildingType, Integer> buildingLevels, PMap<ModuleType, Integer> moduleCounts)
+            implements RedactedEvent {
+    }
+
+    /** {@code SCEN-BW-410}: {@code cards} is full for {@code player} himself, empty for every other viewer. */
+    record EventCardsSetAside(PlayerId player, PSet<EventCardId> cards) implements RedactedEvent {
+    }
+
+    /** The order of the draw pile stays hidden from everybody. */
+    record BunkerRepaired(
+            OrderId order, PlayerId player, CardId card, Map<ResourceCardId, CardPayment> payments,
+            Map<ResourceType, Integer> tokensSpent) implements RedactedEvent {
     }
 }

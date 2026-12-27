@@ -511,7 +511,7 @@ final class RegroupingApplier {
         Frame planningFrame = new Frame.PlanningFrame(
                 event.pending(), HashTreePSet.from(event.pendingPreemptiveActionChoices()));
         PVector<Frame> newStack = stack.with(0, planningFrame);
-        return Applier.withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
+        return Applier.withFlow(state, new Flow(event.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
     }
 
     /**

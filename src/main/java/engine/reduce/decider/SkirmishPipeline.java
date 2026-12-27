@@ -13,6 +13,7 @@ import engine.query.CombatCardQuery;
 import engine.query.ComponentLimitQuery;
 import engine.query.ConstructionQuery;
 import engine.query.ExecutionTurnQuery;
+import engine.query.ScenarioQuery;
 import engine.query.SpecialOrderQuery;
 import engine.query.UnitQuery;
 import engine.rules.CombatValueRules;
@@ -584,11 +585,21 @@ final class SkirmishPipeline {
         }
         boolean ownBaseInBattleArea = ConstructionQuery.hasFriendlyBaseInArea(
                 ctx.state, controller, ctx.frame.planet(), ctx.frame.areaIndex());
+        PVector<Ability> playAreaAbilities =
+                SkirmishResolutionDecider.playAreaAbilitiesFor(ctx.state, ctx.catalog, ctx.frame, side);
+        if (!ownBaseInBattleArea && side == BattleSide.DEFENDER && ScenarioQuery.isEntrenched(
+                ctx.state, controller, ctx.frame.planet(), ctx.frame.areaIndex())) {
+            // RuleId.SCEN_BW_450: the guard token is a base for his Bunkers, the only Terran cards that
+            // ask for one, but not for the Air Support module.
+            ownBaseInBattleArea = true;
+            playAreaAbilities = TreePVector.from(playAreaAbilities.stream()
+                    .filter(ability -> !(ability instanceof Ability.GrantsAntiAircraftDefensesIfOwnBaseInArea))
+                    .toList());
+        }
         CombatValueRules.SideValues values = ValuePipeline.compute(
                 ctx.catalog, ctx.state.units(), ctx.state.ruleset().broodWar(), standard, frontLine, ownSupport,
                 opposingType, opposingFrontLine.type(), standard.abilities(), reinforcementAbilities,
-                SkirmishResolutionDecider.playAreaAbilitiesFor(ctx.state, ctx.catalog, ctx.frame, side),
-                opposingActiveAbilities, overrides, ownBaseInBattleArea, side == BattleSide.ATTACKER,
+                playAreaAbilities, opposingActiveAbilities, overrides, ownBaseInBattleArea, side == BattleSide.ATTACKER,
                 opposingFinalHealth);
         // RuleId.SPO_BG_080: a special Mobilize order adds one to the attacker's own final attack
         // value in every skirmish of the battle it starts — a flat, order-level fact rather than a

@@ -265,6 +265,14 @@ public final class Decider {
         if (!eliminatedPieces.isEmpty()) {
             return eliminatedPieces;
         }
+        List<Event> droppedItems = ScenarioDecider.dropItemsOfDestroyedUnits(preState, state);
+        if (!droppedItems.isEmpty()) {
+            return droppedItems;
+        }
+        List<Event> scenarioVictory = ScenarioDecider.victory(state);
+        if (!scenarioVictory.isEmpty()) {
+            return scenarioVictory;
+        }
         List<Event> rebuiltDeck = VariantDecider.rebuildEventDeck(state, catalog);
         if (!rebuiltDeck.isEmpty()) {
             return rebuiltDeck;
@@ -348,6 +356,7 @@ public final class Decider {
             case SPECIAL -> RuleId.WIN_BG_040;
             case END_GAME -> RuleId.WIN_BG_070;
             case ELIMINATION -> RuleId.WIN_BG_080;
+            case SCENARIO -> RuleId.SCEN_BW_030;
         };
     }
 
@@ -402,6 +411,10 @@ public final class Decider {
             case Command.DeclineBasePlacement decline ->
                     SetupDecider.decideDeclineBasePlacement(state, catalog, decline);
             case Command.PlaceZAxisRoute place -> SetupDecider.decidePlaceZAxisRoute(state, catalog, place);
+            case Command.ChooseScenarioEventCards choose ->
+                    ScenarioDecider.decideChooseScenarioEventCards(state, catalog, choose);
+            case Command.RepairBunker repair -> ScenarioDecider.decideRepairBunker(state, catalog, repair);
+            case Command.PickUpScenarioItem pickUp -> ScenarioDecider.decidePickUpScenarioItem(state, pickUp);
             case Command.PlaceStartingForces place -> SetupDecider.decidePlaceStartingForces(state, catalog, place);
             case Command.PlaceOrder place -> PlanningDecider.decidePlaceOrder(state, catalog, place);
             case Command.UseDefendOrder use -> PlanningDecider.decideUseDefendOrder(state, catalog, use);
@@ -604,12 +617,10 @@ public final class Decider {
                 }
             } else {
                 PlayerId next = ExecutionTurnQuery.nextTurn(state, current, Optional.empty());
-                // RuleId.SET_BG_070: the Event deck is never reshuffled, so a draw from an empty deck draws
-                // nothing and the rest of the action still happens (as Hasten The End already reads it).
-                if (!state.eventDeck().isEmpty()) {
-                    Event.EventCardDrawn drawn = new Event.EventCardDrawn(current, state.eventDeck().get(0));
-                    result.add(drawn);
-                    state = Applier.apply(state, drawn);
+                List<Event> drawn = ScenarioDecider.drawEventCard(state, current);
+                if (!drawn.isEmpty()) {
+                    result.addAll(drawn);
+                    state = Applier.applyAll(state, drawn);
                     List<Event> rebuilt = VariantDecider.rebuildEventDeck(state, catalog);
                     result.addAll(rebuilt);
                     state = Applier.applyAll(state, rebuilt);

@@ -11,7 +11,8 @@ import org.pcollections.PVector;
  * steps for reasons entirely orthogonal to the frame stack's shape. {@code firstPlayer} rotates
  * each round ({@code REGR-BG-190}) — genuinely stateful once player elimination
  * ({@code WIN-BG-090}) can skip seats, so it can't be recomputed from {@code round} by formula.
- * {@code round} itself isn't read by any base-game rule; it's carried for {@code SCEN-BW-050}.
+ * {@code round} is the number of the game round being played, from 1; no base-game rule reads it,
+ * scenarios with a round limit do ({@code SCEN-BW-050}).
  */
 public record Flow(
         int round,

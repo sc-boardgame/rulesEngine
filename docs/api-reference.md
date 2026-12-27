@@ -1290,7 +1290,7 @@
 > hero clause they serve. `CATALOG_SCHEMA_VERSION` 78→79.
 >
 > **BW12/BW13 — the optional rules and game modes** (`docs/plans/bw12-optional-rules-plan.md`,
-> [§3.20](#320-the-optional-rules-and-game-modes-bw12bw13)). Every `Variant` except `SCENARIO` now
+> [§3.20](#320-the-optional-rules-and-game-modes-bw12bw13)). Every option now
 > does what the rulebook says; before, all of them were accepted and ignored. New commands
 > `ExecuteOrderRemovingToken` and `TakeOwedResourceTokens`; rejections `AreaHeldByTeammate` and
 > `SpecialOrderTokenNotRemovable`; events `FactionDealt`, `UnplacedPlanetsReturned`,
@@ -1302,7 +1302,17 @@
 > by faction, not by a seat called "aldaris", so `WIN-BG-110`/`120` apply in real games.
 > `DeclineEventCards` may pass up a card drawn by Accelerated Progress. No catalog change.
 >
-> Scenario mode (BW14) is not yet implemented. Rule IDs like `PLAN-BG-040` reference [`rules.md`](rules.md).
+> **BW14 — scenarios** (`docs/plans/bw14-scenarios-plan.md`, [§3.21](#321-scenarios-bw14)): The Quest
+> for Uraj & Khalis, Eye of the Storm and Desperate Alliance; Trump Card is still missing. The
+> placeholder `Variant.SCENARIO` is gone, each scenario is a `Variant` of its own. New commands
+> `PickUpScenarioItem`, `ChooseScenarioEventCards`, `RepairBunker`; rejections in §4; events in §5.12;
+> `GameState.scenarioItems`; `SetupFrame.pendingStartingForces`; `ResearchFrame.bunkerRepaired`;
+> `EventCardLocation.SetAside`; `VictoryResolution.Scenario`. Changed for every game:
+> `PlanningPhaseBegan` leads with `round` and `Flow.round` now counts up;
+> `PlaceStartingForces.transportRoute` is an `Optional`; `StartingForcesPlaced` ends with `heroes`.
+> No catalog change.
+>
+> Rule IDs like `PLAN-BG-040` reference [`rules.md`](rules.md).
 >
 > **Keeping this current:** this document has no build-time check keeping it honest — nothing
 > fails if it drifts from the actual `Command`/`Event`/`Rejection`/`PlayerView`/`GameState`/
@@ -1425,7 +1435,7 @@ flow stack) every command is refused with `Rejection.GameOver`.
 | `PlaceBase` | `(PlayerId player, PlanetId planet, int areaIndex)` | Founds `player`'s base in `areaIndex`; automatically claims every Resource card printed on `planet` (`GAL-BG-130`). Legal only while `SetupFrame.pendingBaseDecision` names this `(player, planet)`. | `NoBaseDecisionPending`, `AreaIndexOutOfRange` |
 | `DeclineBasePlacement` | `(PlayerId player)` | Declines the base on the just-placed planet. Round 1 only (mandatory in round 2). | `NoBaseDecisionPending` |
 | `PlaceZAxisRoute` | `(PlayerId player, RouteEndpoint majorEnd, RouteEndpoint minorEnd)` | Places `player`'s one z-axis route between open connector slots of two different planets. Both endpoints are in each planet's *printed* frame (no rotation). | `ZAxisEndpointsShareSamePlanet`, `ConnectorSideOccupied`, `ConnectorSideNotPrinted`, `NotYourTurn` |
-| `PlaceStartingForces` | `(PlayerId player, List<Integer> unitAreaIndexes, RouteId transportRoute)` | Bundled: places `player`'s whole starting-unit roster (`unitAreaIndexes` index-aligned to the catalog roster's fixed order), the starting transport on `transportRoute`, and the automatic worker grant. **A unit whose assigned area cannot take it — `GAL-BG-160`'s unit limit or `UNIT-BW-015`'s ground-only/flying-only icon — is left unplaced rather than refusing the command, but ONLY when no assignment could have placed it.** `GAL-BW-145` puts the roster on the one planet holding the base with no alternative, and a Brood War board does not always have room (every printed Stage I roster is all-ground; Erebus Station has a single 4-capacity ground area), so refusing left Setup with no legal command at all. An assignment that strands a unit some other assignment could have placed is still refused, so both rules stay real prohibitions wherever they can be satisfied and the base game is unaffected. Which units are dropped is the player's own choice of areas — the engine never re-packs the roster for him. | `StartingUnitCountMismatch`, `AreaIndexOutOfRange`, `AreaRestrictsUnitType`, `AreaUnitLimitExceeded`, `RouteNotConnected` |
+| `PlaceStartingForces` | `(PlayerId player, List<Integer> unitAreaIndexes, Optional<RouteId> transportRoute)` | Bundled: places `player`'s whole starting-unit roster (`unitAreaIndexes` index-aligned to the catalog roster's fixed order), the starting transport on `transportRoute`, and the automatic worker grant. **A unit whose assigned area cannot take it — `GAL-BG-160`'s unit limit or `UNIT-BW-015`'s ground-only/flying-only icon — is left unplaced rather than refusing the command, but ONLY when no assignment could have placed it.** `GAL-BW-145` puts the roster on the one planet holding the base with no alternative, and a Brood War board does not always have room (every printed Stage I roster is all-ground; Erebus Station has a single 4-capacity ground area), so refusing left Setup with no legal command at all. An assignment that strands a unit some other assignment could have placed is still refused, so both rules stay real prohibitions wherever they can be satisfied and the base game is unaffected. Which units are dropped is the player's own choice of areas — the engine never re-packs the roster for him. | `StartingUnitCountMismatch`, `AreaIndexOutOfRange`, `AreaRestrictsUnitType`, `AreaUnitLimitExceeded`, `RouteNotConnected` |
 
 > Setup auto-steps (first-player determination, event-deck assembly, planet draw, deck split,
 > starting-hand draw, and `GAL-BG-120`'s forced z-axis bounce) require **no** command — the engine
@@ -2008,7 +2018,7 @@ Regrouping Phase. The Will Of The Conclave's bonus placement is optional, hence
 `Ruleset.variants` turns them on. Ask `Ruleset.violation(playerCount)` first: it names the broken
 rule and a readable reason, and `GameState.newGame` throws for a ruleset that has one. Any optional
 rules combine; Survival takes none of them; Team Play needs four or six players; everything but
-Galactic Conquest and Team Play needs Brood War; `SCENARIO` is always refused for now.
+Galactic Conquest and Team Play needs Brood War. Scenarios are in §3.21.
 
 | `Variant` | What a client sees |
 |---|---|
@@ -2025,6 +2035,39 @@ Galactic Conquest and Team Play needs Brood War; `SCENARIO` is always refused fo
 |---|---|---|---|
 | `ExecuteOrderRemovingToken` | `(PlayerId player, OrderId order)` | (`VAR-BW-170`) Executes your revealed gold `order` as `ExecuteOrder` would, whether or not your Special Order Pool has room, and loses its token for the rest of the game. | `SpecialOrderTokenNotRemovable`, then every `ExecuteOrder` rejection except `SpecialOrderPoolExhausted` |
 | `TakeOwedResourceTokens` | `(PlayerId player, Map<ResourceType, Integer> tokens)` | (`VAR-BW-200`) Takes everything `Frame.RegroupingFrame.owedResourceTokens` owes you, split between minerals and gas as you like. Legal any time in the Regrouping Phase, which can't end before. | `NoResourceTokenChoicePending`, `InvalidResourceTokenChoice` |
+
+### 3.21 Scenarios (BW14)
+
+A `Ruleset` holds at most one scenario and nothing else with it. `Ruleset.scenario()` is its
+`ScenarioDef`, which the `Catalog` export does not have.
+
+| `Variant` | Players | How it is won (`ScenarioGoal`) |
+|---|---|---|
+| `QUEST_FOR_URAJ_AND_KHALIS` | 4 | Kerrigan and Tassadar: `BOTH_CRYSTALS_HOME`. Overmind and Mengsk: `BOTH_HEROES_DESTROYED`, or `CONQUEST_POINTS` (20 together). |
+| `EYE_OF_THE_STORM` | 3–6 | Terran or Protoss: `OVERMIND_REACHED`. Zerg: `ROUNDS_SURVIVED` (7). |
+| `DESPERATE_ALLIANCE` | 2 | Raynor: `ROUNDS_SURVIVED` (5). Overmind: `RAYNOR_DEFEATED`. |
+
+- Setup: `ChooseFaction` offers the scenario's factions only. Then the players sit down in play order
+  (`Flow.turnOrder` changes), the galaxy lies there, and `SetupFrame.pendingStartingForces` lists what
+  everybody has to place, the first entry now: `PlaceBase` if its `force` has a base, then
+  `PlaceStartingForces` with one area per unit of `force.units` (the last of them the hero) and a
+  route only if `force.transport`. `PlaceInstallation` follows if it has an `installation`.
+- Teams go by faction: in the Quest as above, in Eye of the Storm by race. A teammate's base is never
+  destroyed and his Resource cards are never taken.
+- Eye of the Storm with fewer than six players: a player alone on his team has the pieces of both
+  factions of his race, twice every component limit but bases, and `PlanningFrame.pending` names him
+  twice in a row for each of his turns.
+- No Leadership card is ever chosen. Conquest points become `ResourceTokensOwed` in Eye of the Storm
+  and Desperate Alliance; in the Quest only the Overmind and Mengsk get any.
+- Desperate Alliance: every Event card draw is a `CombatCardsDrawn` of two. The four chosen cards are
+  at `EventCardLocation.SetAside`; at Step 8 those of the lowest stage left are `Revealed`, one has to
+  be played (`DeclineEventCards` is refused) and the others go back.
+
+| Command | Components | What it does | Key rejections |
+|---|---|---|---|
+| `PickUpScenarioItem` | `(PlayerId player, OrderId order, ScenarioItem item, UnitId unit)` | (`SCEN-BW-080`) During Move Units of your Mobilize `order`, your `unit` picks up `item` lying in its area, which you must control. It goes where the unit goes, and lies where the unit dies. One item per unit. | `ScenarioItemOutOfReach`, `UnitNotOwnedByPlayer` |
+| `ChooseScenarioEventCards` | `(PlayerId player, Set<EventCardId> cards)` | (`SCEN-BW-410`) At `SetupStep.CHOOSE_SCENARIO_EVENT_CARDS`, both players in any order take four of their six. | `IllegalEventCardSelection` |
+| `RepairBunker` | `(PlayerId player, OrderId order, CardId card, Payment payment)` | (`SCEN-BW-440`) Once during a special Research `order`, at any of its steps, Raynor pays 1 gas and takes a Bunker from his draw or discard pile. | `BunkerNotRepairable`, payment rejections |
 
 ---
 
@@ -2340,6 +2383,18 @@ for brevity). Group by theme:
 
 `TakeOwedResourceTokens` reuses `NoResourceTokenChoicePending` and `InvalidResourceTokenChoice`.
 
+**Scenarios (BW14)**
+
+| Variant | Components | Meaning |
+|---|---|---|
+| `FactionNotInScenario` | `(Faction faction)` | (`SCEN-BW-020`) `ChooseFaction`. |
+| `StartingTransportMismatch` | `(boolean expected)` | `PlaceStartingForces` names a route for forces without a transport, or none for forces with one. |
+| `ScenarioItemOutOfReach` | `(ScenarioItem item, UnitId unit)` | (`SCEN-BW-080`) It is carried, lies elsewhere or in an area you do not control, or `unit` carries another. |
+| `BridgeClosed` | `(PlanetId planet, int areaIndex)` | (`SCEN-BW-460`) `TransportUnit` or `Retreat` from Antiga Prime to Dylar IV past the conquest point area you do not control. |
+| `BunkerNotRepairable` | `(CardId card)` | (`SCEN-BW-440`) Not a special Research order, already done in this one, or no Bunker in either pile. |
+
+`AreaRestrictsBaseOrInstallation` and `UnitTypeNotUnlocked` also carry `SCEN-BW-460`/`430`.
+
 ---
 
 ## 5. Events (engine → client deltas)
@@ -2358,7 +2413,7 @@ never sent to clients). Events that override it are flagged **[rng]** below.
 |---|---|---|
 | `OrderPlaced` | `(OrderId id, PlanetId planet)` | A face-down order placed; appended to `planet`'s stack. |
 | `ExecutionPhaseBegan` | `(PlayerId firstPlayer)` | Planning ended; Execution begins. `firstPlayer` is who takes the first turn: the round's first player, or, if he has no orders at all, the next player clockwise who does (`EXEC-BG-080`; gap-fix, random playouts). |
-| `PlanningPhaseBegan` | `(PlayerId firstPlayer, PVector<PlayerId> pending, PVector<PlayerId> pendingPreemptiveActionChoices)` | A fresh round's Planning phase; `pending` is the full placement schedule. `pendingPreemptiveActionChoices` (M11.6) names every player who owes a start-of-phase Preemptive Action choice — empty in the common case. A 2-arg convenience constructor still exists (empty roster). |
+| `PlanningPhaseBegan` | `(int round, PlayerId firstPlayer, PVector<PlayerId> pending, PVector<PlayerId> pendingPreemptiveActionChoices)` | A fresh round's Planning phase; `pending` is the full placement schedule. `pendingPreemptiveActionChoices` (M11.6) names every player who owes a start-of-phase Preemptive Action choice — empty in the common case. A 2-arg convenience constructor still exists (empty roster). |
 | `PlanningPhaseCloseChoicesOpened` | `(PSet<PlayerId> pendingUnexpectedActionChoices)` | (M11.6) `Frame.PlanningFrame.pending` just emptied and at least one player holds Unexpected Action — pauses before `ExecutionPhaseBegan` until the roster clears. Never emitted when the roster would be empty (`ExecutionPhaseBegan` fires directly instead). |
 | `PreemptiveActionUsed` | `(PlayerId player, EventCardId card, OrderId order, PlanetId planet)` | (M11.6) `player` discarded `card` to place bonus `order` on `planet`, outside `pending`. |
 | `PreemptiveActionDeclined` | `(PlayerId player)` | (M11.6) `player` declined; only his roster entry closes. |
@@ -2488,7 +2543,7 @@ never sent to clients). Events that override it are flagged **[rng]** below.
 | `ZAxisRoutePlacementBegan` | `(PVector<PlayerId> pending)` | Z-axis placement turn cycle begins. |
 | `ZAxisRouteCreated` | `(RouteId route, RouteEndpoint majorEnd, RouteEndpoint minorEnd, PlayerId player)` | A z-axis route appeared. |
 | `ZAxisRouteUnplaceable` | `(PlayerId player)` | Forced bounce — no legal slots. |
-| `StartingForcesPlaced` | `(PlayerId player, PlanetId planet, Map<UnitId,Integer> unitAreas, Map<TransportId,RouteId> transports, int workersGranted, PVector<UnitDefId> unplaced)` | Placed starting roster + transport(s) + worker grant. `transports` holds one entry for an ordinary player, one per connected route for Glimpse Of The Future's own holder (BW3.9). `unplaced` names the roster units that could NOT be placed, by type in roster order — always empty in a base game and on an unrestricted board; see `Command.PlaceStartingForces`. |
+| `StartingForcesPlaced` | `(PlayerId player, PlanetId planet, Map<UnitId,Integer> unitAreas, Map<TransportId,RouteId> transports, int workersGranted, PVector<UnitDefId> unplaced, Map<UnitId,LeadershipCardId> heroes)` | Placed starting roster + transport(s) + worker grant. `transports` holds one entry for an ordinary player, one per connected route for Glimpse Of The Future's own holder (BW3.9). `unplaced` names the roster units that could NOT be placed, by type in roster order — always empty in a base game and on an unrestricted board; see `Command.PlaceStartingForces`. |
 | `InstallationDecisionPending` | `(PlayerId player, InstallationDefId installation)` | (Brood War, BW4.4/BW10.9) `player` owes placement of his `installation` token — either he just placed his starting forces (The Overmind, Warp Gate; pauses `PLACE_STARTING_FORCES` for everyone else on `Frame.SetupFrame.pendingInstallationDecision`), or his Leadership card just resolved mid-game (Cerebrate Doggath; opens `Frame.RegroupingFrame.pendingInstallationDecision` instead, since there's nothing to wait for). Either way, resolved by `InstallationPlaced`. **Only emitted when a legal area exists** (`LeadershipChoiceQuery.hasLegalInstallationArea` — `UNIT-BW-017`'s flying exclusion, `INST-BW-010`'s one-base-or-installation-per-area cap, a friendly area, the component limit); a holder with nowhere to put it simply does not place it, mirroring `HeroPlacementImpossible` and for the same reason — a Zerg base on Erebus Station leaves the token no legal area at all, and a decision nobody can answer stops the game. |
 | `InstallationPlaced` | `(PlayerId player, InstallationId installation, PlanetId planet, int areaIndex)` | (Brood War, BW4.4/BW10.9) Placed `installation` in `areaIndex` of `planet` — any friendly area. Unlike `BasePlaced`, no Resource-card claim rides along (`INST-BW-020`: an installation yields no resources). |
 | `FactionDecksSplit` | `(PlayerId player, PSet<CardId> technologyDeck, PVector<CardId> combatCardDrawPile)` | Split faction card pool (private to owner). |
@@ -2631,6 +2686,17 @@ Setup's `FactionDealt` and `UnplacedPlanetsReturned` are in §5.8.
 | `OwedResourceTokensTaken` | `(PlayerId player, Map<ResourceType, Integer> tokens)` | (`VAR-BW-200`) Took them all; `tokens` go into `Player.resourceTokens`. |
 | `EliminatedPlayerPiecesRemoved` | `(PlayerId player, PSet<UnitId> units, PSet<InstallationId> installations, PSet<TransportId> transports, PSet<GuardTokenId> guardTokens)` | (`VAR-BW-200`) What an eliminated player still had on the board leaves it. |
 
+### 5.12 Scenarios (BW14)
+
+| Event | Components | Meaning |
+|---|---|---|
+| `PlayersSeated` | `(PVector<PlayerId> turnOrder, PlayerId firstPlayer)` | The play order of the scenario. |
+| `StartingForcesListed` | `(PVector<PendingStartingForce> forces)` | Installs `SetupFrame.pendingStartingForces`. |
+| `StartingUpgradesGranted` | `(PlayerId player, PMap<BuildingType,Integer> buildingLevels, PMap<ModuleType,Integer> moduleCounts)` | (`SCEN-BW-400`) The player's whole new maps. |
+| `ScenarioItemPlaced` | `(ScenarioItem item, ScenarioItemPlace place)` | An item is laid out, picked up or dropped. |
+| `EventCardsSetAside` | `(PlayerId player, PSet<EventCardId> cards)` | (`SCEN-BW-410`) Chosen, or shown at Step 8 and not played. Redacted: `cards` is empty for everybody but `player`. |
+| `BunkerRepaired` **[rng]** | `(OrderId order, PlayerId player, CardId card, Map<ResourceCardId,CardPayment> payments, Map<ResourceType,Integer> tokensSpent, PVector<CardId> combatCardDrawPile, PSet<CardId> discardPile, Rng rng)` | (`SCEN-BW-440`) Redacted: without the piles and `rng`. |
+
 ---
 
 ## 6. Redaction — the wire form (`RedactedEvent`)
@@ -2765,7 +2831,8 @@ public record GameState(
         PVector<EventCardId> eventDeck,
         PMap<GuardTokenId, GuardToken> guardTokens,
         PMap<ConquestPointTokenId, ConquestPointToken> conquestPointTokens,
-        PMap<PlayerId, Integer> transportImmunity
+        PMap<PlayerId, Integer> transportImmunity,
+        PMap<ScenarioItem, ScenarioItemPlace> scenarioItems
 ) implements Serializable
 ```
 
@@ -2789,6 +2856,7 @@ public record GameState(
 | 16 | `guardTokens` | `PMap<GuardTokenId, GuardToken>` | Guard tokens on the board (Brood War, `DEF-BW-040`, BW6) — public, never redacted, like `bases`/`installations`. |
 | 17 | `conquestPointTokens` | `PMap<ConquestPointTokenId, ConquestPointToken>` | Tactical Mastery's special conquest-point tokens on the board (Brood War, BW10.12) — public, never redacted, permanent once placed. |
 | 18 | `transportImmunity` | `PMap<PlayerId, Integer>` | (Brood War, BW11, Return To Aiur) players whose transports cannot be destroyed except voluntarily, with the number of Regrouping Phases the protection still lasts (counted down at each Step 10, removed at 0). Public. Empty in the common case. |
+| 19 | `scenarioItems` | `PMap<ScenarioItem, ScenarioItemPlace>` | (BW14) Where each scenario item is: `CarriedBy(UnitId unit)` or `InArea(PlanetId planet, int areaIndex)`. Public. Empty outside scenarios. |
 
 There is deliberately **no** `activePlayer` field (it's whatever the top of `flow.stack()` names)
 and **no** `phase` field (the bottom-most phase frame in the stack is the phase). New games are
@@ -2812,7 +2880,8 @@ eliminated seats, so it is stored, not recomputed.
 
 | Frame | Components | Role |
 |---|---|---|
-| `SetupFrame` | `(SetupStep step, Optional<PendingBaseDecision> pendingBaseDecision, PVector<PlayerId> pendingZAxisRoutePlacement, Optional<PendingLeadershipChoice> pendingLeadershipChoice, Optional<PendingInstallationDecision> pendingInstallationDecision)` | Setup's 11-step cursor (Brood War); first frame any game holds. `pendingLeadershipChoice` (BW3, `SET-BW-075`): the open "Choose Stage I Leadership Cards" roster, if any — see §8.2's own `PendingLeadershipChoice` entry below. `pendingInstallationDecision` (BW4.4, The Overmind/Warp Gate): the one player, if any, who must place his installation token before Setup can proceed to the next seat's own `PlaceStartingForces` turn. Extra fields empty outside their step. |
+| `SetupFrame` | `(SetupStep step, Optional<PendingBaseDecision> pendingBaseDecision, PVector<PlayerId> pendingZAxisRoutePlacement, Optional<PendingLeadershipChoice> pendingLeadershipChoice, Optional<PendingInstallationDecision> pendingInstallationDecision, PVector<PendingStartingForce> pendingStartingForces)` | Setup's 11-step cursor (Brood War); first frame any game holds. `pendingLeadershipChoice` (BW3, `SET-BW-075`): the open "Choose Stage I Leadership Cards" roster, if any — see §8.2's own `PendingLeadershipChoice` entry below. `pendingInstallationDecision` (BW4.4, The Overmind/Warp Gate): the one player, if any, who must place his installation token before Setup can proceed to the next seat's own `PlaceStartingForces` turn. Extra fields empty outside their step. |
+| ↳ `PendingStartingForce` | `(PlayerId player, ScenarioForce force, int workers)` | (BW14) What `player` places next in a scenario. `ScenarioForce(PlanetId planet, boolean base, PVector<UnitDefId> units, Optional<LeadershipCardId> hero, boolean transport, Optional<InstallationDefId> installation, Optional<ScenarioItem> item)`. |
 | ↳ `PendingBaseDecision` | `(PlayerId player, PlanetId planet)` | `player` placed `planet`, owes a base decision. |
 | ↳ `PendingInstallationDecision` | `(PlayerId player, InstallationDefId installation)` | (BW4.4/BW10.9) `player` owes placement of his `installation` token (`INST-BW-010`…`050`) — mandatory, no decline branch. Shared field shape between `SetupFrame` (The Overmind/Warp Gate, opened once starting forces are placed) and `RegroupingFrame` (Cerebrate Doggath, BW10.9, opened at reveal — see that frame's own row below). |
 | `PlanningFrame` | `(PVector<PlayerId> pending, PSet<PlayerId> pendingPreemptiveActionChoices, PSet<PlayerId> pendingUnexpectedActionChoices, PSet<PlayerId> usedDefendOrderThisPhase, PSet<PlayerId> pendingOrderStackRotationChoices, PSet<PlayerId> doubleOrderPlacers)` | Flat repeating cycle of whose turn to place an order. `pendingPreemptiveActionChoices` (M11.6, populated at phase-open): players still owing a Preemptive Action choice — ordinary `PlaceOrder` is paused until empty. `pendingUnexpectedActionChoices` (M11.6, populated the instant `pending` empties): players still owing an Unexpected Action choice — `ExecutionPhaseBegan` is paused until empty. `usedDefendOrderThisPhase` (Brood War, `DEF-BW-050`, BW6): players who have already resolved their one Defend order this Planning Phase — a Defend order never becomes a `state.orders()` entry, so this is its own per-phase tally, cleared implicitly every round (a fresh `PlanningFrame` is always constructed via the shorter constructors). `pendingOrderStackRotationChoices` (Brood War, BW10.13, Khala Devotee, populated once `pendingUnexpectedActionChoices` has drained): players still owing the optional end-of-Planning stack rotation — `ExecutionPhaseBegan` is paused until empty. `doubleOrderPlacers` (Brood War, BW11, The Will Of The Conclave): players whose entries in `pending` were doubled into adjacent pairs; the second entry of each pair may be skipped with `DeclineBonusOrderPlacement`. All empty in the common case. |
@@ -2823,7 +2892,7 @@ eliminated seats, so it is stored, not recomputed.
 | ↳ `LeadershipCardResolution` | sealed: `SelectsStartingPlanetsAndReassignsFirstPlayer(Optional<PVector<PlanetDefId>> chosenPlanets, Optional<PlayerId> newFirstPlayer)` \| `GrantsResourceTokensChoice(Map<ResourceType,Integer> tokens)` \| `DestroysTransports(PSet<TransportId> transports)` \| `ChoosesPlanet(PlanetId planet)` | (BW3, `engine.state`; the last two BW11, §3.17, not `engine.command`) The extra choice `Command.ChooseLeadershipCard` needs for a card whose effect requires one — Emperor Arcturus I (both fields optional) or Storage Facilities' mandatory game-start grant. Lives in `engine.state` rather than alongside `EventCardResolution` because it must persist on `PendingLeadershipChoice` from commit until reveal, possibly a different player's later command. |
 | `MobilizeFrame` | `(OrderId order, PlanetId planet, boolean recallUsed, PSet<UnitId> movedThisOrder, boolean assistModuleUsedThisOrder, PSet<TransportId> offensiveModuleTransportsUsedThisOrder)` — 2-arg/3-arg convenience constructors default the trailing field(s) to `false`/empty | Mobilize order's Move Units step. `recallUsed` (M9.5, `KEY-BG-130`): whether `Command.UseRecall` has already fired this order — usable at most once. `movedThisOrder` (gap-fix): units already relocated (`MoveUnit`/`TransportUnit`/`UseRecall`) this order — each unit may be relocated at most once per order. `assistModuleUsedThisOrder` (Brood War, `MOD-BW-130`, BW7.2): whether `MOB-BG-090`'s attacker allowance has already exempted one arriving Assist unit from the destination's unit limit this order — usable at most once per order. `offensiveModuleTransportsUsedThisOrder` (Brood War, `MOD-BW-140`, BW7.3): the transports the Offensive module's override has spent so far this order — a set, not a count, so reusing the same physical transport twice still only destroys it once; `Command.PassMobilizeStep` destroys every member before closing the order. |
 | `DefendFrame` | `(PlayerId player, PlanetId planet, int areaIndex, PSet<UnitId> movedThisOrder)` | (Brood War, `DEF-BW-020`…`040`, BW6) The Defend order's own narrower Move Units sibling — pushed by `DefendOrderBegan` directly above the open `PlanningFrame` (not an `ExecutionFrame`), or above the `RegroupingFrame` at Step 8 for Fortified Position (BW11), and popped back by `GuardTokenPlaced`. No `order` field: it never has an `OrderId` (Decision D7). `player` (BW11) names whose Defend order it is; on the Planning path it always equals `PlanningFrame.pending().get(0)`, since `PLAN-BW-055` keeps that player there for the whole sequence. Every move/transport is confined to landing in exactly `areaIndex`, never any other area of `planet`. `movedThisOrder` mirrors `MobilizeFrame`'s own field. |
-| `ResearchFrame` | `(OrderId order, PlanetId planet, ResearchStep step, PSet<CardId> purchasedCombatDeckCards)` | Research order's cursor (M10.2; M10.4 for special orders). `step` names which remaining sub-step is open (`COMBAT_CARDS`, `TECHNOLOGY`, or — special orders only — `SPECIAL_CAPABILITY`); Step 1's mandatory Event draw has already happened by the time this frame exists. `purchasedCombatDeckCards` (M10.4, `SPO-BG-110`): the `CardId`s a Combat-deck-bound technology purchase this order gained — populated only for a special order, read by `ChooseSpecialResearchCapability`'s own `TECH_CARD_TO_HAND` option. |
+| `ResearchFrame` | `(OrderId order, PlanetId planet, ResearchStep step, PSet<CardId> purchasedCombatDeckCards, boolean bunkerRepaired)` | Research order's cursor (M10.2; M10.4 for special orders). `step` names which remaining sub-step is open (`COMBAT_CARDS`, `TECHNOLOGY`, or — special orders only — `SPECIAL_CAPABILITY`); Step 1's mandatory Event draw has already happened by the time this frame exists. `purchasedCombatDeckCards` (M10.4, `SPO-BG-110`): the `CardId`s a Combat-deck-bound technology purchase this order gained — populated only for a special order, read by `ChooseSpecialResearchCapability`'s own `TECH_CARD_TO_HAND` option. |
 | `BattleFrame` | `(BattleStep step, Optional<BattleSide> awaiting, OrderId order, PlanetId planet, int areaIndex, PlayerId attacker, PlayerId defender, PVector<Skirmish> skirmishes, Optional<PendingBattleDecision> pending, PSet<BattleSide> battleWideDetector, PVector<TriggeredSplash> triggeredSplash, PMap<BattleSide,Ability.GrantsBattleWideBonus> battleWideBonus, PSet<BattleSide> guardTokenHealthBonus, PMap<BattleSide,Ability.GrantsBattleWideBonus> heroBattleWideBonus, Optional<BattleSide> mustPlayCardsFirstFaceUp, Optional<AdaptiveStrategyDraw> pendingAdaptiveDraw, boolean defensiveModuleUsed, PVector<TriggeredCollateralDamage> triggeredCollateralDamage)` | 9-step battle cursor. `awaiting` = whose input; `skirmishes` = the engagements; `pending` = the one player decision this battle is genuinely paused on, if any (M9's consolidated cursor — see below); `battleWideDetector` (M9.5) = sides that triggered Observers'/Scanner Sweep's whole-battle Detector grant; `triggeredSplash` (M9.7) = accumulated splash-damage casualty obligations, from trigger (Steps 4–7) through Step 8 resolution; `battleWideBonus` (M11.1, Flawless Defense/Attack Plan) = per-side whole-battle attack/health grants from `BTL-BG-030`'s shared Step-2 slot; `guardTokenHealthBonus` (`BTL-BW-035`/`DEF-BW-060`, gap-fix — see `docs/plans/gap-fix-guard-token-health-bonus-collision-plan.md`) = sides that discarded a guard token for its fixed `+2` health, kept deliberately disjoint from `battleWideBonus` since a guard token isn't one of `BTL-BG-030`'s shared-slot abilities (so it must combine additively with an attack-only shared-slot grant, while still being collision-checked against a second health-bonus source); `heroBattleWideBonus` (`HERO-BW-030`, gap-fix — see `docs/plans/gap-fix-raynor-automatic-bonus-plan.md`) = Jim Raynor's own automatic whole-battle grant per side, computed once at battle-init time (not a player command, unlike `battleWideBonus`'s own sources) and kept disjoint from it for the identical additive-combination reason `guardTokenHealthBonus` is; `mustPlayCardsFirstFaceUp` (M11.1, Advanced Reconnaissance) = which side, if any, must place Combat cards first and face-up in Step 6; `pendingAdaptiveDraw` (M11.2, Adaptive Strategy) = the two drawn candidates awaiting `ChooseAdaptiveStrategyCard`, if any; `defensiveModuleUsed` (Brood War, `MOD-BW-120`, BW7.1) = whether the defender has already spent this battle's own one Defensive-module unit switch; `triggeredCollateralDamage` (Brood War, `KEY-BW-240`, timing gap-fix) = Collateral Damage triggers recorded as skirmishes resolve, settled in order (attacker's first) once every skirmish has resolved and before Step 8 opens. A 17-argument constructor without it (defaulting empty) is kept for existing callers. |
 | ↳ `AdaptiveStrategyDraw` | `(BattleSide side, int skirmishIndex, CardId candidateA, CardId candidateB)` | (M11.2) `Command.UseAdaptiveStrategy`'s own two candidates, awaiting `ChooseAdaptiveStrategyCard`. |
 | `HeroRetaliationFrame` | `(PlayerId player, UnitId hero, PlanetId planet)` | (BW10.5, `HERO-BW-030`, Decision D12) `hero`, owned by `player`, was just destroyed on `planet` and has a legal enemy retaliation target there — pushed directly above whatever frame was on top when the destruction happened (not scoped to any one frame type, unlike every other frame above), popped by `Command.ChooseHeroRetaliationTarget`/`DeclineHeroRetaliation` (§3.13). `hero` is carried rather than re-derived since the unit is already gone from `GameState.units()` by the time this frame exists. |
@@ -2973,6 +3042,7 @@ record ZAxisRoute(RouteId id, RouteEndpoint majorEnd, RouteEndpoint minorEnd)
 | `DrawnUnread` | `(PlayerId player)` | Hidden from **everyone**, including the owner, until Step 8. |
 | `Revealed` | `(PlayerId player)` | Visible to `player` only (the one asymmetric case). |
 | `DrawnForImmediateExecution` | `(PlayerId player)` | (Gap-fix, GitHub issue #23) Visible to `player` only, same as `Revealed` — but drawn mid-resolution of Accelerated Progress rather than held ordinarily: never independently playable via `PlayEventCard`. The holder either executes it (`Command.ResolveDrawnEventCard`) or passes it up (`Command.DeclineEventCards`). |
+| `SetAside` | `(PlayerId player)` | (BW14, Desperate Alliance) Visible to `player` only. Chosen in Setup, not played yet. |
 | `InPlayArea` | `(PlayerId player)` | Public (kept card, `REGR-BG-150`). |
 | `InCommonPlayArea` | `()` | Public, ownerless ("The End Draws Near"). |
 | `Discarded` | `()` | Public. |
@@ -3060,14 +3130,16 @@ holding two grants records two equal entries.
 | `BattleSide` | `ATTACKER`, `DEFENDER` |
 | `BattleOutcome` | `ATTACKER_WINS`, `DEFENDER_WINS_BY_SURVIVAL`, `MUTUAL_DESTRUCTION`, `BOTH_SURVIVE`, `ATTACKER_WINS_BY_DEFENDER_ASSIST` |
 | `RegroupingStep` | `DESTROY_BASES_AND_TRANSPORTS`, `LOSE_RESOURCE_CARDS`, `GAIN_RESOURCE_CARDS`, `RETRIEVE_WORKERS`, `CHOOSE_LEADERSHIP_CARDS` (BW3, `REGR-BW-107` — Brood War only, skipped once already chosen for the reached stage), `GAIN_CONQUEST_POINTS`, `CHECK_NORMAL_VICTORY`, `CHECK_SPECIAL_VICTORY`, `PLAY_EVENT_CARDS`, `DISCARD_COMBAT_CARDS`, `PASS_FIRST_PLAYER_TOKEN` |
-| `SetupStep` | `DETERMINE_FIRST_PLAYER`, `CHOOSE_FACTIONS`, `ASSEMBLE_EVENT_DECK`, `CHOOSE_STAGE_I_LEADERSHIP_CARDS` (BW3, `SET-BW-075` — Brood War only, between `ASSEMBLE_EVENT_DECK` and `DRAW_PLANETS`), `DRAW_PLANETS`, `PLACE_PLANETS_ROUND_1`, `PLACE_PLANETS_ROUND_2`, `PLACE_PLANETS_ROUND_3` (`VAR-BW-185`, only in a Larger Galaxy), `PLACE_Z_AXIS_ROUTES`, `PLACE_STARTING_FORCES`, `SPLIT_DECKS`, `DRAW_STARTING_HANDS` |
-| `VictoryKind` | `NORMAL`, `SPECIAL`, `END_GAME`, `ELIMINATION` (the bare tag; `VictoryResolution.kind()` projects it — see §8.7) |
+| `SetupStep` | `DETERMINE_FIRST_PLAYER`, `CHOOSE_FACTIONS`, `ASSEMBLE_EVENT_DECK`, `CHOOSE_STAGE_I_LEADERSHIP_CARDS` (BW3, `SET-BW-075` — Brood War only, between `ASSEMBLE_EVENT_DECK` and `DRAW_PLANETS`), `DRAW_PLANETS`, `PLACE_PLANETS_ROUND_1`, `PLACE_PLANETS_ROUND_2`, `PLACE_PLANETS_ROUND_3` (`VAR-BW-185`, only in a Larger Galaxy), `PLACE_Z_AXIS_ROUTES`, `PLACE_STARTING_FORCES`, `SPLIT_DECKS`, `DRAW_STARTING_HANDS`, `CHOOSE_SCENARIO_EVENT_CARDS` (BW14, Desperate Alliance only) |
+| `VictoryKind` | `NORMAL`, `SPECIAL`, `END_GAME`, `ELIMINATION`, `SCENARIO` (the bare tag; `VictoryResolution.kind()` projects it — see §8.7) |
 | `Tiebreaker` | `CONQUEST_POINTS`, `TOTAL_RESOURCES`, `AREAS_CONTROLLED`, `BASES_IN_PLAY`, `WORKERS` (`WIN-BG-030`'s chain, in order) |
 | `BuildingType` | `FIRST`, `SECOND`, `THIRD` |
 | `ModuleType` | `SUPPLY`, `RESEARCH_AND_DEVELOPMENT`, `AIR_SUPPORT`, `DEFENSIVE`, `ASSIST`, `OFFENSIVE` (`MOD-BW-110`…`140`; `DEFENSIVE`'s own effect landed BW7.1, `ASSIST`'s BW7.2, `OFFENSIVE`'s BW7.3 — all three command/query-gated, none folded into `abilities`) |
 | `CombatCardSlot` | `STANDARD`, `REINFORCEMENT` |
 | `Depletion` | `NONE`, `PARTIALLY_DEPLETED`, `FULLY_DEPLETED` |
-| `Variant` | `GALACTIC_CONQUEST`, `TEAM_PLAY`, `RANDOMIZED_FACTIONS`, `DISPOSABLE_SPECIAL_ORDERS`, `MORE_STARTING_PLANET_TOKENS`, `LARGER_GALAXY`, `NO_LEADERSHIP_CARDS`, `SURVIVAL`, `SCENARIO` |
+| `Variant` | `GALACTIC_CONQUEST`, `TEAM_PLAY`, `RANDOMIZED_FACTIONS`, `DISPOSABLE_SPECIAL_ORDERS`, `MORE_STARTING_PLANET_TOKENS`, `LARGER_GALAXY`, `NO_LEADERSHIP_CARDS`, `SURVIVAL`, `QUEST_FOR_URAJ_AND_KHALIS`, `EYE_OF_THE_STORM`, `DESPERATE_ALLIANCE` |
+| `ScenarioItem` | `URAJ_CRYSTAL`, `KHALIS_CRYSTAL`, `PSI_EMITTER` |
+| `ScenarioGoal` | `BOTH_CRYSTALS_HOME`, `BOTH_HEROES_DESTROYED`, `CONQUEST_POINTS`, `OVERMIND_REACHED`, `RAYNOR_DEFEATED`, `ROUNDS_SURVIVED` |
 
 `Ruleset` pairs the BG/BW toggle with a set of `Variant`s (encoded on the wire as
 `{"broodWar":<bool>,"variants":[...]}`).
@@ -3107,6 +3179,7 @@ public sealed interface VictoryResolution extends Serializable {
     record Special(PSet<PlayerId> qualifiers, Tiebreak tiebreak);
     record EndGame(int endDrawsNearCards, boolean aldarisOverride, Optional<Tiebreak> tiebreak);
     record Elimination(PlayerId survivor);
+    record Scenario(ScenarioGoal goal);
 }
 
 public record Tiebreak(Optional<Tiebreaker> decidedBy, PMap<PlayerId,VictoryStandings> standings)
@@ -3131,6 +3204,8 @@ Aldaris override skips the chain outright.
   `tiebreak` is empty **exactly when** `aldarisOverride` is `true` (`WIN-BG-120`).
 - **`Elimination`** (`WIN-BG-080`) — `survivor` restates the singleton `winners` so the variant reads
   on its own terms.
+- **`Scenario`** (`SCEN-BW-030`) — `goal` is what the winners' scenario asked of them (§3.21). No
+  tiebreak.
 
 `Tiebreak` (`WIN-BG-030`) records how the candidate pool narrowed. `standings` is keyed by the pool
 the chain actually ran over — every non-eliminated player for `Normal`/`EndGame` (`WIN-BG-100`), the

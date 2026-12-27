@@ -209,7 +209,7 @@ class DeciderEliminationTest {
                         new Event.RegroupingStepAdvanced(engine.state.RegroupingStep.PLAY_EVENT_CARDS),
                         new Event.RegroupingStepAdvanced(engine.state.RegroupingStep.DISCARD_COMBAT_CARDS),
                         new Event.FirstPlayerPassed(RAYNOR),
-                        new Event.PlanningPhaseBegan(RAYNOR, TreePVector.from(List.of(
+                        new Event.PlanningPhaseBegan(2, RAYNOR, TreePVector.from(List.of(
                                 RAYNOR, TASSADAR, RAYNOR, TASSADAR, RAYNOR, TASSADAR, RAYNOR, TASSADAR)))),
                 decided.events());
     }

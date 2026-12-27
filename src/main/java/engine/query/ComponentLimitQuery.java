@@ -31,8 +31,8 @@ public final class ComponentLimitQuery {
     }
 
     /** The printed physical worker-token count for {@code player}'s race. */
-    public static int workerComponentLimit(Catalog catalog, Player player) {
-        return catalog.workers().get(player.faction().race()).componentCount();
+    public static int workerComponentLimit(GameState state, Catalog catalog, Player player) {
+        return ScenarioQuery.pieceSets(state, player.id()) * catalog.workers().get(player.faction().race()).componentCount();
     }
 
     /** {@code owner}'s total base count. */
@@ -69,8 +69,8 @@ public final class ComponentLimitQuery {
     }
 
     /** The printed physical transport-token count for {@code player}'s race. */
-    public static int transportComponentLimit(Catalog catalog, Player player) {
-        return catalog.transports().get(player.faction().race()).componentCount();
+    public static int transportComponentLimit(GameState state, Catalog catalog, Player player) {
+        return ScenarioQuery.pieceSets(state, player.id()) * catalog.transports().get(player.faction().race()).componentCount();
     }
 
     /** {@code player}'s built count of one specific module type. */
@@ -96,8 +96,8 @@ public final class ComponentLimitQuery {
      * {@code componentCount} never differs between a unit's base and {@code
      * broodWarUnitOverlays()} entry ({@code SET-BW-008}) — the base read is correct here.
      */
-    public static int unitComponentLimit(Catalog catalog, UnitDefId type) {
-        return catalog.units().get(type).componentCount();
+    public static int unitComponentLimit(GameState state, Catalog catalog, PlayerId player, UnitDefId type) {
+        return ScenarioQuery.figureSets(state, player) * catalog.units().get(type).componentCount();
     }
 
     /**

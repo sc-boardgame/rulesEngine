@@ -82,7 +82,8 @@ Leadership cards, heroes, and Brood War Event cards are later milestones' job �
 - BW7 — The new modules: Defensive, Assist, Offensive. `docs/plans/bw7-new-modules-plan.md`
 - BW8 — The new combat keywords: Cloaking, Sacrifice, Collateral Damage, Mind Control, Recharge, plus BW9/BW10 supporting `Ability` infrastructure. `docs/plans/bw8-new-combat-keywords-plan.md`
 - BW9 — All 43 Brood War Combat and Technology card designs, deck assembly completed. `docs/plans/bw9-combat-technology-cards-plan.md`
-- BW12/BW13 — The optional rules and game modes (`Ruleset.variants`), base-game variants included. Scenario mode is BW14. `docs/plans/bw12-optional-rules-plan.md`
+- BW12/BW13 — The optional rules and game modes (`Ruleset.variants`), base-game variants included. `docs/plans/bw12-optional-rules-plan.md`
+- BW14 — The printed scenarios, Trump Card still missing. `docs/plans/bw14-scenarios-plan.md`
 
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of

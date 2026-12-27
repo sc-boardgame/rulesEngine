@@ -46,8 +46,7 @@ final class SetupApplier {
         Flow flow = state.flow();
         PVector<Frame> stack = flow.stack();
         Frame.SetupFrame current = (Frame.SetupFrame) stack.get(0);
-        Frame.SetupFrame next = new Frame.SetupFrame(
-                event.step(), current.pendingBaseDecision(), current.pendingZAxisRoutePlacement());
+        Frame.SetupFrame next = current.withStep(event.step());
         PVector<Frame> newStack = stack.with(0, next);
         return Applier.withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
     }
@@ -202,8 +201,7 @@ final class SetupApplier {
             GameState state, Optional<Frame.PendingBaseDecision> pendingBaseDecision) {
         Flow flow = state.flow();
         Frame.SetupFrame setupFrame = (Frame.SetupFrame) flow.stack().get(0);
-        Frame.SetupFrame updated = new Frame.SetupFrame(
-                setupFrame.step(), pendingBaseDecision, setupFrame.pendingZAxisRoutePlacement());
+        Frame.SetupFrame updated = setupFrame.withPendingBaseDecision(pendingBaseDecision);
         PVector<Frame> newStack = flow.stack().with(0, updated);
         return Applier.withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
     }
@@ -246,8 +244,7 @@ final class SetupApplier {
     private static GameState withPendingZAxisRoutePlacement(GameState state, PVector<PlayerId> pendingZAxisRoutePlacement) {
         Flow flow = state.flow();
         Frame.SetupFrame setupFrame = (Frame.SetupFrame) flow.stack().get(0);
-        Frame.SetupFrame updated = new Frame.SetupFrame(
-                setupFrame.step(), setupFrame.pendingBaseDecision(), pendingZAxisRoutePlacement);
+        Frame.SetupFrame updated = setupFrame.withPendingZAxisRoutePlacement(pendingZAxisRoutePlacement);
         PVector<Frame> newStack = flow.stack().with(0, updated);
         return Applier.withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
     }
@@ -262,7 +259,8 @@ final class SetupApplier {
     static GameState applyStartingForcesPlaced(GameState state, Event.StartingForcesPlaced event) {
         PMap<UnitId, Unit> units = state.units();
         for (Map.Entry<UnitId, Integer> entry : event.unitAreas().entrySet()) {
-            units = units.plus(entry.getKey(), new Unit(entry.getKey(), event.planet(), entry.getValue()));
+            units = units.plus(entry.getKey(), new Unit(entry.getKey(), event.planet(), entry.getValue())
+                    .withHeroFrom(Optional.ofNullable(event.heroes().get(entry.getKey()))));
         }
         GameState withUnits = Applier.withUnits(state, units);
         PMap<TransportId, Transport> transports = withUnits.transports();
@@ -275,7 +273,8 @@ final class SetupApplier {
         WorkerPool pool = player.workerPool();
         WorkerPool newPool = new WorkerPool(pool.available() + event.workersGranted(), pool.unavailable(), pool.working());
         Player updatedPlayer = Applier.withWorkerPool(player, newPool);
-        return Applier.withPlayers(withTransport, withTransport.players().plus(event.player(), updatedPlayer));
+        return ScenarioApplier.popPendingStartingForce(
+                Applier.withPlayers(withTransport, withTransport.players().plus(event.player(), updatedPlayer)));
     }
 
     /**

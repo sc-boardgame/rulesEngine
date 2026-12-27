@@ -25,6 +25,7 @@ import engine.state.TransportId;
 import engine.state.Unit;
 import engine.state.UnitId;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -105,7 +106,7 @@ final class StageThreeLeadershipDecider {
             }
         }
         Player player = state.players().get(command.player());
-        int limit = ComponentLimitQuery.transportComponentLimit(catalog, player);
+        int limit = ComponentLimitQuery.transportComponentLimit(state, catalog, player);
         int inPlay = ComponentLimitQuery.transportsInPlay(state, command.player());
         if (!command.destroyedFirst().isEmpty()
                 && placeableWithoutDestroying(state, command.player(), limit, inPlay) >= maxTransports) {
@@ -250,14 +251,14 @@ final class StageThreeLeadershipDecider {
      * pair's second entry is the optional bonus placement.
      */
     static PVector<PlayerId> doubledPlacementSchedule(
-            PVector<PlayerId> schedule, List<StageThreeLeadershipQuery.Holder> holders) {
-        if (holders.isEmpty()) {
+            PVector<PlayerId> schedule, Collection<PlayerId> doublePlacers) {
+        if (doublePlacers.isEmpty()) {
             return schedule;
         }
         List<PlayerId> doubled = new ArrayList<>();
         for (PlayerId entry : schedule) {
             doubled.add(entry);
-            if (holders.stream().anyMatch(holder -> holder.player().equals(entry))) {
+            if (doublePlacers.contains(entry)) {
                 doubled.add(entry);
             }
         }

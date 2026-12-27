@@ -1,12 +1,15 @@
 package engine.reduce.decider;
 
 import engine.catalog.Catalog;
+import engine.catalog.DesperateAlliance;
 import engine.catalog.CardDef;
 import engine.catalog.Faction;
 import engine.catalog.InstallationDefId;
 import engine.catalog.LeadershipCardDef;
 import engine.catalog.PlanetDef;
 import engine.catalog.PlanetDefId;
+import engine.catalog.ScenarioDef;
+import engine.catalog.ScenarioForce;
 import engine.catalog.Side;
 import engine.catalog.Stage;
 import engine.catalog.UnitDefId;
@@ -23,12 +26,12 @@ import engine.query.GalaxyPlacementQuery;
 import engine.query.GridCoordinate;
 import engine.query.LeadershipChoiceQuery;
 import engine.query.RoundQuery;
+import engine.query.ScenarioQuery;
 import engine.query.SetupQuery;
 import engine.query.VariantQuery;
 import engine.reduce.applier.Applier;
 import engine.rng.Prng;
 import engine.rules.RuleId;
-import engine.state.Base;
 import engine.state.BaseId;
 import engine.state.CardId;
 import engine.state.EventCardId;
@@ -126,10 +129,16 @@ final class SetupDecider {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.FactionAlreadyClaimed(command.faction(), RuleId.SET_BG_020));
         }
+        if (!ScenarioQuery.isFactionInGame(state, command.faction())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.FactionNotInScenario(command.faction(), RuleId.SCEN_BW_020));
+        }
         List<Event> events = new ArrayList<>();
         events.add(new Event.FactionChosen(command.player(), command.faction()));
         boolean lastChooser = state.players().size() + 1 == state.flow().turnOrder().size();
         if (lastChooser) {
+            state.ruleset().scenario().ifPresent(def ->
+                    events.add(ScenarioDecider.seatPlayers(Applier.applyAll(state, events), def)));
             events.add(new Event.SetupStepAdvanced(SetupStep.ASSEMBLE_EVENT_DECK));
         }
         return new Decider.DecideOutcome.Decided(events);
@@ -220,6 +229,10 @@ final class SetupDecider {
      * {@code RuleId.SET_BW_065}'s table instead of {@code SET-BG-060}'s.
      */
     private static List<Event> assembleEventDeck(GameState state, Catalog catalog) {
+        Optional<ScenarioDef> scenario = state.ruleset().scenario();
+        if (scenario.isPresent()) {
+            return ScenarioDecider.assembleEventDeck(state, catalog, scenario.get());
+        }
         int playerCount = state.flow().turnOrder().size();
         // SET-BW-065 supersedes SET-BG-060's table under Brood War.
         Map<Integer, Integer> removalCounts = state.ruleset().broodWar()
@@ -284,6 +297,10 @@ final class SetupDecider {
      * carries the fact this step needs).
      */
     private static List<Event> drawPlanets(GameState state, Catalog catalog) {
+        Optional<ScenarioDef> scenario = state.ruleset().scenario();
+        if (scenario.isPresent()) {
+            return ScenarioDecider.layOutGalaxy(state, catalog, scenario.get());
+        }
         Set<PlanetDefId> alreadyAssigned = new HashSet<>();
         Set<PlayerId> alreadyDealt = new HashSet<>();
         for (Planet planet : state.planets().values()) {
@@ -444,8 +461,11 @@ final class SetupDecider {
      * SetupStep.SPLIT_DECKS}.
      */
     private static List<Event> resolveStartingForcesStep(GameState state, Frame.SetupFrame setupFrame) {
-        if (setupFrame.pendingInstallationDecision().isPresent()) {
+        if (setupFrame.pendingInstallationDecision().isPresent() || setupFrame.pendingBaseDecision().isPresent()) {
             return null;
+        }
+        if (ScenarioQuery.isScenario(state)) {
+            return ScenarioDecider.resolveStartingForcesStep(state, setupFrame);
         }
         if (SetupQuery.currentStartingForcesPlacer(state).isPresent()) {
             return null;
@@ -480,6 +500,9 @@ final class SetupDecider {
                 if (!CatalogAvailabilityQuery.isReachable(card, broodWar)) {
                     continue;
                 }
+                if (ScenarioQuery.startsInHand(state, catalog, playerId, cardId)) {
+                    continue;
+                }
                 if (card instanceof CardDef.TechnologyCard) {
                     technologyDeck = technologyDeck.plus(cardId);
                 } else {
@@ -512,17 +535,29 @@ final class SetupDecider {
             Player player = state.players().get(playerId);
             Shuffled<CardId> shuffled = shuffle(rng, player.combatCardDrawPile());
             rng = shuffled.next();
-            int handSize = FactionSheetQuery.of(catalog, player.faction(), state.ruleset().broodWar())
-                    .combatCardHandLimit();
+            List<CardId> given = catalog.factionCardPool().get(player.faction()).stream()
+                    .filter(card -> ScenarioQuery.startsInHand(state, catalog, playerId, card)).toList();
+            int handSize = given.isEmpty()
+                    ? FactionSheetQuery.of(catalog, player.faction(), state.ruleset().broodWar()).combatCardHandLimit()
+                    : DesperateAlliance.RAYNOR_STARTING_HAND;
             List<CardId> deck = shuffled.items();
-            PSet<CardId> hand = HashTreePSet.from(deck.subList(0, handSize));
+            PSet<CardId> hand = HashTreePSet.from(deck.subList(0, handSize)).plusAll(given);
             PVector<CardId> remainder = TreePVector.from(deck.subList(handSize, deck.size()));
             events.add(new Event.StartingHandDrawn(playerId, hand, remainder, rng));
         }
-        PVector<PlayerId> pending =
-                RoundQuery.fullPlacementSchedule(RoundQuery.seatingOrder(state), catalog.ordersPerRound());
-        events.add(new Event.PlanningPhaseBegan(state.flow().firstPlayer(), pending));
+        events.add(ScenarioQuery.isDesperateAlliance(state)
+                ? new Event.SetupStepAdvanced(SetupStep.CHOOSE_SCENARIO_EVENT_CARDS)
+                : firstPlanningPhase(state, catalog));
         return events;
+    }
+
+    /** Setup is over and the first round begins ({@code RuleId.SET_BG_100}). */
+    static Event firstPlanningPhase(GameState state, Catalog catalog) {
+        PVector<PlayerId> pending =
+                StageThreeLeadershipDecider.doubledPlacementSchedule(
+                        RoundQuery.fullPlacementSchedule(RoundQuery.seatingOrder(state), catalog.ordersPerRound()),
+                        ScenarioQuery.doubleOrderPlacers(state));
+        return new Event.PlanningPhaseBegan(state.flow().round(), state.flow().firstPlayer(), pending);
     }
 
     /**
@@ -668,6 +703,10 @@ final class SetupDecider {
             return new Decider.DecideOutcome.Refused(new Rejection.AreaRestrictsBaseOrInstallation(
                     command.planet(), command.areaIndex(), RuleId.UNIT_BW_017));
         }
+        if (ScenarioQuery.isBaseForbidden(state, catalog, command.planet(), command.areaIndex())) {
+            return new Decider.DecideOutcome.Refused(new Rejection.AreaRestrictsBaseOrInstallation(
+                    command.planet(), command.areaIndex(), RuleId.SCEN_BW_460));
+        }
         BaseId id = new BaseId(command.player(), nextBaseIndex(state, command.player()));
         PSet<ResourceCardId.AreaResourceCardId> claimed = HashTreePSet.empty();
         for (ResourceCardId.AreaResourceCardId cardId : catalog.resourceCards().keySet()) {
@@ -675,8 +714,10 @@ final class SetupDecider {
                 claimed = claimed.plus(cardId);
             }
         }
-        return new Decider.DecideOutcome.Decided(List.of(
-                new Event.BasePlaced(command.player(), id, command.planet(), command.areaIndex(), claimed)));
+        List<Event> events = new ArrayList<>();
+        events.add(new Event.BasePlaced(command.player(), id, command.planet(), command.areaIndex(), claimed));
+        events.addAll(ScenarioDecider.itemWithBase(state, command.areaIndex()));
+        return new Decider.DecideOutcome.Decided(events);
     }
 
     /**
@@ -693,6 +734,10 @@ final class SetupDecider {
         PVector<Frame> stack = state.flow().stack();
         if (stack.isEmpty() || !(stack.get(0) instanceof Frame.SetupFrame setupFrame)) {
             return new Decider.DecideOutcome.Refused(new Rejection.WrongPhase(RuleId.GAL_BG_030));
+        }
+        if (ScenarioQuery.currentStartingForce(state).isPresent()) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.WrongSetupStep(setupFrame.step(), RuleId.SCEN_BW_100));
         }
         if (SetupQuery.mustPlaceBaseNow(state, catalog, command.player(), setupFrame.step())) {
             boolean forwardPlanning = LeadershipChoiceQuery.grantsSecondBasePerPlanet(state, catalog, command.player());
@@ -835,11 +880,7 @@ final class SetupDecider {
             return new Decider.DecideOutcome.Refused(new Rejection.StartingUnitCountMismatch(
                     roster.size(), command.unitAreaIndexes().size(), RuleId.GAL_BG_140));
         }
-        Base ownBase = state.bases().values().stream()
-                .filter(base -> base.id().owner().equals(command.player()))
-                .findFirst()
-                .orElseThrow();
-        PlanetId planet = ownBase.planet();
+        PlanetId planet = SetupQuery.startingForcesPlanet(state, command.player()).orElseThrow();
         PlanetDef planetDef = catalog.planets().get(new PlanetDefId(planet.name()));
 
         for (int areaIndex : command.unitAreaIndexes()) {
@@ -850,9 +891,15 @@ final class SetupDecider {
         }
         boolean glimpseOfTheFuture = LeadershipChoiceQuery.zAxisRouteController(state, catalog)
                 .equals(Optional.of(command.player()));
-        if (!glimpseOfTheFuture && !ConstructionQuery.routeConnectsToPlanet(state, command.transportRoute(), planet)) {
+        boolean hasTransport = SetupQuery.startingForcesHaveTransport(state);
+        if (hasTransport != command.transportRoute().isPresent()) {
             return new Decider.DecideOutcome.Refused(
-                    new Rejection.RouteNotConnected(command.transportRoute(), RuleId.GAL_BG_140));
+                    new Rejection.StartingTransportMismatch(hasTransport, RuleId.GAL_BG_140));
+        }
+        if (!glimpseOfTheFuture && hasTransport
+                && !ConstructionQuery.routeConnectsToPlanet(state, command.transportRoute().get(), planet)) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.RouteNotConnected(command.transportRoute().get(), RuleId.GAL_BG_140));
         }
 
         // RuleId.GAL_BG_160 / RuleId.UNIT_BW_015 — see this method's own Javadoc. Walks the roster
@@ -900,23 +947,29 @@ final class SetupDecider {
             return new Decider.DecideOutcome.Refused(firstTurnAway);
         }
         Map<TransportId, RouteId> transports = new LinkedHashMap<>();
-        int nextTransportIndex = nextTransportIndex(state, command.player());
+        int firstTransportIndex = nextTransportIndex(state, command.player());
         if (glimpseOfTheFuture) {
             List<RouteId> connectedRoutes = state.routes().keySet().stream()
                     .filter(route -> ConstructionQuery.routeConnectsToPlanet(state, route, planet))
                     .sorted(Comparator.comparingInt(RouteId::index))
                     .toList();
+            int nextTransportIndex = firstTransportIndex;
             for (RouteId route : connectedRoutes) {
                 transports.put(new TransportId(command.player(), nextTransportIndex++), route);
             }
         } else {
-            transports.put(new TransportId(command.player(), nextTransportIndex), command.transportRoute());
+            command.transportRoute().ifPresent(
+                    route -> transports.put(new TransportId(command.player(), firstTransportIndex), route));
         }
         int workersGranted = startingRoster.workers();
 
         List<Event> events = new ArrayList<>();
+        Optional<ScenarioForce> scenarioForce =
+                ScenarioQuery.currentStartingForce(state).map(Frame.PendingStartingForce::force);
         events.add(new Event.StartingForcesPlaced(
-                command.player(), planet, unitAreas, transports, workersGranted, TreePVector.from(unplaced)));
+                command.player(), planet, unitAreas, transports, workersGranted, TreePVector.from(unplaced),
+                scenarioForce.map(force -> ScenarioDecider.heroAmong(force, List.copyOf(unitAreas.keySet())))
+                        .orElse(Map.of())));
         // INST-BW-010/INST-BW-040: the token is offered only if there is somewhere legal to put it
         // once these units land — `hasLegalInstallationArea` is evaluated against the state this
         // very command produces, so it sees the base and the freshly-placed units. A Zerg player
@@ -924,8 +977,9 @@ final class SetupDecider {
         // the only ground one), and opening a decision he cannot answer stopped the game dead.
         // Mirrors `pendingHeroRespawnRoster`'s own pre-check, and HERO-BW-040's printed shape.
         GameState afterPlacement = Applier.applyAll(state, events);
-        Optional<InstallationDefId> installation =
-                LeadershipChoiceQuery.installationToPlaceAfterStartingForces(state, catalog, command.player());
+        Optional<InstallationDefId> installation = scenarioForce.isPresent()
+                ? scenarioForce.get().installation()
+                : LeadershipChoiceQuery.installationToPlaceAfterStartingForces(state, catalog, command.player());
         installation
                 .filter(defId -> LeadershipChoiceQuery.hasLegalInstallationArea(
                         afterPlacement, catalog, command.player(), defId))
@@ -1016,7 +1070,8 @@ final class SetupDecider {
             return new Decider.DecideOutcome.Refused(new Rejection.AreaAlreadyHasBaseOrInstallation(
                     command.planet(), command.areaIndex(), RuleId.INST_BW_010));
         }
-        if (!ConstructionQuery.isFriendlyArea(state, command.player(), command.planet(), command.areaIndex())) {
+        if (!LeadershipChoiceQuery.isInstallationAreaAllowed(state, command.player(), pending.get().installation(),
+                command.planet(), command.areaIndex())) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.AreaNotFriendly(command.planet(), command.areaIndex(), RuleId.INST_BW_010));
         }

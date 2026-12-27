@@ -808,6 +808,7 @@ class WinQueryTest {
             case VictoryResolution.EndGame endGame -> endGame.tiebreak().orElseThrow();
             case VictoryResolution.Elimination ignored ->
                     throw new AssertionError("an Elimination Victory has no tiebreak chain (WIN-BG-080)");
+            case VictoryResolution.Scenario ignored -> throw new AssertionError("no scenario here");
         };
     }
 

@@ -43,6 +43,10 @@ public sealed interface EventCardLocation extends Serializable {
     record DrawnForImmediateExecution(PlayerId player) implements EventCardLocation {
     }
 
+    /** Chosen at the start of Desperate Alliance and not played yet; its player alone knows it ({@code SCEN-BW-410}). */
+    record SetAside(PlayerId player) implements EventCardLocation {
+    }
+
     /** Resolved and kept per the card's own text instead of being discarded ({@code REGR-BG-150}). */
     record InPlayArea(PlayerId player) implements EventCardLocation {
     }

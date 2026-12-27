@@ -162,10 +162,12 @@ public final class LeadershipChoiceQuery {
      * {@code SET-BW-075}'s own Stage I choice at Setup), and only when at least one seat could
      * actually answer it ({@link #awaitingChoiceFor}). The last clause is what skips the step for a
      * stage whose cards no faction can be offered yet, instead of opening a roster that deadlocks
-     * the game. Never when nobody chooses Leadership cards at all ({@code RuleId.VAR_BW_190}).
+     * the game. Never when nobody chooses Leadership cards at all ({@code RuleId.VAR_BW_190},
+     * {@code RuleId.SCEN_BW_070}).
      */
     public static boolean needsChoiceThisRegroupingPhase(GameState state, Catalog catalog) {
-        if (!state.ruleset().broodWar() || VariantQuery.withoutLeadershipCards(state)) {
+        if (!state.ruleset().broodWar() || VariantQuery.withoutLeadershipCards(state)
+                || ScenarioQuery.isScenario(state)) {
             return false;
         }
         Optional<Stage> stage = currentStage(state, catalog);
@@ -182,6 +184,8 @@ public final class LeadershipChoiceQuery {
      * .GrantsPermanentResources} card. Order is deterministic (catalog map iteration, itself
      * insertion-ordered from {@code LeadershipCardFixtures}), giving {@code
      * ResourceCardId.PermanentResourceId#index} a stable meaning across repeated calls.
+     *
+     * <p>A scenario's unused Faction Sheet comes after them ({@code RuleId.SCEN_BW_350}).
      */
     public static List<ResourceCardDef> grantedPermanentResources(GameState state, Catalog catalog, PlayerId player) {
         Player p = state.players().get(player);
@@ -198,6 +202,7 @@ public final class LeadershipChoiceQuery {
                 granted.addAll(grant.resources());
             }
         }
+        granted.addAll(ScenarioQuery.unusedFactionResources(state, catalog, player));
         return granted;
     }
 
@@ -405,12 +410,25 @@ public final class LeadershipChoiceQuery {
             for (int area = 0; area < def.areaCount(); area++) {
                 if (AreaRestrictionQuery.permitsBaseOrInstallation(def.areas().get(area))
                         && !ConstructionQuery.hasBaseOrInstallationInArea(state, planet, area)
-                        && ConstructionQuery.isFriendlyArea(state, player, planet, area)) {
+                        && isInstallationAreaAllowed(state, player, type, planet, area)) {
                     return true;
                 }
             }
         }
         return false;
+    }
+
+    /**
+     * Whether {@code player} may put a new {@code type} here as far as control goes: in any friendly
+     * area ({@code RuleId.INST_BW_010}), or during a scenario's setup anywhere on the planet the
+     * scenario names ({@code RuleId.SCEN_BW_100}).
+     */
+    public static boolean isInstallationAreaAllowed(
+            GameState state, PlayerId player, InstallationDefId type, PlanetId planet, int area) {
+        Optional<PlanetId> named = state.flow().stack().get(0) instanceof Frame.SetupFrame
+                ? ScenarioQuery.startingPlanetOf(state, type) : Optional.empty();
+        return named.map(planet::equals)
+                .orElseGet(() -> ConstructionQuery.isFriendlyArea(state, player, planet, area));
     }
 
     /** {@code owner}'s own installation of type {@code type}, if it's still on the board. */
@@ -793,7 +811,7 @@ public final class LeadershipChoiceQuery {
     public static HeroGainFit heroGainFit(GameState state, Catalog catalog, PlayerId player, UnitDefId figure,
                                          PlanetId planet, int areaIndex, Optional<UnitId> destroyed) {
         boolean hasUnbuilt = ComponentLimitQuery.unitsInPlay(state, player, figure)
-                < ComponentLimitQuery.unitComponentLimit(catalog, figure);
+                < ComponentLimitQuery.unitComponentLimit(state, catalog, player, figure);
         int limit = catalog.planets().get(new PlanetDefId(planet.name())).unitLimitPerArea().get(areaIndex);
         boolean roomAlready =
                 ConstructionQuery.effectiveUnitCountInArea(state, catalog, player, planet, areaIndex) + 1 <= limit;

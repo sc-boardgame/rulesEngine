@@ -29,6 +29,7 @@ import engine.state.RouteId;
 import engine.state.SetupStep;
 import engine.catalog.Side;
 import engine.state.TransportId;
+import engine.state.ScenarioItem;
 import engine.state.UnitId;
 
 /**
@@ -1799,5 +1800,29 @@ public sealed interface Rejection {
      * anyway (an ordinary order, or one executed on a planet with a controlled strategic area).
      */
     record SpecialOrderTokenNotRemovable(OrderId order, RuleId rule) implements Rejection {
+    }
+
+    /** The starting forces to place come with a transport ({@code expected}) or without one, and the command said otherwise. */
+    record StartingTransportMismatch(boolean expected, RuleId rule) implements Rejection {
+    }
+
+    /** {@code RuleId.SCEN_BW_020}: {@code faction} is not in the scenario being played. */
+    record FactionNotInScenario(Faction faction, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code RuleId.SCEN_BW_080}: {@code unit} cannot pick up {@code item} — it is carried already,
+     * lies somewhere else or in an area {@code unit}'s player does not control, or {@code unit} carries
+     * another item or may not carry this one.
+     */
+    record ScenarioItemOutOfReach(ScenarioItem item, UnitId unit, RuleId rule) implements Rejection {
+    }
+
+    /** {@code RuleId.SCEN_BW_460}: the way into this area leads through one its mover does not control. */
+    record BridgeClosed(PlanetId planet, int areaIndex, RuleId rule) implements Rejection {
+    }
+
+    /** {@code RuleId.SCEN_BW_440}: no Bunker can be taken now, or {@code card} is not one in the deck or discard pile. */
+    record BunkerNotRepairable(CardId card, RuleId rule) implements Rejection {
     }
 }

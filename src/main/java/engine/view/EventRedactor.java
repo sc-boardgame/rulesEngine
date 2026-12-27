@@ -222,7 +222,7 @@ public final class EventRedactor {
             case Event.HandLimitSatisfied satisfied -> new RedactedEvent.HandLimitSatisfied(satisfied.player());
             case Event.FirstPlayerPassed passed -> new RedactedEvent.FirstPlayerPassed(passed.next());
             case Event.PlanningPhaseBegan began -> new RedactedEvent.PlanningPhaseBegan(
-                    began.firstPlayer(), began.pending(), began.pendingPreemptiveActionChoices());
+                    began.round(), began.firstPlayer(), began.pending(), began.pendingPreemptiveActionChoices());
             case Event.PlanningPhaseCloseChoicesOpened opened -> new RedactedEvent.PlanningPhaseCloseChoicesOpened(
                     opened.pendingUnexpectedActionChoices());
             case Event.PreemptiveActionUsed used -> new RedactedEvent.PreemptiveActionUsed(
@@ -287,7 +287,7 @@ public final class EventRedactor {
                     new RedactedEvent.ZAxisRouteUnplaceable(unplaceable.player());
             case Event.StartingForcesPlaced placed -> new RedactedEvent.StartingForcesPlaced(
                     placed.player(), placed.planet(), placed.unitAreas(), placed.transports(),
-                    placed.workersGranted());
+                    placed.workersGranted(), placed.heroes());
             case Event.FactionDecksSplit split -> new RedactedEvent.FactionDecksSplit(
                     split.player(), split.technologyDeck(), split.combatCardDrawPile().size());
             case Event.StartingHandDrawn drawn -> new RedactedEvent.StartingHandDrawn(
@@ -440,6 +440,18 @@ public final class EventRedactor {
                             executed.order(), executed.card(), executed.asType());
             case Event.LeadershipBuildOrderFinished finished -> new RedactedEvent.LeadershipBuildOrderFinished(
                     finished.order());
+            case Event.PlayersSeated seated ->
+                    new RedactedEvent.PlayersSeated(seated.turnOrder(), seated.firstPlayer());
+            case Event.StartingForcesListed listed -> new RedactedEvent.StartingForcesListed(listed.forces());
+            case Event.StartingUpgradesGranted granted -> new RedactedEvent.StartingUpgradesGranted(
+                    granted.player(), granted.buildingLevels(), granted.moduleCounts());
+            case Event.EventCardsSetAside aside -> new RedactedEvent.EventCardsSetAside(
+                    aside.player(), aside.player().equals(viewer) ? aside.cards() : HashTreePSet.empty());
+            case Event.BunkerRepaired repaired -> new RedactedEvent.BunkerRepaired(
+                    repaired.order(), repaired.player(), repaired.card(), repaired.payments(),
+                    repaired.tokensSpent());
+            case Event.ScenarioItemPlaced placed ->
+                    new RedactedEvent.ScenarioItemPlaced(placed.item(), placed.place());
             case Event.FactionDealt dealt -> new RedactedEvent.FactionDealt(dealt.player(), dealt.faction());
             case Event.UnplacedPlanetsReturned returned ->
                     new RedactedEvent.UnplacedPlanetsReturned(returned.planets());

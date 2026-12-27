@@ -396,6 +396,7 @@ public final class GameStateFixtures {
             case END_GAME -> new VictoryResolution.EndGame(
                     2, false, Optional.of(twoSeatTiebreak(Optional.of(Tiebreaker.TOTAL_RESOURCES))));
             case ELIMINATION -> new VictoryResolution.Elimination(KERRIGAN);
+            case SCENARIO -> new VictoryResolution.Scenario(ScenarioGoal.BOTH_CRYSTALS_HOME);
         };
     }
 

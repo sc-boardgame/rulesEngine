@@ -1,6 +1,7 @@
 package engine.reduce.decider;
 
 import engine.catalog.Catalog;
+import engine.catalog.ScenarioDef;
 import engine.catalog.Stage;
 import engine.command.Command;
 import engine.command.Rejection;
@@ -21,6 +22,7 @@ import engine.state.TransportId;
 import engine.state.UnitId;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -37,10 +39,19 @@ final class VariantDecider {
     /**
      * What {@code player} gets where a rule gives him {@code amount} conquest points: the points;
      * nothing in Galactic Conquest ({@code RuleId.VAR_BG_010}); in Survival as many resource tokens
-     * of his choice ({@code RuleId.VAR_BW_200}). Every rule that gives conquest points asks here.
+     * of his choice ({@code RuleId.VAR_BW_200}); in a scenario whichever of the three it says
+     * ({@code RuleId.SCEN_BW_110}, {@code RuleId.SCEN_BW_220}). Every rule that gives conquest points asks here.
      */
     static List<Event> conquestPoints(GameState state, PlayerId player, int amount) {
-        if (VariantQuery.survival(state)) {
+        Optional<ScenarioDef> scenario = state.ruleset().scenario();
+        if (scenario.isPresent()
+                && scenario.get().gainConquestPoints().contains(state.players().get(player).faction())) {
+            return List.of(new Event.ConquestPointsGained(player, amount));
+        }
+        if (scenario.isPresent() && !scenario.get().tokensForConquestPoints()) {
+            return List.of();
+        }
+        if (scenario.isPresent() || VariantQuery.survival(state)) {
             return state.players().get(player).eliminated()
                     ? List.of() : List.of(new Event.ResourceTokensOwed(player, amount));
         }
@@ -82,7 +93,9 @@ final class VariantDecider {
      * shuffled into a new one. With none discarded yet, the deck stays empty until one is.
      */
     static List<Event> rebuildEventDeck(GameState state, Catalog catalog) {
-        if (!VariantQuery.galacticConquest(state) || !state.eventDeck().isEmpty()) {
+        boolean rebuilds = VariantQuery.galacticConquest(state)
+                || state.ruleset().scenario().map(ScenarioDef::rebuildsEventDeck).orElse(false);
+        if (!rebuilds || !state.eventDeck().isEmpty()) {
             return List.of();
         }
         List<EventCardId> discarded = state.eventCards().values().stream()

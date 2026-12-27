@@ -1293,7 +1293,7 @@ final class LeadershipDecider {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.IllegalLeadershipCardBuildDestination(command.card(), RuleId.BLD_BG_110));
         }
-        int unitComponentLimit = ComponentLimitQuery.unitComponentLimit(catalog, command.unit());
+        int unitComponentLimit = ComponentLimitQuery.unitComponentLimit(state, catalog, command.player(), command.unit());
         if (ComponentLimitQuery.unitsInPlay(state, command.player(), command.unit()) + 1 > unitComponentLimit) {
             return new Decider.DecideOutcome.Refused(new Rejection.UnitComponentLimitExceeded(
                     command.unit(), unitComponentLimit, RuleId.UNIT_BG_050));
@@ -1378,7 +1378,7 @@ final class LeadershipDecider {
                             catalog.planets().get(new PlanetDefId(planet.name())).unitLimitPerArea().get(areaIndex),
                             RuleId.MOB_BG_030)));
             case NO_UNBUILT_FIGURE -> Optional.of(new Rejection.UnitComponentLimitExceeded(
-                    figure, ComponentLimitQuery.unitComponentLimit(catalog, figure), RuleId.HERO_BW_050));
+                    figure, ComponentLimitQuery.unitComponentLimit(state, catalog, player, figure), RuleId.HERO_BW_050));
             case ILLEGAL_DESTROY -> Optional.of(new Rejection.IllegalLeadershipCardResolution(card, RuleId.HERO_BW_050));
         };
     }

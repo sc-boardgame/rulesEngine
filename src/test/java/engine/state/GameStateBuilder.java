@@ -48,6 +48,7 @@ public final class GameStateBuilder {
     private final Map<GuardTokenId, GuardToken> guardTokens = new LinkedHashMap<>();
     private final Map<ConquestPointTokenId, ConquestPointToken> conquestPointTokens = new LinkedHashMap<>();
     private final Map<PlayerId, Integer> transportImmunity = new LinkedHashMap<>();
+    private final Map<ScenarioItem, ScenarioItemPlace> scenarioItems = new LinkedHashMap<>();
 
     public GameStateBuilder round(int round) {
         this.round = round;
@@ -197,6 +198,11 @@ public final class GameStateBuilder {
         return this;
     }
 
+    public GameStateBuilder scenarioItem(ScenarioItem item, ScenarioItemPlace place) {
+        scenarioItems.put(item, place);
+        return this;
+    }
+
     public GameState build() {
         if (firstPlayer == null) {
             throw new IllegalStateException("firstPlayer must be set");
@@ -219,7 +225,8 @@ public final class GameStateBuilder {
                 eventDeck,
                 pmapOf(guardTokens),
                 pmapOf(conquestPointTokens),
-                pmapOf(transportImmunity)
+                pmapOf(transportImmunity),
+                pmapOf(scenarioItems)
         );
     }
 

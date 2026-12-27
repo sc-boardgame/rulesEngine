@@ -58,8 +58,7 @@ import org.pcollections.PVector;
  * cards {@code id} has resolved whose printed effect lands in a <em>later</em> phase rather than
  * immediately — "during the next Planning Phase" (Subtle Influence) or "during the next Action
  * Phase" (Deathblow) — keyed by card, each carrying the window it waits for and any target the card
- * chose ({@link ArmedLeadershipEffect}). {@code Flow.round} never advances, so the window cannot be
- * a round number: an entry is armed by {@code Event.LeadershipCardArmed} the instant its card
+ * chose ({@link ArmedLeadershipEffect}). An entry is armed by {@code Event.LeadershipCardArmed} the instant its card
  * resolves, read live while its window's phase is open, and removed by {@code
  * Event.ArmedLeadershipCardsExpired} the instant that phase ends. Empty for every base-game player
  * and for every Brood War player holding no such card.

@@ -180,11 +180,7 @@ final class ResearchDecider {
                 }
                 // RuleId.SPO_BG_100: draw one additional Event card.
                 List<Event> drawn = new ArrayList<>();
-                // RuleId.SET_BG_070: the Event deck is never reshuffled, so a draw from an empty deck draws
-                // nothing and the rest of the action still happens (as Hasten The End already reads it).
-                if (!state.eventDeck().isEmpty()) {
-                    drawn.add(new Event.EventCardDrawn(choose.player(), state.eventDeck().get(0)));
-                }
+                drawn.addAll(ScenarioDecider.drawEventCard(state, choose.player()));
                 drawn.add(new Event.OrderReturned(choose.order(), frame.planet(), toSpecialOrderPool));
                 yield new Decider.DecideOutcome.Decided(drawn);
             }
@@ -272,7 +268,7 @@ final class ResearchDecider {
     }
 
     /** Rule evaluation's result for locating the open research frame: the frame itself, or why there isn't one. */
-    private sealed interface ResearchFrameCheck {
+    sealed interface ResearchFrameCheck {
         record Ok(Frame.ResearchFrame frame) implements ResearchFrameCheck {
         }
 
@@ -288,7 +284,7 @@ final class ResearchDecider {
      * {@code ExecutionFrame} the research frame always sits directly above) — mirrors {@code
      * BuildDecider#currentBuildFrame}/{@code MobilizeDecider#currentMobilizeFrame} exactly.
      */
-    private static ResearchFrameCheck currentResearchFrame(GameState state, PlayerId player, OrderId order) {
+    static ResearchFrameCheck currentResearchFrame(GameState state, PlayerId player, OrderId order) {
         PVector<Frame> stack = state.flow().stack();
         if (stack.isEmpty() || !(stack.get(0) instanceof Frame.ResearchFrame researchFrame)
                 || !researchFrame.order().equals(order)) {

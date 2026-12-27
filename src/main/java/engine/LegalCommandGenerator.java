@@ -6,6 +6,7 @@ import engine.catalog.BuildingDefId;
 import engine.catalog.CardDef;
 import engine.catalog.Catalog;
 import engine.catalog.Cost;
+import engine.catalog.DesperateAlliance;
 import engine.catalog.ResourceCardDef;
 import engine.catalog.EventCardDef;
 import engine.catalog.EventCardEffect;
@@ -37,6 +38,7 @@ import engine.query.LeadershipCardOfferingQuery;
 import engine.query.LeadershipChoiceQuery;
 import engine.query.ResourcePaymentQuery;
 import engine.query.ResourcePaymentQuery.PaymentOutcome;
+import engine.query.ScenarioQuery;
 import engine.query.SetupQuery;
 import engine.query.SpecialOrderQuery;
 import engine.query.TerranLeadershipQuery;
@@ -85,6 +87,7 @@ import engine.state.TransportId;
 import engine.state.LeadershipCardId;
 import engine.state.LeadershipCardResolution;
 import engine.state.Unit;
+import engine.state.ScenarioItem;
 import engine.state.UnitId;
 import engine.state.UnitLocation;
 import java.util.ArrayList;
@@ -164,6 +167,9 @@ final class LegalCommandGenerator {
         legal.addAll(legalTransportUnits(state, player));
         legal.addAll(legalLiftBases(state, player));
         legal.addAll(legalUseRecall(state, player));
+        legal.addAll(legalPickUpScenarioItems(state, player));
+        legal.addAll(legalChooseScenarioEventCards(state, player));
+        legal.addAll(legalRepairBunkers(state, player));
         legal.addAll(legalPassMobilizeSteps(state, player));
         legal.addAll(legalUseStartOfBattleAbilities(state, player));
         legal.addAll(legalChooseStartOfBattleForcedDestroyTargets(state, player));
@@ -241,6 +247,36 @@ final class LegalCommandGenerator {
         legal.addAll(legalUseDesperateMeasures(state, player));
         legal.addAll(legalExecuteOrdersRemovingToken(state, player));
         legal.addAll(legalTakeOwedResourceTokens(state, player));
+        return legal;
+    }
+
+    /** {@code RuleId.SCEN_BW_410}: every way to take four of the six. */
+    private List<Command> legalChooseScenarioEventCards(GameState state, PlayerId player) {
+        if (!ScenarioQuery.owesEventCardChoice(state, player)) {
+            return List.of();
+        }
+        return combinations(ScenarioQuery.eventCardChoices(state, catalog, player), DesperateAlliance.EVENT_CARDS_TAKEN)
+                .stream()
+                .<Command>map(cards -> new Command.ChooseScenarioEventCards(player, new LinkedHashSet<>(cards)))
+                .toList();
+    }
+
+    /** {@code RuleId.SCEN_BW_440}: every Bunker, with every way to pay for it. */
+    private List<Command> legalRepairBunkers(GameState state, PlayerId player) {
+        if (state.flow().stack().isEmpty()
+                || !(state.flow().stack().get(0) instanceof Frame.ResearchFrame frame)
+                || !frame.order().owner().equals(player)) {
+            return List.of();
+        }
+        List<Command> legal = new ArrayList<>();
+        for (CardId card : ScenarioQuery.repairableBunkers(state, catalog, player)) {
+            for (Payment payment : paymentOptions(state, player, DesperateAlliance.BUNKER_REPAIR_COST)) {
+                Command candidate = new Command.RepairBunker(player, frame.order(), card, payment);
+                if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                    legal.add(candidate);
+                }
+            }
+        }
         return legal;
     }
 
@@ -519,21 +555,21 @@ final class LegalCommandGenerator {
             return List.of();
         }
         PVector<UnitDefId> roster = startingRoster.get().units();
-        Optional<PlanetId> basePlanet = state.bases().values().stream()
-                .filter(base -> base.id().owner().equals(player))
-                .map(Base::planet)
-                .findFirst();
+        Optional<PlanetId> basePlanet = SetupQuery.startingForcesPlanet(state, player);
         if (basePlanet.isEmpty()) {
             return List.of();
         }
         PlanetDef def = catalog.planets().get(new PlanetDefId(basePlanet.get().name()));
-        List<RouteId> connectedRoutes = state.routes().keySet().stream()
-                .filter(route -> ConstructionQuery.routeConnectsToPlanet(state, route, basePlanet.get()))
-                .sorted(Comparator.comparingInt(RouteId::index))
-                .toList();
+        List<Optional<RouteId>> connectedRoutes = !SetupQuery.startingForcesHaveTransport(state)
+                ? List.of(Optional.empty())
+                : state.routes().keySet().stream()
+                        .filter(route -> ConstructionQuery.routeConnectsToPlanet(state, route, basePlanet.get()))
+                        .sorted(Comparator.comparingInt(RouteId::index))
+                        .map(Optional::of)
+                        .toList();
 
         List<Command> legal = new ArrayList<>();
-        for (RouteId route : connectedRoutes) {
+        for (Optional<RouteId> route : connectedRoutes) {
             for (List<Integer> areaIndexes : areaIndexCombinations(roster.size(), def.areaCount())) {
                 Command command = new Command.PlaceStartingForces(player, areaIndexes, route);
                 if (Decider.decide(state, catalog, command) instanceof DecideOutcome.Decided) {
@@ -1330,6 +1366,26 @@ final class LegalCommandGenerator {
         for (BaseId baseId : ownBasesOnPlanet) {
             for (int area = 0; area < planetDef.areaCount(); area++) {
                 Command candidate = new Command.LiftBase(player, frame.order(), baseId, area);
+                if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                    legal.add(candidate);
+                }
+            }
+        }
+        return legal;
+    }
+
+    /** {@code RuleId.SCEN_BW_080}: every unit of {@code player}'s crossed with every item lying in its area. */
+    private List<Command> legalPickUpScenarioItems(GameState state, PlayerId player) {
+        if (state.scenarioItems().isEmpty() || state.flow().stack().isEmpty()
+                || !(state.flow().stack().get(0) instanceof Frame.MobilizeFrame frame)) {
+            return List.of();
+        }
+        List<Command> legal = new ArrayList<>();
+        for (ScenarioItem item : ScenarioItem.values()) {
+            for (UnitId unit : state.units().keySet().stream()
+                    .sorted(Comparator.comparing((UnitId id) -> id.type().key()).thenComparingInt(UnitId::index))
+                    .toList()) {
+                Command candidate = new Command.PickUpScenarioItem(player, frame.order(), item, unit);
                 if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
                     legal.add(candidate);
                 }
@@ -2355,14 +2411,14 @@ final class LegalCommandGenerator {
     }
 
     /** Every {@code k}-sized subset of {@code items}, in deterministic order — small by construction (see {@link #legalRetreats}). */
-    private static List<List<UnitId>> combinations(List<UnitId> items, int k) {
-        List<List<UnitId>> result = new ArrayList<>();
+    private static <T> List<List<T>> combinations(List<T> items, int k) {
+        List<List<T>> result = new ArrayList<>();
         combinationsHelper(items, k, 0, new ArrayList<>(), result);
         return result;
     }
 
-    private static void combinationsHelper(
-            List<UnitId> items, int k, int start, List<UnitId> current, List<List<UnitId>> result) {
+    private static <T> void combinationsHelper(
+            List<T> items, int k, int start, List<T> current, List<List<T>> result) {
         if (current.size() == k) {
             result.add(List.copyOf(current));
             return;
@@ -3075,7 +3131,7 @@ final class LegalCommandGenerator {
                     && LeadershipChoiceQuery.hasLegalHeroPlacement(executed, catalog, player, grant.figure())) {
                 List<Optional<UnitId>> destroyOptions = new ArrayList<>();
                 if (ComponentLimitQuery.unitsInPlay(executed, player, grant.figure())
-                        < ComponentLimitQuery.unitComponentLimit(catalog, grant.figure())) {
+                        < ComponentLimitQuery.unitComponentLimit(state, catalog, player, grant.figure())) {
                     destroyOptions.add(Optional.empty());
                 } else {
                     executed.units().values().stream()
@@ -3727,7 +3783,7 @@ final class LegalCommandGenerator {
             return List.of();
         }
         int max = effect.get().maxTransports();
-        int limit = ComponentLimitQuery.transportComponentLimit(catalog, state.players().get(player));
+        int limit = ComponentLimitQuery.transportComponentLimit(state, catalog, state.players().get(player));
         List<RouteId> sortedRoutes = state.routes().keySet().stream()
                 .sorted(Comparator.comparingInt(RouteId::index)).toList();
         Set<TransportId> own = new java.util.TreeSet<>(Comparator.comparingInt(TransportId::index));
@@ -4509,7 +4565,8 @@ final class LegalCommandGenerator {
      */
     private List<ResourceCardId> candidateCardsOfType(GameState state, PlayerId player, ResourceType type) {
         List<ResourceCardId> candidates = new ArrayList<>();
-        for (int i = 0; i < catalog.permanentResources().size(); i++) {
+        for (int i = 0; ScenarioQuery.hasStartingResources(state, player)
+                && i < catalog.permanentResources().size(); i++) {
             if (catalog.permanentResources().get(i).type() == type) {
                 candidates.add(new ResourceCardId.PermanentResourceId(player, i));
             }

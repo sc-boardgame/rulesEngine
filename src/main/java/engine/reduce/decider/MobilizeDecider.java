@@ -15,6 +15,7 @@ import engine.event.Event;
 import engine.query.AreaRestrictionQuery;
 import engine.query.BattleQuery;
 import engine.query.ConstructionQuery;
+import engine.query.ScenarioQuery;
 import engine.query.SpecialOrderQuery;
 import engine.query.UnitLocationQuery;
 import engine.query.UnitQuery;
@@ -142,6 +143,11 @@ final class MobilizeDecider {
         if (!ConstructionQuery.hasOwnTransportOnRoute(state, transport.player(), transport.route())) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.NoFriendlyTransportOnRoute(transport.route(), RuleId.MOB_BG_070));
+        }
+        if (ScenarioQuery.isBridgeClosed(
+                state, catalog, transport.player(), frame.planet(), transport.destAreaIndex())) {
+            return new Decider.DecideOutcome.Refused(new Rejection.BridgeClosed(
+                    frame.planet(), transport.destAreaIndex(), RuleId.SCEN_BW_460));
         }
         if (transport.useOffensiveModule()
                 && !ConstructionQuery.offensiveModuleOwned(state.players().get(transport.player()))) {
@@ -364,6 +370,10 @@ final class MobilizeDecider {
             return new Decider.DecideOutcome.Refused(new Rejection.AreaRestrictsBaseOrInstallation(
                     frame.planet(), lift.destAreaIndex(), RuleId.UNIT_BW_017));
         }
+        if (ScenarioQuery.isBaseForbidden(state, catalog, frame.planet(), lift.destAreaIndex())) {
+            return new Decider.DecideOutcome.Refused(new Rejection.AreaRestrictsBaseOrInstallation(
+                    frame.planet(), lift.destAreaIndex(), RuleId.SCEN_BW_460));
+        }
         if (!ConstructionQuery.isFriendlyArea(state, lift.player(), frame.planet(), lift.destAreaIndex())) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.AreaNotFriendly(frame.planet(), lift.destAreaIndex(), RuleId.MOB_BG_130));
@@ -530,6 +540,12 @@ final class MobilizeDecider {
         events.add(new Event.OrderReturned(pass.order(), frame.planet(),
                 SpecialOrderQuery.returnsToSpecialOrderPool(state, catalog, pass.order(), frame.planet())));
         return new Decider.DecideOutcome.Decided(events);
+    }
+
+    /** Why {@code player} is not executing Mobilize {@code order} right now, if he is not. */
+    static Optional<Rejection> noMobilizeInProgress(GameState state, PlayerId player, OrderId order) {
+        return currentMobilizeFrame(state, player, order) instanceof MobilizeFrameCheck.Refused refused
+                ? Optional.of(refused.rejection()) : Optional.empty();
     }
 
     /** Rule evaluation's result for locating the open mobilize frame: the frame itself, or why there isn't one. */

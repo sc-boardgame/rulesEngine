@@ -13,6 +13,7 @@ import engine.query.LeadershipChoiceQuery;
 import engine.query.RegroupingQuery;
 import engine.query.RegroupingQuery.RoutePlanets;
 import engine.query.RoundQuery;
+import engine.query.ScenarioQuery;
 import engine.query.StageThreeLeadershipQuery;
 import engine.query.VariantQuery;
 import engine.query.VictoryOutcome;
@@ -171,6 +172,12 @@ final class RegroupingDecider {
             state = Applier.apply(state, destiny.get());
         }
 
+        List<Event> scenarioVictory = ScenarioDecider.victory(state);
+        if (!scenarioVictory.isEmpty()) {
+            events.addAll(scenarioVictory);
+            return events;
+        }
+
         Optional<Event.GameEnded> normalVictory =
                 destiny.isPresent() ? Optional.empty() : checkNormalVictory(state, catalog);
         if (normalVictory.isPresent()) {
@@ -191,7 +198,7 @@ final class RegroupingDecider {
 
         events.add(new Event.RegroupingStepAdvanced(RegroupingStep.PLAY_EVENT_CARDS));
 
-        List<Event> reveals = revealDrawnEventCardsToOwners(state);
+        List<Event> reveals = revealDrawnEventCardsToOwners(state, catalog);
         events.addAll(reveals);
 
         return events;
@@ -207,15 +214,17 @@ final class RegroupingDecider {
      * live player's leftover cards get at the close of his own Step 8 turn), so he can never
      * surface as {@code EventCardTurnQuery.currentPlayer} and be offered one.
      */
-    private static List<Event> revealDrawnEventCardsToOwners(GameState state) {
+    private static List<Event> revealDrawnEventCardsToOwners(GameState state, Catalog catalog) {
         List<Event> events = new ArrayList<>();
         for (PlayerId player : RoundQuery.seatingOrder(state)) {
-            List<EventCardId> drawn = state.eventCards().values().stream()
-                    .filter(card -> card.location() instanceof EventCardLocation.DrawnUnread drawnUnread
-                            && drawnUnread.player().equals(player))
-                    .map(EventCard::id)
-                    .sorted(Comparator.comparingInt(EventCardId::index))
-                    .toList();
+            List<EventCardId> drawn = ScenarioQuery.isDesperateAlliance(state)
+                    ? ScenarioQuery.playableSetAside(state, catalog, player)
+                    : state.eventCards().values().stream()
+                            .filter(card -> card.location() instanceof EventCardLocation.DrawnUnread drawnUnread
+                                    && drawnUnread.player().equals(player))
+                            .map(EventCard::id)
+                            .sorted(Comparator.comparingInt(EventCardId::index))
+                            .toList();
             if (drawn.isEmpty()) {
                 continue;
             }
@@ -423,13 +432,16 @@ final class RegroupingDecider {
                 .doubleOrderPlacementHolders(state, catalog).stream()
                 .filter(holder -> activeSeatingOrder.contains(holder.player()))
                 .toList();
-        pending = StageThreeLeadershipDecider.doubledPlacementSchedule(pending, doublePlacers);
+        pending = StageThreeLeadershipDecider.doubledPlacementSchedule(
+                pending, doublePlacers.stream().map(StageThreeLeadershipQuery.Holder::player).toList());
+        pending = StageThreeLeadershipDecider.doubledPlacementSchedule(
+                pending, ScenarioQuery.doubleOrderPlacers(state));
         Optional<PlayerId> cerebrateOwner = LeadershipChoiceQuery.cerebrateFreeOrderGrantHolder(afterPass, catalog);
         if (cerebrateOwner.isPresent() && activeSeatingOrder.contains(cerebrateOwner.get())) {
             pending = pending.plus(0, cerebrateOwner.get());
         }
         Event.PlanningPhaseBegan began = new Event.PlanningPhaseBegan(
-                next, pending, TreePVector.from(EventCardDecider.preemptiveActionRoster(afterPass, catalog)));
+                flow.round() + 1, next, pending, TreePVector.from(EventCardDecider.preemptiveActionRoster(afterPass, catalog)));
 
         List<Event> events = new ArrayList<>();
         // (Return To Aiur, BW11) this Regrouping Phase is ending: count every protection down.
@@ -528,7 +540,7 @@ final class RegroupingDecider {
      * ({@code RuleId.VAR_BG_140}).
      */
     private static Optional<Event.GameEnded> checkNormalVictory(GameState state, Catalog catalog) {
-        if (VariantQuery.galacticConquest(state)) {
+        if (VariantQuery.galacticConquest(state) || ScenarioQuery.isScenario(state)) {
             return Optional.empty();
         }
         PSet<PlayerId> crossers = HashTreePSet.empty();
@@ -562,7 +574,7 @@ final class RegroupingDecider {
      * here. Never in Galactic Conquest ({@code RuleId.VAR_BG_010}).
      */
     private static Optional<Event.GameEnded> checkSpecialVictory(GameState state, Catalog catalog) {
-        if (VariantQuery.galacticConquest(state) || !WinQuery.isTopEventCardStageIII(state, catalog)) {
+        if (VariantQuery.galacticConquest(state) || ScenarioQuery.isScenario(state) || !WinQuery.isTopEventCardStageIII(state, catalog)) {
             return Optional.empty();
         }
         PSet<PlayerId> qualifiers = HashTreePSet.empty();
@@ -576,6 +588,12 @@ final class RegroupingDecider {
         }
         VictoryOutcome outcome = WinQuery.resolveSpecialVictory(state, catalog, qualifiers);
         return Optional.of(new Event.GameEnded(outcome.resolution(), outcome.winners()));
+    }
+
+    /** {@code RuleId.REGR_BG_020}: enemy units stand on something of {@code owner}'s, and no teammate's ({@code RuleId.SCEN_BW_120}). */
+    private static boolean isOverrun(GameState state, PlayerId owner, PlanetId planet, int areaIndex) {
+        return RegroupingQuery.hasEnemyUnitInArea(state, owner, planet, areaIndex)
+                && !ScenarioQuery.isSpared(state, owner, planet, areaIndex);
     }
 
     /**
@@ -598,18 +616,18 @@ final class RegroupingDecider {
     private static List<Event> destroyBasesAndTransports(GameState state) {
         List<Event> events = new ArrayList<>();
         for (Base base : state.bases().values()) {
-            if (RegroupingQuery.hasEnemyUnitInArea(state, base.id().owner(), base.planet(), base.areaIndex())) {
+            if (isOverrun(state, base.id().owner(), base.planet(), base.areaIndex())) {
                 events.add(new Event.BaseDestroyed(base.id().owner(), base.id()));
             }
         }
         for (Installation installation : state.installations().values()) {
-            if (RegroupingQuery.hasEnemyUnitInArea(
+            if (isOverrun(
                     state, installation.id().owner(), installation.planet(), installation.areaIndex())) {
                 events.add(new Event.InstallationDestroyed(installation.id().owner(), installation.id()));
             }
         }
         for (GuardToken token : state.guardTokens().values()) {
-            if (RegroupingQuery.hasEnemyUnitInArea(state, token.id().owner(), token.planet(), token.areaIndex())) {
+            if (isOverrun(state, token.id().owner(), token.planet(), token.areaIndex())) {
                 events.add(new Event.GuardTokenDiscarded(token.id().owner(), token.id()));
             }
         }
@@ -644,7 +662,10 @@ final class RegroupingDecider {
             }
             PlayerId player = owner.get();
             boolean keeps = RegroupingQuery.hasFriendlyBaseOnPlanet(state, player, id.planet())
-                    && !ConstructionQuery.isEnemyArea(state, player, id.planet(), id.areaIndex());
+                    && (!ConstructionQuery.isEnemyArea(state, player, id.planet(), id.areaIndex())
+                            // RuleId.SCEN_BW_120: nobody takes a Resource card from a teammate.
+                            || ScenarioQuery.isScenario(state) && VariantQuery.isHeldByTeammate(
+                                    state, player, id.planet(), id.areaIndex()));
             if (!keeps) {
                 events.add(new Event.ResourceCardLost(player, id));
             }

@@ -156,7 +156,7 @@ final class TerranLeadershipDecider {
         if (ConstructionQuery.effectiveUnitCountInArea(state, catalog, player, planet, areaIndex) + 1 > limit) {
             return Optional.of(new Rejection.AreaUnitLimitExceeded(planet, areaIndex, limit, RuleId.LEAD_BW_050));
         }
-        int componentLimit = ComponentLimitQuery.unitComponentLimit(catalog, unit);
+        int componentLimit = ComponentLimitQuery.unitComponentLimit(state, catalog, player, unit);
         if (ComponentLimitQuery.unitsInPlay(state, player, unit) >= componentLimit) {
             return Optional.of(new Rejection.UnitComponentLimitExceeded(unit, componentLimit, RuleId.UNIT_BG_050));
         }

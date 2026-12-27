@@ -2,7 +2,7 @@
 
 The roadmap for the *Brood War* expansion layer, milestone by milestone. This is a **standalone
 companion to `docs/implementation-plan.md`**, not a section of it: the base game's plan (M0–M11)
-is finished and closed, and Brood War is large enough — 82 rule IDs, six new subsystems, a second
+is finished and closed, and Brood War is large enough — 113 rule IDs, six new subsystems, a second
 complete component library, and 92 individually-authored card designs — that folding it back in as
 "M12" would have understated it by an order of magnitude.
 
@@ -76,7 +76,7 @@ harvesting/force mining (`RES-BG-*`), or conquest scoring. The spine holds.
 
 ## 2. Scope
 
-**In scope: all 82 `-BW-` rule IDs**, i.e. every rule in `docs/rules.md` whose `SRC` segment is
+**In scope: all 113 `-BW-` rule IDs**, i.e. every rule in `docs/rules.md` whose `SRC` segment is
 `BW`, plus every `-BG-` rule those supersede (both branches must keep working — see §3, D1) — plus
 the printed card content that carries no rule ID of its own, which is the bulk of the actual work:
 
@@ -93,10 +93,6 @@ Event-card designs across 6. Brood War's 92 is those two milestones put together
 
 **Out of scope, permanently:**
 
-- **Individual scenario content** (Brood War pp. 13–16). `docs/rules.md`'s own scope note already
-  excludes these — they're image-only pages of per-scenario setup. BW14 implements the
-  `SCEN-BW-*` *framework* only, and a scenario becomes a data file a future milestone (or a user)
-  supplies.
 - **`VAR-BG-*`** (base-game Team Play, Galactic Conquest) — those stay in
   `docs/implementation-plan.md`'s M12. `VAR-BW-200` Survival and `SCEN-BW-060` both *reference*
   Team Play, so BW13 depends on that milestone landing first, or on Team Play being stubbed.
@@ -994,27 +990,13 @@ expansion's real close-out milestone** — everything but the scenario framework
 stages, installations, Defend orders, the special-order pool, the Star order, new modules and
 keywords, heroes — runs end to end from a recorded command log.
 
-### BW14 — Scenario framework (last, deliberately shallow)
+### BW14 — Scenarios
 
-**Goal:** close the last nine rule IDs without over-building for content that doesn't exist.
+**Goal:** the four scenarios printed in the rulebook, playable. Planned as a framework without
+content while the pages were missing; the owner supplied them in December 2026 and `docs/rules.md`
+now has them. Details: `docs/plans/bw14-scenarios-plan.md`.
 
-Scenarios are explicitly low-priority (owner-confirmed) and no individual scenario is transcribed
-anywhere — `docs/rules.md` excludes them as image-only pages. So this milestone implements the
-`SCEN-BW-*` framework only, and does not attempt to make any particular scenario playable:
-
-- `SCEN-BW-020`'s replacement setup sequence, `SCEN-BW-030`'s per-scenario victory conditions as a
-  pluggable shape, `SCEN-BW-040` seating, `SCEN-BW-050` round counting (the one existing consumer
-  of `Flow.round`, which `docs/architecture.md §5` has carried unused since M2 for exactly this),
-  `SCEN-BW-060` teams via M12's Team Play, `SCEN-BW-070`'s Leadership-off default,
-  `SCEN-BW-090`'s mode exclusivity.
-- `SCEN-BW-080` **scenario items** are implemented last within this milestone and may be dropped
-  from it entirely: they are the only framework rule that adds a persistent board entity, and
-  there is no scenario data that would exercise one. Decide at the milestone, not now.
-
-**Rules:** `SCEN-BW-010`…`090`.
-
-**Exit:** the framework is rule-ID-covered and a synthetic test scenario runs end to end; real
-scenario content stays data, supplied later or never.
+**Rules:** `SCEN-BW-010`…`590`.
 
 ---
 
@@ -1046,10 +1028,7 @@ scenario content stays data, supplied later or never.
 - **Variants and game modes (BW12/BW13) after the rules they toggle**, unchanged from the base
   game's own reasoning: they are switches over a complete rule set, and half of `VAR-BW-*` toggles
   subsystems BW3–BW11 build.
-- **Scenarios (BW14) are dead last and deliberately shallow.** They are the lowest-priority part
-  of the expansion, no scenario content exists in any transcribed form, and the framework has no
-  consumer until some does. Putting them last means BW13 is a genuine close-out: the expansion is
-  playable and fully covered except for nine framework IDs with no content behind them.
+- **Scenarios (BW14) are last**, since they build on everything else.
 - **The two core-invariant changes (D5 Mind Control, D11 off-board units) are audited against the
   same queries.** D11 lands at BW3 because Setup needs it; D5 at BW8 because Mind Control does; F8's
   installation audit at BW4 sits between them and cross-checks both. Three passes over "what counts
@@ -1100,8 +1079,7 @@ confirms the four-field shape exactly.
 a general per-race rule, so no generic per-player cap is needed (BW8). A15 makes it a component
 count as well.
 
-**A10 — Scenarios are the last milestone and need not be fully worked out.** Split out as BW14,
-deliberately shallow, with `SCEN-BW-080`'s items explicitly droppable.
+**A10 — Scenarios are the last milestone.** Split out as BW14.
 
 **A11 — BW9 stays a milestone of this plan** rather than being promoted to its own doc. Still true,
 though the card-content work is now three milestones (BW9, BW10, BW11) rather than one.
@@ -1136,14 +1114,13 @@ by a separate ruling, but recorded here because it reverses a locked-in decision
 
 ### Still open
 
-Nothing blocking. Two items to settle at their own milestone rather than now: Sacrifice's vehicle
+Nothing blocking. One item to settle at its own milestone rather than now: Sacrifice's vehicle
 (`Ability.Innate` variant vs. plain `boolean`), decided at BW8 against the timing it actually needs
-(D4); and whether `SCEN-BW-080`'s scenario items are built at all, decided at BW14 (A10).
+(D4).
 
 ---
 
 ## 9. Deferred / explicitly out of scope
 
-- **Individual scenario setups** (`docs/rules.md`, "Scope of this pass") — data, not code.
 - **`VAR-BG-*`** base-game variants — `docs/implementation-plan.md` M12.
 - **Networking, UI, persistence** — outside the engine's scope entirely, unchanged since M0.

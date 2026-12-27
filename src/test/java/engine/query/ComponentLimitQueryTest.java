@@ -35,6 +35,7 @@ import org.pcollections.TreePVector;
 class ComponentLimitQueryTest {
 
     private static final PlayerId KERRIGAN = GameStateFixtures.KERRIGAN;
+    private static final GameState ANY_GAME = new GameStateBuilder().firstPlayer(KERRIGAN).turnOrder(KERRIGAN).build();
     private static final Catalog CATALOG = CatalogFixtures.m1Stub();
 
     // Printed physical component counts, read straight off the catalog rather than restated —
@@ -75,7 +76,7 @@ class ComponentLimitQueryTest {
     void workerComponentLimitReadsThePlayersRaceFromCatalog() {
         Player player = kerrigan(new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty());
 
-        assertEquals(WORKER_COMPONENT_LIMIT, ComponentLimitQuery.workerComponentLimit(CATALOG, player));
+        assertEquals(WORKER_COMPONENT_LIMIT, ComponentLimitQuery.workerComponentLimit(ANY_GAME, CATALOG, player));
     }
 
     @Test
@@ -133,7 +134,7 @@ class ComponentLimitQueryTest {
     void transportComponentLimitReadsThePlayersRaceFromCatalog() {
         Player player = kerrigan(new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty());
 
-        assertEquals(TRANSPORT_COMPONENT_LIMIT, ComponentLimitQuery.transportComponentLimit(CATALOG, player));
+        assertEquals(TRANSPORT_COMPONENT_LIMIT, ComponentLimitQuery.transportComponentLimit(ANY_GAME, CATALOG, player));
     }
 
     @Test
@@ -188,9 +189,9 @@ class ComponentLimitQueryTest {
 
     @Test
     void unitComponentLimitReadsThePrintedPerFactionFigureCount() {
-        assertEquals(ZERGLING_COMPONENT_LIMIT, ComponentLimitQuery.unitComponentLimit(CATALOG, CatalogFixtures.ZERG_ZERGLING));
-        assertEquals(HYDRALISK_COMPONENT_LIMIT, ComponentLimitQuery.unitComponentLimit(CATALOG, CatalogFixtures.ZERG_HYDRALISK));
-        assertEquals(MARINE_COMPONENT_LIMIT, ComponentLimitQuery.unitComponentLimit(CATALOG, CatalogFixtures.TERRAN_MARINE));
+        assertEquals(ZERGLING_COMPONENT_LIMIT, ComponentLimitQuery.unitComponentLimit(ANY_GAME, CATALOG, KERRIGAN, CatalogFixtures.ZERG_ZERGLING));
+        assertEquals(HYDRALISK_COMPONENT_LIMIT, ComponentLimitQuery.unitComponentLimit(ANY_GAME, CATALOG, KERRIGAN, CatalogFixtures.ZERG_HYDRALISK));
+        assertEquals(MARINE_COMPONENT_LIMIT, ComponentLimitQuery.unitComponentLimit(ANY_GAME, CATALOG, KERRIGAN, CatalogFixtures.TERRAN_MARINE));
     }
 
     /** {@code INST-BW-010}…{@code 050} (BW4.1): mirrors {@link #unitsInPlayCountsOnlyThisOwnersUnitsOfThisTypeAndDropsDestroyedOnes}. */

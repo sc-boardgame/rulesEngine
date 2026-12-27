@@ -13,6 +13,7 @@ import engine.query.FactionSheetQuery;
 import engine.query.LeadershipChoiceQuery;
 import engine.query.ModuleQuery;
 import engine.query.OrderPlacementQuery;
+import engine.query.ScenarioQuery;
 import engine.rules.RuleId;
 import engine.state.Frame;
 import engine.state.GameState;
@@ -291,7 +292,7 @@ final class PlanningDecider {
         int lost = special ? state.players().get(player).lostComponents().specialOrders().getOrDefault(type, 0) : 0;
         FactionSheetDef sheet = FactionSheetQuery.forPlayer(state, catalog, player);
         int max = special ? sheet.specialOrderTokenCounts().get(type) : sheet.normalOrderTokenCounts().get(type);
-        if (placed + pooled + lost >= max) {
+        if (placed + pooled + lost >= max * ScenarioQuery.pieceSets(state, player)) {
             return Optional.of(new Rejection.OrderTypeExhausted(type, RuleId.PLAN_BG_015));
         }
         return Optional.empty();

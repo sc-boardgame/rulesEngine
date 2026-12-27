@@ -28,6 +28,7 @@ import engine.query.EventCardTurnQuery;
 import engine.query.LeadershipChoiceQuery;
 import engine.query.ResourcePaymentQuery.CardPayment;
 import engine.query.RoundQuery;
+import engine.query.ScenarioQuery;
 import engine.query.UnitQuery;
 import engine.query.VictoryOutcome;
 import engine.query.WinQuery;
@@ -177,12 +178,7 @@ final class EventCardDecider {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.WrongStrategyChoiceCommand(command.card(), RuleId.REGR_BG_010));
         }
-        List<Event> events = new ArrayList<>();
-        // RuleId.SET_BG_070: the Event deck is never reshuffled, so a draw from an empty deck draws
-        // nothing and the rest of the action still happens (as Hasten The End already reads it).
-        if (!state.eventDeck().isEmpty()) {
-            events.add(new Event.EventCardDrawn(command.player(), state.eventDeck().get(0)));
-        }
+        List<Event> events = new ArrayList<>(ScenarioDecider.drawEventCard(state, command.player()));
         events.add(new Event.StrategyChoiceResolved(command.player()));
         return new Decider.DecideOutcome.Decided(events);
     }
@@ -401,6 +397,10 @@ final class EventCardDecider {
                     new Rejection.EndDrawsNearCardMustBePlayedFirst(RuleId.REGR_BG_160));
         }
         List<EventCardId> held = EventCardTurnQuery.heldRevealedCards(state, player);
+        if (ScenarioQuery.isDesperateAlliance(state)) {
+            // RuleId.SCEN_BW_410: "each player executes one of the four (unused) cards".
+            return new Decider.DecideOutcome.Refused(new Rejection.IllegalEventCardSelection(RuleId.SCEN_BW_410));
+        }
         List<Event> events = held.isEmpty()
                 ? List.of()
                 : List.of(new Event.EventCardsDiscardedUnexecuted(player, HashTreePSet.from(held)));
@@ -474,8 +474,9 @@ final class EventCardDecider {
         List<EventCardId> remaining = EventCardTurnQuery.heldRevealedCards(current, player);
         GameState afterDiscard = current;
         if (!remaining.isEmpty()) {
-            Event.EventCardsDiscardedUnexecuted discarded =
-                    new Event.EventCardsDiscardedUnexecuted(player, HashTreePSet.from(remaining));
+            Event discarded = ScenarioQuery.isDesperateAlliance(current)
+                    ? new Event.EventCardsSetAside(player, HashTreePSet.from(remaining))
+                    : new Event.EventCardsDiscardedUnexecuted(player, HashTreePSet.from(remaining));
             events.add(discarded);
             afterDiscard = Applier.apply(current, discarded);
         }
@@ -865,7 +866,7 @@ final class EventCardDecider {
             return new Decider.DecideOutcome.Refused(new Rejection.IllegalEventCardResolution(card, RuleId.REGR_BG_140));
         }
         Player workerPlayer = state.players().get(player);
-        int workerLimit = ComponentLimitQuery.workerComponentLimit(catalog, workerPlayer);
+        int workerLimit = ComponentLimitQuery.workerComponentLimit(state, catalog, workerPlayer);
         if (ComponentLimitQuery.workersInPlay(workerPlayer) + effect.workers() > workerLimit) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.WorkerComponentLimitExceeded(workerLimit, RuleId.UNIT_BG_050));
@@ -1309,7 +1310,7 @@ final class EventCardDecider {
             grantedByType.merge(gift.unit(), gift.count(), Integer::sum);
         }
         for (Map.Entry<UnitDefId, Integer> entry : grantedByType.entrySet()) {
-            int limit = ComponentLimitQuery.unitComponentLimit(catalog, entry.getKey());
+            int limit = ComponentLimitQuery.unitComponentLimit(state, catalog, player, entry.getKey());
             if (ComponentLimitQuery.unitsInPlay(state, player, entry.getKey()) + entry.getValue() > limit) {
                 return new Decider.DecideOutcome.Refused(
                         new Rejection.UnitComponentLimitExceeded(entry.getKey(), limit, RuleId.UNIT_BG_050));
@@ -1366,7 +1367,7 @@ final class EventCardDecider {
             }
         }
         Player transportPlayer = state.players().get(player);
-        int transportLimit = ComponentLimitQuery.transportComponentLimit(catalog, transportPlayer);
+        int transportLimit = ComponentLimitQuery.transportComponentLimit(state, catalog, transportPlayer);
         if (ComponentLimitQuery.transportsInPlay(state, player) + requiredCount > transportLimit) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.TransportComponentLimitExceeded(transportLimit, RuleId.UNIT_BG_050));

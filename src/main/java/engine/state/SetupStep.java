@@ -37,5 +37,7 @@ public enum SetupStep {
     /** Step 9: each player separates his faction's cards into a Combat deck and a Technology deck — {@code SET-BG-090}. */
     SPLIT_DECKS,
     /** Step 10: each player shuffles his Combat deck and draws a starting hand — {@code SET-BG-100}. */
-    DRAW_STARTING_HANDS
+    DRAW_STARTING_HANDS,
+    /** Only the scenario Desperate Alliance has it ({@code SCEN-BW-410}). */
+    CHOOSE_SCENARIO_EVENT_CARDS
 }

@@ -1,11 +1,13 @@
 package engine.query;
 
+import engine.catalog.ScenarioDef;
 import engine.state.GameState;
 import engine.state.PlanetId;
 import engine.state.PlayerId;
 import engine.state.Variant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import org.pcollections.HashTreePSet;
 import org.pcollections.PSet;
 import org.pcollections.PVector;
@@ -92,9 +94,14 @@ public final class VariantQuery {
     /**
      * {@code RuleId.VAR_BG_070}: {@code player} and, under Team Play, his teammate, in seat order.
      * Teammates "sit as far apart as possible" (Team 1, 2, 1, 2, or 1, 2, 3, 1, 2, 3), which is every
-     * seat the same distance modulo the number of teams.
+     * seat the same distance modulo the number of teams. A scenario names its teams itself ({@code
+     * RuleId.SCEN_BW_060}).
      */
     public static List<PlayerId> teamOf(GameState state, PlayerId player) {
+        Optional<ScenarioDef> scenario = state.ruleset().scenario();
+        if (scenario.isPresent()) {
+            return ScenarioQuery.teamOf(state, scenario.get(), player);
+        }
         PVector<PlayerId> seats = state.flow().turnOrder();
         int seat = seats.indexOf(player);
         if (!teamPlay(state) || seat < 0) {

@@ -3496,7 +3496,7 @@ class DeciderTest {
             new Event.RegroupingStepAdvanced(RegroupingStep.PLAY_EVENT_CARDS),
             new Event.RegroupingStepAdvanced(RegroupingStep.DISCARD_COMBAT_CARDS),
             new Event.FirstPlayerPassed(GameStateFixtures.RAYNOR),
-            new Event.PlanningPhaseBegan(GameStateFixtures.RAYNOR, TreePVector.from(List.of(
+            new Event.PlanningPhaseBegan(2, GameStateFixtures.RAYNOR, TreePVector.from(List.of(
                     GameStateFixtures.RAYNOR, GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR,
                     GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR, GameStateFixtures.KERRIGAN,
                     GameStateFixtures.RAYNOR, GameStateFixtures.KERRIGAN))));

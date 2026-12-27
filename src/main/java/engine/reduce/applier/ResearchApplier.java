@@ -37,7 +37,8 @@ final class ResearchApplier {
         PVector<Frame> stack = state.flow().stack();
         Frame.ResearchFrame frame = (Frame.ResearchFrame) stack.get(0);
         Frame.ResearchFrame updated =
-                new Frame.ResearchFrame(frame.order(), frame.planet(), event.step(), frame.purchasedCombatDeckCards());
+                new Frame.ResearchFrame(frame.order(), frame.planet(), event.step(), frame.purchasedCombatDeckCards(),
+                        frame.bunkerRepaired());
         PVector<Frame> newStack = stack.with(0, updated);
         Flow flow = state.flow();
         return Applier.withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
@@ -78,7 +79,8 @@ final class ResearchApplier {
     private static GameState withPurchasedCombatDeckCards(GameState state, PSet<CardId> gained) {
         PVector<Frame> stack = state.flow().stack();
         Frame.ResearchFrame frame = (Frame.ResearchFrame) stack.get(0);
-        Frame.ResearchFrame updated = new Frame.ResearchFrame(frame.order(), frame.planet(), frame.step(), gained);
+        Frame.ResearchFrame updated = new Frame.ResearchFrame(
+                frame.order(), frame.planet(), frame.step(), gained, frame.bunkerRepaired());
         PVector<Frame> newStack = stack.with(0, updated);
         Flow flow = state.flow();
         return Applier.withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));

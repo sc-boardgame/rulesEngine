@@ -113,7 +113,7 @@ public record PlayerView(
                 state.resourceCards(),
                 state.eventCards(),
                 TreePVector.empty(),
-                state.guardTokens(), state.conquestPointTokens(), state.transportImmunity());
+                state.guardTokens(), state.conquestPointTokens(), state.transportImmunity(), state.scenarioItems());
     }
 
     private static GameState withoutOrders(GameState state) {
@@ -133,7 +133,7 @@ public record PlayerView(
                 state.resourceCards(),
                 state.eventCards(),
                 state.eventDeck(),
-                state.guardTokens(), state.conquestPointTokens(), state.transportImmunity());
+                state.guardTokens(), state.conquestPointTokens(), state.transportImmunity(), state.scenarioItems());
     }
 
     /**
@@ -150,6 +150,7 @@ public record PlayerView(
             EventCardLocation location = entry.getValue().location();
             boolean hidden = location instanceof EventCardLocation.DrawnUnread
                     || (location instanceof EventCardLocation.Revealed revealed && !revealed.player().equals(viewer))
+                    || (location instanceof EventCardLocation.SetAside aside && !aside.player().equals(viewer))
                     || (location instanceof EventCardLocation.DrawnForImmediateExecution pending
                             && !pending.player().equals(viewer));
             if (!hidden) {
@@ -172,7 +173,7 @@ public record PlayerView(
                 state.resourceCards(),
                 visible,
                 state.eventDeck(),
-                state.guardTokens(), state.conquestPointTokens(), state.transportImmunity());
+                state.guardTokens(), state.conquestPointTokens(), state.transportImmunity(), state.scenarioItems());
     }
 
     /**
@@ -221,7 +222,7 @@ public record PlayerView(
                 state.resourceCards(),
                 state.eventCards(),
                 state.eventDeck(),
-                state.guardTokens(), state.conquestPointTokens(), state.transportImmunity());
+                state.guardTokens(), state.conquestPointTokens(), state.transportImmunity(), state.scenarioItems());
     }
 
     /**
@@ -289,7 +290,7 @@ public record PlayerView(
                 state.resourceCards(),
                 state.eventCards(),
                 state.eventDeck(),
-                state.guardTokens(), state.conquestPointTokens(), state.transportImmunity());
+                state.guardTokens(), state.conquestPointTokens(), state.transportImmunity(), state.scenarioItems());
     }
 
     /**
@@ -350,7 +351,7 @@ public record PlayerView(
                 state.resourceCards(),
                 state.eventCards(),
                 state.eventDeck(),
-                state.guardTokens(), state.conquestPointTokens(), state.transportImmunity());
+                state.guardTokens(), state.conquestPointTokens(), state.transportImmunity(), state.scenarioItems());
     }
 
     /**
@@ -413,6 +414,11 @@ public record PlayerView(
                 case EventCardLocation.Revealed revealed -> {
                     if (!revealed.player().equals(viewer)) {
                         counts.merge(revealed.player(), 1, Integer::sum);
+                    }
+                }
+                case EventCardLocation.SetAside aside -> {
+                    if (!aside.player().equals(viewer)) {
+                        counts.merge(aside.player(), 1, Integer::sum);
                     }
                 }
                 case EventCardLocation.DrawnForImmediateExecution pending -> {

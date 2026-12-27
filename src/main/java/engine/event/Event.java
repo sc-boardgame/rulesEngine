@@ -24,9 +24,11 @@ import engine.state.EventCardId;
 import engine.state.EventCardLocation;
 import engine.state.GuardTokenId;
 import engine.state.HeroRetaliationTarget;
+import engine.state.Frame;
 import engine.state.InstallationId;
 import engine.state.LeadershipCardId;
 import engine.state.LeadershipCardResolution;
+import engine.state.ModuleType;
 import engine.state.OrderId;
 import engine.state.OrderType;
 import engine.state.PlanetId;
@@ -42,6 +44,8 @@ import engine.state.SetupStep;
 import engine.state.TransportId;
 import engine.state.TriggeredCollateralDamage;
 import engine.state.TriggeredSplash;
+import engine.state.ScenarioItem;
+import engine.state.ScenarioItemPlace;
 import engine.state.UnitId;
 import engine.state.VictoryResolution;
 import java.util.Map;
@@ -1074,6 +1078,9 @@ public sealed interface Event {
      * phase transition is always public, the same treatment {@link ExecutionPhaseBegan}/
      * {@link RegroupingPhaseBegan} already get.
      *
+     * <p>{@code round} is the number of the game round that begins ({@code RuleId.SCEN_BW_050}),
+     * 1 for Setup's own use.
+     *
      * <p>{@code pendingPreemptiveActionChoices}: {@code decide} computes, in the same
      * instant, the seating-order roster of players holding a Preemptive Action card — installed
      * onto the fresh {@code Frame.PlanningFrame} directly, mirroring {@link RegroupingPhaseBegan
@@ -1081,12 +1088,12 @@ public sealed interface Event {
      * play, the overwhelmingly common case.
      */
     record PlanningPhaseBegan(
-            PlayerId firstPlayer, PVector<PlayerId> pending, PVector<PlayerId> pendingPreemptiveActionChoices)
-            implements Event {
+            int round, PlayerId firstPlayer, PVector<PlayerId> pending,
+            PVector<PlayerId> pendingPreemptiveActionChoices) implements Event {
 
         /** {@code pendingPreemptiveActionChoices} empty. */
-        public PlanningPhaseBegan(PlayerId firstPlayer, PVector<PlayerId> pending) {
-            this(firstPlayer, pending, TreePVector.empty());
+        public PlanningPhaseBegan(int round, PlayerId firstPlayer, PVector<PlayerId> pending) {
+            this(round, firstPlayer, pending, TreePVector.empty());
         }
     }
 
@@ -2108,11 +2115,21 @@ public sealed interface Event {
      * can say so without re-deriving it against the card ({@code docs/architecture.md §3.1}'s
      * event-expressiveness bar); it is one fact with the placement, produced by the same rule, so
      * it is a field here rather than an event of its own.
+     *
+     * <p>{@code heroes} names the units a scenario starts as heroes, with the card each comes from
+     * ({@code SCEN-BW-070}).
      */
     record StartingForcesPlaced(
             PlayerId player, PlanetId planet, Map<UnitId, Integer> unitAreas, Map<TransportId, RouteId> transports,
-            int workersGranted, PVector<UnitDefId> unplaced)
+            int workersGranted, PVector<UnitDefId> unplaced, Map<UnitId, LeadershipCardId> heroes)
             implements Event {
+
+        /** No heroes among the units, as in every game but a scenario's ({@code SCEN-BW-100}). */
+        public StartingForcesPlaced(
+                PlayerId player, PlanetId planet, Map<UnitId, Integer> unitAreas,
+                Map<TransportId, RouteId> transports, int workersGranted, PVector<UnitDefId> unplaced) {
+            this(player, planet, unitAreas, transports, workersGranted, unplaced, Map.of());
+        }
 
         /** Every roster unit placed — the shape every base-game and unrestricted-board call has. */
         public StartingForcesPlaced(
@@ -3220,5 +3237,51 @@ public sealed interface Event {
     record EliminatedPlayerPiecesRemoved(
             PlayerId player, PSet<UnitId> units, PSet<InstallationId> installations, PSet<TransportId> transports,
             PSet<GuardTokenId> guardTokens) implements Event {
+    }
+
+    /**
+     * {@code RuleId.SCEN_BW_040}: with every faction chosen, the players sit down in the scenario's
+     * play order, and the first of them starts.
+     */
+    record PlayersSeated(PVector<PlayerId> turnOrder, PlayerId firstPlayer) implements Event {
+    }
+
+    /** {@code RuleId.SCEN_BW_100}: what the players place at the start of the scenario, in this order. */
+    record StartingForcesListed(PVector<Frame.PendingStartingForce> forces) implements Event {
+    }
+
+    /**
+     * {@code RuleId.SCEN_BW_080}: {@code item} is now at {@code place} — set out by the scenario,
+     * picked up by a unit, or left behind where its carrier was destroyed.
+     */
+    record ScenarioItemPlaced(ScenarioItem item, ScenarioItemPlace place) implements Event {
+    }
+
+    /** {@code RuleId.SCEN_BW_400}: what {@code player}'s Faction Sheet shows at the start, where a scenario changes it. */
+    record StartingUpgradesGranted(
+            PlayerId player, PMap<BuildingType, Integer> buildingLevels, PMap<ModuleType, Integer> moduleCounts)
+            implements Event {
+    }
+
+    /**
+     * {@code RuleId.SCEN_BW_410}: {@code cards} lie face down before {@code player} for a later Play
+     * Event Cards step, chosen just now or shown to him this round and not played.
+     */
+    record EventCardsSetAside(PlayerId player, PSet<EventCardId> cards) implements Event {
+    }
+
+    /**
+     * {@code RuleId.SCEN_BW_440}: {@code card} is in {@code player}'s hand for the gas in {@code
+     * payments} and {@code tokensSpent}. {@code combatCardDrawPile} and {@code discardPile} are his
+     * piles without it, the draw pile shuffled if it lay there.
+     */
+    record BunkerRepaired(
+            OrderId order, PlayerId player, CardId card, Map<ResourceCardId, CardPayment> payments,
+            Map<ResourceType, Integer> tokensSpent, PVector<CardId> combatCardDrawPile, PSet<CardId> discardPile,
+            Rng rng) implements Event {
+        @Override
+        public Optional<Rng> rngAfter() {
+            return Optional.of(rng);
+        }
     }
 }

@@ -111,9 +111,7 @@ new subsystems.
   data, they materially change core-mechanic legality or outcomes (Combat-card draw counts,
   hand limits, unit build limits, base movement) and so are tracked the same as any other hard
   rule.
-- **Out of scope (Brood War scenarios):** the individual scenario descriptions (Brood War
-  pp. 13–16) are scenario-specific setups printed as image-only pages and are not captured;
-  only the general **scenario-play framework** (`SCEN-BW-*`) is in scope.
+- **Brood War scenarios** (pp. 13–16) are captured as rules, `SCEN-BW-100` and up.
 - **Known source gap flagged inline:** the Brood War **building → unit mapping** lives on the
   new Faction Sheets, not in the rulebook text, so the `BLG` building-reference table can only
   be partially updated for Brood War (see the note at that table).
@@ -1488,7 +1486,124 @@ _Base game (`BG`):_
 - **[SCEN-BW-090]** Scenario mode is a game mode: it may not be combined with the optional rules,
   and only one game mode may be used per game (see `VAR-BW-210`).
 
-> _Note (scope):_ the individual scenario descriptions (Brood War pp. 13–16) — their specific
-> setups, victory conditions, factions, and special rules — are scenario-specific content
-> printed as image-only pages and are not captured here (see "Scope of this pass"). Only the
-> general framework above (`SCEN-BW-*`) is in scope.
+### Scenarios (Brood War pp. 13–16)
+
+Corrections from the official FAQ (January 2009) are already part of the text below; each is marked
+_(FAQ)_. The maps printed with the scenarios are data, in `engine.catalog.Scenarios`.
+
+- **[SCEN-BW-100]** Starting forces: each faction places the units, bases and transports the
+  scenario lists on the planet it names, in any areas of that planet that can take them, and gets
+  the listed workers. The starting units printed on a Leadership card a scenario hands out are
+  ignored _(FAQ)_.
+- **[SCEN-BW-110]** Conquest point substitute (Desperate Alliance, Eye of the Storm): whenever a
+  player would receive a conquest point, he receives a resource token of his choice instead.
+- **[SCEN-BW-120]** Friendly teamplay (The Quest for Uraj & Khalis, Eye of the Storm): players may
+  choose not to destroy a teammate's bases in friendly areas, and not to take Resource cards from a
+  teammate.
+
+#### The Quest for Uraj & Khalis (4 players)
+
+- **[SCEN-BW-200]** Play order: Queen of Blades (first), Overmind, Tassadar, Arcturus Mengsk.
+  Team 1 is the Queen of Blades and Tassadar, Team 2 the Overmind and Arcturus Mengsk. Queen of
+  Blades: 2 Zerglings, 1 Hydralisk, the Kerrigan hero, 1 transport and 1 base on Antiga Prime,
+  7 workers. Tassadar: 2 Zealots, the Zeratul hero, 1 transport and 1 base on Tarsonis _(FAQ)_,
+  7 workers. Overmind: 1 Infested Command Center, 2 Hydralisks, 4 Zerglings, 1 transport, 1 base and
+  the Khalis crystal on Torus, 8 workers. Arcturus Mengsk: 1 Vulture, 2 Marines, 1 Firebat,
+  1 transport, 1 base and the Uraj crystal on Dylar IV, 8 workers.
+- **[SCEN-BW-210]** Event deck: remove the three "The End Draws Near", "Inspiring Leadership" and
+  "Subtle Planning", then 10 random Stage I and 11 random Stage II cards. When the Event deck runs
+  out, the discarded Stage III cards are shuffled into a new one.
+- **[SCEN-BW-220]** Team 1 wins if both crystals are in areas containing friendly bases on Antiga
+  Prime and/or Tarsonis, and gains no conquest points.
+- **[SCEN-BW-230]** Team 2 wins if Kerrigan and Zeratul are both destroyed, or if it reaches
+  20 conquest points.
+
+#### Eye of the Storm (3–6 players)
+
+- **[SCEN-BW-300]** Play order: Jim Raynor (first), Arcturus Mengsk, Queen of Blades, Overmind,
+  Aldaris, Tassadar. Team 1 is the two Zerg factions, Team 2 the Terran, Team 3 the Protoss. Queen
+  of Blades: 3 Zerglings and 1 base on Paladino Belt; 2 Zerglings, 1 Ultralisk and 1 base on Hydrax
+  _(FAQ)_; 2 transports on Torus; 7 workers. Overmind: 2 Zerglings, 1 Hydralisk and 1 base on Avernus
+  Station; 2 Zerglings, 1 Lurker and 1 base on Antiga Prime _(FAQ)_; 2 transports and the Overmind
+  installation, without its Leadership card, on Avernus Station _(FAQ)_; 7 workers. Jim Raynor:
+  1 Vulture, 3 Marines, 1 base and 1 transport on Moria, 9 workers. Arcturus Mengsk: 2 Marines,
+  2 Firebats, 1 base and 1 transport on Dylar IV _(FAQ)_, 8 workers. Tassadar: 2 Zealots, 1 Dragoon,
+  1 base and 1 transport on Pridewater, 7 workers. Aldaris: 3 Zealots, 1 base and 1 transport on
+  Bhekar Ro, 8 workers.
+- **[SCEN-BW-310]** Event deck: remove every "The End Draws Near", "Inspiring Leadership",
+  "Navigation Error", "Subtle Planning" and "Heroic Strategy". When the Event deck runs out, the
+  discarded Stage III cards are shuffled into a new one.
+- **[SCEN-BW-320]** Teams 2 and 3 win if they have a friendly unit in the area of the Overmind
+  installation at the start of a Regrouping Phase. Team 1 wins if nobody else has by the end of the
+  seventh game round. Collateral Damage cannot destroy the installation.
+- **[SCEN-BW-330]** Teams 2 and 3 cannot use the starting resources printed on their Faction Sheets.
+- **[SCEN-BW-340]** With five players Arcturus Mengsk is left out, with four Tassadar as well, with
+  three the Queen of Blades too. The player left alone on a team also gets everything that belongs to
+  the unused faction of his race: its starting forces and workers, its figures, transports and
+  workers (treated as his own colour), and its order tokens. Whenever he would place one order he
+  places two, eight in a Planning Phase. He uses only his own Combat and Technology decks _(FAQ)_.
+- **[SCEN-BW-350]** With three players the Overmind may also use the starting resources printed on
+  the Queen of Blades' Faction Sheet.
+
+#### Desperate Alliance (2 players)
+
+- **[SCEN-BW-400]** Play order: Jim Raynor (first), Overmind. Jim Raynor: the Jim Raynor hero,
+  3 Marines and 1 base on Dylar IV (the base not in the conquest point area), the Air Support module,
+  8 workers; he draws 6 Combat cards and puts both Bunkers into his hand. Overmind: 3 Zerglings and
+  1 base on Pridewater, 3 Zerglings and 3 Hydralisks on Bhekar Ro, 6 workers. Nobody starts with a
+  transport.
+- **[SCEN-BW-410]** The Event deck is not used. At the end of setup each player secretly takes four
+  of six cards; the rest return to the box. Jim Raynor: Scouting Party, Defensive Strategy, Retreat
+  (Stage I), Flawless Defense Plan, Retreat (Stage II), Unconventional Strategy. Overmind: Preemptive
+  Action, Scouting Party, Aggressive Strategy, Flawless Attack Plan, Double Time, Air Support. In each
+  Play Event Cards step a player executes one of the four he has not used yet, no Stage II card before
+  all his Stage I cards.
+- **[SCEN-BW-420]** Whenever a player would draw an Event card, he draws two Combat cards instead.
+- **[SCEN-BW-430]** The Overmind can only build Zerglings, Hydralisks and Mutalisks; Jim Raynor only
+  Marines, Firebats, Medics and Vultures. Both may also use the figures of the other faction of their
+  race.
+- **[SCEN-BW-440]** Bunker repair: when Jim Raynor uses a special research order, he may spend 1 gas
+  to take a Bunkers card from his deck or discard pile into his hand.
+- **[SCEN-BW-450]** Entrenched Terrans: when Jim Raynor defends, an area with a guard token counts as
+  having a base of his for playing Bunkers.
+- **[SCEN-BW-460]** The bridge: to move from Antiga Prime to an area of Dylar IV without conquest
+  points, a player must control the conquest point area of Dylar IV. No base can be built in or moved
+  to that conquest point area.
+- **[SCEN-BW-470]** The Overmind wins if the Terran base on Dylar IV or the Jim Raynor hero is
+  destroyed. Jim Raynor wins if the Overmind has not won by the end of the fifth game round.
+
+#### Trump Card (3 players)
+
+- **[SCEN-BW-500]** Play order: Arcturus Mengsk (first), Jim Raynor, Aldaris. Jim Raynor: the Jim
+  Raynor hero, 2 Marines, 1 Firebat, 1 Wraith and 1 base on Bhekar Ro, 8 workers. Arcturus Mengsk:
+  2 Marines, 2 Firebats, 1 Vulture and 1 base on Dylar IV, 7 workers, the level II Barracks. Aldaris:
+  2 Zealots, 1 Scout, the Fenix hero and 1 base on Pridewater, 8 workers. The Overmind, played by
+  nobody: 2 Zerglings, 1 Hydralisk and 1 base each on Antiga Prime and Tarsonis, 6 workers, the
+  Endless Hunger Leadership card, the level I Spire, and a transport on each of Torus–Dylar IV,
+  Torus–Tarsonis and Torus–Antiga Prime.
+- **[SCEN-BW-510]** Event deck: remove only Navigation Error x2, Refinery Bombardment x2, Advanced
+  Reconnaissance x2, Versatile Strategy x2, Subtle Planning and Encrypted Data Chip (Stage I);
+  Industrial Strategy, Refinery Sabotage x2, Rich Vein x2, Saboteur x2, Xel'Naga Artifact and one
+  Heroic Strategy (Stage II); Materials Shortage, Informant x2, Double Time x2, Accelerated Progress
+  x2 and Inspiring Leadership (Stage III).
+- **[SCEN-BW-520]** Arcturus Mengsk wins with 12 conquest points, or once two "The End Draws Near"
+  have been played. Aldaris wins if every Zerg base has been destroyed. Jim Raynor wins if the
+  Confederate base on Dylar IV is destroyed or a Zerg unit moves to Dylar IV. Neither of these two
+  gains conquest points.
+- **[SCEN-BW-530]** Aldaris may not place orders on Dylar IV.
+- **[SCEN-BW-540]** The Jim Raynor hero starts carrying the Psi Emitter, and nobody else can carry it.
+  It is placed on the planet by itself as soon as he reaches Dylar IV.
+- **[SCEN-BW-550]** The Overmind's figures are built and defended by the Jim Raynor player, but are
+  not his forces, and he may not mobilize into an area with Overmind units or bases.
+- **[SCEN-BW-560]** Overmind transports cannot be destroyed, moved, or used to evade Air Support, and
+  no more can be built.
+- **[SCEN-BW-570]** Overmind turn: before each Planning Phase the Overmind executes one Build order on
+  each planet with a Zerg base, with its own workers and resources and by the normal rules except the
+  build limits. Once the Psi Emitter is on Dylar IV, it first executes one Mobilize order on Torus or
+  Dylar IV; instead of starting a battle, its units eliminate every non-Zerg unit in the one enemy
+  area they may enter.
+- **[SCEN-BW-580]** Overmind bases are destroyed like any other, but only while no Overmind unit is on
+  the planet.
+- **[SCEN-BW-590]** When Overmind units defend, the Jim Raynor player decides for them. He draws as
+  many Overmind Combat cards as it has units there plus two, and discards them all after the battle.
+  Overmind units that must retreat or withdraw are destroyed.

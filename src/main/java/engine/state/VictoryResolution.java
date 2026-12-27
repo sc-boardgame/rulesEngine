@@ -29,7 +29,7 @@ import org.pcollections.PSet;
 public sealed interface VictoryResolution extends Serializable {
 
     /**
-     * Which of {@link VictoryKind}'s four this resolution is. A pure projection, not a stored
+     * Which of {@link VictoryKind}'s this resolution is. A pure projection, not a stored
      * component — it never reaches the wire manifest ({@code engine.WireManifest} reads record
      * components only), and it keeps the cheap enum tag available to {@code
      * engine.reduce.decider.Decider#victoryRuleId} and to clients that only need the tag.
@@ -127,6 +127,14 @@ public sealed interface VictoryResolution extends Serializable {
         @Override
         public VictoryKind kind() {
             return VictoryKind.ELIMINATION;
+        }
+    }
+
+    /** {@code RuleId.SCEN_BW_030}: the winners did what their scenario asked of them. No tiebreak exists for it. */
+    record Scenario(ScenarioGoal goal) implements VictoryResolution {
+        @Override
+        public VictoryKind kind() {
+            return VictoryKind.SCENARIO;
         }
     }
 }

@@ -3254,7 +3254,7 @@ class EngineTest {
                         new Event.CombatCardsDiscarded(kerrigan, HashTreePSet.singleton(new CardId(11))),
                         new Event.HandLimitSatisfied(kerrigan),
                         new Event.FirstPlayerPassed(raynor),
-                        new Event.PlanningPhaseBegan(raynor, freshSchedule)),
+                        new Event.PlanningPhaseBegan(2, raynor, freshSchedule)),
                 discarded.events(),
                 "the last remaining discard closes Step 9, so Step 10 fires in the same beat (RuleId.REGR_BG_190)");
         state = discarded.state();
@@ -3367,7 +3367,7 @@ class EngineTest {
                         new Event.RegroupingStepAdvanced(RegroupingStep.PLAY_EVENT_CARDS),
                         new Event.RegroupingStepAdvanced(RegroupingStep.DISCARD_COMBAT_CARDS),
                         new Event.FirstPlayerPassed(raynor),
-                        new Event.PlanningPhaseBegan(raynor, TreePVector.from(List.of(
+                        new Event.PlanningPhaseBegan(2, raynor, TreePVector.from(List.of(
                                 raynor, kerrigan, raynor, kerrigan, raynor, kerrigan, raynor, kerrigan)))),
                 closed.events(),
                 "no other order exists anywhere, so this was the Execution Phase's last order (M5.2, RND-BG-020);"

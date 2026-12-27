@@ -1238,7 +1238,7 @@ class ApplierTest {
         GameState state = GameStateFixtures.twoPlayerRegroupingPhase();
         var pending = TreePVector.from(java.util.List.of(GameStateFixtures.RAYNOR, GameStateFixtures.KERRIGAN));
 
-        GameState next = Applier.apply(state, new Event.PlanningPhaseBegan(GameStateFixtures.RAYNOR, pending));
+        GameState next = Applier.apply(state, new Event.PlanningPhaseBegan(2, GameStateFixtures.RAYNOR, pending));
 
         assertEquals(1, next.flow().stack().size());
         Frame.PlanningFrame frame = assertInstanceOf(Frame.PlanningFrame.class, next.flow().stack().get(0));

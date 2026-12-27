@@ -172,7 +172,7 @@ class RegroupingDeciderStepEightTest {
                         new Event.EventCardsDiscardedUnexecuted(TASSADAR, HashTreePSet.singleton(tassadarCard)),
                         new Event.RegroupingStepAdvanced(RegroupingStep.DISCARD_COMBAT_CARDS),
                         new Event.FirstPlayerPassed(RAYNOR),
-                        new Event.PlanningPhaseBegan(RAYNOR, TreePVector.from(List.of(
+                        new Event.PlanningPhaseBegan(2, RAYNOR, TreePVector.from(List.of(
                                 RAYNOR, TASSADAR, KERRIGAN, RAYNOR, TASSADAR, KERRIGAN,
                                 RAYNOR, TASSADAR, KERRIGAN, RAYNOR, TASSADAR, KERRIGAN)))),
                 tassadarDecided.events());

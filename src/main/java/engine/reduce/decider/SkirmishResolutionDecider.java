@@ -22,6 +22,7 @@ import engine.query.CombatCardQuery;
 import engine.query.EventCardTurnQuery;
 import engine.query.ComponentLimitQuery;
 import engine.query.ConstructionQuery;
+import engine.query.ScenarioQuery;
 import engine.query.UnitDefQuery;
 import engine.query.UnitPredicateQuery;
 import engine.query.UnitQuery;
@@ -830,7 +831,7 @@ final class SkirmishResolutionDecider {
             candidates.add(new CollateralDamageChoice.DestroyBase());
         }
         if (ConstructionQuery.enemyInstallationInArea(state, ownController, frame.planet(), frame.areaIndex())
-                .isPresent()) {
+                .filter(installation -> !ScenarioQuery.isIndestructible(state, installation.id())).isPresent()) {
             candidates.add(new CollateralDamageChoice.DestroyInstallation());
         }
         ResourceCardId.AreaResourceCardId card = new ResourceCardId.AreaResourceCardId(frame.planet(), frame.areaIndex());

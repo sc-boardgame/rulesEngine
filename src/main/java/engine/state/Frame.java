@@ -2,6 +2,7 @@ package engine.state;
 
 import engine.catalog.Ability;
 import engine.catalog.InstallationDefId;
+import engine.catalog.ScenarioForce;
 import java.io.Serializable;
 import java.util.Optional;
 import org.pcollections.HashTreePMap;
@@ -48,7 +49,17 @@ public sealed interface Frame extends Serializable {
             SetupStep step, Optional<PendingBaseDecision> pendingBaseDecision,
             PVector<PlayerId> pendingZAxisRoutePlacement,
             Optional<PendingLeadershipChoice> pendingLeadershipChoice,
-            Optional<PendingInstallationDecision> pendingInstallationDecision) implements Frame {
+            Optional<PendingInstallationDecision> pendingInstallationDecision,
+            PVector<PendingStartingForce> pendingStartingForces) implements Frame {
+
+        /** {@code pendingStartingForces} starts empty, and stays so outside scenarios. */
+        public SetupFrame(SetupStep step, Optional<PendingBaseDecision> pendingBaseDecision,
+                PVector<PlayerId> pendingZAxisRoutePlacement,
+                Optional<PendingLeadershipChoice> pendingLeadershipChoice,
+                Optional<PendingInstallationDecision> pendingInstallationDecision) {
+            this(step, pendingBaseDecision, pendingZAxisRoutePlacement, pendingLeadershipChoice,
+                    pendingInstallationDecision, TreePVector.empty());
+        }
 
         public SetupFrame(SetupStep step) {
             this(step, Optional.empty(), TreePVector.empty(), Optional.empty(), Optional.empty());
@@ -71,7 +82,7 @@ public sealed interface Frame extends Serializable {
         /** {@code this} with {@code pendingLeadershipChoice} replaced — every other field carried over verbatim. */
         public SetupFrame withPendingLeadershipChoice(Optional<PendingLeadershipChoice> pendingLeadershipChoice) {
             return new SetupFrame(step, pendingBaseDecision, pendingZAxisRoutePlacement, pendingLeadershipChoice,
-                    pendingInstallationDecision);
+                    pendingInstallationDecision, pendingStartingForces);
         }
 
         /**
@@ -81,24 +92,57 @@ public sealed interface Frame extends Serializable {
         public SetupFrame withPendingInstallationDecision(
                 Optional<PendingInstallationDecision> pendingInstallationDecision) {
             return new SetupFrame(step, pendingBaseDecision, pendingZAxisRoutePlacement, pendingLeadershipChoice,
-                    pendingInstallationDecision);
+                    pendingInstallationDecision, pendingStartingForces);
+        }
+
+        /** {@code this} at {@code step} — every other field carried over verbatim. */
+        public SetupFrame withStep(SetupStep step) {
+            return new SetupFrame(step, pendingBaseDecision, pendingZAxisRoutePlacement, pendingLeadershipChoice,
+                    pendingInstallationDecision, pendingStartingForces);
+        }
+
+        /** {@code this} with {@code pendingBaseDecision} replaced — every other field carried over verbatim. */
+        public SetupFrame withPendingBaseDecision(Optional<PendingBaseDecision> pendingBaseDecision) {
+            return new SetupFrame(step, pendingBaseDecision, pendingZAxisRoutePlacement, pendingLeadershipChoice,
+                    pendingInstallationDecision, pendingStartingForces);
+        }
+
+        /** {@code this} with {@code pendingZAxisRoutePlacement} replaced — every other field carried over verbatim. */
+        public SetupFrame withPendingZAxisRoutePlacement(PVector<PlayerId> pendingZAxisRoutePlacement) {
+            return new SetupFrame(step, pendingBaseDecision, pendingZAxisRoutePlacement, pendingLeadershipChoice,
+                    pendingInstallationDecision, pendingStartingForces);
+        }
+
+        /** {@code this} with {@code pendingStartingForces} replaced — every other field carried over verbatim. */
+        public SetupFrame withPendingStartingForces(PVector<PendingStartingForce> pendingStartingForces) {
+            return new SetupFrame(step, pendingBaseDecision, pendingZAxisRoutePlacement, pendingLeadershipChoice,
+                    pendingInstallationDecision, pendingStartingForces);
         }
 
         private Object writeReplace() {
             return new SerialProxy(
                     step, pendingBaseDecision.orElse(null), pendingZAxisRoutePlacement,
-                    pendingLeadershipChoice.orElse(null), pendingInstallationDecision.orElse(null));
+                    pendingLeadershipChoice.orElse(null), pendingInstallationDecision.orElse(null),
+                    pendingStartingForces);
         }
 
         private record SerialProxy(
                 SetupStep step, PendingBaseDecision pendingBaseDecision, PVector<PlayerId> pendingZAxisRoutePlacement,
-                PendingLeadershipChoice pendingLeadershipChoice, PendingInstallationDecision pendingInstallationDecision)
-                implements Serializable {
+                PendingLeadershipChoice pendingLeadershipChoice, PendingInstallationDecision pendingInstallationDecision,
+                PVector<PendingStartingForce> pendingStartingForces) implements Serializable {
             private Object readResolve() {
                 return new SetupFrame(step, Optional.ofNullable(pendingBaseDecision), pendingZAxisRoutePlacement,
-                        Optional.ofNullable(pendingLeadershipChoice), Optional.ofNullable(pendingInstallationDecision));
+                        Optional.ofNullable(pendingLeadershipChoice), Optional.ofNullable(pendingInstallationDecision),
+                        pendingStartingForces);
             }
         }
+    }
+
+    /**
+     * {@code SCEN-BW-100}: pieces {@code player} still has to place, the first of {@code
+     * SetupFrame.pendingStartingForces} now. {@code workers} join his pool with them.
+     */
+    record PendingStartingForce(PlayerId player, ScenarioForce force, int workers) implements Serializable {
     }
 
     /**
@@ -1052,17 +1096,26 @@ public sealed interface Frame extends Serializable {
      * engine.command.Command.ChooseSpecialResearchCapability}'s own {@code TECH_CARD_TO_HAND}
      * option is never reachable for one. Empty whenever no purchase this order made routed to the
      * Combat deck at all.
+     *
+     * <p>{@code bunkerRepaired}: whether this order has already brought back a Bunker ({@code
+     * SCEN-BW-440}).
      */
     record ResearchFrame(
-            OrderId order, PlanetId planet, ResearchStep step, PSet<CardId> purchasedCombatDeckCards)
-            implements Frame {
+            OrderId order, PlanetId planet, ResearchStep step, PSet<CardId> purchasedCombatDeckCards,
+            boolean bunkerRepaired) implements Frame {
 
         /**
          * {@code step} starts at {@link ResearchStep#COMBAT_CARDS}, {@code purchasedCombatDeckCards}
          * starts empty — the shape {@code Event.ResearchStarted} always pushes.
          */
         public ResearchFrame(OrderId order, PlanetId planet) {
-            this(order, planet, ResearchStep.COMBAT_CARDS, HashTreePSet.empty());
+            this(order, planet, ResearchStep.COMBAT_CARDS, HashTreePSet.empty(), false);
+        }
+
+        /** {@code bunkerRepaired} false. */
+        public ResearchFrame(
+                OrderId order, PlanetId planet, ResearchStep step, PSet<CardId> purchasedCombatDeckCards) {
+            this(order, planet, step, purchasedCombatDeckCards, false);
         }
     }
 

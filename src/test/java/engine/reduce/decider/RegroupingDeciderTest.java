@@ -113,7 +113,7 @@ class RegroupingDeciderTest {
         List<Event> events = new java.util.ArrayList<>(leading);
         events.add(new Event.RegroupingStepAdvanced(RegroupingStep.DISCARD_COMBAT_CARDS));
         events.add(new Event.FirstPlayerPassed(RAYNOR));
-        events.add(new Event.PlanningPhaseBegan(RAYNOR, NEW_ROUND_SCHEDULE));
+        events.add(new Event.PlanningPhaseBegan(2, RAYNOR, NEW_ROUND_SCHEDULE));
         return events;
     }
 
@@ -284,7 +284,7 @@ class RegroupingDeciderTest {
                 new Event.RegroupingStepAdvanced(RegroupingStep.DISCARD_COMBAT_CARDS),
                 new Event.TransportImmunityCountedDown(KERRIGAN, 0),
                 new Event.FirstPlayerPassed(RAYNOR),
-                new Event.PlanningPhaseBegan(RAYNOR, NEW_ROUND_SCHEDULE)));
+                new Event.PlanningPhaseBegan(2, RAYNOR, NEW_ROUND_SCHEDULE)));
         assertEquals(events, cascadeTail(state));
     }
 

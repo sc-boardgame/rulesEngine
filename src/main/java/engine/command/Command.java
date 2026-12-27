@@ -23,6 +23,7 @@ import engine.state.RouteId;
 import engine.catalog.Side;
 import engine.state.SpecialResearchCapability;
 import engine.state.TransportId;
+import engine.state.ScenarioItem;
 import engine.state.UnitId;
 import java.util.List;
 import java.util.Map;
@@ -1072,8 +1073,12 @@ public sealed interface Command {
      * event as an automatic side effect, the same "no separate command for an automatic grant"
      * shape {@code Command.PlaceBase}'s Resource-card claim already established.
      */
-    record PlaceStartingForces(PlayerId player, List<Integer> unitAreaIndexes, RouteId transportRoute)
+    record PlaceStartingForces(PlayerId player, List<Integer> unitAreaIndexes, Optional<RouteId> transportRoute)
             implements Command {
+
+        public PlaceStartingForces(PlayerId player, List<Integer> unitAreaIndexes, RouteId transportRoute) {
+            this(player, unitAreaIndexes, Optional.of(transportRoute));
+        }
     }
 
     /**
@@ -1698,5 +1703,23 @@ public sealed interface Command {
      * Legal at any time in the Regrouping Phase, which cannot end before he has taken them.
      */
     record TakeOwedResourceTokens(PlayerId player, Map<ResourceType, Integer> tokens) implements Command {
+    }
+
+    /**
+     * {@code RuleId.SCEN_BW_080}: {@code player}, executing Mobilize {@code order}, has {@code unit}
+     * pick up {@code item} lying in the area the unit is in.
+     */
+    record PickUpScenarioItem(PlayerId player, OrderId order, ScenarioItem item, UnitId unit) implements Command {
+    }
+
+    /** {@code RuleId.SCEN_BW_410}: the Event cards {@code player} takes into Desperate Alliance. */
+    record ChooseScenarioEventCards(PlayerId player, Set<EventCardId> cards) implements Command {
+    }
+
+    /**
+     * {@code RuleId.SCEN_BW_440}: {@code player}, executing special Research {@code order}, pays 1 gas
+     * to take the Bunker {@code card} from his Combat deck or discard pile into his hand.
+     */
+    record RepairBunker(PlayerId player, OrderId order, CardId card, Payment payment) implements Command {
     }
 }

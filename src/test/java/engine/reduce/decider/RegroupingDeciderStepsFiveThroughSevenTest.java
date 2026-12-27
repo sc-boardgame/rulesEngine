@@ -99,7 +99,7 @@ class RegroupingDeciderStepsFiveThroughSevenTest {
         List<Event> events = new java.util.ArrayList<>(leading);
         events.add(new Event.RegroupingStepAdvanced(RegroupingStep.DISCARD_COMBAT_CARDS));
         events.add(new Event.FirstPlayerPassed(RAYNOR));
-        events.add(new Event.PlanningPhaseBegan(RAYNOR, TreePVector.from(List.of(
+        events.add(new Event.PlanningPhaseBegan(2, RAYNOR, TreePVector.from(List.of(
                 RAYNOR, KERRIGAN, RAYNOR, KERRIGAN, RAYNOR, KERRIGAN, RAYNOR, KERRIGAN))));
         return events;
     }

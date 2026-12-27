@@ -30,6 +30,7 @@ import engine.query.ResourcePaymentQuery;
 import engine.query.ResourcePaymentQuery.CardPayment;
 import engine.query.ResourcePaymentQuery.LegalPaymentOutcome;
 import engine.query.ResourcePaymentQuery.PaymentOutcome;
+import engine.query.ScenarioQuery;
 import engine.query.SpecialOrderQuery;
 import engine.query.UnitDefQuery;
 import engine.query.UnitLocationQuery;
@@ -126,7 +127,7 @@ final class BuildDecider {
         Faction faction = workerPlayer.faction();
         Cost perWorker = catalog.workers().get(faction.race()).cost();
         Cost totalCost = new Cost(perWorker.mineral() * build.count(), perWorker.gas() * build.count());
-        int workerLimit = ComponentLimitQuery.workerComponentLimit(catalog, workerPlayer);
+        int workerLimit = ComponentLimitQuery.workerComponentLimit(state, catalog, workerPlayer);
         if (ComponentLimitQuery.workersInPlay(workerPlayer) + build.count() > workerLimit) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.WorkerComponentLimitExceeded(workerLimit, RuleId.UNIT_BG_050));
@@ -168,7 +169,7 @@ final class BuildDecider {
         Player transportPlayer = state.players().get(build.player());
         Faction faction = transportPlayer.faction();
         Cost cost = catalog.transports().get(faction.race()).cost();
-        int transportLimit = ComponentLimitQuery.transportComponentLimit(catalog, transportPlayer);
+        int transportLimit = ComponentLimitQuery.transportComponentLimit(state, catalog, transportPlayer);
         if (ComponentLimitQuery.transportsInPlay(state, build.player()) + 1 > transportLimit) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.TransportComponentLimitExceeded(transportLimit, RuleId.UNIT_BG_050));
@@ -204,7 +205,7 @@ final class BuildDecider {
                     new Rejection.NoFriendlyBase(frame.planet(), RuleId.BLD_BG_040));
         }
         Player workerPlayer = state.players().get(build.player());
-        int workerLimit = ComponentLimitQuery.workerComponentLimit(catalog, workerPlayer);
+        int workerLimit = ComponentLimitQuery.workerComponentLimit(state, catalog, workerPlayer);
         if (ComponentLimitQuery.workersInPlay(workerPlayer) + 1 > workerLimit) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.WorkerComponentLimitExceeded(workerLimit, RuleId.UNIT_BG_050));
@@ -244,7 +245,7 @@ final class BuildDecider {
             return new Decider.DecideOutcome.Refused(new Rejection.TransportAlreadyOnRoute(build.route(), RuleId.BLD_BG_100));
         }
         Player transportPlayer = state.players().get(build.player());
-        int transportLimit = ComponentLimitQuery.transportComponentLimit(catalog, transportPlayer);
+        int transportLimit = ComponentLimitQuery.transportComponentLimit(state, catalog, transportPlayer);
         if (ComponentLimitQuery.transportsInPlay(state, build.player()) + 1 > transportLimit) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.TransportComponentLimitExceeded(transportLimit, RuleId.UNIT_BG_050));
@@ -310,6 +311,10 @@ final class BuildDecider {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.UnitTypeNotUnlocked(build.unit(), RuleId.UNIT_BG_040));
         }
+        if (!ScenarioQuery.mayBuild(state, build.player(), build.unit())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.UnitTypeNotUnlocked(build.unit(), RuleId.SCEN_BW_430));
+        }
         Player player = state.players().get(build.player());
         int limit = ConstructionQuery.unitBuildLimit(state, catalog, player, SpecialOrderQuery.executesAsSpecial(state, catalog, frame.order(), frame.planet()));
         if (frame.unitsBuilt() + 1 > limit) {
@@ -362,7 +367,7 @@ final class BuildDecider {
             return new Decider.DecideOutcome.Refused(new Rejection.AreaUnitLimitExceeded(
                     frame.planet(), build.areaIndex(), areaLimit, RuleId.BLD_BG_110));
         }
-        int unitComponentLimit = ComponentLimitQuery.unitComponentLimit(catalog, build.unit());
+        int unitComponentLimit = ComponentLimitQuery.unitComponentLimit(state, catalog, build.player(), build.unit());
         if (ComponentLimitQuery.unitsInPlay(state, build.player(), build.unit()) + 1 > unitComponentLimit) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.UnitComponentLimitExceeded(build.unit(), unitComponentLimit, RuleId.UNIT_BG_050));
@@ -449,6 +454,10 @@ final class BuildDecider {
         if (!AreaRestrictionQuery.permitsBaseOrInstallation(basePlanetDef.areas().get(build.areaIndex()))) {
             return new Decider.DecideOutcome.Refused(new Rejection.AreaRestrictsBaseOrInstallation(
                     frame.planet(), build.areaIndex(), RuleId.UNIT_BW_017));
+        }
+        if (ScenarioQuery.isBaseForbidden(state, catalog, frame.planet(), build.areaIndex())) {
+            return new Decider.DecideOutcome.Refused(new Rejection.AreaRestrictsBaseOrInstallation(
+                    frame.planet(), build.areaIndex(), RuleId.SCEN_BW_460));
         }
         Player basePlayer = state.players().get(build.player());
         Faction faction = basePlayer.faction();

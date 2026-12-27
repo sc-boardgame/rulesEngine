@@ -46,8 +46,10 @@ public final class ResourcePaymentQuery {
                 available.add(card.id());
             }
         }
-        available.add(new ResourceCardId.PermanentResourceId(player, 0));
-        available.add(new ResourceCardId.PermanentResourceId(player, 1));
+        if (ScenarioQuery.hasStartingResources(state, player)) {
+            available.add(new ResourceCardId.PermanentResourceId(player, 0));
+            available.add(new ResourceCardId.PermanentResourceId(player, 1));
+        }
         return available;
     }
 

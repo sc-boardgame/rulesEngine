@@ -75,7 +75,7 @@ public final class TerranLeadershipQuery {
      */
     public static boolean isLegalFreeUnitPlacement(
             GameState state, Catalog catalog, PlayerId player, UnitDefId unit, PlanetId planet, int areaIndex) {
-        if (ComponentLimitQuery.unitsInPlay(state, player, unit) >= ComponentLimitQuery.unitComponentLimit(catalog, unit)) {
+        if (ComponentLimitQuery.unitsInPlay(state, player, unit) >= ComponentLimitQuery.unitComponentLimit(state, catalog, player, unit)) {
             return false;
         }
         PlanetDef def = catalog.planets().get(new PlanetDefId(planet.name()));
