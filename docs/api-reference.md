@@ -2065,8 +2065,8 @@ A `Ruleset` holds at most one scenario and nothing else with it. `Ruleset.scenar
 - Desperate Alliance: every Event card draw is a `CombatCardsDrawn` of two. The four chosen cards are
   at `EventCardLocation.SetAside`; at Step 8 those of the lowest stage left are `Revealed`, one has to
   be played (`DeclineEventCards` is refused) and the others go back.
-- Trump Card: `GameState.players` has a fourth entry, `overmind`, who is not in `Flow.turnOrder`. The
-  Jim Raynor player decides for him: `Engine.actingAs` names `overmind` for Raynor's seat while his
+- Trump Card: `GameState.players` has a fourth entry, `unplayed_overmind`, who is not in `Flow.turnOrder`. The
+  Jim Raynor player decides for him: `Engine.actingAs` names `unplayed_overmind` for Raynor's seat while his
   forces are placed, while an `ExecutionFrame` of his is on the stack and while he defends in a battle.
   That `ExecutionFrame` lies on top of the `PlanningFrame` of every round: `OvermindOrdersPlaced` puts
   real orders of his on the board, which he reveals and executes with the ordinary commands. With

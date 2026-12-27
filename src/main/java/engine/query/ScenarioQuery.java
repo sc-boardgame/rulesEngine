@@ -349,7 +349,7 @@ public final class ScenarioQuery {
      * GameState.players} without a seat in {@code Flow.turnOrder}, so he has his own pieces and takes
      * no part in anything that goes around the table.
      */
-    public static final PlayerId UNPLAYED_OVERMIND = new PlayerId("overmind");
+    public static final PlayerId UNPLAYED_OVERMIND = new PlayerId("unplayed_overmind");
 
     public static final PlanetId TORUS = new PlanetId("torus");
 
