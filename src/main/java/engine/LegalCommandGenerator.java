@@ -2571,6 +2571,9 @@ final class LegalCommandGenerator {
      */
     private List<Command> legalPlayEventCards(GameState state, PlayerId player) {
         List<Command> legal = new ArrayList<>();
+        if (!EventCardTurnQuery.currentPlayer(state).equals(Optional.of(player))) {
+            return legal;
+        }
         List<EventCardId> held = EventCardTurnQuery.heldRevealedCards(state, player);
         Map<EventCardId, List<Map<EventCardId, EventCardResolution>>> resolutionsByCard = new LinkedHashMap<>();
         for (EventCardId id : held) {
@@ -2584,9 +2587,17 @@ final class LegalCommandGenerator {
                 }
             }
         }
-        for (int i = 0; i < held.size(); i++) {
+        // Two cards at once only with an execution limit of two, or when they are the two he must play:
+        // on a large map trying every resolution of one card with every one of the other takes minutes.
+        List<EventCardId> mandatory = EventCardTurnQuery.mandatoryCards(state, catalog, player);
+        boolean mayPlayTwo = mandatory.isEmpty()
+                ? EventCardTurnQuery.eventCardExecutionLimit(state, catalog, player) > 1 : mandatory.size() == 2;
+        for (int i = 0; mayPlayTwo && i < held.size(); i++) {
             for (int j = i + 1; j < held.size(); j++) {
                 List<EventCardId> pair = List.of(held.get(i), held.get(j));
+                if (!mandatory.isEmpty() && !mandatory.equals(pair)) {
+                    continue;
+                }
                 for (Map<EventCardId, EventCardResolution> a : resolutionsByCard.get(held.get(i))) {
                     for (Map<EventCardId, EventCardResolution> b : resolutionsByCard.get(held.get(j))) {
                         Map<EventCardId, EventCardResolution> merged = new LinkedHashMap<>(a);
@@ -2614,7 +2625,6 @@ final class LegalCommandGenerator {
         // payments, this offers a canonical subset: every card takes the conquest point, or exactly
         // one of them executes another card (with each nested resolution) while the rest take the
         // point. Any other combination can still be composed and submitted.
-        List<EventCardId> mandatory = EventCardTurnQuery.mandatoryCards(state, catalog, player);
         if (mandatory.size() > 2) {
             Map<EventCardId, EventCardResolution> allPoints = new LinkedHashMap<>();
             for (EventCardId id : mandatory) {

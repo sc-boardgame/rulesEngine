@@ -3,6 +3,7 @@ package engine.reduce.decider;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import engine.Engine;
@@ -11,6 +12,7 @@ import engine.ReduceResult;
 import engine.catalog.Catalog;
 import engine.catalog.CatalogFixtures;
 import engine.catalog.EventCardDef;
+import engine.catalog.EventCardEffect;
 import engine.catalog.Faction;
 import engine.catalog.PlanetDef;
 import engine.catalog.PlanetDefId;
@@ -27,6 +29,7 @@ import engine.query.GalaxyPlacementQuery;
 import engine.query.GridCoordinate;
 import engine.query.ResourcePaymentQuery;
 import engine.query.ScenarioQuery;
+import engine.query.SetupQuery;
 import engine.query.VariantQuery;
 import engine.reduce.applier.Applier;
 import engine.rules.RuleId;
@@ -62,6 +65,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashSet;
@@ -517,6 +521,28 @@ class ScenarioRulesTest {
                 ScenarioGoal.RAYNOR_DEFEATED, Faction.OVERMIND);
         assertWon(Applier.apply(DESPERATE, new Event.BaseDestroyed(raynor, new BaseId(raynor, 0))),
                 ScenarioGoal.RAYNOR_DEFEATED, Faction.OVERMIND);
+    }
+
+    /** The Overmind may draw eight cards a round with three players, and each places units on any of 45 areas. */
+    @Test
+    void aHandfulOfEventCardsOnTheLargeMapIsOfferedInGoodTime() {
+        PlayerId overmind = player(EYE_WITH_THREE, Faction.OVERMIND);
+        List<EventCardId> gifts = SetupQuery.eventCardsInGame(EYE_WITH_THREE, CATALOG).entrySet().stream()
+                .filter(entry -> entry.getValue().effects().stream().anyMatch(EventCardEffect.GainUnits.class::isInstance))
+                .map(Map.Entry::getKey).limit(8).toList();
+        assertEquals(8, gifts.size());
+        List<Event> drawn = new ArrayList<>();
+        gifts.forEach(gift -> drawn.add(new Event.EventCardDrawn(overmind, gift)));
+        drawn.add(new Event.EventCardsRevealedToOwner(overmind, HashTreePSet.from(gifts)));
+        GameState playing = Applier.applyAll(
+                withStack(EYE_WITH_THREE, new Frame.RegroupingFrame(RegroupingStep.PLAY_EVENT_CARDS)), drawn);
+        List<Command> offered = assertTimeoutPreemptively(
+                Duration.ofSeconds(1), () -> ENGINE.legalCommands(playing, overmind));
+        assertTrue(offered.stream().anyMatch(Command.PlayEventCard.class::isInstance));
+        for (PlayerId other : playing.flow().turnOrder()) {
+            assertTrue(other.equals(overmind)
+                    || ENGINE.legalCommands(playing, other).stream().noneMatch(Command.PlayEventCard.class::isInstance));
+        }
     }
 
     // -- Helpers --
