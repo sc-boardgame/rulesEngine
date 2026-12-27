@@ -598,12 +598,14 @@ class RuleCoverageReportTest {
             "VAR-BG-070", "VAR-BG-080", "VAR-BG-090", "VAR-BG-100", "VAR-BG-110", "VAR-BG-120",
             "VAR-BG-130", "VAR-BG-140", "VAR-BW-150", "VAR-BW-160", "VAR-BW-170", "VAR-BW-180",
             "VAR-BW-185", "VAR-BW-190", "VAR-BW-200", "VAR-BW-210",
-            // BW14 (docs/plans/bw14-scenarios-plan.md): every scenario but Trump Card (SCEN-BW-500…590).
+            // BW14 (docs/plans/bw14-scenarios-plan.md): the scenarios.
             "SCEN-BW-010", "SCEN-BW-020", "SCEN-BW-030", "SCEN-BW-040", "SCEN-BW-050", "SCEN-BW-060",
             "SCEN-BW-070", "SCEN-BW-080", "SCEN-BW-090", "SCEN-BW-100", "SCEN-BW-110", "SCEN-BW-120",
             "SCEN-BW-200", "SCEN-BW-210", "SCEN-BW-220", "SCEN-BW-230", "SCEN-BW-300", "SCEN-BW-310",
             "SCEN-BW-320", "SCEN-BW-330", "SCEN-BW-340", "SCEN-BW-350", "SCEN-BW-400", "SCEN-BW-410",
-            "SCEN-BW-420", "SCEN-BW-430", "SCEN-BW-440", "SCEN-BW-450", "SCEN-BW-460", "SCEN-BW-470");
+            "SCEN-BW-420", "SCEN-BW-430", "SCEN-BW-440", "SCEN-BW-450", "SCEN-BW-460", "SCEN-BW-470",
+            "SCEN-BW-500", "SCEN-BW-510", "SCEN-BW-520", "SCEN-BW-530", "SCEN-BW-540", "SCEN-BW-550",
+            "SCEN-BW-560", "SCEN-BW-570", "SCEN-BW-580", "SCEN-BW-590");
 
 
     @Test

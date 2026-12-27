@@ -96,12 +96,15 @@ public final class WinQuery {
         if (state.players().size() < 2) {
             return Optional.empty();
         }
-        List<PlayerId> remaining = state.players().values().stream()
+        List<PlayerId> players = state.players().keySet().stream()
+                .filter(player -> !ScenarioQuery.isUnplayedOvermind(state, player)).toList();
+        List<PlayerId> remaining = players.stream()
+                .map(state.players()::get)
                 .filter(player -> !player.eliminated())
                 .map(Player::id)
                 .sorted(Comparator.comparingInt(state.flow().turnOrder()::indexOf))
                 .toList();
-        boolean anybodyEliminated = remaining.size() < state.players().size();
+        boolean anybodyEliminated = remaining.size() < players.size();
         return !remaining.isEmpty() && anybodyEliminated && onOneTeam(state, remaining)
                 ? Optional.of(remaining.get(0)) : Optional.empty();
     }

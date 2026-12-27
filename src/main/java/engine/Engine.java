@@ -21,6 +21,13 @@ public interface Engine {
      */
     PlayerView viewFor(GameState state, PlayerId player);
 
+    /**
+     * Whose decisions the player at {@code seat} makes right now: his own, or in the scenario Trump
+     * Card those of the Overmind nobody plays ({@code SCEN-BW-550}). {@link #viewFor} and {@link
+     * #legalCommands} are to be asked for that player, and his commands accepted from {@code seat}.
+     */
+    PlayerId actingAs(GameState state, PlayerId seat);
+
     /** What {@code player} may legally do right now — drives UI, bots, validation, tests. */
     List<Command> legalCommands(GameState state, PlayerId player);
 }

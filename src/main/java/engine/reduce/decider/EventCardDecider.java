@@ -481,7 +481,7 @@ final class EventCardDecider {
             afterDiscard = Applier.apply(current, discarded);
         }
         int endDrawsNearCards = EventCardTurnQuery.commonPlayAreaCount(afterDiscard);
-        if (endDrawsNearCards >= 2) {
+        if (endDrawsNearCards >= 2 && !ScenarioQuery.isScenario(current)) {
             VictoryOutcome outcome = WinQuery.resolveEndGameVictory(afterDiscard, catalog, endDrawsNearCards);
             events.add(new Event.GameEnded(outcome.resolution(), outcome.winners()));
         }

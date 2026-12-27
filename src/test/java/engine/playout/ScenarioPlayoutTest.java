@@ -28,7 +28,8 @@ class ScenarioPlayoutTest {
             new Config(Variant.EYE_OF_THE_STORM, 4, 1),
             new Config(Variant.EYE_OF_THE_STORM, 5, 1),
             new Config(Variant.EYE_OF_THE_STORM, 6, 1),
-            new Config(Variant.DESPERATE_ALLIANCE, 2, 8));
+            new Config(Variant.DESPERATE_ALLIANCE, 2, 8),
+            new Config(Variant.TRUMP_CARD, 3, 8));
 
     @TestFactory
     Stream<DynamicTest> everyScenarioPlaysWithoutAnEngineDefect() {

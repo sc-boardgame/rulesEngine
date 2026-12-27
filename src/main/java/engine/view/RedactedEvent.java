@@ -1360,6 +1360,14 @@ public sealed interface RedactedEvent {
     record PlayersSeated(PVector<PlayerId> turnOrder, PlayerId firstPlayer) implements RedactedEvent {
     }
 
+    /** What the Overmind of Trump Card has to do is no secret: the rules say it. */
+    record OvermindOrdersPlaced(PlayerId overmind, PMap<PlanetId, OrderId> orders) implements RedactedEvent {
+    }
+
+    /** Always public. */
+    record OvermindTurnEnded(PlayerId overmind) implements RedactedEvent {
+    }
+
     /** A scenario's starting forces are printed in the rulebook. */
     record StartingForcesListed(PVector<Frame.PendingStartingForce> forces) implements RedactedEvent {
     }

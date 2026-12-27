@@ -8,6 +8,7 @@ import engine.query.ExecutionTurnQuery;
 import engine.query.HeroRetaliationQuery;
 import engine.query.LeadershipChoiceQuery;
 import engine.query.RoundQuery;
+import engine.query.ScenarioQuery;
 import engine.query.UnitQuery;
 import engine.query.VariantQuery;
 import engine.query.WinQuery;
@@ -269,6 +270,10 @@ public final class Decider {
         if (!droppedItems.isEmpty()) {
             return droppedItems;
         }
+        List<Event> deployed = ScenarioDecider.deployPsiEmitter(state);
+        if (!deployed.isEmpty()) {
+            return deployed;
+        }
         List<Event> scenarioVictory = ScenarioDecider.victory(state);
         if (!scenarioVictory.isEmpty()) {
             return scenarioVictory;
@@ -302,7 +307,9 @@ public final class Decider {
      */
     private static List<Event> resolveExecutionFrameAutoStep(GameState state, Catalog catalog, Frame.ExecutionFrame frame) {
         if (frame.revealed().isPresent() && !state.orders().containsKey(frame.revealed().get())) {
-            return closeOrderTail(state, catalog, frame.current());
+            return ScenarioQuery.isUnplayedOvermind(state, frame.current())
+                    ? ScenarioDecider.continueOvermindTurn(state, frame.revealed().get())
+                    : closeOrderTail(state, catalog, frame.current());
         }
         return resolveObstruction(state, catalog, List.of());
     }
@@ -768,6 +775,9 @@ public final class Decider {
             return new DecideOutcome.Refused(
                     new Rejection.BaseNotOwnedByPlayer(destroy.base(), RuleId.UNIT_BG_070));
         }
+        if (ScenarioQuery.isUnplayedOvermind(state, destroy.player())) {
+            return new DecideOutcome.Refused(new Rejection.ForbiddenInScenario(RuleId.SCEN_BW_580));
+        }
         return new DecideOutcome.Decided(List.of(new Event.BaseDestroyed(destroy.player(), destroy.base())));
     }
 
@@ -781,6 +791,9 @@ public final class Decider {
         if (transport == null || !destroy.transport().owner().equals(destroy.player())) {
             return new DecideOutcome.Refused(
                     new Rejection.TransportNotOwnedByPlayer(destroy.transport(), RuleId.UNIT_BG_070));
+        }
+        if (ScenarioQuery.isUnplayedOvermind(state, destroy.player())) {
+            return new DecideOutcome.Refused(new Rejection.ForbiddenInScenario(RuleId.SCEN_BW_560));
         }
         return new DecideOutcome.Decided(
                 List.of(new Event.TransportDestroyed(destroy.player(), destroy.transport())));

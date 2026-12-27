@@ -1,17 +1,18 @@
 package engine.reduce.decider;
 
 import engine.catalog.Catalog;
+import engine.catalog.PlanetDef;
+import engine.catalog.PlanetDefId;
 import engine.command.Command;
 import engine.command.Rejection;
 import engine.event.Event;
-import engine.catalog.PlanetDef;
-import engine.catalog.PlanetDefId;
 import engine.query.ComponentLimitQuery;
 import engine.query.ConstructionQuery;
 import engine.query.FactionSheetQuery;
-import engine.reduce.applier.Applier;
+import engine.query.ScenarioQuery;
 import engine.query.UnitLocationQuery;
 import engine.query.UnitQuery;
+import engine.reduce.applier.Applier;
 import engine.rules.RuleId;
 import engine.state.Frame;
 import engine.state.GameState;
@@ -95,6 +96,9 @@ final class DefendDecider {
             GameState state, Catalog catalog, PlayerId player, PlanetId planet, int areaIndex) {
         if (FactionSheetQuery.forPlayer(state, catalog, player).defendOrderTokenCount() <= 0) {
             return Optional.of(new Rejection.NoDefendOrderTokenAvailable(RuleId.DEF_BW_010));
+        }
+        if (ScenarioQuery.isOrderForbidden(state, player, planet)) {
+            return Optional.of(new Rejection.ForbiddenInScenario(RuleId.SCEN_BW_530));
         }
         PlanetDef planetDef = catalog.planets().get(new PlanetDefId(planet.name()));
         if (planetDef == null || !state.planets().containsKey(planet)) {

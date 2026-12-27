@@ -2,8 +2,8 @@ package engine.reduce.decider;
 
 import engine.catalog.Ability;
 import engine.catalog.CardDef;
-import engine.catalog.EventCardEffect;
 import engine.catalog.Catalog;
+import engine.catalog.EventCardEffect;
 import engine.catalog.LeadershipCardDef;
 import engine.catalog.LeadershipCardEffect;
 import engine.catalog.TechnologyOutcome;
@@ -15,6 +15,7 @@ import engine.query.BuildOrderQuery;
 import engine.query.LeadershipChoiceQuery;
 import engine.query.OrderPlacementQuery;
 import engine.query.RoundQuery;
+import engine.query.ScenarioQuery;
 import engine.query.SpecialOrderQuery;
 import engine.query.VariantQuery;
 import engine.rules.RuleId;
@@ -428,6 +429,9 @@ final class ExecutionDecider {
         }
         if (!executionFrame.pendingOrderRevealReactions().isEmpty()) {
             return new Decider.DecideOutcome.Refused(new Rejection.OrderRevealReactionPending(RuleId.EXEC_BG_030));
+        }
+        if (ScenarioQuery.isUnplayedOvermind(state, take.player())) {
+            return new Decider.DecideOutcome.Refused(new Rejection.ForbiddenInScenario(RuleId.SCEN_BW_570));
         }
         PlanetId planet = state.orders().get(id).planet();
         List<Event> events = new ArrayList<>(ScenarioDecider.drawEventCard(state, take.player()));

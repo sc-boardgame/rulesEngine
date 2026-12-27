@@ -451,6 +451,7 @@ final class RegroupingDecider {
         for (StageThreeLeadershipQuery.Holder holder : doublePlacers) {
             events.add(new Event.DoubleOrderPlacementGranted(holder.player(), holder.card()));
         }
+        events.addAll(ScenarioDecider.openOvermindTurn(Applier.applyAll(state, events)));
         return events;
     }
 
@@ -616,7 +617,10 @@ final class RegroupingDecider {
     private static List<Event> destroyBasesAndTransports(GameState state) {
         List<Event> events = new ArrayList<>();
         for (Base base : state.bases().values()) {
-            if (isOverrun(state, base.id().owner(), base.planet(), base.areaIndex())) {
+            // RuleId.SCEN_BW_580: his bases stand while the Overmind nobody plays has a unit on the planet.
+            if (isOverrun(state, base.id().owner(), base.planet(), base.areaIndex())
+                    && !(ScenarioQuery.isUnplayedOvermind(state, base.id().owner())
+                            && ScenarioDecider.hasOvermindUnitOn(state, base.planet()))) {
                 events.add(new Event.BaseDestroyed(base.id().owner(), base.id()));
             }
         }
@@ -689,7 +693,7 @@ final class RegroupingDecider {
             }
             PlanetId planet = id.planet();
             int areaIndex = id.areaIndex();
-            for (PlayerId player : RoundQuery.seatingOrder(state)) {
+            for (PlayerId player : ScenarioQuery.withUnplayedOvermind(state, RoundQuery.seatingOrder(state))) {
                 if (!RegroupingQuery.hasFriendlyBaseOnPlanet(state, player, planet)) {
                     continue;
                 }
@@ -712,7 +716,7 @@ final class RegroupingDecider {
      */
     private static List<Event> retrieveWorkers(GameState state) {
         List<Event> events = new ArrayList<>();
-        for (PlayerId playerId : RoundQuery.seatingOrder(state)) {
+        for (PlayerId playerId : ScenarioQuery.withUnplayedOvermind(state, RoundQuery.seatingOrder(state))) {
             Player player = state.players().get(playerId);
             WorkerPool pool = player.workerPool();
             if (pool.unavailable() > 0 || !pool.working().isEmpty()) {

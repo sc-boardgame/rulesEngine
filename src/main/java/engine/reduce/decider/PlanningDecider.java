@@ -263,6 +263,9 @@ final class PlanningDecider {
         if (type == OrderType.STAR && !LeadershipChoiceQuery.hasStarOrderTokenGranted(state, catalog, player)) {
             return Optional.of(new Rejection.NoStarOrderTokenGranted(RuleId.SPO_BW_035));
         }
+        if (ScenarioQuery.isOrderForbidden(state, player, planet)) {
+            return Optional.of(new Rejection.ForbiddenInScenario(RuleId.SCEN_BW_530));
+        }
         if (!OrderPlacementQuery.mayPlaceOrder(state, player, planet)) {
             return Optional.of(new Rejection.NoFriendlyPresence(planet, RuleId.PLAN_BG_040));
         }

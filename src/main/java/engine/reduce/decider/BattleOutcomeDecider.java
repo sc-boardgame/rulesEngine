@@ -23,6 +23,7 @@ import engine.state.Base;
 import engine.state.BattleOutcome;
 import engine.state.BattleSide;
 import engine.state.BattleStep;
+import engine.state.CardId;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.InstallationId;
@@ -40,6 +41,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.IntStream;
+import org.pcollections.PSet;
 
 /**
  * {@code BTL-BG-010}'s Steps 9–10, once every skirmish is resolved: {@link
@@ -259,6 +261,9 @@ final class BattleOutcomeDecider {
      */
     private static boolean hasAnyRetreatDestination(
             GameState state, Catalog catalog, PlayerId player, PlanetId planet, int excludeAreaIndex) {
+        if (ScenarioQuery.isUnplayedOvermind(state, player)) {
+            return false;
+        }
         if (hasFriendlyOrEmptyAreaOtherThan(state, catalog, player, planet, excludeAreaIndex)) {
             return true;
         }
@@ -280,6 +285,10 @@ final class BattleOutcomeDecider {
     /** Every area of {@code planet} except {@code excludeAreaIndex}, tried against {@code ConstructionQuery.isFriendlyOrEmptyArea}. */
     static boolean hasFriendlyOrEmptyAreaOtherThan(
             GameState state, Catalog catalog, PlayerId player, PlanetId planet, int excludeAreaIndex) {
+        // RuleId.SCEN_BW_590: his units "forced to withdraw or retreat are instead destroyed".
+        if (ScenarioQuery.isUnplayedOvermind(state, player)) {
+            return false;
+        }
         PlanetDef planetDef = catalog.planets().get(new PlanetDefId(planet.name()));
         for (int area = 0; area < planetDef.areaCount(); area++) {
             if (area != excludeAreaIndex && ConstructionQuery.isFriendlyOrEmptyArea(state, player, planet, area)) {
@@ -570,6 +579,11 @@ final class BattleOutcomeDecider {
         rng = maybeHealingDraw(state, rng, frame.attacker(), events);
         rng = maybeHealingDraw(state, rng, frame.defender(), events);
 
+        // RuleId.SCEN_BW_590: the Overmind nobody plays keeps no cards between battles.
+        PSet<CardId> hand = state.players().get(frame.defender()).hand();
+        if (ScenarioQuery.isUnplayedOvermind(state, frame.defender()) && !hand.isEmpty()) {
+            events.add(new Event.CombatCardsDiscarded(frame.defender(), hand));
+        }
         events.add(new Event.BattleConcluded(frame.order(), frame.planet(), frame.areaIndex(), frame.attacker(), frame.defender()));
         events.add(new Event.OrderReturned(frame.order(), frame.planet(),
                 SpecialOrderQuery.returnsToSpecialOrderPool(state, catalog, frame.order(), frame.planet())));
@@ -703,7 +717,8 @@ final class BattleOutcomeDecider {
      */
     private static Rng maybeHealingDraw(GameState state, Rng rng, PlayerId playerId, List<Event> events) {
         Player player = state.players().get(playerId);
-        if (player.faction().race() != Race.ZERG) {
+        // RuleId.SCEN_BW_590: the Overmind nobody plays would have to discard the card at once.
+        if (player.faction().race() != Race.ZERG || ScenarioQuery.isUnplayedOvermind(state, playerId)) {
             return rng;
         }
         BattleDecider.DrawResult draw = BattleDecider.drawCombatCards(rng, player, 1);

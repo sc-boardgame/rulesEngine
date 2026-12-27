@@ -9,6 +9,7 @@ import engine.command.Rejection;
 import engine.event.Event;
 import engine.query.ComponentLimitQuery;
 import engine.query.ConstructionQuery;
+import engine.query.ScenarioQuery;
 import engine.query.StageThreeLeadershipQuery;
 import engine.query.UnitLocationQuery;
 import engine.query.UnitQuery;
@@ -288,7 +289,9 @@ final class StageThreeLeadershipDecider {
      * RuleId.CORE_BG_090}'s unsupported-transport check, Stellar Maelstrom, …).
      */
     static boolean isInvoluntarilyDestructible(GameState state, Transport transport) {
-        return !StageThreeLeadershipQuery.hasTransportImmunity(state, transport.id().owner());
+        return !StageThreeLeadershipQuery.hasTransportImmunity(state, transport.id().owner())
+                // RuleId.SCEN_BW_560: "these transports cannot be destroyed".
+                && !ScenarioQuery.isUnplayedOvermind(state, transport.id().owner());
     }
 
     private static <T extends LeadershipCardEffect> Optional<T> pendingEffect(

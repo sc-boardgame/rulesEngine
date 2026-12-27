@@ -1822,6 +1822,10 @@ public sealed interface Rejection {
     record BridgeClosed(PlanetId planet, int areaIndex, RuleId rule) implements Rejection {
     }
 
+    /** The scenario's special rules forbid it ({@code RuleId.SCEN_BW_530}…{@code 570}). */
+    record ForbiddenInScenario(RuleId rule) implements Rejection {
+    }
+
     /** {@code RuleId.SCEN_BW_440}: no Bunker can be taken now, or {@code card} is not one in the deck or discard pile. */
     record BunkerNotRepairable(CardId card, RuleId rule) implements Rejection {
     }

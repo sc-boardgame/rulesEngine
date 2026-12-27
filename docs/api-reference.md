@@ -1303,7 +1303,8 @@
 > `DeclineEventCards` may pass up a card drawn by Accelerated Progress. No catalog change.
 >
 > **BW14 — scenarios** (`docs/plans/bw14-scenarios-plan.md`, [§3.21](#321-scenarios-bw14)): The Quest
-> for Uraj & Khalis, Eye of the Storm and Desperate Alliance; Trump Card is still missing. The
+> for Uraj & Khalis, Eye of the Storm, Desperate Alliance and Trump Card, which needs the new `Engine`
+> method `actingAs` (§2) and adds a player without a seat to `GameState.players`. The
 > placeholder `Variant.SCENARIO` is gone, each scenario is a `Variant` of its own. New commands
 > `PickUpScenarioItem`, `ChooseScenarioEventCards`, `RepairBunker`; rejections in §4; events in §5.12;
 > `GameState.scenarioItems`; `SetupFrame.pendingStartingForces`; `ResearchFrame.bunkerRepaired`;
@@ -1384,6 +1385,7 @@ with the one `Catalog` instance (see [§9](#9-catalog--static-game-data)).
 | `reduce` | `ReduceResult reduce(GameState state, Command command)` | `ReduceResult` | Pure. Applies one command. Never mutates `state`. |
 | `viewFor` | `PlayerView viewFor(GameState state, PlayerId player)` | `PlayerView` | Redacted snapshot for bootstrap/reconnect. |
 | `legalCommands` | `List<Command> legalCommands(GameState state, PlayerId player)` | `List<Command>` | Every command `player` may legally submit now. |
+| `actingAs` | `PlayerId actingAs(GameState state, PlayerId seat)` | `PlayerId` | Whose decisions the player at `seat` makes now: his own, except in Trump Card (§3.21). Ask `viewFor` and `legalCommands` for this player, and accept his commands from `seat`. |
 
 ### `ReduceResult` (`sealed interface engine.ReduceResult`)
 
@@ -2046,6 +2048,7 @@ A `Ruleset` holds at most one scenario and nothing else with it. `Ruleset.scenar
 | `QUEST_FOR_URAJ_AND_KHALIS` | 4 | Kerrigan and Tassadar: `BOTH_CRYSTALS_HOME`. Overmind and Mengsk: `BOTH_HEROES_DESTROYED`, or `CONQUEST_POINTS` (20 together). |
 | `EYE_OF_THE_STORM` | 3–6 | Terran or Protoss: `OVERMIND_REACHED`. Zerg: `ROUNDS_SURVIVED` (7). |
 | `DESPERATE_ALLIANCE` | 2 | Raynor: `ROUNDS_SURVIVED` (5). Overmind: `RAYNOR_DEFEATED`. |
+| `TRUMP_CARD` | 3 | Mengsk: `CONQUEST_POINTS` (12) or `END_DRAWS_NEAR`. Raynor: `DYLAR_IV_FALLEN`. Aldaris: `ZERG_BASES_DESTROYED`. |
 
 - Setup: `ChooseFaction` offers the scenario's factions only. Then the players sit down in play order
   (`Flow.turnOrder` changes), the galaxy lies there, and `SetupFrame.pendingStartingForces` lists what
@@ -2062,6 +2065,15 @@ A `Ruleset` holds at most one scenario and nothing else with it. `Ruleset.scenar
 - Desperate Alliance: every Event card draw is a `CombatCardsDrawn` of two. The four chosen cards are
   at `EventCardLocation.SetAside`; at Step 8 those of the lowest stage left are `Revealed`, one has to
   be played (`DeclineEventCards` is refused) and the others go back.
+- Trump Card: `GameState.players` has a fourth entry, `overmind`, who is not in `Flow.turnOrder`. The
+  Jim Raynor player decides for him: `Engine.actingAs` names `overmind` for Raynor's seat while his
+  forces are placed, while an `ExecutionFrame` of his is on the stack and while he defends in a battle.
+  That `ExecutionFrame` lies on top of the `PlanningFrame` of every round: `OvermindOrdersPlaced` puts
+  real orders of his on the board, which he reveals and executes with the ordinary commands. With
+  the Psi Emitter on Dylar IV there are first two Mobilize orders, one on Torus and one on Dylar IV,
+  and executing one takes the other away; then comes a Build order on each planet with a base of his.
+  `OvermindTurnEnded` uncovers the `PlanningFrame`. His Mobilize order starts no battle: `PassMobilizeStep`
+  destroys everybody else in the area he has entered. Conquest points go to Mengsk only.
 
 | Command | Components | What it does | Key rejections |
 |---|---|---|---|
@@ -2390,6 +2402,7 @@ for brevity). Group by theme:
 | `FactionNotInScenario` | `(Faction faction)` | (`SCEN-BW-020`) `ChooseFaction`. |
 | `StartingTransportMismatch` | `(boolean expected)` | `PlaceStartingForces` names a route for forces without a transport, or none for forces with one. |
 | `ScenarioItemOutOfReach` | `(ScenarioItem item, UnitId unit)` | (`SCEN-BW-080`) It is carried, lies elsewhere or in an area you do not control, or `unit` carries another. |
+| `ForbiddenInScenario` | `(RuleId rule)` | (Trump Card) `SCEN-BW-530`: Aldaris orders on Dylar IV. `550`: Raynor moves into an area with something of the Overmind's. `560`/`580`: the Overmind builds, risks or gives up a transport, or gives up a base. `570`: the Overmind takes an Event card for an order. |
 | `BridgeClosed` | `(PlanetId planet, int areaIndex)` | (`SCEN-BW-460`) `TransportUnit` or `Retreat` from Antiga Prime to Dylar IV past the conquest point area you do not control. |
 | `BunkerNotRepairable` | `(CardId card)` | (`SCEN-BW-440`) Not a special Research order, already done in this one, or no Bunker in either pile. |
 
@@ -2691,6 +2704,8 @@ Setup's `FactionDealt` and `UnplacedPlanetsReturned` are in §5.8.
 | Event | Components | Meaning |
 |---|---|---|
 | `PlayersSeated` | `(PVector<PlayerId> turnOrder, PlayerId firstPlayer)` | The play order of the scenario. |
+| `OvermindOrdersPlaced` | `(PlayerId overmind, PMap<PlanetId, OrderId> orders)` | (`SCEN-BW-570`) Replaces every order of his by these and puts a fresh `ExecutionFrame` of his on the stack, in place of an open one. Public. |
+| `OvermindTurnEnded` | `(PlayerId overmind)` | (`SCEN-BW-570`) Pops that frame. Public. |
 | `StartingForcesListed` | `(PVector<PendingStartingForce> forces)` | Installs `SetupFrame.pendingStartingForces`. |
 | `StartingUpgradesGranted` | `(PlayerId player, PMap<BuildingType,Integer> buildingLevels, PMap<ModuleType,Integer> moduleCounts)` | (`SCEN-BW-400`) The player's whole new maps. |
 | `ScenarioItemPlaced` | `(ScenarioItem item, ScenarioItemPlace place)` | An item is laid out, picked up or dropped. |
@@ -3137,9 +3152,9 @@ holding two grants records two equal entries.
 | `ModuleType` | `SUPPLY`, `RESEARCH_AND_DEVELOPMENT`, `AIR_SUPPORT`, `DEFENSIVE`, `ASSIST`, `OFFENSIVE` (`MOD-BW-110`…`140`; `DEFENSIVE`'s own effect landed BW7.1, `ASSIST`'s BW7.2, `OFFENSIVE`'s BW7.3 — all three command/query-gated, none folded into `abilities`) |
 | `CombatCardSlot` | `STANDARD`, `REINFORCEMENT` |
 | `Depletion` | `NONE`, `PARTIALLY_DEPLETED`, `FULLY_DEPLETED` |
-| `Variant` | `GALACTIC_CONQUEST`, `TEAM_PLAY`, `RANDOMIZED_FACTIONS`, `DISPOSABLE_SPECIAL_ORDERS`, `MORE_STARTING_PLANET_TOKENS`, `LARGER_GALAXY`, `NO_LEADERSHIP_CARDS`, `SURVIVAL`, `QUEST_FOR_URAJ_AND_KHALIS`, `EYE_OF_THE_STORM`, `DESPERATE_ALLIANCE` |
+| `Variant` | `GALACTIC_CONQUEST`, `TEAM_PLAY`, `RANDOMIZED_FACTIONS`, `DISPOSABLE_SPECIAL_ORDERS`, `MORE_STARTING_PLANET_TOKENS`, `LARGER_GALAXY`, `NO_LEADERSHIP_CARDS`, `SURVIVAL`, `QUEST_FOR_URAJ_AND_KHALIS`, `EYE_OF_THE_STORM`, `DESPERATE_ALLIANCE`, `TRUMP_CARD` |
 | `ScenarioItem` | `URAJ_CRYSTAL`, `KHALIS_CRYSTAL`, `PSI_EMITTER` |
-| `ScenarioGoal` | `BOTH_CRYSTALS_HOME`, `BOTH_HEROES_DESTROYED`, `CONQUEST_POINTS`, `OVERMIND_REACHED`, `RAYNOR_DEFEATED`, `ROUNDS_SURVIVED` |
+| `ScenarioGoal` | `BOTH_CRYSTALS_HOME`, `BOTH_HEROES_DESTROYED`, `CONQUEST_POINTS`, `OVERMIND_REACHED`, `RAYNOR_DEFEATED`, `DYLAR_IV_FALLEN`, `ZERG_BASES_DESTROYED`, `END_DRAWS_NEAR`, `ROUNDS_SURVIVED` |
 
 `Ruleset` pairs the BG/BW toggle with a set of `Variant`s (encoded on the wire as
 `{"broodWar":<bool>,"variants":[...]}`).

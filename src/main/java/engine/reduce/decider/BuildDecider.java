@@ -160,6 +160,9 @@ final class BuildDecider {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.NoFriendlyBase(frame.planet(), RuleId.BLD_BG_040));
         }
+        if (ScenarioQuery.isUnplayedOvermind(state, build.player())) {
+            return new Decider.DecideOutcome.Refused(new Rejection.ForbiddenInScenario(RuleId.SCEN_BW_560));
+        }
         if (!ConstructionQuery.routeConnectsToPlanet(state, build.route(), frame.planet())) {
             return new Decider.DecideOutcome.Refused(new Rejection.RouteNotConnected(build.route(), RuleId.BLD_BG_090));
         }
@@ -237,6 +240,9 @@ final class BuildDecider {
         if (!OrderPlacementQuery.hasFriendlyBase(state, build.player(), frame.planet())) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.NoFriendlyBase(frame.planet(), RuleId.BLD_BG_040));
+        }
+        if (ScenarioQuery.isUnplayedOvermind(state, build.player())) {
+            return new Decider.DecideOutcome.Refused(new Rejection.ForbiddenInScenario(RuleId.SCEN_BW_560));
         }
         if (!ConstructionQuery.routeConnectsToPlanet(state, build.route(), frame.planet())) {
             return new Decider.DecideOutcome.Refused(new Rejection.RouteNotConnected(build.route(), RuleId.BLD_BG_090));

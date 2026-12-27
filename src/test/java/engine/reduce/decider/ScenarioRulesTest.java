@@ -24,6 +24,7 @@ import engine.command.Command;
 import engine.command.Rejection;
 import engine.event.Event;
 import engine.query.ComponentLimitQuery;
+import engine.query.ConstructionQuery;
 import engine.query.EventCardTurnQuery;
 import engine.query.GalaxyPlacementQuery;
 import engine.query.GridCoordinate;
@@ -33,7 +34,9 @@ import engine.query.SetupQuery;
 import engine.query.VariantQuery;
 import engine.reduce.applier.Applier;
 import engine.rules.RuleId;
+import engine.state.Base;
 import engine.state.BaseId;
+import engine.state.BuildingType;
 import engine.state.CardId;
 import engine.state.EventCardId;
 import engine.state.Frame;
@@ -45,6 +48,7 @@ import engine.state.NavigationRoute;
 import engine.state.OrderId;
 import engine.state.OrderType;
 import engine.state.PlanetId;
+import engine.state.Player;
 import engine.state.PlayerId;
 import engine.state.RegroupingStep;
 import engine.state.ResourceCardId;
@@ -73,6 +77,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 import org.pcollections.HashTreePSet;
 import org.pcollections.TreePVector;
@@ -93,10 +98,15 @@ class ScenarioRulesTest {
     private static final PlanetId DYLAR_IV = new PlanetId("dylar_iv");
     private static final PlanetId AVERNUS_STATION = new PlanetId("avernus_station");
 
+    /** What a player taking the first thing on offer would go back and forth between forever. */
+    private static final Pattern UNDOES = Pattern.compile("Un(pair|assign|place)|Destroy");
+
     private static final GameState QUEST = afterSetup(Variant.QUEST_FOR_URAJ_AND_KHALIS, 4);
     private static final GameState EYE_WITH_SIX = afterSetup(Variant.EYE_OF_THE_STORM, 6);
     private static final GameState EYE_WITH_THREE = afterSetup(Variant.EYE_OF_THE_STORM, 3);
     private static final GameState DESPERATE = afterSetup(Variant.DESPERATE_ALLIANCE, 2);
+    private static final GameState TRUMP = afterSetup(Variant.TRUMP_CARD, 3);
+    private static final PlayerId ZERG = ScenarioQuery.UNPLAYED_OVERMIND;
 
     // -- Every scenario --
 
@@ -523,6 +533,290 @@ class ScenarioRulesTest {
                 ScenarioGoal.RAYNOR_DEFEATED, Faction.OVERMIND);
     }
 
+    // -- Trump Card --
+
+    /** {@code RuleId.SCEN_BW_500}. */
+    @Test
+    void trumpCardStartsWithItsPrintedForces() {
+        assertEquals(List.of(Faction.MENGSK, Faction.RAYNOR, Faction.ALDARIS),
+                TRUMP.flow().turnOrder().stream().map(id -> TRUMP.players().get(id).faction()).toList());
+        assertEquals(List.of(5, 5, 4), TRUMP.flow().turnOrder().stream()
+                .map(id -> ownUnits(TRUMP, id).size()).toList());
+        assertEquals(List.of(7, 8, 8), TRUMP.flow().turnOrder().stream()
+                .map(id -> TRUMP.players().get(id).workerPool().available()).toList());
+        assertEquals(2, TRUMP.players().get(player(TRUMP, Faction.MENGSK)).buildingLevels().get(BuildingType.FIRST));
+        assertEquals(Set.of(CatalogFixtures.TERRAN_VULTURE, CatalogFixtures.PROTOSS_DRAGOON),
+                heroes(TRUMP).stream().map(unit -> unit.id().type()).collect(java.util.stream.Collectors.toSet()));
+
+        Player zerg = TRUMP.players().get(ZERG);
+        assertEquals(6, ownUnits(TRUMP, ZERG).size());
+        assertEquals(Set.of(ANTIGA_PRIME, TARSONIS), TRUMP.bases().values().stream()
+                .filter(base -> base.id().owner().equals(ZERG)).map(Base::planet)
+                .collect(java.util.stream.Collectors.toSet()));
+        assertEquals(6, zerg.workerPool().available());
+        assertEquals(1, zerg.buildingLevels().get(BuildingType.THIRD));
+        assertEquals("Endless Hunger", CATALOG.leadershipCards()
+                .get(zerg.chosenLeadershipCards().iterator().next()).printedName());
+        assertEquals(4, printedResources(TRUMP, ZERG));
+        assertTrue(zerg.hand().isEmpty());
+        assertEquals(Set.of(DYLAR_IV, TARSONIS, ANTIGA_PRIME), TRUMP.transports().values().stream()
+                .map(transport -> ConstructionQuery.otherEndOfRoute(TRUMP, transport.route(), TORUS).orElseThrow())
+                .collect(java.util.stream.Collectors.toSet()));
+        assertEquals(3, TRUMP.transports().size());
+    }
+
+    /** {@code RuleId.SCEN_BW_510}. */
+    @Test
+    void trumpCardsEventDeckIsTrimmed() {
+        Set<String> removed = Scenarios.of(Variant.TRUMP_CARD).orElseThrow().removedEventCards().keySet();
+        List<String> names = CATALOG.eventCards().values().stream().map(EventCardDef::printedName).toList();
+        assertTrue(names.containsAll(removed), "every name is a printed one");
+        assertTrue(TRUMP.eventDeck().stream()
+                .noneMatch(id -> removed.contains(CATALOG.eventCards().get(id).printedName())));
+        assertEquals(3, TRUMP.eventDeck().stream().filter(id ->
+                CATALOG.eventCards().get(id).printedName().equals("The End Draws Near")).count());
+    }
+
+    /** {@code RuleId.SCEN_BW_520}. */
+    @Test
+    void eachPlayerOfTrumpCardHasHisOwnGoal() {
+        PlayerId mengsk = player(TRUMP, Faction.MENGSK);
+        assertEquals(List.of(), ScenarioDecider.victory(
+                Applier.apply(TRUMP, new Event.ConquestPointsGained(mengsk, 11))));
+        assertWon(Applier.apply(TRUMP, new Event.ConquestPointsGained(mengsk, 12)),
+                ScenarioGoal.CONQUEST_POINTS, Faction.MENGSK);
+        assertWon(Applier.apply(TRUMP, new Event.BaseDestroyed(mengsk, new BaseId(mengsk, 0))),
+                ScenarioGoal.DYLAR_IV_FALLEN, Faction.RAYNOR);
+        assertWon(Applier.apply(TRUMP, moved(ownUnits(TRUMP, ZERG).get(0), DYLAR_IV, 0)),
+                ScenarioGoal.DYLAR_IV_FALLEN, Faction.RAYNOR);
+        GameState oneLeft = Applier.apply(TRUMP, new Event.BaseDestroyed(ZERG, new BaseId(ZERG, 0)));
+        assertEquals(List.of(), ScenarioDecider.victory(oneLeft));
+        assertWon(Applier.apply(oneLeft, new Event.BaseDestroyed(ZERG, new BaseId(ZERG, 1))),
+                ScenarioGoal.ZERG_BASES_DESTROYED, Faction.ALDARIS);
+
+        assertEquals(List.of(), VariantDecider.conquestPoints(TRUMP, player(TRUMP, Faction.RAYNOR), 1));
+        assertEquals(List.of(), VariantDecider.conquestPoints(TRUMP, player(TRUMP, Faction.ALDARIS), 1));
+    }
+
+    /** {@code RuleId.SCEN_BW_520}: the second "The End Draws Near" wins it for Mengsk, not for whoever leads. */
+    @Test
+    void theEndDrawsNearForMengsk() {
+        PlayerId aldaris = player(TRUMP, Faction.ALDARIS);
+        List<EventCardId> ends = TRUMP.eventDeck().stream().filter(id ->
+                CATALOG.eventCards().get(id).printedName().equals("The End Draws Near")).limit(2).toList();
+        List<Event> drawn = new ArrayList<>();
+        ends.forEach(id -> drawn.add(new Event.EventCardDrawn(aldaris, id)));
+        drawn.add(new Event.EventCardsRevealedToOwner(aldaris, HashTreePSet.from(ends)));
+        GameState state = Applier.applyAll(
+                withStack(TRUMP, new Frame.RegroupingFrame(RegroupingStep.PLAY_EVENT_CARDS)), drawn);
+        state = reduced(state, ENGINE.legalCommands(state, aldaris).stream()
+                .filter(Command.PlayEventCard.class::isInstance).findFirst().orElseThrow());
+        Frame.GameOverFrame over = assertInstanceOf(Frame.GameOverFrame.class, state.flow().stack().get(0));
+        assertEquals(new VictoryResolution.Scenario(ScenarioGoal.END_DRAWS_NEAR), over.resolution());
+        assertEquals(Set.of(player(TRUMP, Faction.MENGSK)), Set.copyOf(over.winners()));
+    }
+
+    /** {@code RuleId.SCEN_BW_530}. */
+    @Test
+    void aldarisPlacesNoOrdersOnDylarIv() {
+        PlayerId aldaris = player(TRUMP, Faction.ALDARIS);
+        GameState there = Applier.apply(TRUMP, moved(ownUnits(TRUMP, aldaris).get(0), DYLAR_IV, 0));
+        GameState planning = withStack(there, new Frame.PlanningFrame(TreePVector.singleton(aldaris)));
+        assertEquals(new Rejection.ForbiddenInScenario(RuleId.SCEN_BW_530), assertInstanceOf(
+                Decider.DecideOutcome.Refused.class, Decider.decide(planning, CATALOG,
+                        new Command.PlaceOrder(aldaris, OrderType.BUILD, DYLAR_IV, false))).rejection());
+        assertEquals(new Rejection.ForbiddenInScenario(RuleId.SCEN_BW_530), assertInstanceOf(
+                Decider.DecideOutcome.Refused.class, Decider.decide(planning, CATALOG,
+                        new Command.UseDefendOrder(aldaris, DYLAR_IV, 0))).rejection());
+        assertTrue(ENGINE.legalCommands(planning, aldaris).stream().anyMatch(command ->
+                command instanceof Command.PlaceOrder order && !order.planet().equals(DYLAR_IV)));
+    }
+
+    /** {@code RuleId.SCEN_BW_540}: on Dylar IV it stands by itself; anywhere else it is lost with him. */
+    @Test
+    void raynorCarriesThePsiEmitterToDylarIv() {
+        PlayerId raynor = player(TRUMP, Faction.RAYNOR);
+        UnitId hero = heroes(TRUMP).stream().map(Unit::id).filter(id -> id.owner().equals(raynor)).findFirst().orElseThrow();
+        assertEquals(new ScenarioItemPlace.CarriedBy(hero), TRUMP.scenarioItems().get(ScenarioItem.PSI_EMITTER));
+        assertEquals(List.of(), ScenarioDecider.deployPsiEmitter(TRUMP));
+        assertEquals(List.of(new Event.ScenarioItemPlaced(
+                        ScenarioItem.PSI_EMITTER, new ScenarioItemPlace.InArea(DYLAR_IV, 1))),
+                ScenarioDecider.deployPsiEmitter(Applier.apply(TRUMP, moved(hero, DYLAR_IV, 1))));
+
+        OrderId order = new OrderId(raynor, OrderType.MOBILIZE, false, 0);
+        UnitId marine = ownUnits(TRUMP, raynor).stream().filter(id -> !id.equals(hero)).findFirst().orElseThrow();
+        GameState lost = reduced(Applier.applyAll(mobilizing(TRUMP, order, BRAKEN),
+                List.of(moved(hero, BRAKEN, 0), moved(marine, BRAKEN, 0))), new Command.DestroyUnit(raynor, hero));
+        assertEquals(new ScenarioItemPlace.InArea(BRAKEN, 0), lost.scenarioItems().get(ScenarioItem.PSI_EMITTER));
+        assertEquals(false, ScenarioQuery.isPsiEmitterDeployed(lost));
+        assertTrue(ENGINE.legalCommands(lost, raynor).stream()
+                .noneMatch(Command.PickUpScenarioItem.class::isInstance));
+    }
+
+    /** {@code RuleId.SCEN_BW_550}. */
+    @Test
+    void raynorStaysOutOfTheOvermindsAreas() {
+        PlayerId raynor = player(TRUMP, Faction.RAYNOR);
+        PlayerId aldaris = player(TRUMP, Faction.ALDARIS);
+        Unit zergling = TRUMP.units().get(ownUnits(TRUMP, ZERG).get(5));
+        UnitLocation.InArea held = zergling.inArea().orElseThrow();
+        int elsewhere = java.util.stream.IntStream.range(0, planet(held.planet()).areaCount())
+                .filter(area -> area != held.areaIndex()).findFirst().orElseThrow();
+        for (PlayerId mover : List.of(raynor, aldaris)) {
+            UnitId unit = ownUnits(TRUMP, mover).get(0);
+            OrderId order = new OrderId(mover, OrderType.MOBILIZE, false, 0);
+            GameState state = mobilizing(
+                    Applier.apply(TRUMP, moved(unit, held.planet(), elsewhere)), order, held.planet());
+            Decider.DecideOutcome outcome = Decider.decide(
+                    state, CATALOG, new Command.MoveUnit(mover, order, unit, held.areaIndex()));
+            if (mover.equals(raynor)) {
+                assertEquals(new Decider.DecideOutcome.Refused(
+                        new Rejection.ForbiddenInScenario(RuleId.SCEN_BW_550)), outcome);
+            } else {
+                assertInstanceOf(Decider.DecideOutcome.Decided.class, outcome);
+            }
+        }
+    }
+
+    /** {@code RuleId.SCEN_BW_560}: no further transports, and nothing removes the three. */
+    @Test
+    void theOvermindsTransportsAreFixed() {
+        GameState bare = TRUMP;
+        for (BaseId base : List.of(new BaseId(ZERG, 0), new BaseId(ZERG, 1))) {
+            bare = Applier.apply(bare, new Event.BaseDestroyed(ZERG, base));
+        }
+        assertTrue(regroup(bare).stream().noneMatch(Event.TransportDestroyed.class::isInstance));
+        GameState building = reduced(revealed(TRUMP), new Command.ExecuteOrder(
+                ZERG, TRUMP.orderStacks().get(ANTIGA_PRIME).get(0)));
+        assertTrue(ENGINE.legalCommands(TRUMP, ZERG).stream()
+                .noneMatch(command -> command instanceof Command.DestroyTransport
+                        || command instanceof Command.DestroyBase));
+        assertTrue(ENGINE.legalCommands(building, ZERG).stream().noneMatch(Command.BuildTransport.class::isInstance));
+    }
+
+    /** {@code RuleId.SCEN_BW_570}: before Planning, one Build order on each planet with a Zerg base, played by Raynor. */
+    @Test
+    void theOvermindBuildsBeforeEveryPlanningPhase() {
+        PlayerId raynor = player(TRUMP, Faction.RAYNOR);
+        assertEquals(ZERG, ENGINE.actingAs(TRUMP, raynor));
+        assertEquals(player(TRUMP, Faction.MENGSK), ENGINE.actingAs(TRUMP, player(TRUMP, Faction.MENGSK)));
+        assertEquals(Set.of(ANTIGA_PRIME, TARSONIS), TRUMP.orders().values().stream()
+                .map(engine.state.Order::planet).collect(java.util.stream.Collectors.toSet()));
+        assertTrue(TRUMP.orders().keySet().stream().allMatch(id -> id.type() == OrderType.BUILD));
+        for (PlayerId other : TRUMP.flow().turnOrder()) {
+            assertEquals(List.of(), ENGINE.legalCommands(TRUMP, other));
+        }
+        GameState revealed = revealed(TRUMP);
+        assertTrue(ENGINE.legalCommands(revealed, ZERG).stream()
+                .noneMatch(Command.TakeEventCardOption.class::isInstance));
+
+        GameState state = TRUMP;
+        int units = ownUnits(state, ZERG).size();
+        int built = 0;
+        while (ENGINE.actingAs(state, raynor).equals(ZERG)) {
+            List<Command> legal = ENGINE.legalCommands(state, ZERG);
+            Command next = legal.stream().filter(Command.BuildUnit.class::isInstance).findFirst()
+                    .orElse(legal.stream().filter(command -> !(command instanceof Command.BuildWorkers)
+                            && !(command instanceof Command.DestroyUnit)
+                            && !(command instanceof Command.PurchaseBuildingOrModule)).findFirst().orElseThrow());
+            built += next instanceof Command.BuildUnit ? 1 : 0;
+            state = reduced(state, next);
+            assertEquals(state, roundTrip(state));
+        }
+        assertTrue(built > 0);
+        assertTrue(ownUnits(state, ZERG).size() > units);
+        assertInstanceOf(Frame.PlanningFrame.class, state.flow().stack().get(0));
+        assertTrue(state.orders().isEmpty());
+        assertTrue(ENGINE.legalCommands(state, player(TRUMP, Faction.MENGSK)).stream()
+                .anyMatch(Command.PlaceOrder.class::isInstance));
+        assertEquals(99, ConstructionQuery.unitBuildLimit(TRUMP, CATALOG, TRUMP.players().get(ZERG), false));
+    }
+
+    /**
+     * {@code RuleId.SCEN_BW_570}: with the Psi Emitter on Dylar IV one Mobilize order comes first, on
+     * either planet, and whoever is in the area the Zerg enter is destroyed without a battle.
+     */
+    @Test
+    void thePsiEmitterSetsTheOvermindMoving() {
+        PlayerId aldaris = player(TRUMP, Faction.ALDARIS);
+        UnitId zealot = ownUnits(TRUMP, aldaris).get(0);
+        GameState ready = Applier.applyAll(withStack(TRUMP, TRUMP.flow().stack().get(1)), List.of(
+                moved(zealot, TORUS, 0),
+                new Event.ScenarioItemPlaced(ScenarioItem.PSI_EMITTER, new ScenarioItemPlace.InArea(DYLAR_IV, 1))));
+        GameState turn = Applier.applyAll(ready, ScenarioDecider.openOvermindTurn(ready));
+        assertEquals(Set.of(new Command.RevealOrder(ZERG, TORUS), new Command.RevealOrder(ZERG, DYLAR_IV)),
+                new HashSet<>(ENGINE.legalCommands(turn, ZERG).stream()
+                        .filter(Command.RevealOrder.class::isInstance).toList()));
+
+        GameState revealed = reduced(turn, new Command.RevealOrder(ZERG, TORUS));
+        OrderId order = revealed.orderStacks().get(TORUS).get(0);
+        GameState moving = reduced(revealed, new Command.ExecuteOrder(ZERG, order));
+        List<Command> attacks = ENGINE.legalCommands(moving, ZERG).stream().filter(command ->
+                command instanceof Command.TransportUnit move && move.destAreaIndex() == 0).toList();
+        assertTrue(ENGINE.legalCommands(moving, ZERG).stream().noneMatch(command ->
+                command instanceof Command.TransportUnit move && move.useOffensiveModule()));
+        GameState after = reduced(reduced(moving, attacks.get(0)), new Command.PassMobilizeStep(ZERG, order));
+        assertEquals(false, after.units().containsKey(zealot));
+        assertEquals(6, ownUnits(after, ZERG).size());
+        assertTrue(after.orders().keySet().stream().allMatch(id -> id.type() == OrderType.BUILD));
+        assertEquals(2, after.orders().size());
+    }
+
+    /** {@code RuleId.SCEN_BW_580}. */
+    @Test
+    void aZergBaseStandsWhileAnOvermindUnitIsOnThePlanet() {
+        PlayerId aldaris = player(TRUMP, Faction.ALDARIS);
+        var base = TRUMP.bases().values().stream().filter(b -> b.planet().equals(TARSONIS)).findFirst().orElseThrow();
+        int elsewhere = base.areaIndex() == 0 ? 1 : 0;
+        List<Event> events = new ArrayList<>();
+        List<UnitId> there = ownUnits(TRUMP, ZERG).stream()
+                .filter(id -> TRUMP.units().get(id).inArea().orElseThrow().planet().equals(TARSONIS)).toList();
+        events.add(moved(there.get(0), TARSONIS, elsewhere));
+        there.subList(1, 3).forEach(id -> events.add(new Event.UnitDestroyed(ZERG, id)));
+        events.add(moved(ownUnits(TRUMP, aldaris).get(0), TARSONIS, base.areaIndex()));
+        GameState occupied = Applier.applyAll(TRUMP, events);
+        assertTrue(regroup(occupied).stream().noneMatch(Event.BaseDestroyed.class::isInstance));
+        GameState alone = Applier.apply(occupied, new Event.UnitDestroyed(ZERG, there.get(0)));
+        assertTrue(regroup(alone).contains(new Event.BaseDestroyed(ZERG, base.id())));
+    }
+
+    /** {@code RuleId.SCEN_BW_590}: Raynor plays the defence with units + 2 cards, and nothing of it is left over. */
+    @Test
+    void raynorDefendsTheOvermind() {
+        PlayerId aldaris = player(TRUMP, Faction.ALDARIS);
+        PlayerId raynor = player(TRUMP, Faction.RAYNOR);
+        UnitId defender = ownUnits(TRUMP, ZERG).get(5);
+        UnitLocation.InArea area = TRUMP.units().get(defender).inArea().orElseThrow();
+        long defenders = TRUMP.units().values().stream()
+                .filter(unit -> unit.inArea().equals(Optional.of(area))).count();
+        OrderId order = new OrderId(aldaris, OrderType.MOBILIZE, false, 0);
+        GameState state = TRUMP;
+        for (OrderId left : TRUMP.orders().keySet()) {
+            state = Applier.apply(state, new Event.OrderReturned(left, TRUMP.orders().get(left).planet()));
+        }
+        state = withStack(state, new Frame.PlanningFrame(TreePVector.singleton(aldaris)));
+        state = Applier.apply(state, new Event.OrderPlaced(order, area.planet()));
+        state = Applier.applyAll(mobilizing(state, order, area.planet()), ownUnits(TRUMP, aldaris).stream()
+                .limit(2).map(unit -> moved(unit, area.planet(), area.areaIndex())).toList());
+        assertEquals(raynor, ENGINE.actingAs(state, raynor));
+        state = reduced(state, new Command.PassMobilizeStep(aldaris, order));
+        assertEquals(ZERG, ENGINE.actingAs(state, raynor));
+        int most = 0;
+        while (state.flow().stack().stream().anyMatch(Frame.BattleFrame.class::isInstance)) {
+            most = Math.max(most, state.players().get(ZERG).hand().size());
+            state = reduced(state, firstLegal(state));
+            for (Unit unit : state.units().values()) {
+                assertTrue(!unit.id().owner().equals(ZERG) || TRUMP.units().get(unit.id()).equals(unit), "nobody retreats");
+            }
+        }
+        assertEquals(defenders + 2, most);
+        assertTrue(state.players().get(ZERG).hand().isEmpty());
+        assertTrue(ownUnits(state, ZERG).size() == 6 || state.units().values().stream()
+                .noneMatch(unit -> unit.id().owner().equals(ZERG) && unit.inArea().equals(Optional.of(area)))
+                || state.units().values().stream().noneMatch(unit -> unit.id().owner().equals(aldaris)
+                        && unit.inArea().equals(Optional.of(area))));
+    }
+
     /** The Overmind may draw eight cards a round with three players, and each places units on any of 45 areas. */
     @Test
     void aHandfulOfEventCardsOnTheLargeMapIsOfferedInGoodTime() {
@@ -546,6 +840,11 @@ class ScenarioRulesTest {
     }
 
     // -- Helpers --
+
+    /** The Overmind's first order turned over. */
+    private static GameState revealed(GameState state) {
+        return reduced(state, new Command.RevealOrder(ZERG, ANTIGA_PRIME));
+    }
 
     private static List<Command> repairs(GameState state, PlayerId player) {
         return ENGINE.legalCommands(state, player).stream()
@@ -605,7 +904,9 @@ class ScenarioRulesTest {
 
     private static Command firstLegal(GameState state) {
         return state.flow().turnOrder().stream()
-                .flatMap(seat -> ENGINE.legalCommands(state, seat).stream()).findFirst().orElseThrow();
+                .flatMap(seat -> ENGINE.legalCommands(state, ENGINE.actingAs(state, seat)).stream())
+                .filter(command -> !UNDOES.matcher(command.getClass().getSimpleName()).lookingAt())
+                .findFirst().orElseThrow();
     }
 
     private static GameState reduced(GameState state, Command command) {

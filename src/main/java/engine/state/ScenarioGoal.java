@@ -12,6 +12,12 @@ public enum ScenarioGoal {
     OVERMIND_REACHED,
     /** Desperate Alliance: the Terran base on Dylar IV or Jim Raynor is destroyed ({@code SCEN-BW-470}). */
     RAYNOR_DEFEATED,
+    /** Trump Card: the Confederate base on Dylar IV is destroyed or a Zerg unit is there ({@code SCEN-BW-520}). */
+    DYLAR_IV_FALLEN,
+    /** Trump Card: every Zerg base is destroyed ({@code SCEN-BW-520}). */
+    ZERG_BASES_DESTROYED,
+    /** Trump Card: two "The End Draws Near" have been played ({@code SCEN-BW-520}). */
+    END_DRAWS_NEAR,
     /** Nobody else won within the scenario's number of rounds ({@code SCEN-BW-320}, {@code SCEN-BW-470}). */
     ROUNDS_SURVIVED
 }
