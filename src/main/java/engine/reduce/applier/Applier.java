@@ -265,6 +265,8 @@ public final class Applier {
             case Event.FirstPlayerReassigned reassigned ->
                     SetupApplier.applyFirstPlayerReassigned(state, reassigned);
             case Event.FactionChosen chosen -> SetupApplier.applyFactionChosen(state, chosen);
+            case Event.OvermindOrdersPlaced placed -> ScenarioApplier.applyOvermindOrdersPlaced(state, placed);
+            case Event.OvermindTurnEnded ignored -> ScenarioApplier.applyOvermindTurnEnded(state);
             case Event.PlayersSeated seated -> ScenarioApplier.applyPlayersSeated(state, seated);
             case Event.StartingForcesListed listed -> ScenarioApplier.applyStartingForcesListed(state, listed);
             case Event.StartingUpgradesGranted granted ->

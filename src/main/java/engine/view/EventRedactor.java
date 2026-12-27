@@ -442,6 +442,9 @@ public final class EventRedactor {
                     finished.order());
             case Event.PlayersSeated seated ->
                     new RedactedEvent.PlayersSeated(seated.turnOrder(), seated.firstPlayer());
+            case Event.OvermindOrdersPlaced placed ->
+                    new RedactedEvent.OvermindOrdersPlaced(placed.overmind(), placed.orders());
+            case Event.OvermindTurnEnded ended -> new RedactedEvent.OvermindTurnEnded(ended.overmind());
             case Event.StartingForcesListed listed -> new RedactedEvent.StartingForcesListed(listed.forces());
             case Event.StartingUpgradesGranted granted -> new RedactedEvent.StartingUpgradesGranted(
                     granted.player(), granted.buildingLevels(), granted.moduleCounts());

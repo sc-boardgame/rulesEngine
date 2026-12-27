@@ -3246,6 +3246,18 @@ public sealed interface Event {
     record PlayersSeated(PVector<PlayerId> turnOrder, PlayerId firstPlayer) implements Event {
     }
 
+    /**
+     * {@code RuleId.SCEN_BW_570}: the orders the Overmind nobody plays has to execute next, one to a
+     * planet, take the place of any he has left. The first of them open his turn: an {@code
+     * ExecutionFrame} of his own above the frame it comes before.
+     */
+    record OvermindOrdersPlaced(PlayerId overmind, PMap<PlanetId, OrderId> orders) implements Event {
+    }
+
+    /** {@code RuleId.SCEN_BW_570}: the Overmind has executed his orders, and the Planning Phase goes on. */
+    record OvermindTurnEnded(PlayerId overmind) implements Event {
+    }
+
     /** {@code RuleId.SCEN_BW_100}: what the players place at the start of the scenario, in this order. */
     record StartingForcesListed(PVector<Frame.PendingStartingForce> forces) implements Event {
     }

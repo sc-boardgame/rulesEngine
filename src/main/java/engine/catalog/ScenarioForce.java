@@ -12,8 +12,8 @@ import org.pcollections.TreePVector;
 /**
  * Pieces a scenario places on one planet for one player ({@code SCEN-BW-100}): a base first if {@code
  * base}, then {@code units} (the last of them the hero of {@code hero}, if any) together with a
- * transport if {@code transport}, then {@code installation}. {@code item} lies in the base's area, or
- * is carried by the hero where there is no base.
+ * transport if {@code transport}, then {@code installation}. {@code item} is carried by the hero, or
+ * lies in the base's area where there is none.
  */
 public record ScenarioForce(
         PlanetId planet, boolean base, PVector<UnitDefId> units, Optional<LeadershipCardId> hero,

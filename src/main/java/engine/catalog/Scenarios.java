@@ -4,6 +4,7 @@ import static engine.catalog.Side.EAST;
 import static engine.catalog.Side.NORTH;
 import static engine.catalog.Side.SOUTH;
 import static engine.catalog.Side.WEST;
+import static java.util.Map.entry;
 
 import engine.state.LeadershipCardId;
 import engine.state.PlanetId;
@@ -44,6 +45,7 @@ public final class Scenarios {
     private static final UnitDefId VULTURE = CatalogFixtures.TERRAN_VULTURE;
     private static final UnitDefId ZEALOT = CatalogFixtures.PROTOSS_ZEALOT;
 
+    private static final LeadershipCardId FENIX_HERO = new LeadershipCardId(Faction.ALDARIS, Stage.II, 1);
     private static final LeadershipCardId KERRIGAN_HERO = new LeadershipCardId(Faction.KERRIGAN, Stage.II, 0);
     private static final LeadershipCardId RAYNOR_HERO = new LeadershipCardId(Faction.RAYNOR, Stage.II, 0);
     private static final LeadershipCardId ZERATUL_HERO = new LeadershipCardId(Faction.TASSADAR, Stage.II, 0);
@@ -149,10 +151,50 @@ public final class Scenarios {
             Map.of(Faction.RAYNOR, 8, Faction.OVERMIND, 6),
             Map.of(), Map.of(), false, Set.of(), true, Set.of(), 5);
 
+    /**
+     * {@code RuleId.SCEN_BW_500}, Event deck {@code RuleId.SCEN_BW_510}. The Overmind has forces but no
+     * place in the play order: nobody plays him. His transports start on the routes from Torus to his
+     * two planets and to Dylar IV ({@code RuleId.SCEN_BW_560}).
+     */
+    private static final ScenarioDef TRUMP_CARD = new ScenarioDef(
+            Variant.TRUMP_CARD, 3, List.of(Faction.MENGSK, Faction.RAYNOR, Faction.ALDARIS), List.of(), List.of(),
+            List.of(BHEKAR_RO, BRAKEN, TORUS, ANTIGA_PRIME, TARSONIS, PRIDEWATER, DYLAR_IV),
+            List.of(
+                    link(BHEKAR_RO, SOUTH, BRAKEN, NORTH),
+                    link(BRAKEN, EAST, TORUS, WEST),
+                    link(ANTIGA_PRIME, SOUTH, TORUS, NORTH),
+                    link(TORUS, EAST, TARSONIS, WEST),
+                    link(TORUS, SOUTH, DYLAR_IV, NORTH),
+                    link(PRIDEWATER, SOUTH, TARSONIS, NORTH)),
+            List.of(),
+            Map.of(
+                    Faction.MENGSK, List.of(ScenarioForce.on(DYLAR_IV, MARINE, MARINE, FIREBAT, FIREBAT, VULTURE)
+                            .withBase()),
+                    Faction.RAYNOR, List.of(ScenarioForce.on(
+                                    BHEKAR_RO, MARINE, MARINE, FIREBAT, CatalogFixtures.TERRAN_WRAITH)
+                            .withBase().withHero(RAYNOR_HERO, VULTURE).withItem(ScenarioItem.PSI_EMITTER)),
+                    Faction.ALDARIS, List.of(ScenarioForce.on(
+                                    PRIDEWATER, ZEALOT, ZEALOT, CatalogFixtures.PROTOSS_SCOUT)
+                            .withBase().withHero(FENIX_HERO, CatalogFixtures.PROTOSS_DRAGOON)),
+                    Faction.OVERMIND, List.of(
+                            ScenarioForce.on(ANTIGA_PRIME, ZERGLING, ZERGLING, HYDRALISK).withBase(),
+                            ScenarioForce.on(TARSONIS, ZERGLING, ZERGLING, HYDRALISK).withBase())),
+            Map.of(Faction.MENGSK, 7, Faction.RAYNOR, 8, Faction.ALDARIS, 8, Faction.OVERMIND, 6),
+            Map.ofEntries(
+                    entry("Navigation Error", 2), entry("Refinery Bombardement", 2),
+                    entry("Advanced Reconnaissance", 2), entry("Versatile Strategy", 2),
+                    entry("Subtle Planning", 1), entry("Encrypted Data Chip", 1),
+                    entry("Industrial Strategy", 1), entry("Refinery Sabotage", 2), entry("Rich Vein", 2),
+                    entry("Saboteur", 2), entry("Xel'Naga Artifact", 1), entry("Heroic Strategy", 1),
+                    entry("Materials Shortage", 1), entry("Informant", 2), entry("Double Time", 2),
+                    entry("Accelerated Progress", 2), entry("Inspiring Leadership", 1)),
+            Map.of(), false, Set.of(Faction.MENGSK), false, Set.of(), 0);
+
     private static final Map<Variant, ScenarioDef> ALL = Map.of(
             Variant.QUEST_FOR_URAJ_AND_KHALIS, QUEST_FOR_URAJ_AND_KHALIS,
             Variant.EYE_OF_THE_STORM, EYE_OF_THE_STORM,
-            Variant.DESPERATE_ALLIANCE, DESPERATE_ALLIANCE);
+            Variant.DESPERATE_ALLIANCE, DESPERATE_ALLIANCE,
+            Variant.TRUMP_CARD, TRUMP_CARD);
 
     private Scenarios() {
     }

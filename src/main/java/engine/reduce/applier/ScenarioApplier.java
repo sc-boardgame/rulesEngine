@@ -7,9 +7,15 @@ import engine.state.EventCardLocation;
 import engine.state.Flow;
 import engine.state.Frame;
 import engine.state.GameState;
+import engine.state.Order;
+import engine.state.OrderId;
+import engine.state.PlanetId;
 import engine.state.Player;
+import java.util.Map;
+import java.util.Optional;
 import org.pcollections.PMap;
 import org.pcollections.PVector;
+import org.pcollections.TreePVector;
 
 /** Mechanical folds for the events only a scenario produces ({@code SCEN-BW-*}). */
 final class ScenarioApplier {
@@ -20,6 +26,34 @@ final class ScenarioApplier {
     static GameState applyPlayersSeated(GameState state, Event.PlayersSeated event) {
         Flow flow = state.flow();
         return Applier.withFlow(state, new Flow(flow.round(), event.firstPlayer(), event.turnOrder(), flow.stack()));
+    }
+
+    static GameState applyOvermindOrdersPlaced(GameState state, Event.OvermindOrdersPlaced event) {
+        PMap<OrderId, Order> orders = state.orders();
+        PMap<PlanetId, PVector<OrderId>> stacks = state.orderStacks();
+        for (Order order : state.orders().values()) {
+            if (order.id().owner().equals(event.overmind())) {
+                orders = orders.minus(order.id());
+                stacks = stacks.plus(order.planet(), stacks.get(order.planet()).minus(order.id()));
+            }
+        }
+        for (Map.Entry<PlanetId, OrderId> entry : event.orders().entrySet()) {
+            orders = orders.plus(entry.getValue(), new Order(entry.getValue(), entry.getKey()));
+            stacks = stacks.plus(entry.getKey(),
+                    stacks.getOrDefault(entry.getKey(), TreePVector.empty()).plus(entry.getValue()));
+        }
+        Frame turn = new Frame.ExecutionFrame(event.overmind(), Optional.empty());
+        Flow flow = state.flow();
+        PVector<Frame> stack = flow.stack().get(0) instanceof Frame.ExecutionFrame
+                ? flow.stack().with(0, turn) : flow.stack().plus(0, turn);
+        return Applier.withFlow(Applier.withOrderStacks(Applier.withOrders(state, orders), stacks),
+                new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), stack));
+    }
+
+    static GameState applyOvermindTurnEnded(GameState state) {
+        Flow flow = state.flow();
+        return Applier.withFlow(state,
+                new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), flow.stack().minus(0)));
     }
 
     static GameState applyStartingForcesListed(GameState state, Event.StartingForcesListed event) {

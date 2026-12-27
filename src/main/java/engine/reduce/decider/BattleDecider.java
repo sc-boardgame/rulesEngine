@@ -10,6 +10,9 @@ import engine.query.BattleQuery;
 import engine.query.CombatCardQuery;
 import engine.query.ConstructionQuery;
 import engine.query.EventCardTurnQuery;
+import engine.query.ScenarioQuery;
+import engine.query.UnitLocationQuery;
+import engine.query.UnitQuery;
 import engine.rng.Prng;
 import engine.rules.CombatValueRules;
 import engine.rules.RuleId;
@@ -149,6 +152,14 @@ final class BattleDecider {
         Player defenderPlayer = state.players().get(defender);
         int defenderDrawCount = defenderPlayer.faction().race() == Race.PROTOSS ? 3 : 1;
         int defenderBonus = EventCardTurnQuery.bonusCombatCardDraw(state, catalog, defender, false);
+        if (ScenarioQuery.isUnplayedOvermind(state, defender)) {
+            // RuleId.SCEN_BW_590: "cards equal to the number of Overmind units plus two".
+            Frame.BattleFrame frame = (Frame.BattleFrame) state.flow().stack().get(0);
+            defenderDrawCount = 2 + (int) state.units().values().stream()
+                    .filter(unit -> UnitQuery.controllerOf(unit).equals(defender)
+                            && UnitLocationQuery.isInArea(unit, frame.planet(), frame.areaIndex()))
+                    .count();
+        }
         DrawResult defenderDraw = drawCombatCards(attackerDraw.rng(), defenderPlayer, defenderDrawCount + defenderBonus);
         events.add(new Event.CombatCardsDrawn(
                 defender, defenderDraw.hand(), defenderDraw.drawPile(), defenderDraw.discardPile(), defenderDraw.rng()));

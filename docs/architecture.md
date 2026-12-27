@@ -89,6 +89,9 @@ public interface Engine {
     // bootstrap/reconnect — see §6, not the steady-state client channel.
     PlayerView viewFor(GameState state, PlayerId player);
 
+    // Whose decisions a seat makes right now: its own, or in Trump Card the unplayed Overmind's.
+    PlayerId actingAs(GameState state, PlayerId seat);
+
     // What this player may legally do right now (drives UI, bots, validation, tests).
     List<Command> legalCommands(GameState state, PlayerId player);
 }
@@ -326,7 +329,7 @@ public enum Variant {
     MORE_STARTING_PLANET_TOKENS, LARGER_GALAXY, NO_LEADERSHIP_CARDS,
     SURVIVAL,                                              // VAR-BW-* game mode
     QUEST_FOR_URAJ_AND_KHALIS, EYE_OF_THE_STORM,           // SCEN-BW-* scenarios
-    DESPERATE_ALLIANCE
+    DESPERATE_ALLIANCE, TRUMP_CARD
 }
 ```
 
@@ -868,7 +871,7 @@ public enum Variant {
     GALACTIC_CONQUEST, TEAM_PLAY,
     RANDOMIZED_FACTIONS, DISPOSABLE_SPECIAL_ORDERS, MORE_STARTING_PLANET_TOKENS,
     LARGER_GALAXY, NO_LEADERSHIP_CARDS, SURVIVAL,
-    QUEST_FOR_URAJ_AND_KHALIS, EYE_OF_THE_STORM, DESPERATE_ALLIANCE
+    QUEST_FOR_URAJ_AND_KHALIS, EYE_OF_THE_STORM, DESPERATE_ALLIANCE, TRUMP_CARD
 }
 ```
 

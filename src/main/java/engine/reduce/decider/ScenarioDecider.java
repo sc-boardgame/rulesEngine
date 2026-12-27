@@ -12,20 +12,26 @@ import engine.command.Command;
 import engine.command.Rejection;
 import engine.event.Event;
 import engine.query.ConstructionQuery;
+import engine.query.EventCardTurnQuery;
 import engine.query.RegroupingQuery;
 import engine.query.ScenarioQuery;
 import engine.query.SetupQuery;
 import engine.query.SpecialOrderQuery;
+import engine.query.UnitLocationQuery;
 import engine.query.UnitQuery;
 import engine.query.VariantQuery;
 import engine.reduce.applier.Applier;
 import engine.rules.RuleId;
+import engine.state.Base;
+import engine.state.BuildingType;
 import engine.state.CardId;
 import engine.state.EventCardId;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.LeadershipCardId;
 import engine.state.ModuleType;
+import engine.state.OrderId;
+import engine.state.OrderType;
 import engine.state.PlanetId;
 import engine.state.Player;
 import engine.state.PlayerId;
@@ -36,6 +42,7 @@ import engine.state.ScenarioGoal;
 import engine.state.ScenarioItem;
 import engine.state.ScenarioItemPlace;
 import engine.state.SetupStep;
+import engine.state.TransportId;
 import engine.state.Unit;
 import engine.state.UnitId;
 import engine.state.UnitLocation;
@@ -48,6 +55,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.IntStream;
 import org.pcollections.HashTreePMap;
 import org.pcollections.HashTreePSet;
 import org.pcollections.PMap;
@@ -65,6 +74,12 @@ final class ScenarioDecider {
                 .map(faction -> ScenarioQuery.playerOf(chosen, faction).orElseThrow())
                 .toList();
         return new Event.PlayersSeated(TreePVector.from(order), order.get(0));
+    }
+
+    /** {@code RuleId.SCEN_BW_500}: the Overmind nobody plays joins the players once they are seated. */
+    static List<Event> seatUnplayedOvermind(ScenarioDef def) {
+        return def.variant() == Variant.TRUMP_CARD
+                ? List.of(new Event.FactionChosen(ScenarioQuery.UNPLAYED_OVERMIND, Faction.OVERMIND)) : List.of();
     }
 
     /**
@@ -134,10 +149,46 @@ final class ScenarioDecider {
             events.add(new Event.StartingUpgradesGranted(raynor.id(), raynor.buildingLevels(),
                     raynor.moduleCounts().plus(ModuleType.AIR_SUPPORT, 1)));
         }
+        if (ScenarioQuery.isTrumpCard(state)) {
+            events.addAll(trumpCardUpgrades(state));
+        }
         events.add(new Event.StartingForcesListed(TreePVector.from(forces)));
         events.add(new Event.SetupStepAdvanced(SetupStep.PLACE_STARTING_FORCES));
         return events;
     }
+
+    /**
+     * {@code RuleId.SCEN_BW_500}: the buildings and the Leadership card Trump Card starts with, and the
+     * Overmind's transports ({@code RuleId.SCEN_BW_560}), which leave nothing to choose.
+     */
+    private static List<Event> trumpCardUpgrades(GameState state) {
+        PlayerId overmind = ScenarioQuery.UNPLAYED_OVERMIND;
+        Player mengsk = state.players().get(ScenarioQuery.playerOf(state, Faction.MENGSK).orElseThrow());
+        Player zerg = state.players().get(overmind);
+        PMap<PlayerId, LeadershipCardId> endlessHunger =
+                HashTreePMap.singleton(overmind, new LeadershipCardId(Faction.OVERMIND, Stage.I, 1));
+        Map<TransportId, RouteId> transports = new LinkedHashMap<>();
+        List<ScenarioDef.Link> links = state.ruleset().scenario().orElseThrow().links();
+        for (PlanetId end : OVERMIND_ROUTES_FROM_TORUS) {
+            int route = IntStream.range(0, links.size())
+                    .filter(i -> Set.of(links.get(i).a().planet(), links.get(i).b().planet())
+                            .equals(Set.of(ScenarioQuery.TORUS, end)))
+                    .findFirst().orElseThrow();
+            transports.put(new TransportId(overmind, transports.size()), new RouteId(route));
+        }
+        return List.of(
+                new Event.StartingUpgradesGranted(mengsk.id(), mengsk.buildingLevels().plus(BuildingType.FIRST, 2),
+                        mengsk.moduleCounts()),
+                new Event.StartingUpgradesGranted(overmind, zerg.buildingLevels().plus(BuildingType.THIRD, 1),
+                        zerg.moduleCounts()),
+                new Event.LeadershipCardsRevealed(
+                        Stage.I, endlessHunger, HashTreePSet.from(endlessHunger.keySet())),
+                new Event.StartingForcesPlaced(overmind, ScenarioQuery.TORUS, Map.of(), transports, 0,
+                        TreePVector.empty(), Map.of()));
+    }
+
+    private static final List<PlanetId> OVERMIND_ROUTES_FROM_TORUS =
+            List.of(ScenarioQuery.DYLAR_IV, new PlanetId("tarsonis"), new PlanetId("antiga_prime"));
 
     /** {@code RuleId.SCEN_BW_100}: asks for the next force's base, or ends the step once every force is placed. */
     static List<Event> resolveStartingForcesStep(GameState state, Frame.SetupFrame frame) {
@@ -153,9 +204,18 @@ final class ScenarioDecider {
     static List<Event> itemWithBase(GameState state, int areaIndex) {
         return ScenarioQuery.currentStartingForce(state)
                 .map(Frame.PendingStartingForce::force)
+                .filter(force -> force.hero().isEmpty())
                 .flatMap(force -> force.item().map(item -> List.<Event>of(new Event.ScenarioItemPlaced(
                         item, new ScenarioItemPlace.InArea(force.planet(), areaIndex)))))
                 .orElse(List.of());
+    }
+
+    /** {@code RuleId.SCEN_BW_540}: the item the hero just placed carries, if his force has one. */
+    static List<Event> itemWithHero(ScenarioForce force, Map<UnitId, LeadershipCardId> hero) {
+        return force.item().stream()
+                .flatMap(item -> hero.keySet().stream().map(unit -> (Event) new Event.ScenarioItemPlaced(
+                        item, new ScenarioItemPlace.CarriedBy(unit))))
+                .toList();
     }
 
     /** The hero among the units a force put on the board, its last unit, with the card it comes from. */
@@ -177,7 +237,8 @@ final class ScenarioDecider {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.UnitNotOwnedByPlayer(command.unit(), RuleId.SCEN_BW_080));
         }
-        boolean inReach = state.scenarioItems().get(command.item()) instanceof ScenarioItemPlace.InArea place
+        // RuleId.SCEN_BW_540: nobody but Jim Raynor, who starts with it, can carry the Psi Emitter.
+        boolean inReach = command.item() != ScenarioItem.PSI_EMITTER && state.scenarioItems().get(command.item()) instanceof ScenarioItemPlace.InArea place
                 && unit.inArea().equals(Optional.of(new UnitLocation.InArea(place.planet(), place.areaIndex())))
                 && RegroupingQuery.controlsArea(state, command.player(), place.planet(), place.areaIndex())
                 && !ConstructionQuery.hasEnemyBaseInArea(state, command.player(), place.planet(), place.areaIndex())
@@ -270,6 +331,74 @@ final class ScenarioDecider {
         return List.of();
     }
 
+    /** {@code RuleId.SCEN_BW_540}: Jim Raynor puts the Psi Emitter down as soon as he is on Dylar IV. */
+    static List<Event> deployPsiEmitter(GameState state) {
+        return state.scenarioItems().get(ScenarioItem.PSI_EMITTER) instanceof ScenarioItemPlace.CarriedBy
+                ? ScenarioQuery.areaOf(state, ScenarioItem.PSI_EMITTER)
+                        .filter(area -> area.planet().equals(ScenarioQuery.DYLAR_IV))
+                        .map(area -> List.<Event>of(new Event.ScenarioItemPlaced(ScenarioItem.PSI_EMITTER,
+                                new ScenarioItemPlace.InArea(area.planet(), area.areaIndex()))))
+                        .orElse(List.of())
+                : List.of();
+    }
+
+    /**
+     * {@code RuleId.SCEN_BW_570}: the Overmind nobody plays goes before the Planning Phase that has
+     * just begun, with one Mobilize order if the Psi Emitter stands and then his Build orders.
+     */
+    static List<Event> openOvermindTurn(GameState state) {
+        if (!ScenarioQuery.isTrumpCard(state)) {
+            return List.of();
+        }
+        return ScenarioQuery.isPsiEmitterDeployed(state)
+                ? List.of(overmindOrders(OrderType.MOBILIZE, List.of(ScenarioQuery.TORUS, ScenarioQuery.DYLAR_IV)))
+                : overmindBuildOrders(state);
+    }
+
+    private static List<Event> overmindBuildOrders(GameState state) {
+        List<PlanetId> planets = state.bases().values().stream()
+                .filter(base -> base.id().owner().equals(ScenarioQuery.UNPLAYED_OVERMIND))
+                .map(Base::planet)
+                .distinct()
+                .sorted(Comparator.comparing(PlanetId::name))
+                .toList();
+        return planets.isEmpty() ? List.of() : List.of(overmindOrders(OrderType.BUILD, planets));
+    }
+
+    private static Event overmindOrders(OrderType type, List<PlanetId> planets) {
+        PMap<PlanetId, OrderId> orders = HashTreePMap.empty();
+        for (PlanetId planet : planets) {
+            orders = orders.plus(planet, new OrderId(ScenarioQuery.UNPLAYED_OVERMIND, type, false, orders.size()));
+        }
+        return new Event.OvermindOrdersPlaced(ScenarioQuery.UNPLAYED_OVERMIND, orders);
+    }
+
+    /**
+     * {@code RuleId.SCEN_BW_570}: what follows an order of the Overmind nobody plays. His one Mobilize
+     * order, on either planet, is followed by his Build orders, and the last of those ends his turn.
+     */
+    static List<Event> continueOvermindTurn(GameState state, OrderId executed) {
+        List<Event> builds = executed.type() == OrderType.MOBILIZE ? overmindBuildOrders(state) : List.of();
+        if (!builds.isEmpty()) {
+            return builds;
+        }
+        return executed.type() == OrderType.MOBILIZE || state.orders().isEmpty()
+                ? List.of(new Event.OvermindTurnEnded(ScenarioQuery.UNPLAYED_OVERMIND))
+                : List.of(new Event.ExecutionTurnAdvanced(ScenarioQuery.UNPLAYED_OVERMIND));
+    }
+
+    /** {@code RuleId.SCEN_BW_570}: "all enemy units are immediately eliminated in the area" the Overmind has moved into. */
+    static List<Event> overrun(GameState state, PlanetId planet) {
+        Optional<Integer> area =
+                ConstructionQuery.enemyEngagementArea(state, ScenarioQuery.UNPLAYED_OVERMIND, planet);
+        return state.units().values().stream()
+                .filter(unit -> area.isPresent() && UnitLocationQuery.isInArea(unit, planet, area.get()))
+                .filter(unit -> !UnitQuery.controllerOf(unit).equals(ScenarioQuery.UNPLAYED_OVERMIND))
+                .sorted(Comparator.comparing(unit -> unit.id().toString()))
+                .map(unit -> (Event) new Event.UnitDestroyed(UnitQuery.controllerOf(unit), unit.id()))
+                .toList();
+    }
+
     /**
      * {@code RuleId.SCEN_BW_030}: ends the game the moment somebody has reached what his scenario
      * asks of him. While units are still moving into or fighting a battle nothing is settled, so a
@@ -286,6 +415,7 @@ final class ScenarioDecider {
             case QUEST_FOR_URAJ_AND_KHALIS -> questVictory(state);
             case EYE_OF_THE_STORM -> eyeVictory(state, def.get());
             case DESPERATE_ALLIANCE -> desperateVictory(state, def.get());
+            case TRUMP_CARD -> trumpVictory(state);
             default -> List.of();
         };
     }
@@ -335,6 +465,37 @@ final class ScenarioDecider {
         return baseLeft && heroLeft
                 ? roundsOver(state, def, raynor)
                 : won(state, ScenarioQuery.playerOf(state, Faction.OVERMIND).orElseThrow(), ScenarioGoal.RAYNOR_DEFEATED);
+    }
+
+    /**
+     * {@code RuleId.SCEN_BW_520}. Two goals reached at one stroke go in play order. A Confederate base
+     * that has flown off leaves Dylar IV as fallen as a destroyed one.
+     */
+    private static List<Event> trumpVictory(GameState state) {
+        PlayerId overmind = ScenarioQuery.UNPLAYED_OVERMIND;
+        PlayerId mengsk = ScenarioQuery.playerOf(state, Faction.MENGSK).orElseThrow();
+        List<Event> onPoints = pointsReached(state, mengsk, 12);
+        if (!onPoints.isEmpty()) {
+            return onPoints;
+        }
+        if (EventCardTurnQuery.commonPlayAreaCount(state) >= 2) {
+            return won(state, mengsk, ScenarioGoal.END_DRAWS_NEAR);
+        }
+        if (hasOvermindUnitOn(state, ScenarioQuery.DYLAR_IV)
+                || !RegroupingQuery.hasFriendlyBaseOnPlanet(state, mengsk, ScenarioQuery.DYLAR_IV)) {
+            return won(state, ScenarioQuery.playerOf(state, Faction.RAYNOR).orElseThrow(),
+                    ScenarioGoal.DYLAR_IV_FALLEN);
+        }
+        return state.bases().keySet().stream().anyMatch(base -> base.owner().equals(overmind))
+                ? List.of()
+                : won(state, ScenarioQuery.playerOf(state, Faction.ALDARIS).orElseThrow(),
+                        ScenarioGoal.ZERG_BASES_DESTROYED);
+    }
+
+    static boolean hasOvermindUnitOn(GameState state, PlanetId planet) {
+        return state.units().values().stream()
+                .anyMatch(unit -> UnitQuery.controllerOf(unit).equals(ScenarioQuery.UNPLAYED_OVERMIND)
+                        && UnitLocationQuery.isOnPlanet(unit, planet));
     }
 
     /** {@code RuleId.SCEN_BW_050}: {@code player}'s side wins once the scenario's last round is over. */

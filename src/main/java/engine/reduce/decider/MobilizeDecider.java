@@ -154,6 +154,10 @@ final class MobilizeDecider {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.ModuleNotOwned(ModuleType.OFFENSIVE, RuleId.MOD_BW_140));
         }
+        // RuleId.SCEN_BW_560: nor may his transports be "used to evade opposing Air Support modules".
+        if (transport.useOffensiveModule() && ScenarioQuery.isUnplayedOvermind(state, transport.player())) {
+            return new Decider.DecideOutcome.Refused(new Rejection.ForbiddenInScenario(RuleId.SCEN_BW_560));
+        }
         boolean overridesLimitedOrbitalDefense = transport.useOffensiveModule() && ConstructionQuery.hasEnemyBaseInArea(
                 state, transport.player(), frame.planet(), transport.destAreaIndex());
         if (!overridesLimitedOrbitalDefense && ConstructionQuery.blockedByLimitedOrbitalDefense(
@@ -261,6 +265,9 @@ final class MobilizeDecider {
         if (VariantQuery.isHeldByTeammate(state, player, planet, destAreaIndex)) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.AreaHeldByTeammate(planet, destAreaIndex, RuleId.VAR_BG_080));
+        }
+        if (ScenarioQuery.isOvermindsArea(state, player, planet, destAreaIndex)) {
+            return new Decider.DecideOutcome.Refused(new Rejection.ForbiddenInScenario(RuleId.SCEN_BW_550));
         }
         Optional<Rejection> blocked = maelstromRejection(state, catalog, maelstromBlockers, planet, destAreaIndex, rule);
         if (blocked.isPresent()) {
@@ -531,6 +538,11 @@ final class MobilizeDecider {
         List<Event> events = new ArrayList<>();
         for (TransportId transport : frame.offensiveModuleTransportsUsedThisOrder()) {
             events.add(new Event.TransportDestroyed(pass.player(), transport));
+        }
+        if (ScenarioQuery.isUnplayedOvermind(state, pass.player())) {
+            events.addAll(ScenarioDecider.overrun(state, frame.planet()));
+            events.add(new Event.OrderReturned(pass.order(), frame.planet()));
+            return new Decider.DecideOutcome.Decided(events);
         }
         List<Event> battleInit = BattleDecider.battleInitEvents(state, catalog, pass.order(), pass.player(), frame.planet());
         if (!battleInit.isEmpty()) {

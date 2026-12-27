@@ -42,6 +42,9 @@ import java.util.Optional;
  */
 public final class ConstructionQuery {
 
+    /** More units than one Build order can ever pay for. */
+    private static final int UNLIMITED_UNIT_BUILDS = 99;
+
     /** {@code RuleId.UNIT_BG_030}'s Terran/Protoss formula ({@code RuleId.UNIT_BG_080}'s
      * Zerg alternative is {@link #unitBuildLimit}'s other branch). */
     private static final int BASE_UNIT_BUILD_LIMIT = 2;
@@ -376,6 +379,10 @@ public final class ConstructionQuery {
      */
     public static int unitBuildLimit(GameState state, Catalog catalog, Player player, boolean special) {
         int base;
+        // RuleId.SCEN_BW_570: "except for build limits (which he may exceed)".
+        if (ScenarioQuery.isUnplayedOvermind(state, player.id())) {
+            return UNLIMITED_UNIT_BUILDS;
+        }
         if (player.faction().race() == Race.ZERG) {
             base = 2 * player.buildingLevels().size();
         } else {

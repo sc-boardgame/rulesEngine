@@ -137,8 +137,10 @@ final class SetupDecider {
         events.add(new Event.FactionChosen(command.player(), command.faction()));
         boolean lastChooser = state.players().size() + 1 == state.flow().turnOrder().size();
         if (lastChooser) {
-            state.ruleset().scenario().ifPresent(def ->
-                    events.add(ScenarioDecider.seatPlayers(Applier.applyAll(state, events), def)));
+            state.ruleset().scenario().ifPresent(def -> {
+                events.add(ScenarioDecider.seatPlayers(Applier.applyAll(state, events), def));
+                events.addAll(ScenarioDecider.seatUnplayedOvermind(def));
+            });
             events.add(new Event.SetupStepAdvanced(SetupStep.ASSEMBLE_EVENT_DECK));
         }
         return new Decider.DecideOutcome.Decided(events);
@@ -490,7 +492,7 @@ final class SetupDecider {
     private static List<Event> splitFactionDecks(GameState state, Catalog catalog) {
         boolean broodWar = state.ruleset().broodWar();
         List<Event> events = new ArrayList<>();
-        for (PlayerId playerId : RoundQuery.seatingOrder(state)) {
+        for (PlayerId playerId : ScenarioQuery.withUnplayedOvermind(state, RoundQuery.seatingOrder(state))) {
             Player player = state.players().get(playerId);
             PVector<CardId> pool = catalog.factionCardPool().get(player.faction());
             PSet<CardId> technologyDeck = HashTreePSet.empty();
@@ -531,13 +533,14 @@ final class SetupDecider {
     private static List<Event> drawStartingHands(GameState state, Catalog catalog) {
         List<Event> events = new ArrayList<>();
         Rng rng = state.rng();
-        for (PlayerId playerId : RoundQuery.seatingOrder(state)) {
+        for (PlayerId playerId : ScenarioQuery.withUnplayedOvermind(state, RoundQuery.seatingOrder(state))) {
             Player player = state.players().get(playerId);
             Shuffled<CardId> shuffled = shuffle(rng, player.combatCardDrawPile());
             rng = shuffled.next();
             List<CardId> given = catalog.factionCardPool().get(player.faction()).stream()
                     .filter(card -> ScenarioQuery.startsInHand(state, catalog, playerId, card)).toList();
-            int handSize = given.isEmpty()
+            // RuleId.SCEN_BW_590: the Overmind nobody plays has cards only while he is attacked.
+            int handSize = ScenarioQuery.isUnplayedOvermind(state, playerId) ? 0 : given.isEmpty()
                     ? FactionSheetQuery.of(catalog, player.faction(), state.ruleset().broodWar()).combatCardHandLimit()
                     : DesperateAlliance.RAYNOR_STARTING_HAND;
             List<CardId> deck = shuffled.items();
@@ -548,6 +551,7 @@ final class SetupDecider {
         events.add(ScenarioQuery.isDesperateAlliance(state)
                 ? new Event.SetupStepAdvanced(SetupStep.CHOOSE_SCENARIO_EVENT_CARDS)
                 : firstPlanningPhase(state, catalog));
+        events.addAll(ScenarioDecider.openOvermindTurn(Applier.applyAll(state, events)));
         return events;
     }
 
@@ -970,6 +974,8 @@ final class SetupDecider {
                 command.player(), planet, unitAreas, transports, workersGranted, TreePVector.from(unplaced),
                 scenarioForce.map(force -> ScenarioDecider.heroAmong(force, List.copyOf(unitAreas.keySet())))
                         .orElse(Map.of())));
+        scenarioForce.ifPresent(force -> events.addAll(ScenarioDecider.itemWithHero(
+                force, ScenarioDecider.heroAmong(force, List.copyOf(unitAreas.keySet())))));
         // INST-BW-010/INST-BW-040: the token is offered only if there is somewhere legal to put it
         // once these units land — `hasLegalInstallationArea` is evaluated against the state this
         // very command produces, so it sees the base and the freshly-placed units. A Zerg player

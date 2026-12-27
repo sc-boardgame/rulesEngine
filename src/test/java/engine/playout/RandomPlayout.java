@@ -73,7 +73,7 @@ final class RandomPlayout {
             for (PlayerId seat : seats) {
                 List<Command> legal;
                 try {
-                    legal = engine.legalCommands(state, seat);
+                    legal = engine.legalCommands(state, engine.actingAs(state, seat));
                 } catch (RuntimeException e) {
                     return threw(seed, ruleset, players, commands, "legalCommands(" + seat.leader() + ")", e, state, List.copyOf(history));
                 }

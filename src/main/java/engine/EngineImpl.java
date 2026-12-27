@@ -3,6 +3,7 @@ package engine;
 import engine.catalog.Catalog;
 import engine.command.Command;
 import engine.event.Event;
+import engine.query.ScenarioQuery;
 import engine.reduce.applier.Applier;
 import engine.reduce.decider.Decider;
 import engine.reduce.decider.Decider.DecideOutcome;
@@ -44,6 +45,11 @@ public final class EngineImpl implements Engine {
     @Override
     public PlayerView viewFor(GameState state, PlayerId player) {
         return PlayerView.of(Decider.opened(state, catalog), player, catalog);
+    }
+
+    @Override
+    public PlayerId actingAs(GameState state, PlayerId seat) {
+        return ScenarioQuery.actingAs(state, seat);
     }
 
     @Override

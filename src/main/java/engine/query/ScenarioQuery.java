@@ -74,7 +74,7 @@ public final class ScenarioQuery {
     /** {@code RuleId.SCEN_BW_060}: {@code player} and his teammates, in seat order. */
     static List<PlayerId> teamOf(GameState state, ScenarioDef def, PlayerId player) {
         Player self = state.players().get(player);
-        if (self == null) {
+        if (self == null || isUnplayedOvermind(state, player)) {
             return List.of(player);
         }
         Set<Faction> team = def.teams().stream()
@@ -92,7 +92,7 @@ public final class ScenarioQuery {
      */
     public static List<Frame.PendingStartingForce> startingForces(GameState state, ScenarioDef def) {
         List<Frame.PendingStartingForce> pending = new ArrayList<>();
-        for (PlayerId player : state.flow().turnOrder()) {
+        for (PlayerId player : withUnplayedOvermind(state, state.flow().turnOrder())) {
             List<Faction> factions = new ArrayList<>(unusedFactionsOf(state, player));
             factions.add(0, state.players().get(player).faction());
             for (Faction faction : factions) {
@@ -234,7 +234,7 @@ public final class ScenarioQuery {
 
     // -- Desperate Alliance ({@link DesperateAlliance}) --
 
-    private static final PlanetId DYLAR_IV = new PlanetId("dylar_iv");
+    public static final PlanetId DYLAR_IV = new PlanetId("dylar_iv");
 
     public static boolean isDesperateAlliance(GameState state) {
         return state.ruleset().variants().contains(Variant.DESPERATE_ALLIANCE);
@@ -340,6 +340,65 @@ public final class ScenarioQuery {
     /** {@code RuleId.SCEN_BW_460}: whether no base may be in this area. */
     public static boolean isBaseForbidden(GameState state, Catalog catalog, PlanetId planet, int areaIndex) {
         return isDesperateAlliance(state) && planet.equals(DYLAR_IV) && areaIndex == bridgeArea(catalog);
+    }
+
+    // -- Trump Card --
+
+    /**
+     * The Overmind of Trump Card, "a Zerg force outside of the players' control". He is one of {@code
+     * GameState.players} without a seat in {@code Flow.turnOrder}, so he has his own pieces and takes
+     * no part in anything that goes around the table.
+     */
+    public static final PlayerId UNPLAYED_OVERMIND = new PlayerId("unplayed_overmind");
+
+    public static final PlanetId TORUS = new PlanetId("torus");
+
+    public static boolean isTrumpCard(GameState state) {
+        return state.ruleset().variants().contains(Variant.TRUMP_CARD);
+    }
+
+    public static boolean isUnplayedOvermind(GameState state, PlayerId player) {
+        return isTrumpCard(state) && player.equals(UNPLAYED_OVERMIND);
+    }
+
+    /** {@code seats} and, in Trump Card, the Overmind nobody plays after them. */
+    public static List<PlayerId> withUnplayedOvermind(GameState state, List<PlayerId> seats) {
+        return !state.players().containsKey(UNPLAYED_OVERMIND) || !isTrumpCard(state)
+                ? seats : Stream.concat(seats.stream(), Stream.of(UNPLAYED_OVERMIND)).toList();
+    }
+
+    /**
+     * {@code RuleId.SCEN_BW_550}/{@code RuleId.SCEN_BW_590}: whose decisions {@code seat} makes right
+     * now. Always his own, but for the Jim Raynor player while the Overmind nobody plays sets up his
+     * forces, takes his turn or is attacked.
+     */
+    public static PlayerId actingAs(GameState state, PlayerId seat) {
+        Player self = state.players().get(seat);
+        boolean overmindsTurn = isTrumpCard(state) && self != null && self.faction() == Faction.RAYNOR
+                && (currentStartingForce(state).filter(force -> force.player().equals(UNPLAYED_OVERMIND)).isPresent()
+                        || state.flow().stack().stream().anyMatch(frame ->
+                                frame instanceof Frame.ExecutionFrame turn && turn.current().equals(UNPLAYED_OVERMIND)
+                                        || frame instanceof Frame.BattleFrame battle
+                                                && battle.defender().equals(UNPLAYED_OVERMIND)));
+        return overmindsTurn ? UNPLAYED_OVERMIND : seat;
+    }
+
+    /** {@code RuleId.SCEN_BW_540}: whether the Psi Emitter stands on Dylar IV. */
+    public static boolean isPsiEmitterDeployed(GameState state) {
+        return state.scenarioItems().get(ScenarioItem.PSI_EMITTER) instanceof ScenarioItemPlace.InArea area
+                && area.planet().equals(DYLAR_IV);
+    }
+
+    /** {@code RuleId.SCEN_BW_530}: whether {@code player} may place no order on {@code planet}. */
+    public static boolean isOrderForbidden(GameState state, PlayerId player, PlanetId planet) {
+        return isTrumpCard(state) && planet.equals(DYLAR_IV)
+                && state.players().get(player).faction() == Faction.ALDARIS;
+    }
+
+    /** {@code RuleId.SCEN_BW_550}: whether {@code player} is Jim Raynor and the Overmind has something in this area. */
+    public static boolean isOvermindsArea(GameState state, PlayerId player, PlanetId planet, int areaIndex) {
+        return isTrumpCard(state) && state.players().get(player).faction() == Faction.RAYNOR
+                && RegroupingQuery.hasFriendlyPresenceInArea(state, UNPLAYED_OVERMIND, planet, areaIndex);
     }
 
     private static int bridgeArea(Catalog catalog) {
