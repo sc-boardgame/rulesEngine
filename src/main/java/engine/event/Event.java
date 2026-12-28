@@ -822,7 +822,9 @@ public sealed interface Event {
      * (Rich Vein) {@code player} — executing {@code card} — gains {@code workers} free
      * workers directly into {@code WorkerPool#available} ({@code EventCardEffect
      * .GrantsWorkersAndOptionallyUndepletesArea}'s own javadoc: unlike an ordinary Build order's
-     * {@code BLD_BG_080}, this card's printed text lands them ready to assign immediately). Always
+     * {@code BLD_BG_080}, this card's printed text lands them ready to assign immediately). {@code
+     * workers} is capped at the worker tokens the player has left ({@code RuleId.UNIT_BG_050});
+     * not emitted at all when there are none. Otherwise
      * immediately follows the {@link EventCardExecuted} that triggered it. Fully public — workers
      * entering the pool are always an open, physical act, the same treatment {@link
      * UnitsGrantedByEventCard} already gives a unit gift.
@@ -833,8 +835,8 @@ public sealed interface Event {
     /**
      * (Rich Vein's own optional half) {@code player} — executing {@code card} — steps {@code
      * area} back down from {@code PARTIALLY_DEPLETED} to {@code NONE} ({@code RuleId.CORE_BG_120}).
-     * Only ever emitted alongside a {@link WorkersGrantedByEventCard} from the very same command,
-     * never alone. Fully public.
+     * Follows the {@link WorkersGrantedByEventCard} from the same command, or stands alone when the
+     * player had no worker tokens left. Fully public.
      */
     record AreaUndepletedByEventCard(PlayerId player, EventCardId card, ResourceCardId.AreaResourceCardId area)
             implements Event {
