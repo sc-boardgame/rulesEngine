@@ -340,23 +340,14 @@ final class EventCardDecider {
             List<Event> cardEvents = ((Decider.DecideOutcome.Decided) cardOutcome).events();
             events.addAll(cardEvents);
             current = Applier.applyAll(current, cardEvents);
-            if (defendOrderOpen(current)) {
-                // BW11 (Fortified Position): its Defend order is still open above this frame and
-                // needs Move Units commands before the turn can continue, so it must be the last
-                // card this command resolves — a card named after it would otherwise be lost to
-                // finishEventCardTurn's force-discard once the Defend order closes.
-                if (toExecute.indexOf(card) != toExecute.size() - 1) {
-                    return new Decider.DecideOutcome.Refused(
-                            new Rejection.IllegalEventCardSelection(RuleId.REGR_BG_140));
-                }
-                break;
-            }
-            if (EventCardTurnQuery.pendingRecursiveResolution(current, player).isPresent()) {
-                // Accelerated Progress paused mid-resolution — its own drawn card needs a follow-up
-                // Command.ResolveDrawnEventCard before anything else in this Step 8 turn can
-                // continue, including any further cards this same command also named. finishEventCardTurn
-                // below is a no-op while that's still true, so falling through to it is safe.
-                break;
+            if ((defendOrderOpen(current) || EventCardTurnQuery.pendingRecursiveResolution(current, player).isPresent())
+                    && toExecute.indexOf(card) != toExecute.size() - 1) {
+                // This card needs another command before the turn can continue: Move Units for the
+                // Defend order Fortified Position opened (BW11), or resolving the card Accelerated
+                // Progress drew. A card named after it would be lost to finishEventCardTurn's
+                // force-discard, so it must be the last one this command resolves.
+                return new Decider.DecideOutcome.Refused(new Rejection.IllegalEventCardSelection(
+                        mandatory.isEmpty() ? RuleId.REGR_BG_140 : RuleId.REGR_BG_160));
             }
         }
 

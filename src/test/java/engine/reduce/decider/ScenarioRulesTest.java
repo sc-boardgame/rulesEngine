@@ -1,6 +1,7 @@
 package engine.reduce.decider;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
@@ -13,6 +14,7 @@ import engine.catalog.Catalog;
 import engine.catalog.CatalogFixtures;
 import engine.catalog.EventCardDef;
 import engine.catalog.EventCardEffect;
+import engine.catalog.EventCardKind;
 import engine.catalog.Faction;
 import engine.catalog.PlanetDef;
 import engine.catalog.PlanetDefId;
@@ -21,6 +23,7 @@ import engine.catalog.Scenarios;
 import engine.catalog.Side;
 import engine.catalog.Stage;
 import engine.command.Command;
+import engine.command.EventCardResolution;
 import engine.command.Rejection;
 import engine.event.Event;
 import engine.query.ComponentLimitQuery;
@@ -28,6 +31,7 @@ import engine.query.ConstructionQuery;
 import engine.query.EventCardTurnQuery;
 import engine.query.GalaxyPlacementQuery;
 import engine.query.GridCoordinate;
+import engine.query.OrderSupplyQuery;
 import engine.query.ResourcePaymentQuery;
 import engine.query.ScenarioQuery;
 import engine.query.SetupQuery;
@@ -39,6 +43,7 @@ import engine.state.BaseId;
 import engine.state.BuildingType;
 import engine.state.CardId;
 import engine.state.EventCardId;
+import engine.state.EventCardLocation;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.GuardTokenId;
@@ -71,13 +76,17 @@ import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.pcollections.HashTreePSet;
 import org.pcollections.TreePVector;
@@ -382,6 +391,7 @@ class ScenarioRulesTest {
         Frame.PlanningFrame planning = assertInstanceOf(
                 Frame.PlanningFrame.class, EYE_WITH_THREE.flow().stack().get(0));
         assertEquals(24, planning.pending().size(), "eight orders each");
+        assertEquals(4, OrderSupplyQuery.unusedByType(EYE_WITH_THREE, CATALOG, overmind, false).get(OrderType.BUILD));
     }
 
     // -- Desperate Alliance --
@@ -825,11 +835,7 @@ class ScenarioRulesTest {
                 .filter(entry -> entry.getValue().effects().stream().anyMatch(EventCardEffect.GainUnits.class::isInstance))
                 .map(Map.Entry::getKey).limit(8).toList();
         assertEquals(8, gifts.size());
-        List<Event> drawn = new ArrayList<>();
-        gifts.forEach(gift -> drawn.add(new Event.EventCardDrawn(overmind, gift)));
-        drawn.add(new Event.EventCardsRevealedToOwner(overmind, HashTreePSet.from(gifts)));
-        GameState playing = Applier.applyAll(
-                withStack(EYE_WITH_THREE, new Frame.RegroupingFrame(RegroupingStep.PLAY_EVENT_CARDS)), drawn);
+        GameState playing = playingEventCards(overmind, gifts);
         List<Command> offered = assertTimeoutPreemptively(
                 Duration.ofSeconds(1), () -> ENGINE.legalCommands(playing, overmind));
         assertTrue(offered.stream().anyMatch(Command.PlayEventCard.class::isInstance));
@@ -839,7 +845,88 @@ class ScenarioRulesTest {
         }
     }
 
+    /** RuleId.REGR_BG_160: each of the two may execute another card, and both together have thousands of combinations. */
+    @Test
+    void twoEndDrawsNearCardsOnTheLargeMapAreOfferedInGoodTime() {
+        PlayerId overmind = player(EYE_WITH_THREE, Faction.OVERMIND);
+        List<EventCardId> endDrawsNear = eventCards(def -> def.kind() == EventCardKind.END_DRAWS_NEAR, 2);
+        List<EventCardId> gifts = eventCards(ScenarioRulesTest::givesUnits, 6);
+        List<EventCardId> held = new ArrayList<>(endDrawsNear);
+        held.addAll(gifts);
+        GameState playing = playingEventCards(overmind, held);
+
+        List<Command.PlayEventCard> plays = playsOffered(playing, overmind);
+
+        assertTrue(plays.size() < 5_000, () -> plays.size() + " plays");
+        EventCardResolution point = new EventCardResolution.GainConquestPointChoice();
+        assertEquals(1, plays.stream().filter(play -> play.resolutions().values().stream().allMatch(point::equals)).count());
+        for (EventCardId gift : gifts) {
+            Set<EventCardResolution> alone = resolutionsOf(gift, playsOffered(playingEventCards(overmind, List.of(gift)), overmind));
+            EventCardResolution execute = new EventCardResolution.ExecuteAnotherEventCardChoice(gift);
+            for (int i = 0; i < 2; i++) {
+                EventCardId executing = endDrawsNear.get(i);
+                EventCardId other = endDrawsNear.get(1 - i);
+                assertEquals(alone, resolutionsOf(gift, plays.stream()
+                        .filter(play -> execute.equals(play.resolutions().get(executing))
+                                && point.equals(play.resolutions().get(other))).toList()));
+            }
+            assertTrue(plays.stream().anyMatch(play -> execute.equals(play.resolutions().get(endDrawsNear.get(0)))
+                    && !point.equals(play.resolutions().get(endDrawsNear.get(1)))));
+        }
+    }
+
+    /** RuleId.REGR_BG_140: Versatile Strategy lets him execute two cards, each of which places units on any of 45 areas. */
+    @Test
+    void twoCardsAtOnceOnTheLargeMapAreOfferedInGoodTime() {
+        PlayerId overmind = player(EYE_WITH_THREE, Faction.OVERMIND);
+        EventCardId versatile = eventCards(def -> def.printedName().equals("Versatile Strategy"), 1).get(0);
+        List<EventCardId> gifts = eventCards(ScenarioRulesTest::givesUnits, 8);
+        GameState playing = Applier.apply(playingEventCards(overmind, gifts),
+                new Event.EventCardExecuted(overmind, versatile, new EventCardLocation.InPlayArea(overmind)));
+
+        List<Command.PlayEventCard> plays = playsOffered(playing, overmind);
+
+        assertTrue(plays.size() < 5_000, () -> plays.size() + " plays");
+        for (EventCardId gift : gifts) {
+            Set<EventCardResolution> alone = resolutionsOf(gift, plays.stream().filter(play -> play.cards().size() == 1).toList());
+            assertFalse(alone.isEmpty());
+            assertEquals(alone, resolutionsOf(gift, plays.stream().filter(play -> play.cards().size() == 2).toList()));
+        }
+    }
+
     // -- Helpers --
+
+    private static boolean givesUnits(EventCardDef def) {
+        return def.effects().stream().anyMatch(EventCardEffect.GainUnits.class::isInstance);
+    }
+
+    private static List<EventCardId> eventCards(Predicate<EventCardDef> wanted, int count) {
+        List<EventCardId> cards = CATALOG.eventCards().entrySet().stream()
+                .filter(entry -> wanted.test(entry.getValue())).map(Map.Entry::getKey)
+                .sorted(Comparator.comparingInt(EventCardId::index)).limit(count).toList();
+        assertEquals(count, cards.size());
+        return cards;
+    }
+
+    /** {@link #EYE_WITH_THREE} in Regrouping Step 8, with {@code cards} drawn by {@code player}. */
+    private static GameState playingEventCards(PlayerId player, List<EventCardId> cards) {
+        List<Event> drawn = new ArrayList<>();
+        cards.forEach(card -> drawn.add(new Event.EventCardDrawn(player, card)));
+        drawn.add(new Event.EventCardsRevealedToOwner(player, HashTreePSet.from(cards)));
+        return Applier.applyAll(
+                withStack(EYE_WITH_THREE, new Frame.RegroupingFrame(RegroupingStep.PLAY_EVENT_CARDS)), drawn);
+    }
+
+    /** The full cross product takes minutes; the limit leaves room for a slow machine. */
+    private static List<Command.PlayEventCard> playsOffered(GameState state, PlayerId player) {
+        return assertTimeoutPreemptively(Duration.ofSeconds(10), () -> ENGINE.legalCommands(state, player)).stream()
+                .filter(Command.PlayEventCard.class::isInstance).map(Command.PlayEventCard.class::cast).toList();
+    }
+
+    private static Set<EventCardResolution> resolutionsOf(EventCardId card, List<Command.PlayEventCard> plays) {
+        return plays.stream().map(play -> play.resolutions().get(card)).filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+    }
 
     /** The Overmind's first order turned over. */
     private static GameState revealed(GameState state) {

@@ -2,17 +2,16 @@ package engine.reduce.decider;
 
 import engine.catalog.Catalog;
 import engine.catalog.EventCardEffect;
-import engine.catalog.FactionSheetDef;
 import engine.command.Command;
 import engine.command.Rejection;
 import engine.event.Event;
 import engine.query.ConstructionQuery;
 import engine.query.EventCardTurnQuery;
 import engine.query.ExecutionTurnQuery;
-import engine.query.FactionSheetQuery;
 import engine.query.LeadershipChoiceQuery;
 import engine.query.ModuleQuery;
 import engine.query.OrderPlacementQuery;
+import engine.query.OrderSupplyQuery;
 import engine.query.ScenarioQuery;
 import engine.reduce.applier.Applier;
 import engine.rules.RuleId;
@@ -317,58 +316,25 @@ final class PlanningDecider {
                 return Optional.of(new Rejection.InsufficientResearchModules(rdModules, RuleId.SPO_BG_020));
             }
         }
-        int placed = placedCount(state, player, type, special);
-        int pooled = special && state.ruleset().broodWar() ? pooledCount(state, player, type) : 0;
-        // RuleId.VAR_BW_170: a token given up to execute it is gone for the rest of the game.
-        int lost = special ? state.players().get(player).lostComponents().specialOrders().getOrDefault(type, 0) : 0;
-        FactionSheetDef sheet = FactionSheetQuery.forPlayer(state, catalog, player);
-        int max = special ? sheet.specialOrderTokenCounts().get(type) : sheet.normalOrderTokenCounts().get(type);
-        if (placed + pooled + lost >= max * ScenarioQuery.pieceSets(state, player)) {
+        if (OrderSupplyQuery.unused(state, catalog, player, type, special) == 0) {
             return Optional.of(new Rejection.OrderTypeExhausted(type, RuleId.PLAN_BG_015));
         }
         return Optional.empty();
     }
 
-    /**
-     * {@code RuleId.SPO_BW_035}: how many of {@code player}'s {@code type} gold tokens currently
-     * sit in his Special Order Pool — physically unavailable for re-placement exactly like one
-     * still on the stack ({@link #placedCount}), so {@link #placementLegality}'s own per-type
-     * supply check adds this in under Brood War. Always {@code 0} for a base-game player, whose
-     * {@code Player.specialOrderPool} is always empty.
-     */
-    private static int pooledCount(GameState state, PlayerId player, OrderType type) {
-        Integer count = state.players().get(player).specialOrderPool().get(type);
-        return count == null ? 0 : count;
-    }
-
     /** The {@code OrderId} {@link #placementLegality} just cleared for placement — the next unused index of {@code (type, special)}. */
     static OrderId nextOrderId(GameState state, PlayerId player, OrderType type, boolean special) {
-        return new OrderId(player, type, special, placedCount(state, player, type, special));
+        return new OrderId(player, type, special, OrderSupplyQuery.placed(state, player, type, special));
     }
 
     /**
      * How many special-order tokens (any {@code OrderType}) {@code player} currently has placed
      * this round — {@code RuleId.SPO_BG_020}'s own gate counts across every type together, unlike
-     * {@link #placedCount}'s per-{@code (type, special)} pool count.
+     * {@link OrderSupplyQuery#placed}'s per-{@code (type, special)} pool count.
      */
     private static int totalSpecialPlacedCount(GameState state, PlayerId player) {
         return (int) state.orders().keySet().stream()
                 .filter(id -> id.owner().equals(player) && id.special())
-                .count();
-    }
-
-    /**
-     * How many of {@code player}'s tokens of {@code (type, special)} are currently placed (and
-     * thus both the next {@code OrderId}'s index and, against {@code Catalog}'s per-pool token
-     * counts, whether any are left to place — {@code RuleId.PLAN_BG_015}) — a pure count over
-     * {@code state.orders()}, not a minted counter: order tokens return to a player's unused pile
-     * once executed (leaving the map), so a freed index/slot is naturally reused by whichever
-     * token is placed next. The normal and special pools of the same {@code type} are tracked
-     * independently, since they're physically distinct tokens ({@link OrderId#special}).
-     */
-    private static int placedCount(GameState state, PlayerId player, OrderType type, boolean special) {
-        return (int) state.orders().keySet().stream()
-                .filter(id -> id.owner().equals(player) && id.type() == type && id.special() == special)
                 .count();
     }
 
