@@ -12,7 +12,9 @@ import engine.catalog.Faction;
 import engine.catalog.Stage;
 import engine.command.Command;
 import engine.command.EventCardResolution;
+import engine.command.Rejection;
 import engine.event.Event;
+import engine.query.EventCardTurnQuery;
 import engine.rules.RuleId;
 import engine.state.BaseId;
 import engine.state.BattleSide;
@@ -37,8 +39,10 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.pcollections.HashTreePSet;
+import org.pcollections.PVector;
 import org.pcollections.TreePVector;
 
 /**
@@ -133,6 +137,72 @@ class RandomPlayoutDefectsTest {
         }
         assertEquals(new HashSet<>(expected), new HashSet<>(offered));
         assertEquals(expected.size(), offered.size());
+    }
+
+    /**
+     * RuleId.REGR_BG_160: "he resolves all of them one at a time". Accelerated Progress stops for the
+     * card it draws, and a second "The End Draws Near" named after it used to be discarded unplayed.
+     */
+    @Test
+    void bothEndDrawsNearCardsAreResolvedWhenOneExecutesAcceleratedProgress() {
+        List<EventCardId> endDrawsNear = eventCardsOfKind(EventCardKind.END_DRAWS_NEAR).subList(0, 2);
+        EventCardId acceleratedProgress = eventCardNamed("Accelerated Progress");
+        GameState state = stepEight()
+                .eventDeck(eventCardNamed("Double Time"))
+                .eventCard(endDrawsNear.get(0), new EventCardLocation.Revealed(KERRIGAN))
+                .eventCard(endDrawsNear.get(1), new EventCardLocation.Revealed(KERRIGAN))
+                .eventCard(acceleratedProgress, new EventCardLocation.Revealed(KERRIGAN))
+                .build();
+        EventCardResolution point = new EventCardResolution.GainConquestPointChoice();
+        EventCardResolution execute = new EventCardResolution.ExecuteAnotherEventCardChoice(acceleratedProgress);
+        Map<EventCardId, EventCardResolution> firstExecutes =
+                Map.of(endDrawsNear.get(0), execute, endDrawsNear.get(1), point);
+        Map<EventCardId, EventCardResolution> secondExecutes =
+                Map.of(endDrawsNear.get(0), point, endDrawsNear.get(1), execute);
+        PVector<EventCardId> firstLast = TreePVector.from(List.of(endDrawsNear.get(1), endDrawsNear.get(0)));
+        PVector<EventCardId> secondLast = TreePVector.from(endDrawsNear);
+
+        assertEquals(Set.of(
+                        new Command.PlayEventCard(KERRIGAN, secondLast, Map.of(endDrawsNear.get(0), point, endDrawsNear.get(1), point)),
+                        new Command.PlayEventCard(KERRIGAN, firstLast, firstExecutes),
+                        new Command.PlayEventCard(KERRIGAN, secondLast, secondExecutes)),
+                Set.copyOf(ENGINE.legalCommands(state, KERRIGAN)));
+        ReduceResult.Refused refused = assertInstanceOf(ReduceResult.Refused.class,
+                ENGINE.reduce(state, new Command.PlayEventCard(KERRIGAN, secondLast, firstExecutes)));
+        assertEquals(new Rejection.IllegalEventCardSelection(RuleId.REGR_BG_160), refused.rejection());
+
+        // RuleId.WIN_BG_070: with both in the common play area the game ends, once the drawn card is resolved.
+        for (Command play : List.of(new Command.PlayEventCard(KERRIGAN, firstLast, firstExecutes),
+                new Command.PlayEventCard(KERRIGAN, secondLast, secondExecutes))) {
+            GameState drawn = assertInstanceOf(ReduceResult.Reduced.class, ENGINE.reduce(state, play)).state();
+            assertEquals(2, EventCardTurnQuery.commonPlayAreaCount(drawn), RuleId.REGR_BG_170::toString);
+            for (Command next : ENGINE.legalCommands(drawn, KERRIGAN)) {
+                List<Event> events = assertInstanceOf(ReduceResult.Reduced.class, ENGINE.reduce(drawn, next)).events();
+                assertInstanceOf(Event.GameEnded.class, events.get(events.size() - 1), next::toString);
+            }
+        }
+    }
+
+    /** RuleId.REGR_BG_140: with Versatile Strategy the second card is executed too, so Accelerated Progress comes last. */
+    @Test
+    void acceleratedProgressIsTheLastOfTwoCards() {
+        EventCardId acceleratedProgress = eventCardNamed("Accelerated Progress");
+        EventCardId doubleTime = eventCardNamed("Double Time");
+        GameState state = stepEight()
+                .eventDeck(eventCardNamed("Retreat"))
+                .eventCard(eventCardNamed("Versatile Strategy"), new EventCardLocation.InPlayArea(KERRIGAN))
+                .eventCard(acceleratedProgress, new EventCardLocation.Revealed(KERRIGAN))
+                .eventCard(doubleTime, new EventCardLocation.Revealed(KERRIGAN))
+                .build();
+
+        List<PVector<EventCardId>> pairs = ENGINE.legalCommands(state, KERRIGAN).stream()
+                .filter(command -> command instanceof Command.PlayEventCard play && play.cards().size() == 2)
+                .map(command -> ((Command.PlayEventCard) command).cards()).toList();
+
+        assertEquals(List.of(TreePVector.from(List.of(doubleTime, acceleratedProgress))), pairs);
+        ReduceResult.Refused refused = assertInstanceOf(ReduceResult.Refused.class, ENGINE.reduce(state,
+                new Command.PlayEventCard(KERRIGAN, TreePVector.from(List.of(acceleratedProgress, doubleTime)))));
+        assertEquals(new Rejection.IllegalEventCardSelection(RuleId.REGR_BG_140), refused.rejection());
     }
 
     @Test

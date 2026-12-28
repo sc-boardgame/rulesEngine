@@ -26,6 +26,7 @@ import engine.command.CollateralDamageChoice;
 import engine.command.Command;
 import engine.command.EventCardResolution;
 import engine.command.Payment;
+import engine.command.Rejection;
 import engine.event.Event;
 import engine.query.BattleQuery;
 import engine.query.CombatCardQuery;
@@ -2601,11 +2602,7 @@ final class LegalCommandGenerator {
                             partners(legalAlone, first), partners(legalAlone, second), (a, b) -> {
                         Map<EventCardId, EventCardResolution> merged = new LinkedHashMap<>(a);
                         merged.putAll(b);
-                        Optional<Command> play = legalPlay(state, player, List.of(first, second), merged);
-                        // BW11 (Fortified Position): its Defend order must be the last card a
-                        // command resolves, so the pair is also tried with it named second.
-                        return play.isEmpty() && executesDefendOrder(first)
-                                ? legalPlay(state, player, List.of(second, first), merged) : play;
+                        return legalPlay(state, player, List.of(first, second), merged);
                     }));
                 }
             }
@@ -2669,12 +2666,23 @@ final class LegalCommandGenerator {
         return merged;
     }
 
+    /**
+     * {@code cards} executed with {@code resolutions}, if legal. A card that stops for another
+     * command (Fortified Position, Accelerated Progress) must be the last one named, so when only
+     * the order is wrong, each other card is tried last.
+     */
     private Optional<Command> legalPlay(
             GameState state, PlayerId player, List<EventCardId> cards,
             Map<EventCardId, EventCardResolution> resolutions) {
-        Command candidate = new Command.PlayEventCard(player, TreePVector.from(cards), resolutions);
-        return Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided
-                ? Optional.of(candidate) : Optional.empty();
+        PVector<EventCardId> inOrder = TreePVector.from(cards);
+        Command candidate = new Command.PlayEventCard(player, inOrder, resolutions);
+        DecideOutcome outcome = Decider.decide(state, catalog, candidate);
+        for (int i = 0; i < cards.size() - 1 && outcome instanceof DecideOutcome.Refused refused
+                && refused.rejection() instanceof Rejection.IllegalEventCardSelection; i++) {
+            candidate = new Command.PlayEventCard(player, inOrder.minus(i).plus(cards.get(i)), resolutions);
+            outcome = Decider.decide(state, catalog, candidate);
+        }
+        return outcome instanceof DecideOutcome.Decided ? Optional.of(candidate) : Optional.empty();
     }
 
     /**
@@ -2724,12 +2732,6 @@ final class LegalCommandGenerator {
         List<Map<EventCardId, EventCardResolution>> all = legalAlone.getOrDefault(card, List.of());
         int tried = Math.min(all.size(), PARTNERS_TRIED);
         return IntStream.range(0, tried).mapToObj(i -> all.get(i * all.size() / tried)).toList();
-    }
-
-    /** Whether {@code id}'s design is Fortified Position's {@code EventCardEffect.ExecutesDefendOrder} (BW11). */
-    private boolean executesDefendOrder(EventCardId id) {
-        return catalog.eventCards().get(id).effects().stream()
-                .anyMatch(EventCardEffect.ExecutesDefendOrder.class::isInstance);
     }
 
     /**

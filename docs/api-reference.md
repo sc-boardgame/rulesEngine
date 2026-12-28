@@ -2193,7 +2193,7 @@ for brevity). Group by theme:
 | `RecursiveEventCardResolutionMustBeResolvedFirst` | `()` | (Gap-fix, GitHub issue #23) `PlayEventCard` submitted while `EventCardTurnQuery.pendingRecursiveResolution` names a card for you, or `DeclineEventCards` while that card is "The End Draws Near". Submit `ResolveDrawnEventCard` naming that exact card. |
 | `NoRecursiveEventCardResolutionPending` | `(EventCardId card)` | (Gap-fix, GitHub issue #23) `ResolveDrawnEventCard` submitted while you owe no pending resolution at all, or naming a `card` other than the one you actually do. |
 | `EventDeckExhausted` | `()` | (Gap-fix, GitHub issue #23) No longer produced. Accelerated Progress refused with it when `GameState.eventDeck()` was empty; random playouts showed the deck does run dry, and a refusal there left a chained Accelerated Progress with no legal resolution, so it now draws nothing instead (`SET-BG-070`). Kept in the hierarchy so the wire contract does not move. |
-| `IllegalEventCardSelection` | `()` | (M11.2) `PlayEventCard.cards` was empty, named a duplicate, exceeded your execution limit, or (holding a mandatory card) wasn't exactly the mandatory set. |
+| `IllegalEventCardSelection` | `()` | (M11.2) `PlayEventCard.cards` was empty, named a duplicate, exceeded your execution limit, or (holding a mandatory card) wasn't exactly the mandatory set; or a card that stops for another command (Accelerated Progress, Fortified Position) wasn't the last one named. |
 | `NoDiscardOwed` | `()` | You aren't on the discard roster. |
 | `CardNotInHand` | `(CardId card)` | Card not in your hand (reused by combat card placement). |
 | `NoStrategyChoiceOwed` | `()` | (M11.2) You aren't on the pre-Step-1 `pendingStrategyChoices` roster. |
