@@ -323,10 +323,13 @@ public final class BattleQuery {
 
     /**
      * {@code CBT-BG-120}: whether {@code side}'s own card placement in the skirmish at {@code
-     * skirmishIndex} already holds its mandatory standard card.
+     * skirmishIndex} already holds its mandatory standard card. (Adaptive Strategy) Two drawn
+     * candidates count as that card too: one of them must be played there, so nothing else may.
      */
     public static boolean hasStandardCard(Frame.BattleFrame frame, BattleSide side, int skirmishIndex) {
-        return frame.skirmishes().get(skirmishIndex).cardsOf(side).standard().isPresent();
+        return frame.skirmishes().get(skirmishIndex).cardsOf(side).standard().isPresent()
+                || frame.pendingAdaptiveDraw()
+                        .filter(draw -> draw.side() == side && draw.skirmishIndex() == skirmishIndex).isPresent();
     }
 
     /**
