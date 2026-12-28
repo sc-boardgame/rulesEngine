@@ -32,6 +32,8 @@ import engine.state.PlayerId;
 import engine.state.PlaytestFixtures;
 import engine.state.RegroupingStep;
 import engine.state.UnitId;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -100,6 +102,37 @@ class RandomPlayoutDefectsTest {
         // RuleId.REGR_BG_160: the whole mandatory set, never fewer.
         assertTrue(ENGINE.legalCommands(state, KERRIGAN).contains(playAll), RuleId.REGR_BG_160::toString);
         assertInstanceOf(ReduceResult.Reduced.class, ENGINE.reduce(state, playAll));
+    }
+
+    @Test
+    void twoHeldEndDrawsNearCardsAreOfferedInEveryCombination() {
+        List<EventCardId> endDrawsNear = eventCardsOfKind(EventCardKind.END_DRAWS_NEAR).subList(0, 2);
+        EventCardId doubleTime = eventCardNamed("Double Time");
+        EventCardId retreat = eventCardNamed("Retreat");
+        GameState state = stepEight()
+                .eventCard(endDrawsNear.get(0), new EventCardLocation.Revealed(KERRIGAN))
+                .eventCard(endDrawsNear.get(1), new EventCardLocation.Revealed(KERRIGAN))
+                .eventCard(doubleTime, new EventCardLocation.Revealed(KERRIGAN))
+                .eventCard(retreat, new EventCardLocation.Revealed(KERRIGAN))
+                .build();
+        EventCardResolution point = new EventCardResolution.GainConquestPointChoice();
+        EventCardResolution first = new EventCardResolution.ExecuteAnotherEventCardChoice(doubleTime);
+        EventCardResolution second = new EventCardResolution.ExecuteAnotherEventCardChoice(retreat);
+
+        List<Command> offered = ENGINE.legalCommands(state, KERRIGAN);
+
+        // RuleId.REGR_BG_160: either card takes the point or executes one of the other two cards, never both the same.
+        List<Command> expected = new ArrayList<>();
+        for (EventCardResolution a : List.of(point, first, second)) {
+            for (EventCardResolution b : List.of(point, first, second)) {
+                if (a.equals(point) || !a.equals(b)) {
+                    expected.add(new Command.PlayEventCard(KERRIGAN, TreePVector.from(endDrawsNear),
+                            Map.of(endDrawsNear.get(0), a, endDrawsNear.get(1), b)));
+                }
+            }
+        }
+        assertEquals(new HashSet<>(expected), new HashSet<>(offered));
+        assertEquals(expected.size(), offered.size());
     }
 
     @Test

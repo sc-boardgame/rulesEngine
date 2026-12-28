@@ -100,7 +100,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.BiFunction;
 import java.util.function.Function;
+import java.util.stream.IntStream;
 import org.pcollections.HashTreePSet;
 import org.pcollections.PVector;
 import org.pcollections.TreePVector;
@@ -2559,96 +2561,169 @@ final class LegalCommandGenerator {
 
     /**
      * {@code RuleId.REGR_BG_140}: every one of {@code player}'s own currently-{@code Revealed}
-     * cards is tried alone, in deterministic id order; {@code decide} accepts only the one(s) legal
-     * for his current Step 8 turn (any one card if he holds no mandatory "The End Draws Near" cards,
-     * or exactly one of those if he does — see {@code EventCardDecider.decidePlayEventCard}). Every
-     * 2-card combination is also tried (Versatile Strategy): a no-op search when his
-     * execution limit is 1, but exhaustive when it's 2, since {@code Command.PlayEventCard} lets
-     * him name up to that many cards in one command. {@code resolutionCombinations} crosses
-     * in every candidate {@code EventCardResolution} for whichever of the tried cards actually needs
-     * one (a unit/transport gift's own destination) — a no-op cross for every other card, the same
-     * "empty candidate list contributes nothing" shape {@link #resolutionCombinations} documents.
+     * cards alone, in deterministic id order, and every two of them while his execution limit is 2
+     * (Versatile Strategy) — each with every candidate {@code EventCardResolution} it may need
+     * ({@link #recursiveEventCardResolutions}). Two cards that each have many resolutions are not
+     * crossed in full, see {@link #playsOfTwo}. While he holds "The End Draws Near" cards, only
+     * those can be played ({@link #endDrawsNearPlays}).
      */
     private List<Command> legalPlayEventCards(GameState state, PlayerId player) {
-        List<Command> legal = new ArrayList<>();
         if (!EventCardTurnQuery.currentPlayer(state).equals(Optional.of(player))) {
-            return legal;
+            return List.of();
         }
-        List<EventCardId> held = EventCardTurnQuery.heldRevealedCards(state, player);
+        List<EventCardId> mandatory = EventCardTurnQuery.mandatoryCards(state, catalog, player);
+        List<EventCardId> others = EventCardTurnQuery.heldRevealedCards(state, player).stream()
+                .filter(id -> !mandatory.contains(id)).toList();
         Map<EventCardId, List<Map<EventCardId, EventCardResolution>>> resolutionsByCard = new LinkedHashMap<>();
-        for (EventCardId id : held) {
+        for (EventCardId id : others) {
             resolutionsByCard.put(id, recursiveEventCardResolutions(state, player, id));
         }
-        for (EventCardId id : held) {
+        if (!mandatory.isEmpty()) {
+            return endDrawsNearPlays(state, player, mandatory, resolutionsByCard);
+        }
+        List<Command> legal = new ArrayList<>();
+        Map<EventCardId, List<Map<EventCardId, EventCardResolution>>> legalAlone = new LinkedHashMap<>();
+        for (EventCardId id : others) {
             for (Map<EventCardId, EventCardResolution> resolutions : resolutionsByCard.get(id)) {
-                Command candidate = new Command.PlayEventCard(player, TreePVector.singleton(id), resolutions);
-                if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
-                    legal.add(candidate);
-                }
+                legalPlay(state, player, List.of(id), resolutions).ifPresent(play -> {
+                    legal.add(play);
+                    legalAlone.computeIfAbsent(id, card -> new ArrayList<>()).add(resolutions);
+                });
             }
         }
-        // Two cards at once only with an execution limit of two, or when they are the two he must play:
-        // on a large map trying every resolution of one card with every one of the other takes minutes.
-        List<EventCardId> mandatory = EventCardTurnQuery.mandatoryCards(state, catalog, player);
-        boolean mayPlayTwo = mandatory.isEmpty()
-                ? EventCardTurnQuery.eventCardExecutionLimit(state, catalog, player) > 1 : mandatory.size() == 2;
-        for (int i = 0; mayPlayTwo && i < held.size(); i++) {
-            for (int j = i + 1; j < held.size(); j++) {
-                List<EventCardId> pair = List.of(held.get(i), held.get(j));
-                if (!mandatory.isEmpty() && !mandatory.equals(pair)) {
-                    continue;
-                }
-                for (Map<EventCardId, EventCardResolution> a : resolutionsByCard.get(held.get(i))) {
-                    for (Map<EventCardId, EventCardResolution> b : resolutionsByCard.get(held.get(j))) {
+        if (EventCardTurnQuery.eventCardExecutionLimit(state, catalog, player) > 1) {
+            List<TwoCards> pairs = new ArrayList<>();
+            for (int i = 0; i < others.size(); i++) {
+                for (int j = i + 1; j < others.size(); j++) {
+                    EventCardId first = others.get(i);
+                    EventCardId second = others.get(j);
+                    pairs.add(new TwoCards(resolutionsByCard.get(first), resolutionsByCard.get(second),
+                            partners(legalAlone, first), partners(legalAlone, second), (a, b) -> {
                         Map<EventCardId, EventCardResolution> merged = new LinkedHashMap<>(a);
                         merged.putAll(b);
-                        Command candidate = new Command.PlayEventCard(player, TreePVector.from(pair), merged);
-                        if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
-                            legal.add(candidate);
-                        } else if (executesDefendOrder(held.get(i))) {
-                            // BW11 (Fortified Position): its Defend order must be the last card a
-                            // command resolves, so the pair is also tried with it named second.
-                            Command reversed = new Command.PlayEventCard(
-                                    player, TreePVector.from(List.of(held.get(j), held.get(i))), merged);
-                            if (Decider.decide(state, catalog, reversed) instanceof DecideOutcome.Decided) {
-                                legal.add(reversed);
-                            }
-                        }
-                    }
+                        Optional<Command> play = legalPlay(state, player, List.of(first, second), merged);
+                        // BW11 (Fortified Position): its Defend order must be the last card a
+                        // command resolves, so the pair is also tried with it named second.
+                        return play.isEmpty() && executesDefendOrder(first)
+                                ? legalPlay(state, player, List.of(second, first), merged) : play;
+                    }));
                 }
             }
-        }
-        // RuleId.REGR_BG_160: a player holding three or more "The End Draws Near" cards must name
-        // exactly that set, which the singles and pairs above never reach; without this he is
-        // offered nothing and Step 8 can never close. The full cross product of every card's
-        // resolutions grows too fast to enumerate, so, like the construction commands' canonical
-        // payments, this offers a canonical subset: every card takes the conquest point, or exactly
-        // one of them executes another card (with each nested resolution) while the rest take the
-        // point. Any other combination can still be composed and submitted.
-        if (mandatory.size() > 2) {
-            Map<EventCardId, EventCardResolution> allPoints = new LinkedHashMap<>();
-            for (EventCardId id : mandatory) {
-                allPoints.put(id, new EventCardResolution.GainConquestPointChoice());
-            }
-            List<Map<EventCardId, EventCardResolution>> combos = new ArrayList<>();
-            combos.add(allPoints);
-            for (EventCardId id : mandatory) {
-                for (Map<EventCardId, EventCardResolution> own : resolutionsByCard.get(id)) {
-                    if (own.get(id) instanceof EventCardResolution.ExecuteAnotherEventCardChoice) {
-                        Map<EventCardId, EventCardResolution> merged = new LinkedHashMap<>(allPoints);
-                        merged.putAll(own);
-                        combos.add(merged);
-                    }
-                }
-            }
-            for (Map<EventCardId, EventCardResolution> resolutions : combos) {
-                Command candidate = new Command.PlayEventCard(player, TreePVector.from(mandatory), resolutions);
-                if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
-                    legal.add(candidate);
-                }
-            }
+            legal.addAll(playsOfTwo(pairs));
         }
         return legal;
+    }
+
+    /**
+     * {@code RuleId.REGR_BG_160}: a player holding "The End Draws Near" cards must name exactly that
+     * set. Offered are the conquest point for every one of them, one of them executing another held
+     * card (with each of its resolutions) while the rest take the point, and two of them each
+     * executing another card. One of them executing another of them is left out, because it only
+     * wastes the other one. Three or more each executing a card can still be composed and submitted.
+     */
+    private List<Command> endDrawsNearPlays(
+            GameState state, PlayerId player, List<EventCardId> mandatory,
+            Map<EventCardId, List<Map<EventCardId, EventCardResolution>>> resolutionsByCard) {
+        Map<EventCardId, EventCardResolution> allPoints = new LinkedHashMap<>();
+        for (EventCardId id : mandatory) {
+            allPoints.put(id, new EventCardResolution.GainConquestPointChoice());
+        }
+        List<Command> legal = new ArrayList<>();
+        legalPlay(state, player, mandatory, allPoints).ifPresent(legal::add);
+        Map<EventCardId, List<Map<EventCardId, EventCardResolution>>> legalAlone = new LinkedHashMap<>();
+        for (EventCardId id : mandatory) {
+            resolutionsByCard.forEach((other, candidates) -> {
+                for (Map<EventCardId, EventCardResolution> nested : candidates) {
+                    legalPlay(state, player, mandatory, executing(allPoints, id, other, nested)).ifPresent(play -> {
+                        legal.add(play);
+                        legalAlone.computeIfAbsent(other, card -> new ArrayList<>()).add(nested);
+                    });
+                }
+            });
+        }
+        List<TwoCards> pairs = new ArrayList<>();
+        for (int i = 0; i < mandatory.size(); i++) {
+            for (int j = i + 1; j < mandatory.size(); j++) {
+                EventCardId first = mandatory.get(i);
+                EventCardId second = mandatory.get(j);
+                resolutionsByCard.forEach((x, ofX) -> resolutionsByCard.forEach((y, ofY) -> {
+                    if (!x.equals(y)) {
+                        pairs.add(new TwoCards(ofX, ofY, partners(legalAlone, x), partners(legalAlone, y),
+                                (a, b) -> legalPlay(state, player, mandatory,
+                                        executing(executing(allPoints, first, x, a), second, y, b))));
+                    }
+                }));
+            }
+        }
+        legal.addAll(playsOfTwo(pairs));
+        return legal;
+    }
+
+    /** {@code resolutions} with {@code endDrawsNear} executing {@code other}, itself resolved by {@code nested}. */
+    private static Map<EventCardId, EventCardResolution> executing(
+            Map<EventCardId, EventCardResolution> resolutions, EventCardId endDrawsNear, EventCardId other,
+            Map<EventCardId, EventCardResolution> nested) {
+        Map<EventCardId, EventCardResolution> merged = new LinkedHashMap<>(resolutions);
+        merged.putAll(nested);
+        merged.put(endDrawsNear, new EventCardResolution.ExecuteAnotherEventCardChoice(other));
+        return merged;
+    }
+
+    private Optional<Command> legalPlay(
+            GameState state, PlayerId player, List<EventCardId> cards,
+            Map<EventCardId, EventCardResolution> resolutions) {
+        Command candidate = new Command.PlayEventCard(player, TreePVector.from(cards), resolutions);
+        return Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided
+                ? Optional.of(candidate) : Optional.empty();
+    }
+
+    /**
+     * Two cards executed by one command: each one's candidate resolutions, the few of them to try
+     * with every resolution of the other card, and the legal play for one of each.
+     */
+    private record TwoCards(
+            List<Map<EventCardId, EventCardResolution>> first, List<Map<EventCardId, EventCardResolution>> second,
+            List<Map<EventCardId, EventCardResolution>> firstPartners,
+            List<Map<EventCardId, EventCardResolution>> secondPartners,
+            BiFunction<Map<EventCardId, EventCardResolution>, Map<EventCardId, EventCardResolution>, Optional<Command>> play) {
+    }
+
+    /** How many combinations of two cards' resolutions are offered in full. */
+    private static final long EVERY_COMBINATION_UP_TO = 1_000;
+
+    /** How many resolutions of the other card are tried to find one that goes with a given resolution. */
+    private static final int PARTNERS_TRIED = 4;
+
+    /**
+     * Every combination of the two cards' resolutions while there are few. Two cards that each
+     * place units anywhere on a large map have tens of thousands, which takes minutes to list. Then,
+     * like the construction commands' canonical payments, this offers a subset: each resolution of
+     * either card with one of the other's. Any other combination can still be composed and submitted.
+     */
+    private static List<Command> playsOfTwo(List<TwoCards> pairs) {
+        long combinations = pairs.stream().mapToLong(p -> (long) p.first().size() * p.second().size()).sum();
+        Set<Command> legal = new LinkedHashSet<>();
+        for (TwoCards pair : pairs) {
+            if (combinations <= EVERY_COMBINATION_UP_TO) {
+                pair.first().forEach(a -> pair.second().forEach(b -> pair.play().apply(a, b).ifPresent(legal::add)));
+                continue;
+            }
+            for (Map<EventCardId, EventCardResolution> a : pair.first()) {
+                pair.secondPartners().stream().flatMap(b -> pair.play().apply(a, b).stream()).findFirst().ifPresent(legal::add);
+            }
+            for (Map<EventCardId, EventCardResolution> b : pair.second()) {
+                pair.firstPartners().stream().flatMap(a -> pair.play().apply(a, b).stream()).findFirst().ifPresent(legal::add);
+            }
+        }
+        return List.copyOf(legal);
+    }
+
+    /** A few of the resolutions {@code card} is legal with on its own, evenly spread over all of them. */
+    private static List<Map<EventCardId, EventCardResolution>> partners(
+            Map<EventCardId, List<Map<EventCardId, EventCardResolution>>> legalAlone, EventCardId card) {
+        List<Map<EventCardId, EventCardResolution>> all = legalAlone.getOrDefault(card, List.of());
+        int tried = Math.min(all.size(), PARTNERS_TRIED);
+        return IntStream.range(0, tried).mapToObj(i -> all.get(i * all.size() / tried)).toList();
     }
 
     /** Whether {@code id}'s design is Fortified Position's {@code EventCardEffect.ExecutesDefendOrder} (BW11). */
