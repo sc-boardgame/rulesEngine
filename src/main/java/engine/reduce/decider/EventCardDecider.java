@@ -844,11 +844,9 @@ final class EventCardDecider {
     /**
      * (Rich Vein) {@code resolution} must be an {@code UndepleteAreaChoice} — its own
      * optional {@code area}, if named, must currently be {@code PARTIALLY_DEPLETED} and still
-     * provide a resource. The mandatory worker gift always fires; the undeplete only if named.
-     * {@code RuleId.UNIT_BG_050}: refused outright (not capped) if the gift would push {@code
-     * player}'s worker count past his race's printed component count — playing the card is itself
-     * {@code player}'s own command, so a hard refusal is unambiguous the same way it is for every
-     * other gift/purchase path in this family.
+     * provide a resource. {@code RuleId.UNIT_BG_050}: the worker gift is capped at the worker
+     * tokens {@code player} has left, and skipped entirely when there are none. The undeplete is
+     * independent of it and happens whenever an area is named.
      */
     private static Decider.DecideOutcome resolveGrantsWorkersAndOptionallyUndepletesArea(
             GameState state, Catalog catalog, PlayerId player, EventCardId card,
@@ -857,13 +855,14 @@ final class EventCardDecider {
             return new Decider.DecideOutcome.Refused(new Rejection.IllegalEventCardResolution(card, RuleId.REGR_BG_140));
         }
         Player workerPlayer = state.players().get(player);
-        int workerLimit = ComponentLimitQuery.workerComponentLimit(state, catalog, workerPlayer);
-        if (ComponentLimitQuery.workersInPlay(workerPlayer) + effect.workers() > workerLimit) {
-            return new Decider.DecideOutcome.Refused(
-                    new Rejection.WorkerComponentLimitExceeded(workerLimit, RuleId.UNIT_BG_050));
-        }
+        // RuleId.UNIT_BG_050: only as many workers as there are tokens left.
+        int workersLeft = ComponentLimitQuery.workerComponentLimit(state, catalog, workerPlayer)
+                - ComponentLimitQuery.workersInPlay(workerPlayer);
+        int granted = Math.min(effect.workers(), workersLeft);
         List<Event> events = new ArrayList<>();
-        events.add(new Event.WorkersGrantedByEventCard(player, card, effect.workers()));
+        if (granted > 0) {
+            events.add(new Event.WorkersGrantedByEventCard(player, card, granted));
+        }
         if (choice.area().isPresent()) {
             ResourceCardId.AreaResourceCardId area = choice.area().get();
             if (!catalog.resourceCards().containsKey(area) || currentDepletion(state, area) != Depletion.PARTIALLY_DEPLETED) {

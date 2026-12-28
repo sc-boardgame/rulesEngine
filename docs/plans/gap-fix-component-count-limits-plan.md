@@ -243,14 +243,9 @@ worker/base/transport type per player.) All four cite `RuleId.UNIT_BG_050`.
   Build-order path and the Event-card-funded path get it from this one change.
 - `EventCardDecider.resolveGrantsWorkersAndOptionallyUndepletesArea` (Rich Vein): before adding
   `Event.WorkersGrantedByEventCard`, check `workersInPlay(player) + effect.workers() >
-  workerComponentLimit(...)`. **Open question to resolve during implementation:** the printed card
-  text is presumably not optional/refusable the way a purchase is — confirm from the sourced card
-  text whether a worker gift that would exceed the limit is (a) simply capped at whatever room
-  remains, or (b) refused/replayed some other way, rather than assuming `Rejection` is even the
-  right shape here. Every other gift/purchase path in this plan is a player-issued command that can
-  legitimately be refused; this one triggers automatically off event-card resolution, so it may
-  need a capping event field instead of a hard refusal. Don't guess — check the card's printed
-  wording first.
+  workerComponentLimit(...)`. **Superseded 2026-12-28:** the gift
+  was first refused outright; it is now capped at the workers left (possibly none), and the
+  undeplete happens either way.
 - `EventCardDecider.grantTransports`: before minting, check `transportsInPlay(state, player) +
   requiredCount > transportComponentLimit(...)` → `Refused(TransportComponentLimitExceeded)` (this
   one *is* a player-issued `EventCardResolution`, so a hard refusal is unambiguous, unlike the Rich

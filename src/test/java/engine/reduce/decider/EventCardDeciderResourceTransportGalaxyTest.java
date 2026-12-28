@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import engine.EngineImpl;
 import engine.catalog.Catalog;
 import engine.catalog.CatalogFixtures;
 import engine.catalog.Race;
@@ -38,6 +39,7 @@ import engine.state.TransportId;
 import engine.state.Unit;
 import engine.state.UnitId;
 import engine.state.WorkerPool;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -289,49 +291,69 @@ class EventCardDeciderResourceTransportGalaxyTest {
         assertEquals(new Rejection.IllegalEventCardResolution(card, RuleId.REGR_BG_140), refused.rejection());
     }
 
-    /**
-     * {@code RuleId.UNIT_BG_050} (gap-fix, docs/plans/gap-fix-component-count-limits-plan.md Step
-     * 1): Kerrigan already has 14 workers; Rich Vein's 2-worker gift would push her to 16, past
-     * Zerg's printed 15-token supply — refused outright rather than capped, since playing the card
-     * is itself Kerrigan's own command.
-     */
+    /** {@code RuleId.UNIT_BG_050}: 13 of Zerg's 15 worker tokens are in play, so both gifted workers fit. */
     @Test
-    void richVeinRejectedWhenTheWorkerGiftWouldExceedTheComponentLimit() {
-        EventCardId card = eventCardNamed("Rich Vein");
-        Player kerrigan14Workers = new Player(
-                KERRIGAN, GameStateFixtures.factionOf(KERRIGAN), 0, new WorkerPool(14, 0, HashTreePMap.empty()),
-                HashTreePMap.singleton(BuildingType.FIRST, 1), HashTreePMap.empty(), TreePVector.empty(),
-                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePMap.empty());
-        GameState state = baseState(card).player(kerrigan14Workers).build();
-
-        DecideOutcome outcome = EventCardDecider.decidePlayEventCard(state, CATALOG,
-                new Command.PlayEventCard(KERRIGAN, card,
-                        new EventCardResolution.UndepleteAreaChoice(Optional.empty())));
-
-        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
-        assertEquals(new Rejection.WorkerComponentLimitExceeded(WORKER_COMPONENT_LIMIT, RuleId.UNIT_BG_050), refused.rejection());
+    void richVeinGrantsBothWorkersWhenExactlyTwoAreLeft() {
+        assertRichVeinGrants(new WorkerPool(13, 0, HashTreePMap.empty()), 2);
     }
 
-    /** {@code RuleId.UNIT_BG_050}: Kerrigan has 13 workers; Rich Vein's 2-worker gift lands exactly at Zerg's 15-token cap and succeeds. */
+    /** {@code RuleId.UNIT_BG_050}: only one token is left, so only one worker is gained. */
     @Test
-    void richVeinSucceedsWhenTheWorkerGiftLandsExactlyAtTheComponentLimit() {
+    void richVeinGrantsOnlyTheOneWorkerLeft() {
+        assertRichVeinGrants(new WorkerPool(14, 0, HashTreePMap.empty()), 1);
+    }
+
+    /** Workers that are unavailable or out mining use up tokens as well. */
+    @Test
+    void richVeinCountsUnavailableAndWorkingWorkersAgainstTheLimit() {
+        assertRichVeinGrants(new WorkerPool(3, 10, HashTreePMap.singleton(TARSONIS_AREA_1, 1)), 1);
+    }
+
+    @Test
+    void richVeinGrantsNoWorkersWhenNoneAreLeft() {
+        assertRichVeinGrants(new WorkerPool(WORKER_COMPONENT_LIMIT, 0, HashTreePMap.empty()), 0);
+    }
+
+    /**
+     * Plays Rich Vein with {@code pool}, once declining and once naming a partially depleted area:
+     * both are offered by {@code legalCommands} and accepted, {@code expectedWorkers} are gained,
+     * and the named area is undepleted however few workers were left.
+     */
+    private static void assertRichVeinGrants(WorkerPool pool, int expectedWorkers) {
         EventCardId card = eventCardNamed("Rich Vein");
-        Player kerrigan13Workers = new Player(
-                KERRIGAN, GameStateFixtures.factionOf(KERRIGAN), 0, new WorkerPool(13, 0, HashTreePMap.empty()),
+        Player kerrigan = new Player(
+                KERRIGAN, GameStateFixtures.factionOf(KERRIGAN), 0, pool,
                 HashTreePMap.singleton(BuildingType.FIRST, 1), HashTreePMap.empty(), TreePVector.empty(),
                 HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePMap.empty());
-        GameState state = baseState(card).player(kerrigan13Workers).build();
+        GameState state = baseState(card).player(kerrigan)
+                .depleteArea(PRIDEWATER, 0, Depletion.PARTIALLY_DEPLETED).build();
+        List<Command> offered = new EngineImpl(CATALOG).legalCommands(state, KERRIGAN);
 
-        DecideOutcome outcome = EventCardDecider.decidePlayEventCard(state, CATALOG,
-                new Command.PlayEventCard(KERRIGAN, card,
-                        new EventCardResolution.UndepleteAreaChoice(Optional.empty())));
+        for (Optional<ResourceCardId.AreaResourceCardId> area
+                : List.of(Optional.<ResourceCardId.AreaResourceCardId>empty(), Optional.of(PRIDEWATER_AREA_0))) {
+            Command.PlayEventCard command = new Command.PlayEventCard(
+                    KERRIGAN, card, new EventCardResolution.UndepleteAreaChoice(area));
+            assertTrue(offered.contains(command), () -> "not offered: " + command);
 
-        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
-        assertEquals(
-                List.of(
-                        new Event.EventCardExecuted(KERRIGAN, card, new EventCardLocation.Discarded()),
-                        new Event.WorkersGrantedByEventCard(KERRIGAN, card, 2)),
-                decided.events());
+            DecideOutcome.Decided decided = assertInstanceOf(
+                    DecideOutcome.Decided.class, EventCardDecider.decidePlayEventCard(state, CATALOG, command));
+            List<Event> expected = new ArrayList<>();
+            expected.add(new Event.EventCardExecuted(KERRIGAN, card, new EventCardLocation.Discarded()));
+            if (expectedWorkers > 0) {
+                expected.add(new Event.WorkersGrantedByEventCard(KERRIGAN, card, expectedWorkers));
+            }
+            area.ifPresent(a -> expected.add(new Event.AreaUndepletedByEventCard(KERRIGAN, card, a)));
+            assertEquals(expected, decided.events());
+
+            GameState next = state;
+            for (Event event : decided.events()) {
+                next = Applier.apply(next, event);
+            }
+            assertEquals(pool.available() + expectedWorkers, next.players().get(KERRIGAN).workerPool().available());
+            assertEquals(
+                    area.isPresent() ? Depletion.NONE : Depletion.PARTIALLY_DEPLETED,
+                    next.planets().get(PRIDEWATER).depletion().get(0));
+        }
     }
 
     // -- Emergency Rerouting (RelocatesOrGrantsTransports) --
