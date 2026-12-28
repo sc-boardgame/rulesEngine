@@ -2201,14 +2201,67 @@ class BattleDeciderTest {
                 refused.rejection());
     }
 
-    @Test
-    void unplaceCombatCardRefusesADeckPlayedStandardCard() {
-        Skirmish deckPlaced = new Skirmish(
+    private static Skirmish withDeckPlayedAttackerCard(boolean faceUp) {
+        return new Skirmish(
                 ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
-                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), true),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), true, faceUp),
                 Skirmish.CardPlacement.empty());
+    }
+
+    /** {@code RuleId.BTL_BG_080}: nobody has seen the card, so it goes back to the deck, not to the hand. */
+    @Test
+    void unplaceCombatCardReturnsAnUnseenDeckPlayedCardToTheDeck() {
         GameState state = cardPlacementState(
-                        Optional.of(BattleSide.ATTACKER), TreePVector.singleton(deckPlaced),
+                        Optional.of(BattleSide.ATTACKER), TreePVector.singleton(withDeckPlayedAttackerCard(false)),
+                        HashTreePSet.empty(), HashTreePSet.empty())
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG,
+                new Command.UnplaceCombatCard(ATTACKER, ORDER, 0, CombatCardSlot.STANDARD));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(new Event.CombatCardReturnedToDeck(ORDER, ATTACKER, BattleSide.ATTACKER, 0, ZERG_STANDARD_1)),
+                decided.events());
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_080}/{@code RuleId.BTL_BG_120}: taking the card back and playing from
+     * the deck again gives the same card, so a player can't dig through his deck this way.
+     */
+    @Test
+    void playingFromTheDeckAgainAfterTakingTheCardBackGivesTheSameCard() {
+        GameState state = cardPlacementState(
+                        Optional.of(BattleSide.ATTACKER), TreePVector.singleton(new Skirmish(ATTACKER_UNIT, DEFENDER_UNIT)),
+                        HashTreePSet.empty(), HashTreePSet.empty())
+                .player(player(ATTACKER, Faction.OVERMIND, HashTreePSet.empty(),
+                        List.of(ZERG_REINFORCEMENT_1, ZERG_STANDARD_1, ZERG_STANDARD_2)))
+                .build();
+        Command fromDeck = new Command.PlaceCombatCardFromDeck(ATTACKER, ORDER, 0);
+        Command takeBack = new Command.UnplaceCombatCard(ATTACKER, ORDER, 0, CombatCardSlot.STANDARD);
+
+        GameState placed = decideAndApply(state, fromDeck);
+        GameState takenBack = decideAndApply(placed, takeBack);
+
+        Player player = takenBack.players().get(ATTACKER);
+        assertEquals(List.of(ZERG_STANDARD_1, ZERG_STANDARD_2), player.combatCardDrawPile());
+        assertEquals(HashTreePSet.singleton(ZERG_REINFORCEMENT_1), player.discardPile());
+        assertTrue(player.hand().isEmpty());
+        assertEquals(placed, decideAndApply(takenBack, fromDeck));
+    }
+
+    private static GameState decideAndApply(GameState state, Command command) {
+        DecideOutcome.Decided decided =
+                assertInstanceOf(DecideOutcome.Decided.class, Decider.decide(state, CATALOG, command));
+        return Applier.applyAll(state, decided.events());
+    }
+
+    /** {@code RuleId.BTL_BG_080}: a card played face-up is known to both players, so it stays. */
+    @Test
+    void unplaceCombatCardRefusesADeckPlayedCardThatLiesFaceUp() {
+        GameState state = cardPlacementState(
+                        Optional.of(BattleSide.ATTACKER), TreePVector.singleton(withDeckPlayedAttackerCard(true)),
                         HashTreePSet.empty(), HashTreePSet.empty())
                 .build();
 
@@ -2218,6 +2271,24 @@ class BattleDeciderTest {
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.CannotUnplaceCardPlayedFromDeck(0, RuleId.BTL_BG_080), refused.rejection());
+    }
+
+    /** {@code RuleId.KEY_BW_260}: the card goes back to the deck it was drawn from. */
+    @Test
+    void unplaceCombatCardReturnsAMindControlledUnitsCardToTheOriginalOwnersDeck() {
+        GameState state = cardPlacementState(
+                        Optional.of(BattleSide.DEFENDER), TreePVector.singleton(new Skirmish(ATTACKER_UNIT, SCOURGE_UNIT)),
+                        HashTreePSet.empty(), HashTreePSet.empty())
+                .player(player(ATTACKER, Faction.OVERMIND, HashTreePSet.empty(), List.of(ZERG_STANDARD_1)))
+                .player(player(DEFENDER, Faction.RAYNOR, HashTreePSet.empty(), List.of(TERRAN_STANDARD_1)))
+                .mindControlledUnit(SCOURGE_UNIT, PLANET, 0, DEFENDER)
+                .build();
+
+        GameState placed = decideAndApply(state, new Command.PlaceCombatCardFromDeck(DEFENDER, ORDER, 0));
+        GameState takenBack = decideAndApply(
+                placed, new Command.UnplaceCombatCard(DEFENDER, ORDER, 0, CombatCardSlot.STANDARD));
+
+        assertEquals(state, takenBack);
     }
 
     // -- BTL-BG-070/CBT-BG-120: Command.ConfirmCardPlacement --

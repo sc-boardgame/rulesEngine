@@ -138,8 +138,8 @@ public record Skirmish(
      * a reinforcement, only as the mandatory standard. {@code standardFromDeck} records whether
      * {@code standard} came from the deck rather than hand — the one fact {@code
      * Command.PlaceReinforcementCard} (rejecting a reinforcement alongside a deck-played standard)
-     * and {@code Command.UnplaceCombatCard} (rejecting an attempt to pull a deck-played standard
-     * back out, since it's committed the moment it's drawn) both need, since an installed {@code
+     * and {@code Command.UnplaceCombatCard} (returning a deck-played standard to the deck instead
+     * of the hand) both need, since an installed {@code
      * standard} is otherwise indistinguishable from a hand-played one. {@code faceUp}: whether
      * this side must place its Combat cards face-up in this skirmish — Advanced Reconnaissance's
      * whole-battle grant or Parasite's own per-skirmish one (see {@code

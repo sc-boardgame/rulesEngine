@@ -513,6 +513,34 @@ class BattleApplierTest {
         assertTrue(placement.faceUp());
     }
 
+    /** {@code RuleId.BTL_BG_080}: a deck-played card goes back on top of the draw pile, not to the hand. */
+    @Test
+    void combatCardReturnedToDeckClearsTheSlotAndPutsTheCardOnTopOfTheDrawPile() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen();
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 3);
+        GameState paired = Applier.apply(state, new Event.SkirmishPaired(order, ATTACKER_UNIT, DEFENDER_UNIT));
+        CardId card = new CardId(9002);
+        CardId below = new CardId(9003);
+        CardId discarded = new CardId(9004);
+        GameState placed = Applier.apply(
+                paired,
+                new Event.CombatCardPlacedFromDeck(
+                        order, GameStateFixtures.KERRIGAN, BattleSide.ATTACKER, 0, card,
+                        TreePVector.singleton(below), HashTreePSet.singleton(discarded), state.rng(), false));
+
+        GameState next = Applier.apply(
+                placed,
+                new Event.CombatCardReturnedToDeck(order, GameStateFixtures.KERRIGAN, BattleSide.ATTACKER, 0, card));
+
+        Frame.BattleFrame battleFrame = assertInstanceOf(Frame.BattleFrame.class, next.flow().stack().get(0));
+        assertEquals(Skirmish.CardPlacement.empty(), battleFrame.skirmishes().get(0).attackerCards());
+        Player before = placed.players().get(GameStateFixtures.KERRIGAN);
+        Player kerrigan = next.players().get(GameStateFixtures.KERRIGAN);
+        assertEquals(List.of(card, below), kerrigan.combatCardDrawPile());
+        assertEquals(HashTreePSet.singleton(discarded), kerrigan.discardPile());
+        assertEquals(before.hand(), kerrigan.hand());
+    }
+
     /**
      * {@code RuleId.BTL_BG_080}/{@code RuleId.BTL_BG_120} (M8.4): installs {@code
      * event.standardCard()} marked as played from the deck, and installs {@code event.player()}'s

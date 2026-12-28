@@ -138,6 +138,7 @@ public final class Applier {
             case Event.StandardCardPlaced placed -> BattleApplier.applyStandardCardPlaced(state, placed);
             case Event.ReinforcementCardPlaced placed -> BattleApplier.applyReinforcementCardPlaced(state, placed);
             case Event.CombatCardUnplaced unplaced -> BattleApplier.applyCombatCardUnplaced(state, unplaced);
+            case Event.CombatCardReturnedToDeck returned -> BattleApplier.applyCombatCardReturnedToDeck(state, returned);
             case Event.CombatCardPlacedFromDeck placed -> BattleApplier.applyCombatCardPlacedFromDeck(state, placed);
             case Event.AdaptiveStrategyCardsDrawn drawn -> BattleApplier.applyAdaptiveStrategyCardsDrawn(state, drawn);
             case Event.AdaptiveStrategyCardChosen chosen -> BattleApplier.applyAdaptiveStrategyCardChosen(state, chosen);
