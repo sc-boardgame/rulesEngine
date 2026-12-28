@@ -443,6 +443,27 @@ class PlayerViewTest {
         assertNull(engine.viewFor(state, GameStateFixtures.KERRIGAN).eventDeckTopStage());
     }
 
+    /**
+     * {@code RuleId.PLAN_BG_015}: a player sees how many tokens of each type he has left, and only his
+     * own: Raynor's view must not tell that Kerrigan's face-down order is a Build ({@code
+     * RuleId.PLAN_BG_060}).
+     */
+    @Test
+    void unusedOrdersAreTheViewersOwn() {
+        GameState state = GameStateFixtures.twoPlayerMidGame();
+        Map<OrderType, Integer> special = Map.of(OrderType.BUILD, 1, OrderType.MOBILIZE, 1, OrderType.RESEARCH, 1);
+
+        PlayerView kerrigan = engine.viewFor(state, GameStateFixtures.KERRIGAN);
+        PlayerView raynor = engine.viewFor(state, GameStateFixtures.RAYNOR);
+
+        assertEquals(Map.of(OrderType.BUILD, 1, OrderType.MOBILIZE, 2, OrderType.RESEARCH, 2),
+                kerrigan.unusedOrders());
+        assertEquals(Map.of(OrderType.BUILD, 2, OrderType.MOBILIZE, 2, OrderType.RESEARCH, 2),
+                raynor.unusedOrders());
+        assertEquals(special, kerrigan.unusedSpecialOrders());
+        assertEquals(special, raynor.unusedSpecialOrders());
+    }
+
     private static EventCardId firstEventCardOfStage(Catalog catalog, Stage stage) {
         return catalog.eventCards().entrySet().stream()
                 .filter(entry -> entry.getValue().stage() == stage)

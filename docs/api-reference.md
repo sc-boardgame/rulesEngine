@@ -1313,6 +1313,9 @@
 > `PlaceStartingForces.transportRoute` is an `Optional`; `StartingForcesPlaced` ends with `heroes`.
 > No catalog change.
 >
+> **Own unused orders:** `PlayerView` ends with `unusedOrders` and `unusedSpecialOrders` (§7), the
+> viewer's own order tokens left per type. No catalog change.
+>
 > Rule IDs like `PLAN-BG-040` reference [`rules.md`](rules.md).
 >
 > **Keeping this current:** this document has no build-time check keeping it honest — nothing
@@ -2777,6 +2780,8 @@ bootstrap and reconnection (not the steady-state channel, which is `RedactedEven
 | `handSizes` | `PMap<PlayerId, Integer>` | Opaque Combat-card hand size of each *other* player. |
 | `eventDeckSize` | `int` | Remaining Event-deck size (the deck order itself is blanked to empty). |
 | `eventDeckTopStage` | `Stage` (nullable) | (ui-browser#139) The printed stage (`I`/`II`/`III`) of the Event deck's top card — public, because it is printed on the card's back (`SET-BG-050`). It is how a player sees that a new stage has been reached, so the Leadership choice for it is due at the next Regrouping Phase (`REGR-BW-107`), and whether `WIN-BG-060`'s Stage III restriction is lifted. `null` when the deck is empty. |
+| `unusedOrders` | `PMap<OrderType, Integer>` | The viewer's **own** normal order tokens still unused, per type (`PLAN-BG-015`); `0` for a used-up type. `STAR` only while a Leadership card grants it. Never sent for another player, since it would tell which types he placed (`PLAN-BG-060`). |
+| `unusedSpecialOrders` | `PMap<OrderType, Integer>` | The same for the viewer's own special (gold) tokens: those on the board, in his Special Order Pool (`SPO-BW-035`) or given up (`VAR-BW-170`) are not counted. A token left here may still be unplaceable for another reason (`SPO-BG-020`). |
 
 What the embedded `state` has stripped, per `PlayerView.of`:
 
