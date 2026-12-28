@@ -1368,6 +1368,18 @@ public sealed interface RedactedEvent {
     record PlayerForfeited(PlayerId player) implements RedactedEvent {
     }
 
+    /** ({@code VAR-BG-150}) that a move can still be undone is public. */
+    record UndoPointSet(PlayerId player) implements RedactedEvent {
+    }
+
+    /** ({@code VAR-BG-150}) that no move can be undone any more is public. */
+    record UndoPointsCleared() implements RedactedEvent {
+    }
+
+    /** ({@code VAR-BG-150}) undoing a move is public. */
+    record MoveUndone(PlayerId player) implements RedactedEvent {
+    }
+
     /** ({@code WIN-BG-100}) who still has orders to place is public. */
     record PlanningTurnsDropped(PlayerId player) implements RedactedEvent {
     }
