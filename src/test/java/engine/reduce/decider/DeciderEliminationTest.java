@@ -1,22 +1,29 @@
 package engine.reduce.decider;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
 import engine.catalog.CatalogFixtures;
+import engine.catalog.Faction;
+import engine.catalog.Stage;
+import engine.catalog.UnitDefId;
 import engine.command.Command;
 import engine.event.Event;
+import engine.reduce.applier.Applier;
 import engine.reduce.decider.Decider.DecideOutcome;
 import engine.state.BaseId;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.GameStateBuilder;
 import engine.state.GameStateFixtures;
+import engine.state.LeadershipCardId;
 import engine.state.OrderId;
 import engine.state.OrderType;
 import engine.state.Player;
 import engine.state.PlanetId;
 import engine.state.PlayerId;
+import engine.state.PlaytestFixtures;
 import engine.state.ResourceCardId;
 import engine.state.UnitId;
 import engine.state.VictoryResolution;
@@ -88,6 +95,46 @@ class DeciderEliminationTest {
                         new Event.BaseDestroyed(KERRIGAN, kerriganBase),
                         new Event.PlayerEliminated(KERRIGAN)),
                 decided.events());
+    }
+
+    /**
+     * {@code RuleId.WIN_BG_090}: a Dragoon held on Aldaris's Conclave Fleet card is not on the board,
+     * so losing his last base eliminates him, and the Dragoon goes with him ({@code
+     * RuleId.WIN_BG_100}). He used to stay in the game with no planet to place an order on ({@code
+     * RuleId.PLAN_BG_040}), and the next Planning Phase waited for him forever.
+     */
+    @Test
+    void aUnitHeldOnALeadershipCardDoesNotSaveItsOwnerFromElimination() {
+        PlayerId aldaris = new PlayerId("aldaris");
+        LeadershipCardId conclaveFleet = new LeadershipCardId(Faction.ALDARIS, Stage.I, 0);
+        UnitId dragoon = new UnitId(aldaris, new UnitDefId("protoss_dragoon"), 0);
+        BaseId aldarisBase = new BaseId(aldaris, 0);
+        GameState state = Applier.apply(new GameStateBuilder()
+                .broodWar(true)
+                .firstPlayer(aldaris).turnOrder(aldaris, RAYNOR, TASSADAR)
+                .player(PlaytestFixtures.minimalPlayer(aldaris, Faction.ALDARIS))
+                .player(player(RAYNOR, false)).player(player(TASSADAR, false))
+                .planet(PRIDEWATER, 1).planet(TARSONIS, 1)
+                .base(aldarisBase, PRIDEWATER, 0)
+                .base(new BaseId(RAYNOR, 0), TARSONIS, 0)
+                .unit(new UnitId(RAYNOR, CatalogFixtures.TERRAN_MARINE, 0), TARSONIS, 0)
+                .stack(new Frame.ExecutionFrame(aldaris, Optional.empty()))
+                .build(), new Event.UnitsMintedOnLeadershipCard(
+                        aldaris, conclaveFleet, HashTreePSet.singleton(dragoon)));
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
+                new Command.DestroyBase(aldaris, aldarisBase));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(
+                        new Event.BaseDestroyed(aldaris, aldarisBase),
+                        new Event.PlayerEliminated(aldaris),
+                        new Event.EliminatedPlayerPiecesRemoved(aldaris, HashTreePSet.singleton(dragoon),
+                                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                                HashTreePSet.empty())),
+                decided.events());
+        assertFalse(Applier.applyAll(state, decided.events()).units().containsKey(dragoon));
     }
 
     /**

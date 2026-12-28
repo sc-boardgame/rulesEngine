@@ -2719,7 +2719,7 @@ Setup's `FactionDealt` and `UnplacedPlanetsReturned` are in §5.8.
 | `EventDeckRebuilt` **[rng]** | `(PVector<EventCardId> deck, Rng rng)` | (`VAR-BG-030`) The Event deck ran out: the discarded Stage III cards are the new deck. |
 | `ResourceTokensOwed` | `(PlayerId player, int amount)` | (`VAR-BW-200`) In place of `ConquestPointsGained`: adds to `Frame.RegroupingFrame.owedResourceTokens`. |
 | `OwedResourceTokensTaken` | `(PlayerId player, Map<ResourceType, Integer> tokens)` | (`VAR-BW-200`) Took them all; `tokens` go into `Player.resourceTokens`. |
-| `EliminatedPlayerPiecesRemoved` | `(PlayerId player, PSet<UnitId> units, PSet<InstallationId> installations, PSet<TransportId> transports, PSet<GuardTokenId> guardTokens, PSet<BaseId> bases)` | (`WIN-BG-100`) What an eliminated player still had on the board leaves it: in Survival with his last base, or because he gave up. |
+| `EliminatedPlayerPiecesRemoved` | `(PlayerId player, PSet<UnitId> units, PSet<InstallationId> installations, PSet<TransportId> transports, PSet<GuardTokenId> guardTokens, PSet<BaseId> bases)` | (`WIN-BG-100`) What an eliminated player still had on the board leaves it: in Survival with his last base, because he gave up, or as units held on his Leadership cards. |
 | `PlayerForfeited` | `(PlayerId player)` | (§3.22) Gave up: joins `GameState.forfeited`. `PlayerEliminated` follows at once or later, unless the game ends. |
 | `PlanningTurnsDropped` | `(PlayerId player)` | (`WIN-BG-100`) Eliminated during a Planning Phase: he leaves every roster of the open `PlanningFrame`. |
 
@@ -3035,9 +3035,8 @@ planet, int areaIndex)` (the old shape; `Unit`'s own 3-arg convenience construct
 PlanetId, int)` still builds this directly) or `HeldOnLeadershipCard(LeadershipCardId card)` (Covert
 Operations/Conclave Fleet). Every ordinary (on-planet-only) rule reads it through
 `engine.query.UnitLocationQuery` (`isOnPlanet`/`isInArea`/`unitsHeldOnCard`), which treats an
-off-board unit as absent everywhere except component-limit counting and elimination checks — both
-of which read `Unit.location` directly, since "present at all, even off-board" is exactly the fact
-they need. A face-down `Order` is omitted wholesale from a non-owner's view (its `OrderId` carries
+off-board unit as absent everywhere except component-limit counting. A player whose only units are
+off-board and who has no base is eliminated (`WIN-BG-090`), and those units are removed. A face-down `Order` is omitted wholesale from a non-owner's view (its `OrderId` carries
 owner/type/special, so there is no type field to hide — it's hidden structurally). `Planet
 .inPlayerHand` is present only for a drawn-but-unplaced planet during Setup.
 

@@ -119,18 +119,24 @@ final class VariantDecider {
     /**
      * {@code RuleId.VAR_BW_200}/{@code RuleId.WIN_BG_100}: a player eliminated for having no base
      * can still have units on the board, and may not affect the game any more, so his pieces leave
-     * it. An open battle is finished first: its skirmishes name the units.
+     * it. An open battle is finished first: its skirmishes name the units. Outside Survival the only
+     * units an eliminated player can have left are those held on a Leadership card; anything else of
+     * his is left to {@code RuleId.REGR_BG_020}.
      */
     static List<Event> removeEliminatedPlayersPieces(GameState state) {
-        if (!VariantQuery.survival(state)
-                || state.flow().stack().stream().anyMatch(Frame.BattleFrame.class::isInstance)) {
+        if (state.flow().stack().stream().anyMatch(Frame.BattleFrame.class::isInstance)) {
             return List.of();
         }
+        boolean everything = VariantQuery.survival(state);
         for (Player player : state.players().values()) {
             if (!player.eliminated()) {
                 continue;
             }
             Event.EliminatedPlayerPiecesRemoved pieces = pieces(state, player.id());
+            if (!everything) {
+                pieces = new Event.EliminatedPlayerPiecesRemoved(player.id(), pieces.units(),
+                        HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty());
+            }
             if (!(pieces.units().isEmpty() && pieces.installations().isEmpty() && pieces.transports().isEmpty()
                     && pieces.guardTokens().isEmpty())) {
                 return List.of(pieces);
