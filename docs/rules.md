@@ -1145,7 +1145,8 @@ _Base game (`BG`):_
   the current skirmish.
 - **[KEY-BG-020]** **Cloaking:** when a unit with cloaking would be destroyed in a skirmish, it is
   not removed; instead, during the Destroy Units step, its controller may withdraw it — removing it
-  from the battle and moving it to a friendly or empty area on the active planet.
+  from the battle and moving it to a friendly or empty area on the active planet. A unit that is
+  not withdrawn is destroyed.
 - **[KEY-BG-030]** A withdrawing cloaked unit that has no eligible area to move to, or whose move
   would exceed the destination area's unit limit, is destroyed instead.
 - **[KEY-BG-040]** **Detector:** cancels the cloaking ability of enemy units in the same skirmish;

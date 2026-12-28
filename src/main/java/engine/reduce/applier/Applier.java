@@ -165,6 +165,8 @@ public final class Applier {
                     BattleApplier.applyStartOfBattleForcedDestroyResolved(state, resolved);
             case Event.CloakWithdrawalAwaited awaited -> BattleApplier.applyCloakWithdrawalAwaited(state, awaited);
             case Event.CloakWithdrawalResolved resolved -> BattleApplier.applyCloakWithdrawalResolved(state, resolved);
+            // The Event.UnitDestroyed right after it does the work.
+            case Event.CloakWithdrawalImpossible impossible -> state;
             case Event.RechargeChoiceAwaited awaited -> BattleApplier.applyRechargeChoiceAwaited(state, awaited);
             case Event.RechargeChoiceResolved resolved -> BattleApplier.applyRechargeChoiceResolved(state, resolved);
             case Event.CardRecharged recharged -> BattleApplier.applyCardRecharged(state, recharged);

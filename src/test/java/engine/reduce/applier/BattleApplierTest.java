@@ -840,6 +840,16 @@ class BattleApplierTest {
         assertEquals(HashTreePMap.empty(), afterBothFrame.resolvingSkirmish().orElseThrow().awaitingCloakWithdrawal());
     }
 
+    /** {@code RuleId.KEY_BG_030}: only says why; the {@code Event.UnitDestroyed} after it does the work. */
+    @Test
+    void cloakWithdrawalImpossibleFoldsNothing() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen();
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 3);
+
+        assertEquals(state, Applier.apply(
+                state, new Event.CloakWithdrawalImpossible(order, 0, BattleSide.DEFENDER, DEFENDER_UNIT)));
+    }
+
     private static GameState withHand(GameState state, PlayerId playerId, PSet<CardId> hand) {
         Player player = state.players().get(playerId);
         Player updated = new Player(

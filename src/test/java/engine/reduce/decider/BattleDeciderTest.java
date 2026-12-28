@@ -66,6 +66,8 @@ import engine.state.Unit;
 import engine.state.UnitId;
 import engine.state.WorkerPool;
 import engine.catalog.Side;
+import engine.catalog.PlanetDefId;
+import engine.state.UnitLocation;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -2737,6 +2739,10 @@ class BattleDeciderTest {
                 .unit(WRAITH_UNIT, PLANET, 0)
                 .unit(DEFENDER_UNIT, PLANET, 0)
                 .order(ORDER, PLANET)
+                // A base each, so losing the battle doesn't eliminate anyone.
+                .planet(OTHER_PLANET, 2)
+                .base(new BaseId(ATTACKER, 0), OTHER_PLANET, 0)
+                .base(new BaseId(DEFENDER, 0), OTHER_PLANET, 1)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
@@ -6143,6 +6149,8 @@ class BattleDeciderTest {
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertTrue(decided.events().contains(new Event.UnitDestroyed(DEFENDER, WRAITH_UNIT)),
                 "no legal withdrawal destination anywhere: KEY-BG-030 destroys the cloaked unit outright: " + decided.events());
+        assertTrue(decided.events().contains(
+                new Event.CloakWithdrawalImpossible(ORDER, 0, BattleSide.DEFENDER, WRAITH_UNIT)));
         assertTrue(decided.events().stream().noneMatch(event -> event instanceof Event.CloakWithdrawalAwaited));
     }
 
@@ -6202,7 +6210,7 @@ class BattleDeciderTest {
     }
 
     @Test
-    void declineCloakWithdrawalLeavesTheUnitInPlaceAndContinuesSkirmishResolution() {
+    void declineCloakWithdrawalDestroysTheUnitAndContinuesSkirmishResolution() {
         GameState state = cloakWithdrawalPendingState().build();
 
         DecideOutcome outcome = Decider.decide(
@@ -6210,10 +6218,64 @@ class BattleDeciderTest {
                 new Command.DeclineCloakWithdrawal(DEFENDER, ORDER, 0));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
-        assertEquals(new Event.CloakWithdrawalResolved(ORDER, 0, BattleSide.DEFENDER), decided.events().get(0));
-        assertEquals(new Event.SkirmishResolved(ORDER, 0), decided.events().get(1));
+        assertEquals(new Event.UnitDestroyed(DEFENDER, WRAITH_UNIT), decided.events().get(0));
+        assertEquals(new Event.CloakWithdrawalResolved(ORDER, 0, BattleSide.DEFENDER), decided.events().get(1));
+        assertEquals(new Event.SkirmishResolved(ORDER, 0), decided.events().get(2));
         assertTrue(decided.events().stream().noneMatch(event -> event instanceof Event.UnitMoved),
                 "declining must never move the unit: " + decided.events());
+    }
+
+    /**
+     * bug-reports#6: the defender gave up his cloaked Wraith, his last unit in the battle, but it
+     * survived, so the attacker who had won every skirmish was told to retreat. {@code
+     * RuleId.KEY_BG_020}/{@code RuleId.BTL_BG_290}: the Wraith dies and nobody retreats.
+     */
+    @Test
+    void decliningToWithdrawTheLastDefenderLeavesTheAttackerInTheArea() {
+        GameState state = cloakWithdrawalPendingState().build();
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, Decider.decide(
+                state, withExtraCards(GRANTS_CLOAKING_REINFORCEMENT),
+                new Command.DeclineCloakWithdrawal(DEFENDER, ORDER, 0)));
+
+        assertTrue(decided.events().contains(
+                new Event.BattleOutcomeDetermined(ORDER, BattleOutcome.ATTACKER_WINS)), decided.events()::toString);
+        assertTrue(decided.events().stream().noneMatch(Event.RetreatPending.class::isInstance),
+                decided.events()::toString);
+        GameState after = Applier.applyAll(state, decided.events());
+        assertFalse(after.units().containsKey(WRAITH_UNIT));
+        assertEquals(new UnitLocation.InArea(PLANET, 0), after.units().get(HYDRALISK_UNIT).location());
+    }
+
+    /**
+     * bug-reports#6: every other area is full ({@code RuleId.KEY_BG_030}), so there is
+     * nothing to choose. The defender used to be asked anyway, with no area to pick.
+     */
+    @Test
+    void cloakedUnitWithEveryOtherAreaFullIsDestroyedWithoutAChoice() {
+        GameStateBuilder builder = resolveSkirmishesState(
+                        TreePVector.singleton(cloakPendingSkirmish()), Optional.empty())
+                .planet(PLANET, 2)
+                .unit(HYDRALISK_UNIT, PLANET, 0)
+                .unit(WRAITH_UNIT, PLANET, 0)
+                .order(ORDER, PLANET);
+        List<Integer> limits = CATALOG.planets().get(new PlanetDefId(PLANET.name())).unitLimitPerArea();
+        int marine = 5;
+        for (int area = 1; area < limits.size(); area++) {
+            for (int unit = 0; unit < limits.get(area); unit++) {
+                builder.unit(new UnitId(DEFENDER, CatalogFixtures.TERRAN_MARINE, marine++), PLANET, area);
+            }
+        }
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, Decider.decide(
+                builder.build(), withExtraCards(GRANTS_CLOAKING_REINFORCEMENT),
+                new Command.ResolveSkirmish(ATTACKER, ORDER, 0)));
+
+        int reason = decided.events().indexOf(
+                new Event.CloakWithdrawalImpossible(ORDER, 0, BattleSide.DEFENDER, WRAITH_UNIT));
+        assertTrue(reason >= 0, decided.events()::toString);
+        assertEquals(new Event.UnitDestroyed(DEFENDER, WRAITH_UNIT), decided.events().get(reason + 1));
+        assertTrue(decided.events().stream().noneMatch(Event.CloakWithdrawalAwaited.class::isInstance));
     }
 
     @Test
@@ -7793,6 +7855,10 @@ class BattleDeciderTest {
                 .unit(WRAITH_UNIT, PLANET, 0)
                 .unit(DEFENDER_UNIT, PLANET, 0)
                 .order(ORDER, PLANET)
+                // A base each, so losing the battle doesn't eliminate anyone.
+                .planet(OTHER_PLANET, 2)
+                .base(new BaseId(ATTACKER, 0), OTHER_PLANET, 0)
+                .base(new BaseId(DEFENDER, 0), OTHER_PLANET, 1)
                 .build();
     }
 
@@ -7894,6 +7960,10 @@ class BattleDeciderTest {
                 .unit(WRAITH_UNIT, PLANET, 0)
                 .unit(cloakedSupport, PLANET, 0)
                 .order(ORDER, PLANET)
+                // A base each, so losing the battle doesn't eliminate anyone.
+                .planet(OTHER_PLANET, 2)
+                .base(new BaseId(ATTACKER, 0), OTHER_PLANET, 0)
+                .base(new BaseId(DEFENDER, 0), OTHER_PLANET, 1)
                 .build();
         DecideOutcome.Decided resolve = assertInstanceOf(
                 DecideOutcome.Decided.class,
@@ -7933,8 +8003,7 @@ class BattleDeciderTest {
                     Decider.decide(state, CATALOG, new Command.DeclineCloakWithdrawal(player, ORDER, 0)));
             state = Applier.applyAll(state, declined.events());
         }
-        assertTrue(assertInstanceOf(Frame.BattleFrame.class, state.flow().stack().get(0)).resolvingSkirmish().isEmpty(),
-                "the skirmish resolved once both cloak decisions were in");
+        assertFalse(state.flow().stack().get(0) instanceof Frame.BattleFrame, "both Lurkers gone, the battle is over");
     }
 
     // -- Parasite's own second clause (post-M11.6 gap-fix): forces the opponent to place faceup

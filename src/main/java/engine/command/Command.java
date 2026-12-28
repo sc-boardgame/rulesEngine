@@ -1372,8 +1372,7 @@ public sealed interface Command {
     /**
      * {@code RuleId.KEY_BG_020} (Cloaking): {@code player} — named by the open {@code
      * Frame.BattleFrame.pending}'s own {@code awaitingCloakWithdrawal} for his side —
-     * declines to withdraw his own cloaked-and-undetected unit; it simply is not destroyed and
-     * remains in the contested area for the rest of the battle. Mirrors {@code Command.
+     * declines to withdraw his own cloaked-and-undetected unit, which is destroyed. Mirrors {@code Command.
      * WithdrawCloakedUnit}'s own resolution-continuation shape.
      */
     record DeclineCloakWithdrawal(PlayerId player, OrderId order, int skirmishIndex) implements Command {
