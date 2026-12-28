@@ -3,6 +3,7 @@ package engine.view;
 import engine.catalog.Catalog;
 import engine.catalog.EventCardDef;
 import engine.catalog.Stage;
+import engine.query.OrderSupplyQuery;
 import engine.state.CardId;
 import engine.state.EventCard;
 import engine.state.EventCardId;
@@ -13,6 +14,7 @@ import engine.state.GameState;
 import engine.state.LeadershipCardId;
 import engine.state.LeadershipCardResolution;
 import engine.state.OrderId;
+import engine.state.OrderType;
 import engine.state.PendingLeadershipChoice;
 import engine.state.PlanetId;
 import engine.state.Player;
@@ -46,6 +48,10 @@ import org.pcollections.TreePVector;
  * what tells a player the game has reached a new stage, so a Brood War player can see that the
  * Leadership choice for it is due at the next Regrouping Phase ({@code REGR-BW-107}), and whether
  * {@code WIN-BG-060}'s Stage III restriction is lifted. {@code null} once the deck is empty.
+ *
+ * <p>{@code unusedOrders}/{@code unusedSpecialOrders} are the order tokens left in {@code player}'s
+ * own pile, per type ({@code PLAN-BG-015}). They are his alone: another player's would tell which
+ * types lie face-down on the board ({@code PLAN-BG-060}).
  */
 public record PlayerView(
         PlayerId player,
@@ -56,7 +62,9 @@ public record PlayerView(
         PMap<PlayerId, Integer> combatCardDrawPileSizes,
         PMap<PlayerId, Integer> technologyDeckSizes,
         int eventDeckSize,
-        Stage eventDeckTopStage
+        Stage eventDeckTopStage,
+        PMap<OrderType, Integer> unusedOrders,
+        PMap<OrderType, Integer> unusedSpecialOrders
 ) {
 
     private static final Rng BLANKED_RNG = Rng.seeded(0);
@@ -77,7 +85,9 @@ public record PlayerView(
                 pileSizes(state, Player::combatCardDrawPile),
                 pileSizes(state, Player::technologyDeck),
                 state.eventDeck().size(),
-                eventDeckTopStage(state, catalog));
+                eventDeckTopStage(state, catalog),
+                OrderSupplyQuery.unusedByType(state, catalog, player, false),
+                OrderSupplyQuery.unusedByType(state, catalog, player, true));
     }
 
     /**
