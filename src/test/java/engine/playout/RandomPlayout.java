@@ -6,6 +6,7 @@ import engine.command.Command;
 import engine.query.WinQuery;
 import engine.state.Frame;
 import engine.state.GameState;
+import engine.state.Player;
 import engine.state.PlayerId;
 import engine.state.Ruleset;
 import java.util.ArrayDeque;
@@ -24,7 +25,8 @@ import org.pcollections.TreePVector;
  *
  * <p>The defects are the ones a client cannot work around: an offered command the engine refuses
  * or throws on, a position where no seat has a legal command while the game is not over (a
- * deadlock), and a game that never ends within {@link #STEP_CAP} commands (a loop).
+ * deadlock), an eliminated player who is still asked for something, and a game that never ends
+ * within {@link #STEP_CAP} commands (a loop).
  */
 final class RandomPlayout {
 
@@ -34,7 +36,7 @@ final class RandomPlayout {
     /** How many of the last commands a defect report repeats. */
     private static final int HISTORY = 12;
 
-    enum Outcome { FINISHED, REFUSED, THREW, DEADLOCKED, STEP_CAP }
+    enum Outcome { FINISHED, REFUSED, THREW, DEADLOCKED, ELIMINATED_ASKED, STEP_CAP }
 
     record Result(long seed, Ruleset ruleset, int players, Outcome outcome, int commands,
                   Optional<String> detail, GameState lastState, List<String> lastCommands) {
@@ -58,12 +60,15 @@ final class RandomPlayout {
     }
 
     static Result play(Engine engine, int players, Ruleset ruleset, long seed, int stepCap) {
-        return play(engine, players, ruleset, seed, stepCap, Set.of());
+        return play(engine, players, ruleset, seed, stepCap, Set.of(), 0);
     }
 
-    /** @param forfeitAt after how many commands somebody at random gives up, who then still makes every move he owes */
-    static Result play(
-            Engine engine, int players, Ruleset ruleset, long seed, int stepCap, Set<Integer> forfeitAt) {
+    /**
+     * @param forfeitAt after how many commands somebody at random gives up, who then still makes every move he owes
+     * @param selfDestruction how often, from 0 to 1, a player destroys something of his own when he may
+     */
+    static Result play(Engine engine, int players, Ruleset ruleset, long seed, int stepCap,
+                       Set<Integer> forfeitAt, double selfDestruction) {
         List<PlayerId> seats = new ArrayList<>();
         for (int i = 1; i <= players; i++) {
             seats.add(new PlayerId("player" + i));
@@ -86,6 +91,11 @@ final class RandomPlayout {
                     return threw(seed, ruleset, players, commands, "legalCommands(" + seat.leader() + ")", e, state, List.copyOf(history));
                 }
                 if (!legal.isEmpty()) {
+                    Player actor = state.players().get(engine.actingAs(state, seat));
+                    if (actor != null && actor.eliminated()) {
+                        return new Result(seed, ruleset, players, Outcome.ELIMINATED_ASKED, commands,
+                                Optional.of(legal.get(0) + " in " + topFrame(state)), state, List.copyOf(history));
+                    }
                     actors.add(seat);
                     offers.add(legal);
                 }
@@ -102,7 +112,11 @@ final class RandomPlayout {
             } else {
                 List<Command> legal = offers.get(pick.nextInt(offers.size()));
                 List<Command> pool = legal.stream().filter(c -> !isUndoOrSelfDestruction(c)).toList();
-                if (pool.isEmpty()) {
+                List<Command> destroying = selfDestruction > 0
+                        ? legal.stream().filter(RandomPlayout::isSelfDestruction).toList() : List.of();
+                if (!destroying.isEmpty() && pick.nextDouble() < selfDestruction) {
+                    pool = destroying;
+                } else if (pool.isEmpty()) {
                     pool = legal;
                 }
                 command = pool.get(pick.nextInt(pool.size()));
@@ -154,7 +168,11 @@ final class RandomPlayout {
     private static boolean isUndoOrSelfDestruction(Command command) {
         String kind = command.getClass().getSimpleName();
         return kind.startsWith("Unpair") || kind.startsWith("Unassign") || kind.startsWith("Unplace")
-                || kind.startsWith("Destroy");
+                || isSelfDestruction(command);
+    }
+
+    private static boolean isSelfDestruction(Command command) {
+        return command.getClass().getSimpleName().startsWith("Destroy");
     }
 
     private static boolean isOver(GameState state) {
