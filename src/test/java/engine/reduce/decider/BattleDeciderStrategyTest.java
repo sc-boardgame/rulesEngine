@@ -168,6 +168,26 @@ class BattleDeciderStrategyTest {
                 .eventCard(ADAPTIVE_STRATEGY, new EventCardLocation.InPlayArea(ATTACKER));
     }
 
+    /** The player has seen the card he picked, so it can't go back to the deck ({@code RuleId.BTL_BG_080}). */
+    @Test
+    void aCardPickedWithAdaptiveStrategyCannotBeTakenBack() {
+        GameState state = cardPlacementState(List.of(ZERG_STANDARD_1, ZERG_STANDARD_2)).build();
+        for (Command command : List.of(
+                new Command.UseAdaptiveStrategy(ATTACKER, ORDER, 0, ADAPTIVE_STRATEGY),
+                new Command.ChooseAdaptiveStrategyCard(ATTACKER, ORDER, 0, ZERG_STANDARD_1))) {
+            state = Applier.applyAll(state, assertInstanceOf(
+                    DecideOutcome.Decided.class, Decider.decide(state, CATALOG, command)).events());
+        }
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG,
+                new Command.UnplaceCombatCard(ATTACKER, ORDER, 0, engine.state.CombatCardSlot.STANDARD));
+
+        assertEquals(
+                new Rejection.CannotUnplaceCardPlayedFromDeck(0, engine.rules.RuleId.BTL_BG_080),
+                assertInstanceOf(DecideOutcome.Refused.class, outcome).rejection());
+    }
+
     /**
      * {@code EventCardEffect.OffersDrawTwoChooseOneFromDeck}: draws two standard cards (skipping a
      * reinforcement along the way, same cascade {@code PlaceCombatCardFromDeck} uses), then places

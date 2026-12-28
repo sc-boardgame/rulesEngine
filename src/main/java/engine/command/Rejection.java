@@ -1200,8 +1200,8 @@ public sealed interface Rejection {
 
     /**
      * {@code Command.UnplaceCombatCard} ({@code RuleId.BTL_BG_080}) named a {@code
-     * CombatCardSlot.STANDARD} slot filled by {@code Command.PlaceCombatCardFromDeck} — a
-     * deck-played card is committed the moment it's drawn, not revisable like a hand play.
+     * CombatCardSlot.STANDARD} slot filled from the deck with a card a player has already seen:
+     * it was played face-up, or the player holds Adaptive Strategy.
      */
     record CannotUnplaceCardPlayedFromDeck(int skirmishIndex, RuleId rule) implements Rejection {
     }

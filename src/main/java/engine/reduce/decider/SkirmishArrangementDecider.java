@@ -480,10 +480,7 @@ final class SkirmishArrangementDecider {
         }
 
         Skirmish targetSkirmish = frame.skirmishes().get(place.skirmishIndex());
-        UnitId frontLineUnitId = side == BattleSide.ATTACKER ? targetSkirmish.attackerUnit() : targetSkirmish.defenderUnit();
-        Unit frontLineUnit = state.units().get(frontLineUnitId);
-        boolean mindControlled = frontLineUnit != null && frontLineUnit.mindControlledBy().isPresent();
-        PlayerId deckOwner = mindControlled ? frontLineUnitId.owner() : place.player();
+        PlayerId deckOwner = deckOwner(state, targetSkirmish, side, place.player());
 
         Player player = state.players().get(deckOwner);
         List<CardId> drawPile = new ArrayList<>(player.combatCardDrawPile());
@@ -518,6 +515,17 @@ final class SkirmishArrangementDecider {
         Skirmish effective = SkirmishResolutionDecider.withStandardCard(targetSkirmish, side, standard, true, placed.faceUp());
         return new Decider.DecideOutcome.Decided(SkirmishResolutionDecider.fulfillCancelReplacement(
                 state, catalog, frame, place.order(), place.skirmishIndex(), side, placed, effective));
+    }
+
+    /**
+     * {@code RuleId.KEY_BW_260}: whose Combat deck {@code controller} plays from in {@code
+     * skirmish} — his own, or the original owner's of his mind-controlled front-line unit.
+     */
+    private static PlayerId deckOwner(GameState state, Skirmish skirmish, BattleSide side, PlayerId controller) {
+        UnitId frontLineUnitId = side == BattleSide.ATTACKER ? skirmish.attackerUnit() : skirmish.defenderUnit();
+        Unit frontLineUnit = state.units().get(frontLineUnitId);
+        boolean mindControlled = frontLineUnit != null && frontLineUnit.mindControlledBy().isPresent();
+        return mindControlled ? frontLineUnitId.owner() : controller;
     }
 
     /**
@@ -557,10 +565,8 @@ final class SkirmishArrangementDecider {
             return new Decider.DecideOutcome.Refused(new Rejection.NoAdaptiveStrategyChoicePending(RuleId.BTL_BG_080));
         }
         Optional<EventCardId> active = EventCardTurnQuery.activeStrategyCard(state, catalog, use.player());
-        boolean grantsAdaptive = active.isPresent() && active.get().equals(use.card())
-                && catalog.eventCards().get(use.card()).effects().stream()
-                        .anyMatch(effect -> effect instanceof EventCardEffect.OffersDrawTwoChooseOneFromDeck);
-        if (!grantsAdaptive) {
+        if (active.isEmpty() || !active.get().equals(use.card())
+                || !holdsAdaptiveStrategy(state, catalog, use.player())) {
             return new Decider.DecideOutcome.Refused(new Rejection.EventCardNotHeld(use.card(), RuleId.BTL_BG_080));
         }
 
@@ -633,11 +639,16 @@ final class SkirmishArrangementDecider {
     /**
      * {@code RuleId.BTL_BG_070} (Step 6): {@code unplace.player()} must be whichever side
      * {@code frame.awaiting()} currently names; {@code unplace.slot()} of the skirmish at {@code
-     * unplace.skirmishIndex()} must currently hold one of his own hand-placed cards — rejected
-     * against a {@code CombatCardSlot.STANDARD} slot filled by {@code
-     * Command.PlaceCombatCardFromDeck} (Decision 11: committed the moment it's drawn).
+     * unplace.skirmishIndex()} must currently hold one of his own cards. A hand-placed card goes
+     * back to his hand. A card from {@code Command.PlaceCombatCardFromDeck} ({@code
+     * RuleId.BTL_BG_080}) goes back on top of the deck it came from, still unseen, so playing from
+     * the deck again gives the same card; reinforcements discarded on the way to it stay
+     * discarded. It is refused once a player has seen the card: played face-up, or possibly picked
+     * with Adaptive Strategy — the placement doesn't record which deck cards were picked that way,
+     * so holding that card commits all of them.
      */
-    static Decider.DecideOutcome decideUnplaceCombatCard(GameState state, Command.UnplaceCombatCard unplace) {
+    static Decider.DecideOutcome decideUnplaceCombatCard(
+            GameState state, Catalog catalog, Command.UnplaceCombatCard unplace) {
         BattleDecider.AwaitedTurn turn = BattleDecider.awaitedTurn(
                 state, unplace.order(), unplace.player(), BattleStep.PLACE_COMBAT_CARDS, RuleId.BTL_BG_070);
         if (!(turn instanceof BattleDecider.AwaitedTurn.Ready(Frame.BattleFrame frame, BattleSide side))) {
@@ -648,7 +659,8 @@ final class SkirmishArrangementDecider {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.SkirmishIndexOutOfRange(unplace.skirmishIndex(), RuleId.BTL_BG_070));
         }
-        Skirmish.CardPlacement placement = frame.skirmishes().get(unplace.skirmishIndex()).cardsOf(side);
+        Skirmish skirmish = frame.skirmishes().get(unplace.skirmishIndex());
+        Skirmish.CardPlacement placement = skirmish.cardsOf(side);
         Optional<CardId> card = unplace.slot() == CombatCardSlot.STANDARD
                 ? placement.standard() : placement.reinforcement();
         if (card.isEmpty()) {
@@ -656,11 +668,22 @@ final class SkirmishArrangementDecider {
                     unplace.skirmishIndex(), unplace.slot(), RuleId.BTL_BG_070));
         }
         if (unplace.slot() == CombatCardSlot.STANDARD && placement.standardFromDeck()) {
-            return new Decider.DecideOutcome.Refused(
-                    new Rejection.CannotUnplaceCardPlayedFromDeck(unplace.skirmishIndex(), RuleId.BTL_BG_080));
+            if (placement.faceUp() || holdsAdaptiveStrategy(state, catalog, unplace.player())) {
+                return new Decider.DecideOutcome.Refused(
+                        new Rejection.CannotUnplaceCardPlayedFromDeck(unplace.skirmishIndex(), RuleId.BTL_BG_080));
+            }
+            return new Decider.DecideOutcome.Decided(List.of(new Event.CombatCardReturnedToDeck(
+                    unplace.order(), deckOwner(state, skirmish, side, unplace.player()), side,
+                    unplace.skirmishIndex(), card.get())));
         }
         return new Decider.DecideOutcome.Decided(List.of(new Event.CombatCardUnplaced(
                 unplace.order(), unplace.player(), side, unplace.skirmishIndex(), unplace.slot(), card.get())));
+    }
+
+    /** Whether {@code player}'s active Strategy card is Adaptive Strategy. */
+    private static boolean holdsAdaptiveStrategy(GameState state, Catalog catalog, PlayerId player) {
+        return EventCardTurnQuery.activeStrategyEffects(state, catalog, player).stream()
+                .anyMatch(effect -> effect instanceof EventCardEffect.OffersDrawTwoChooseOneFromDeck);
     }
 
     /**

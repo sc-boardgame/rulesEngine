@@ -2212,7 +2212,7 @@ final class LegalCommandGenerator {
     /**
      * {@code RuleId.BTL_BG_070} (Step 6): every current skirmish index is tried against both
      * {@link CombatCardSlot} values — {@code decide} keeps only the ones {@code player}'s own side
-     * has actually hand-placed a card into.
+     * can take a card back out of.
      */
     private List<Command> legalUnplaceCombatCards(GameState state, PlayerId player) {
         Optional<Frame.BattleFrame> frameOpt = openAwaitedBattleFrame(state, player, BattleStep.PLACE_COMBAT_CARDS);

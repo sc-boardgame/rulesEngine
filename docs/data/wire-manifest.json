@@ -155,6 +155,7 @@
     { "name": "CollateralDamageTriggered", "fields": ["skirmishIndex", "side"] },
     { "name": "CombatCardCanceled", "fields": ["skirmishIndex", "side", "slot", "card"] },
     { "name": "CombatCardPlacedFromDeck", "fields": ["player", "side", "skirmishIndex", "standardCard", "combatCardDrawPileSize", "discardPile"] },
+    { "name": "CombatCardReturnedToDeck", "fields": ["player", "side", "skirmishIndex"] },
     { "name": "CombatCardSearchedByHero", "fields": ["player", "card", "found", "hand", "combatCardDrawPileSize"] },
     { "name": "CombatCardUnplaced", "fields": ["player", "side", "skirmishIndex", "slot", "card"] },
     { "name": "CombatCardsDiscarded", "fields": ["player", "cards"] },

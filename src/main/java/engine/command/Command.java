@@ -1218,12 +1218,12 @@ public sealed interface Command {
     }
 
     /**
-     * {@code RuleId.BTL_BG_070} (Step 6): {@code player} pulls his own previously hand-placed
+     * {@code RuleId.BTL_BG_070} (Step 6): {@code player} pulls his own previously placed
      * {@code slot} card back out of the skirmish at {@code skirmishIndex}, freeing it to be
      * replaced or left off entirely before {@code Command.ConfirmCardPlacement} closes this side's
-     * half of the step. Rejected against a {@code CombatCardSlot.STANDARD} slot filled by {@code
-     * Command.PlaceCombatCardFromDeck} — a deck-played card is committed the moment it's drawn,
-     * since undoing it would mean reversing already-spent {@code Rng} state.
+     * half of the step. A hand-placed card returns to his hand; one from {@code
+     * Command.PlaceCombatCardFromDeck} returns unseen to the top of its deck ({@code
+     * RuleId.BTL_BG_080}), unless a player has already seen it.
      */
     record UnplaceCombatCard(PlayerId player, OrderId order, int skirmishIndex, CombatCardSlot slot)
             implements Command {

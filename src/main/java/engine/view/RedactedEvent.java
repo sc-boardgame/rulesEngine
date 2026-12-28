@@ -1134,6 +1134,10 @@ public sealed interface RedactedEvent {
             implements RedactedEvent {
     }
 
+    /** {@code BTL-BG-080}: the deck-played card goes back on top of {@code player}'s deck, seen by nobody. */
+    record CombatCardReturnedToDeck(PlayerId player, BattleSide side, int skirmishIndex) implements RedactedEvent {
+    }
+
     /**
      * {@code BTL-BG-080}/{@code BTL-BG-120}: {@code standardCard} is hidden from all until reveal
      * (blind draw, never seen by drawer). {@code combatCardDrawPileSize} is opaque count.
