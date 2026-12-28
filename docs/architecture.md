@@ -460,7 +460,7 @@ identical across every faction — two normal tokens each of Build/Mobilize/Rese
 special token of each — so per principle 1 it lives in the catalog, not `GameState`:
 `Catalog.normalOrderTokenCounts`/`specialOrderTokenCounts` (`Map<OrderType, Integer>`, §9/§10)
 back `PLAN-BG-015`'s placement-time cap, which `Decider` checks against the same
-`state.orders()` count (`Decider.placedCount`, keyed on `(type, special)` too).
+`state.orders()` count (`OrderSupplyQuery.placed`, keyed on `(type, special)` too).
 `Command.PlaceOrder` carries a plain trailing `special` boolean (M10.4), gated on `SPO-BG-020`'s
 own built-R&D-module count, so `special` is genuinely `true` in real play now — no longer the
 inert always-`false` placeholder it was through M9.
@@ -803,7 +803,9 @@ own owner**: `PLAN-BG-060` says a token's face "may not be looked at by **any** 
 executed, with no owner exception, so the engine never re-confirms a player's own already-placed
 order type to them either — a client already knows what it submitted locally (it authored the
 command), so nothing is lost by the server not echoing it back, and reconnect/`viewFor` honors
-the same memory element the physical game has.
+the same memory element the physical game has. What he can still see on the table is his own pile of
+unused tokens, so `PlayerView.unusedOrders`/`unusedSpecialOrders` give him, and only him, its count
+per type.
 
 Two consequences for the rest of the design:
 

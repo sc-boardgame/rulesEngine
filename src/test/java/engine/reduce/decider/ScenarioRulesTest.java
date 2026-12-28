@@ -31,6 +31,7 @@ import engine.query.ConstructionQuery;
 import engine.query.EventCardTurnQuery;
 import engine.query.GalaxyPlacementQuery;
 import engine.query.GridCoordinate;
+import engine.query.OrderSupplyQuery;
 import engine.query.ResourcePaymentQuery;
 import engine.query.ScenarioQuery;
 import engine.query.SetupQuery;
@@ -390,6 +391,7 @@ class ScenarioRulesTest {
         Frame.PlanningFrame planning = assertInstanceOf(
                 Frame.PlanningFrame.class, EYE_WITH_THREE.flow().stack().get(0));
         assertEquals(24, planning.pending().size(), "eight orders each");
+        assertEquals(4, OrderSupplyQuery.unusedByType(EYE_WITH_THREE, CATALOG, overmind, false).get(OrderType.BUILD));
     }
 
     // -- Desperate Alliance --
