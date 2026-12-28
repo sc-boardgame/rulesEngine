@@ -679,6 +679,19 @@ class EventRedactorTest {
                 forNonOwner);
     }
 
+    /** {@code RuleId.BTL_BG_080}: nobody saw the card, so its return names it to nobody. */
+    @Test
+    void combatCardReturnedToDeckNeverNamesTheCard() {
+        Event.CombatCardReturnedToDeck returned = new Event.CombatCardReturnedToDeck(
+                new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0), GameStateFixtures.KERRIGAN,
+                BattleSide.ATTACKER, 0, new CardId(204));
+        RedactedEvent expected =
+                new RedactedEvent.CombatCardReturnedToDeck(GameStateFixtures.KERRIGAN, BattleSide.ATTACKER, 0);
+
+        assertEquals(expected, EventRedactor.redact(returned, GameStateFixtures.KERRIGAN));
+        assertEquals(expected, EventRedactor.redact(returned, GameStateFixtures.RAYNOR));
+    }
+
     /**
      * {@code RuleId.BTL_BG_080}/{@code RuleId.BTL_BG_120} (M8.4): {@code standardCard} is hidden
      * from every viewer, including its own drawer — {@code BTL-BG-080}'s deck-play is a blind draw

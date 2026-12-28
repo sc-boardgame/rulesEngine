@@ -486,7 +486,7 @@ public final class Decider {
             case Command.PlaceCombatCardFromDeck place ->
                     SkirmishArrangementDecider.decidePlaceCombatCardFromDeck(state, catalog, place);
             case Command.UnplaceCombatCard unplace ->
-                    SkirmishArrangementDecider.decideUnplaceCombatCard(state, unplace);
+                    SkirmishArrangementDecider.decideUnplaceCombatCard(state, catalog, unplace);
             case Command.ConfirmCardPlacement confirm ->
                     SkirmishArrangementDecider.decideConfirmCardPlacement(state, catalog, confirm);
             case Command.ResolveSkirmish resolve ->

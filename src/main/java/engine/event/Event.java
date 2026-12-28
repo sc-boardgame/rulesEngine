@@ -2676,6 +2676,17 @@ public sealed interface Event {
     }
 
     /**
+     * {@code RuleId.BTL_BG_080} (Step 6): the standard {@code card} that {@code side} played from
+     * the deck into the skirmish at {@code skirmishIndex} goes back on top of {@code player}'s
+     * Combat deck. {@code player} is the deck owner, as in {@link CombatCardPlacedFromDeck}.
+     * Nobody has seen {@code card}, so it is hidden from every viewer.
+     */
+    record CombatCardReturnedToDeck(
+            OrderId order, PlayerId player, BattleSide side, int skirmishIndex, CardId card)
+            implements Event {
+    }
+
+    /**
      * {@code RuleId.BTL_BG_080}/{@code RuleId.BTL_BG_120} (Step 6): {@code player} plays
      * {@code standardCard} — the first standard card drawn off the top of his own Combat deck,
      * after {@code BTL-BG-120}'s singleton-reinforcement cascade discarded zero or more

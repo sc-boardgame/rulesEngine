@@ -244,6 +244,21 @@ final class BattleApplier {
     }
 
     /**
+     * {@code RuleId.BTL_BG_080}: takes a deck-played standard card out of a skirmish and puts it
+     * back on top of {@code event.player()}'s draw pile.
+     */
+    static GameState applyCombatCardReturnedToDeck(GameState state, Event.CombatCardReturnedToDeck event) {
+        GameState withSkirmish = updateCardPlacement(
+                state, event.side(), event.skirmishIndex(),
+                placement -> new Skirmish.CardPlacement(
+                        Optional.empty(), placement.reinforcement(), false, placement.faceUp()));
+        Player player = withSkirmish.players().get(event.player());
+        Player updated = Applier.withHandDiscardAndCombatCardDrawPile(
+                player, player.hand(), player.combatCardDrawPile().plus(0, event.card()), player.discardPile());
+        return Applier.withPlayers(withSkirmish, withSkirmish.players().plus(event.player(), updated));
+    }
+
+    /**
      * {@code RuleId.BTL_BG_080}/{@code RuleId.BTL_BG_120}: places a card drawn from the deck
      * as a standard card in a skirmish, and installs the updated draw pile and discard pile.
      */
