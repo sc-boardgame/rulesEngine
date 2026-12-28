@@ -106,3 +106,14 @@ The two Brood War deadlocks left open by the first pass, both fixed:
   wins and his units stay put.
 
 Three-player Brood War joins `RandomPlayoutTest`'s gated configurations.
+
+## Adaptive Strategy's choice left open (follow-up, 2026-12-28)
+
+**The position.** A player drew his two Adaptive Strategy cards, put a card from his hand into the
+same skirmish and confirmed. Nothing kept the slot for the two cards, so the battle went on and the
+choice stayed open. Choosing after the skirmish was resolved put a card into it again, on one side
+only, and the next `legalCommands` threw `NoSuchElementException`.
+
+**As implemented.** The two drawn cards take the skirmish's standard slot
+(`BattleQuery.hasStandardCard`): no other standard card goes there, and the player cannot confirm
+until he has chosen (`CBT-BG-120`). No command, event or rejection was added.

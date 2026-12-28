@@ -4,6 +4,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import engine.Engine;
+import engine.EngineImpl;
+import engine.ReduceResult;
 import engine.catalog.Catalog;
 import engine.catalog.CatalogFixtures;
 import engine.catalog.Faction;
@@ -32,6 +35,7 @@ import engine.state.UnitId;
 import engine.state.WorkerPool;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.pcollections.HashTreePMap;
 import org.pcollections.HashTreePSet;
@@ -73,10 +77,14 @@ class BattleDeciderStrategyTest {
     private static final EventCardId ADAPTIVE_STRATEGY = eventCardNamed("Adaptive Strategy");
 
     private static Player player(PlayerId id, Faction faction, List<CardId> combatCardDrawPile) {
+        return player(id, faction, combatCardDrawPile, Set.of());
+    }
+
+    private static Player player(PlayerId id, Faction faction, List<CardId> combatCardDrawPile, Set<CardId> hand) {
         return new Player(
                 id, faction, 0, new WorkerPool(0, 0, HashTreePMap.empty()),
                 HashTreePMap.<BuildingType, Integer>empty().plus(BuildingType.FIRST, 1), HashTreePMap.empty(),
-                TreePVector.from(combatCardDrawPile), HashTreePSet.empty(), HashTreePSet.empty(),
+                TreePVector.from(combatCardDrawPile), HashTreePSet.from(hand), HashTreePSet.empty(),
                 HashTreePSet.empty(), HashTreePSet.empty(), false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePMap.empty());
     }
 
@@ -201,6 +209,45 @@ class BattleDeciderStrategyTest {
         assertEquals(Optional.empty(), frameAfterChoice.pendingAdaptiveDraw());
         assertEquals(Optional.of(ZERG_STANDARD_1), frameAfterChoice.skirmishes().get(0).attackerCards().standard());
         assertTrue(afterChoice.players().get(ATTACKER).discardPile().contains(ZERG_STANDARD_2));
+    }
+
+    /**
+     * The two drawn cards hold the skirmish's slot open until one is chosen. Before, a hand card could
+     * take the slot and the battle went on, so the late choice put a card into a skirmish that was
+     * already resolved, and the next {@code legalCommands} threw.
+     */
+    @Test
+    void theBattleWaitsForTheAdaptiveStrategyChoice() {
+        GameState state = cardPlacementState(List.of())
+                .player(player(ATTACKER, Faction.OVERMIND,
+                        List.of(ZERG_STANDARD_1, ZERG_STANDARD_2, ZERG_STANDARD_3), Set.of(ZERG_STANDARD_4)))
+                .build();
+        Engine engine = new EngineImpl(CATALOG);
+        GameState drawn = reduced(engine, state, new Command.UseAdaptiveStrategy(ATTACKER, ORDER, 0, ADAPTIVE_STRATEGY));
+
+        assertEquals(new ReduceResult.Refused(new Rejection.SkirmishAlreadyHasStandardCard(0, RuleId.CBT_BG_120)),
+                engine.reduce(drawn, new Command.PlaceStandardCard(ATTACKER, ORDER, 0, ZERG_STANDARD_4)));
+        assertEquals(new ReduceResult.Refused(new Rejection.SkirmishAlreadyHasStandardCard(0, RuleId.BTL_BG_080)),
+                engine.reduce(drawn, new Command.PlaceCombatCardFromDeck(ATTACKER, ORDER, 0)));
+        assertEquals(new ReduceResult.Refused(new Rejection.CardPlacementIncomplete(RuleId.CBT_BG_120)),
+                engine.reduce(drawn, new Command.ConfirmCardPlacement(ATTACKER, ORDER)));
+
+        Command.ChooseAdaptiveStrategyCard chooseFirst =
+                new Command.ChooseAdaptiveStrategyCard(ATTACKER, ORDER, 0, ZERG_STANDARD_1);
+        Command.ChooseAdaptiveStrategyCard chooseSecond =
+                new Command.ChooseAdaptiveStrategyCard(ATTACKER, ORDER, 0, ZERG_STANDARD_2);
+        List<Command> offeredInBattle = engine.legalCommands(drawn, ATTACKER).stream()
+                .filter(command -> !(command instanceof Command.Forfeit)).toList();
+        assertEquals(List.of(chooseFirst, chooseSecond), offeredInBattle);
+
+        GameState chosen = reduced(engine, drawn, chooseFirst);
+        GameState confirmed = reduced(engine, chosen, new Command.ConfirmCardPlacement(ATTACKER, ORDER));
+        assertEquals(Optional.of(BattleSide.DEFENDER),
+                ((Frame.BattleFrame) confirmed.flow().stack().get(0)).awaiting());
+    }
+
+    private static GameState reduced(Engine engine, GameState state, Command command) {
+        return assertInstanceOf(ReduceResult.Reduced.class, engine.reduce(state, command)).state();
     }
 
     /** Control: without Adaptive Strategy, {@code Command.UseAdaptiveStrategy} is refused outright. */
