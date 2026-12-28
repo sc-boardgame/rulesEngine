@@ -113,7 +113,7 @@ public record PlayerView(
                 state.resourceCards(),
                 state.eventCards(),
                 TreePVector.empty(),
-                state.guardTokens(), state.conquestPointTokens(), state.transportImmunity(), state.scenarioItems());
+                state.guardTokens(), state.conquestPointTokens(), state.transportImmunity(), state.scenarioItems(), state.forfeited());
     }
 
     private static GameState withoutOrders(GameState state) {
@@ -133,7 +133,7 @@ public record PlayerView(
                 state.resourceCards(),
                 state.eventCards(),
                 state.eventDeck(),
-                state.guardTokens(), state.conquestPointTokens(), state.transportImmunity(), state.scenarioItems());
+                state.guardTokens(), state.conquestPointTokens(), state.transportImmunity(), state.scenarioItems(), state.forfeited());
     }
 
     /**
@@ -173,7 +173,7 @@ public record PlayerView(
                 state.resourceCards(),
                 visible,
                 state.eventDeck(),
-                state.guardTokens(), state.conquestPointTokens(), state.transportImmunity(), state.scenarioItems());
+                state.guardTokens(), state.conquestPointTokens(), state.transportImmunity(), state.scenarioItems(), state.forfeited());
     }
 
     /**
@@ -222,7 +222,7 @@ public record PlayerView(
                 state.resourceCards(),
                 state.eventCards(),
                 state.eventDeck(),
-                state.guardTokens(), state.conquestPointTokens(), state.transportImmunity(), state.scenarioItems());
+                state.guardTokens(), state.conquestPointTokens(), state.transportImmunity(), state.scenarioItems(), state.forfeited());
     }
 
     /**
@@ -290,7 +290,7 @@ public record PlayerView(
                 state.resourceCards(),
                 state.eventCards(),
                 state.eventDeck(),
-                state.guardTokens(), state.conquestPointTokens(), state.transportImmunity(), state.scenarioItems());
+                state.guardTokens(), state.conquestPointTokens(), state.transportImmunity(), state.scenarioItems(), state.forfeited());
     }
 
     /**
@@ -351,7 +351,7 @@ public record PlayerView(
                 state.resourceCards(),
                 state.eventCards(),
                 state.eventDeck(),
-                state.guardTokens(), state.conquestPointTokens(), state.transportImmunity(), state.scenarioItems());
+                state.guardTokens(), state.conquestPointTokens(), state.transportImmunity(), state.scenarioItems(), state.forfeited());
     }
 
     /**

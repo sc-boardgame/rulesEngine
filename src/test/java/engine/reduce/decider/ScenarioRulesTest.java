@@ -953,7 +953,8 @@ class ScenarioRulesTest {
         return new GameState(flow, state.rng(), state.ruleset(), state.players(), state.planets(), state.routes(),
                 state.units(), state.orders(), state.orderStacks(), state.bases(), state.installations(),
                 state.transports(), state.resourceCards(), state.eventCards(), state.eventDeck(),
-                state.guardTokens(), state.conquestPointTokens(), state.transportImmunity(), state.scenarioItems());
+                state.guardTokens(), state.conquestPointTokens(), state.transportImmunity(), state.scenarioItems(),
+                state.forfeited());
     }
 
     private static List<Event> regroup(GameState state) {

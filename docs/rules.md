@@ -537,6 +537,9 @@ new subsystems.
 - **[WIN-BG-100]** An eliminated player may not qualify for any victory condition, may not place
   orders, may not play Event cards, and may not otherwise affect the game. Any of his orders
   remaining in stacks are discarded without effect when they reach the top.
+  > **Adopted interpretation:** a player may give up at any time. He qualifies for no victory from then
+  > on, his team's included, and is eliminated: his pieces leave the board as soon as the order, battle
+  > or Regrouping Phase in progress is over. If one side is left, it wins at once (`WIN-BG-080`).
 - **[WIN-BG-110]** Aldaris special objective (exception): while the Aldaris faction is in play,
   all players other than Aldaris must accumulate 20 conquest points for a Normal Victory (the
   Aldaris player still needs only 15).

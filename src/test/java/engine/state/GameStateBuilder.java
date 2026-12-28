@@ -226,7 +226,8 @@ public final class GameStateBuilder {
                 pmapOf(guardTokens),
                 pmapOf(conquestPointTokens),
                 pmapOf(transportImmunity),
-                pmapOf(scenarioItems)
+                pmapOf(scenarioItems),
+                HashTreePSet.empty()
         );
     }
 

@@ -14,6 +14,7 @@ import engine.query.LeadershipChoiceQuery;
 import engine.query.ModuleQuery;
 import engine.query.OrderPlacementQuery;
 import engine.query.ScenarioQuery;
+import engine.reduce.applier.Applier;
 import engine.rules.RuleId;
 import engine.state.Frame;
 import engine.state.GameState;
@@ -112,14 +113,41 @@ final class PlanningDecider {
      * round's last).
      */
     static List<Event> planningTurnTail(GameState state, Catalog catalog, Frame.PlanningFrame planningFrame) {
-        if (planningFrame.pending().size() != 1) {
-            return List.of();
-        }
+        return planningFrame.pending().size() == 1 ? lastOrderPlaced(state, catalog) : List.of();
+    }
+
+    private static List<Event> lastOrderPlaced(GameState state, Catalog catalog) {
         List<PlayerId> unexpectedActionRoster = EventCardDecider.unexpectedActionRoster(state, catalog);
         if (unexpectedActionRoster.isEmpty()) {
             return orderStackRotationOrExecution(state, catalog);
         }
         return List.of(new Event.PlanningPhaseCloseChoicesOpened(HashTreePSet.from(unexpectedActionRoster)));
+    }
+
+    /**
+     * {@code RuleId.WIN_BG_100}: takes {@code player}, who is out of the game, off everything the open
+     * Planning Phase still waits for, and goes on with the phase if it waited for him alone.
+     */
+    static List<Event> dropTurns(GameState state, Catalog catalog, PlayerId player) {
+        Event dropped = new Event.PlanningTurnsDropped(player);
+        Frame.PlanningFrame before = (Frame.PlanningFrame) state.flow().stack().get(0);
+        GameState after = Applier.apply(state, dropped);
+        Frame.PlanningFrame left = (Frame.PlanningFrame) after.flow().stack().get(0);
+        List<Event> events = new ArrayList<>();
+        events.add(dropped);
+        if (!left.pending().isEmpty()) {
+            return events;
+        }
+        if (!before.pending().isEmpty()) {
+            events.addAll(lastOrderPlaced(after, catalog));
+        } else if (!before.pendingUnexpectedActionChoices().isEmpty()) {
+            if (left.pendingUnexpectedActionChoices().isEmpty()) {
+                events.addAll(orderStackRotationOrExecution(after, catalog));
+            }
+        } else if (left.pendingOrderStackRotationChoices().isEmpty()) {
+            events.add(new Event.ExecutionPhaseBegan(ExecutionTurnQuery.firstTurn(after)));
+        }
+        return events;
     }
 
     /**
