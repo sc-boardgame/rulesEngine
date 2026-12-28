@@ -78,8 +78,9 @@ class SpecialOrderQueryTest {
                 state, CATALOG, GameStateFixtures.KERRIGAN, GEHENNA_STATION));
     }
 
+    /** {@code RuleId.SPO_BW_035}: only R&D modules count — a controlled strategic area doesn't (official FAQ). */
     @Test
-    void poolCapacityCombinesBuiltRAndDModulesWithControlledStrategicAreas() {
+    void poolCapacityCountsBuiltRAndDModulesButNotControlledStrategicAreas() {
         GameState noneState = new GameStateBuilder()
                 .broodWar(true)
                 .firstPlayer(GameStateFixtures.KERRIGAN)
@@ -103,7 +104,7 @@ class SpecialOrderQueryTest {
                 .player(withModules(GameStateFixtures.KERRIGAN, 2))
                 .base(new BaseId(GameStateFixtures.KERRIGAN, 0), GEHENNA_STATION, 0)
                 .build();
-        assertEquals(3, SpecialOrderQuery.poolCapacity(modulesAndArea, CATALOG, GameStateFixtures.KERRIGAN));
+        assertEquals(2, SpecialOrderQuery.poolCapacity(modulesAndArea, CATALOG, GameStateFixtures.KERRIGAN));
     }
 
     @Test
