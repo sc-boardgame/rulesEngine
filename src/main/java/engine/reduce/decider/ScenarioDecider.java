@@ -60,6 +60,7 @@ import java.util.stream.IntStream;
 import org.pcollections.HashTreePMap;
 import org.pcollections.HashTreePSet;
 import org.pcollections.PMap;
+import org.pcollections.PSet;
 import org.pcollections.TreePVector;
 
 /** Scenario mode ({@code SCEN-BW-*}): its own setup, its items, and who wins. */
@@ -483,8 +484,11 @@ final class ScenarioDecider {
         }
         if (hasOvermindUnitOn(state, ScenarioQuery.DYLAR_IV)
                 || !RegroupingQuery.hasFriendlyBaseOnPlanet(state, mengsk, ScenarioQuery.DYLAR_IV)) {
-            return won(state, ScenarioQuery.playerOf(state, Faction.RAYNOR).orElseThrow(),
+            List<Event> fallen = won(state, ScenarioQuery.playerOf(state, Faction.RAYNOR).orElseThrow(),
                     ScenarioGoal.DYLAR_IV_FALLEN);
+            if (!fallen.isEmpty()) {
+                return fallen;
+            }
         }
         return state.bases().keySet().stream().anyMatch(base -> base.owner().equals(overmind))
                 ? List.of()
@@ -510,8 +514,10 @@ final class ScenarioDecider {
         return total >= points ? won(state, player, ScenarioGoal.CONQUEST_POINTS) : List.of();
     }
 
+    /** Empty if everybody on {@code player}'s side gave up ({@code RuleId.WIN_BG_100}). */
     private static List<Event> won(GameState state, PlayerId player, ScenarioGoal goal) {
-        return List.of(new Event.GameEnded(
-                new VictoryResolution.Scenario(goal), VariantQuery.withTeammates(state, List.of(player))));
+        PSet<PlayerId> winners = VariantQuery.withTeammates(state, List.of(player));
+        return winners.isEmpty() ? List.of()
+                : List.of(new Event.GameEnded(new VictoryResolution.Scenario(goal), winners));
     }
 }

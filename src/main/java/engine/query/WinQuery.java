@@ -80,6 +80,12 @@ public final class WinQuery {
         return state.units().values().stream().noneMatch(unit -> UnitQuery.controllerOf(unit).equals(player));
     }
 
+    /** {@code RuleId.WIN_BG_100}: whether {@code player} can't win any more, being eliminated or having given up. */
+    public static boolean isOut(GameState state, PlayerId player) {
+        Player seated = state.players().get(player);
+        return state.forfeited().contains(player) || (seated != null && seated.eliminated());
+    }
+
     /**
      * {@code RuleId.WIN_BG_080}: whenever a roster of at least two players has had all but one
      * eliminated, that lone survivor wins — checked by {@code Decider.resolveElimination}
@@ -93,15 +99,15 @@ public final class WinQuery {
      * on one team; the survivor named is then its first in seating order.
      */
     public static Optional<PlayerId> eliminationVictoryWinner(GameState state) {
-        if (state.players().size() < 2) {
+        if (state.players().size() < 2 && state.forfeited().isEmpty()) {
             return Optional.empty();
         }
-        List<PlayerId> players = state.players().keySet().stream()
+        // Before everybody has a faction, a seat without a Player entry is in the game all the same.
+        List<PlayerId> players = (state.forfeited().isEmpty() ? state.players().keySet() : state.flow().turnOrder())
+                .stream()
                 .filter(player -> !ScenarioQuery.isUnplayedOvermind(state, player)).toList();
         List<PlayerId> remaining = players.stream()
-                .map(state.players()::get)
-                .filter(player -> !player.eliminated())
-                .map(Player::id)
+                .filter(player -> !isOut(state, player))
                 .sorted(Comparator.comparingInt(state.flow().turnOrder()::indexOf))
                 .toList();
         boolean anybodyEliminated = remaining.size() < players.size();
@@ -121,7 +127,7 @@ public final class WinQuery {
      */
     public static Optional<PlayerId> aldarisInPlay(GameState state, Catalog catalog) {
         return state.players().values().stream()
-                .filter(player -> player.faction() == Faction.ALDARIS && !player.eliminated())
+                .filter(player -> player.faction() == Faction.ALDARIS && !isOut(state, player.id()))
                 .map(Player::id)
                 .filter(player -> !state.ruleset().broodWar()
                         || hasSpecialVictoryTraitCardChosen(state, catalog, player))
@@ -296,8 +302,8 @@ public final class WinQuery {
     /** Every player {@code RuleId.WIN_BG_100} still lets qualify for a victory condition. */
     private static List<PlayerId> nonEliminated(GameState state) {
         return state.players().values().stream()
-                .filter(player -> !player.eliminated())
                 .map(Player::id)
+                .filter(player -> !isOut(state, player))
                 .collect(Collectors.toCollection(ArrayList::new));
     }
 
@@ -412,7 +418,7 @@ public final class WinQuery {
      */
     public static boolean meetsSpecialVictoryObjective(GameState state, Catalog catalog, PlayerId player) {
         Player p = state.players().get(player);
-        if (p.eliminated()) {
+        if (isOut(state, player)) {
             return false;
         }
         if (state.ruleset().broodWar() && !hasSpecialVictoryTraitCardChosen(state, catalog, player)) {
@@ -502,7 +508,7 @@ public final class WinQuery {
     private static boolean meetsControlsMoreAreasThanEveryOpponent(GameState state, Catalog catalog, PlayerId player) {
         int own = RegroupingQuery.controlledAreaCount(state, catalog, player);
         for (Player other : state.players().values()) {
-            if (VariantQuery.teamOf(state, player).contains(other.id()) || other.eliminated()) {
+            if (VariantQuery.teamOf(state, player).contains(other.id()) || isOut(state, other.id())) {
                 continue;
             }
             if (own <= RegroupingQuery.controlledAreaCount(state, catalog, other.id())) {

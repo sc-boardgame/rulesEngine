@@ -68,6 +68,7 @@ final class VariantApplier {
 
     static GameState applyEliminatedPlayerPiecesRemoved(GameState state, Event.EliminatedPlayerPiecesRemoved event) {
         GameState cleared = Applier.withUnits(state, state.units().minusAll(event.units()));
+        cleared = Applier.withBases(cleared, cleared.bases().minusAll(event.bases()));
         cleared = Applier.withInstallations(cleared, cleared.installations().minusAll(event.installations()));
         cleared = Applier.withTransports(cleared, cleared.transports().minusAll(event.transports()));
         return Applier.withGuardTokens(cleared, cleared.guardTokens().minusAll(event.guardTokens()));

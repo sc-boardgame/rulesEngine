@@ -114,7 +114,7 @@ public final class ResourcePaymentApplier {
                 resourceCards,
                 state.eventCards(),
                 state.eventDeck(),
-                state.guardTokens(), state.conquestPointTokens(), state.transportImmunity(), state.scenarioItems());
+                state.guardTokens(), state.conquestPointTokens(), state.transportImmunity(), state.scenarioItems(), state.forfeited());
     }
 
     private static int workingOn(PMap<ResourceCardId, Integer> working, ResourceCardId card) {

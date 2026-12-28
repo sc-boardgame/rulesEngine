@@ -1829,4 +1829,8 @@ public sealed interface Rejection {
     /** {@code RuleId.SCEN_BW_440}: no Bunker can be taken now, or {@code card} is not one in the deck or discard pile. */
     record BunkerNotRepairable(CardId card, RuleId rule) implements Rejection {
     }
+
+    /** {@code player} can't give up: he has already, was eliminated, or has no seat ({@code RuleId.WIN_BG_100}). */
+    record NotInTheGame(PlayerId player, RuleId rule) implements Rejection {
+    }
 }

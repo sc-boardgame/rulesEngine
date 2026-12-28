@@ -143,6 +143,17 @@ final class PlanningApplier {
                 frame.pendingUnexpectedActionChoices().minus(event.player())));
     }
 
+    /** {@code RuleId.WIN_BG_100}: the player is taken off every roster of the open {@code PlanningFrame}. */
+    static GameState applyPlanningTurnsDropped(GameState state, Event.PlanningTurnsDropped event) {
+        PlayerId player = event.player();
+        return withPlanningFrame(state, frame -> frame
+                .withPending(TreePVector.from(
+                        frame.pending().stream().filter(next -> !next.equals(player)).toList()))
+                .withPendingPreemptiveActionChoices(frame.pendingPreemptiveActionChoices().minus(player))
+                .withPendingUnexpectedActionChoices(frame.pendingUnexpectedActionChoices().minus(player))
+                .withPendingOrderStackRotationChoices(frame.pendingOrderStackRotationChoices().minus(player)));
+    }
+
     /** (Khala Devotee, BW10.13) Installs the end-of-Planning rotation roster onto the open {@code PlanningFrame}. */
     static GameState applyOrderStackRotationChoicesOpened(
             GameState state, Event.OrderStackRotationChoicesOpened event) {
