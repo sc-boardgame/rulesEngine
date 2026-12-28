@@ -856,6 +856,7 @@ class EngineTest {
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
                 .planet(GameStateFixtures.PRIDEWATER, 3)
                 .player(kerrigan)
+                .player(minimalPlayer(GameStateFixtures.RAYNOR))
                 .unit(new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.PRIDEWATER, 0)
                 .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.PRIDEWATER, 0, false, false, false, false, HashTreePSet.empty()),
                         new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))

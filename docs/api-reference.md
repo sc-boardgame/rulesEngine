@@ -2557,7 +2557,7 @@ never sent to clients). Events that override it are flagged **[rng]** below.
 | Event | Components | Meaning |
 |---|---|---|
 | `GameEnded` | `(VictoryResolution resolution, PSet<PlayerId> winners)` | Game over. `resolution` is the sealed per-ending explanation (see §8.7); `winners` may be several (shared victory, `WIN-BG-030`). Redacted identically for every viewer. |
-| `PlayerEliminated` | `(PlayerId player)` | `player` has no bases or units left (in Survival: no bases). |
+| `PlayerEliminated` | `(PlayerId player)` | `player` has no bases or units left (in Survival: no bases). From then on `legalCommands` offers him nothing: his open order ends (`OrderReturned`), the battle he is in passes for him, and his open Regrouping decisions are dropped (`RegroupingDecisionsDropped`). |
 
 ### 5.8 Setup & galaxy (mostly auto-cascaded)
 
@@ -2700,6 +2700,8 @@ Units) — is documented in [§5.5](#55-mobilize--voluntary-destruction) instead
 | `OrderExecutedAsSpecialByLeadershipCard` | `(OrderId order, LeadershipCardId card, OrderType asType)` | (BW11, Deathblow) `order` is executing as a special `asType` order under `card`'s grant — sets the open `ExecutionFrame.starTreatedAsSpecial`, the same flag a Star order executed as special uses. Precedes the ordinary execution events. |
 | `LeadershipBuildOrderFinished` | `(OrderId order)` | (BW11, Teeming Spawn) The token-less Build order's last sub-step passed — pops its `Frame.BuildFrame`, returning to the `RegroupingFrame`. Always followed by `WorkersRetrieved`. Teeming Spawn's start is an ordinary `BuildingStarted` naming the synthetic order. |
 | `LeadershipCardResolutionPending` | `(PlayerId player, LeadershipCardId card)` | (BW11) `card`'s reveal opened a post-reveal choice for `player` — adds him to `Frame.RegroupingFrame.pendingLeadershipCardResolutions`. Return To Aiur always; Ultimate Sacrifice only when `player` controls a unit on the board. |
+| `LeadershipCardDecisionLapsed` | `(PlayerId player, LeadershipCardId card)` | `card` still owed `player` a choice (Ultimate Sacrifice's unit, or Doggath's token) that nothing on the board allows any more. Closes that decision without effect. |
+| `RegroupingDecisionsDropped` | `(PlayerId player)` | (`WIN-BG-100`) `player` was eliminated during Regrouping: takes him off every roster of `Frame.RegroupingFrame` and closes the decisions only he could make. |
 | `TransportImmunityGranted` | `(PlayerId player, LeadershipCardId card, int regroupingPhasesLeft)` | (BW11, Return To Aiur) records `regroupingPhasesLeft` (2: this Regrouping Phase and the next round's) on `GameState.transportImmunity`. Emitted at reveal, before the placement. |
 | `TransportImmunityCountedDown` | `(PlayerId player, int regroupingPhasesLeft)` | (BW11, Return To Aiur) emitted at each Step 10 for every protected player; installs the new count, removing the entry at 0. |
 | `TransportsPlacedByLeadershipCard` | `(PlayerId player, LeadershipCardId card, Map<TransportId,RouteId> transportRoutes)` | (BW11, Return To Aiur) installs one new transport per entry (possibly none), after any voluntary `TransportDestroyed` events the same command produced. Drains `pendingLeadershipCardResolutions`. |

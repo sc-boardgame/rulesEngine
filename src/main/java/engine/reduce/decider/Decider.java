@@ -290,7 +290,7 @@ public final class Decider {
         if (stack.isEmpty()) {
             return List.of();
         }
-        List<Event> closed = LapsedDecisionDecider.closeEliminatedPlayersFrame(state);
+        List<Event> closed = LapsedDecisionDecider.closeEliminatedPlayersFrame(state, catalog);
         if (!closed.isEmpty()) {
             return closed;
         }
@@ -379,7 +379,7 @@ public final class Decider {
         };
     }
 
-    private static DecideOutcome dispatch(GameState state, Catalog catalog, Command command) {
+    static DecideOutcome dispatch(GameState state, Catalog catalog, Command command) {
         return switch (command) {
             case Command.ChooseFaction choose -> SetupDecider.decideChooseFaction(state, catalog, choose);
             case Command.ChooseLeadershipCard choose ->

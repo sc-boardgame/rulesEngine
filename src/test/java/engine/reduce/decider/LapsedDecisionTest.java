@@ -19,6 +19,8 @@ import engine.reduce.applier.Applier;
 import engine.reduce.decider.Decider.DecideOutcome;
 import engine.rules.RuleId;
 import engine.state.BaseId;
+import engine.state.BattleSide;
+import engine.state.BattleStep;
 import engine.state.BuildStep;
 import engine.state.EventCardId;
 import engine.state.EventCardLocation;
@@ -86,9 +88,10 @@ class LapsedDecisionTest {
         assertTrue(events.contains(new Event.PlayerEliminated(MENGSK)), events::toString);
         assertTrue(events.contains(new Event.RegroupingDecisionsDropped(MENGSK)), events::toString);
         GameState after = Applier.applyAll(state, events);
-        assertInstanceOf(Frame.PlanningFrame.class, after.flow().stack().get(0));
+        Frame.PlanningFrame planning = assertInstanceOf(Frame.PlanningFrame.class, after.flow().stack().get(0));
         assertTrue(ENGINE.legalCommands(after, MENGSK).isEmpty());
-        assertFalse(ENGINE.legalCommands(after, after.flow().firstPlayer()).isEmpty());
+        assertFalse(planning.pending().contains(MENGSK));
+        assertFalse(ENGINE.legalCommands(after, planning.pending().get(0)).isEmpty());
     }
 
     /** {@code RuleId.LEAD_BW_020}: the others had only waited for his Leadership card, so theirs are revealed. */
@@ -172,8 +175,8 @@ class LapsedDecisionTest {
     /** {@code RuleId.WIN_BG_100}: Storage Facilities asked an eliminated Raynor in every round that followed. */
     @Test
     void anEliminatedPlayerIsNotAskedForStorageFacilitiesTokens() {
-        Player raynor = PlaytestFixtures.withFullWorkerPool(
-                withCard(PlaytestFixtures.minimalPlayer(RAYNOR, Faction.RAYNOR), STORAGE_FACILITIES), CATALOG);
+        Player raynor = withCard(PlaytestFixtures.withFullWorkerPool(
+                PlaytestFixtures.minimalPlayer(RAYNOR, Faction.RAYNOR), CATALOG), STORAGE_FACILITIES);
         GameState state = players().player(raynor).build();
 
         assertEquals(List.of(RAYNOR), LeadershipChoiceQuery.pendingResourceTokenChoiceRoster(state, CATALOG));
@@ -207,6 +210,27 @@ class LapsedDecisionTest {
         assertOrderEnds(research, new Frame.ResearchFrame(research, ABADDON));
     }
 
+    /** {@code RuleId.WIN_BG_100}: a battle whose defender is out by now passes for him and reaches its end. */
+    @Test
+    void anOpenBattleDoesNotWaitForAnEliminatedPlayer() {
+        OrderId mobilize = new OrderId(MENGSK, OrderType.MOBILIZE, false, 0);
+        for (BattleSide awaited : BattleSide.values()) {
+            Frame.BattleFrame battle = new Frame.BattleFrame(
+                    BattleStep.START_OF_BATTLE_ABILITIES, mobilize, ABADDON, 0, MENGSK, TASSADAR)
+                    .withAwaiting(Optional.of(awaited));
+            GameState state = eliminated(players()
+                    .unit(MENGSK_MARINE, ABADDON, 0)
+                    .base(new BaseId(MENGSK, 0), ABADDON, 1)
+                    .stack(battle, new Frame.MobilizeFrame(mobilize, ABADDON),
+                            new Frame.ExecutionFrame(MENGSK, Optional.of(mobilize)))
+                    .build(), TASSADAR);
+
+            List<Event> events = LapsedDecisionDecider.closeEliminatedPlayersFrame(state, CATALOG);
+
+            assertEquals(awaited == BattleSide.DEFENDER, !events.isEmpty(), awaited::toString);
+        }
+    }
+
     private static void assertOrderEnds(OrderId order, Frame open) {
         OrderId next = new OrderId(TASSADAR, OrderType.BUILD, false, 0);
         GameState state = players()
@@ -236,7 +260,7 @@ class LapsedDecisionTest {
                 .build(), MENGSK);
 
         assertEquals(List.of(new Event.HeroRetaliationDeclined(MENGSK)),
-                LapsedDecisionDecider.closeEliminatedPlayersFrame(state));
+                LapsedDecisionDecider.closeEliminatedPlayersFrame(state, CATALOG));
     }
 
     // -- Still in the game, but no way left to decide --

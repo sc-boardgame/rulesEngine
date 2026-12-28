@@ -26,14 +26,16 @@ class EliminationPlayoutTest {
     private record Config(int players, boolean broodWar, long firstSeed, int seeds, double selfDestruction) {
     }
 
-    // The single seeds reached, before the fix, the two hangs of a Leadership card nobody could resolve
-    // any more, and an eliminated player asked for his Torrasque.
+    // Before the fix, the single seeds reached two hangs (a Leadership card's free units owed by an
+    // eliminated player) and an eliminated player asked for Recharge and for his Torrasque.
     private static final List<Config> GATED = List.of(
             new Config(3, false, 1, 15, 0.05),
             new Config(3, true, 1, 30, 0.05),
             new Config(4, true, 1, 15, 0.05),
-            new Config(3, true, 20887, 1, 0.01),
-            new Config(3, true, 1308, 1, 0.02));
+            new Config(3, true, 390, 1, 0.03),
+            new Config(3, true, 986, 1, 0.03),
+            new Config(3, true, 605, 1, 0.03),
+            new Config(3, true, 1308, 1, 0.03));
 
     @TestFactory
     Stream<DynamicTest> nobodyWaitsForAnEliminatedPlayer() {

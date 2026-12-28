@@ -2,7 +2,9 @@ package engine.reduce.decider;
 
 import engine.catalog.Catalog;
 import engine.catalog.LeadershipCardEffect;
+import engine.command.Command;
 import engine.event.Event;
+import engine.query.BattleQuery;
 import engine.query.EventCardTurnQuery;
 import engine.query.LeadershipChoiceQuery;
 import engine.query.RoundQuery;
@@ -39,9 +41,10 @@ final class LapsedDecisionDecider {
 
     /**
      * {@code RuleId.WIN_BG_100}: the order or hero ability an eliminated player has open ends at once.
-     * The order never goes to his Special Order Pool, like his orders still in the stacks.
+     * The order never goes to his Special Order Pool, like his orders still in the stacks. A battle he
+     * lost his last unit in goes on to its end, and he passes wherever it would ask him.
      */
-    static List<Event> closeEliminatedPlayersFrame(GameState state) {
+    static List<Event> closeEliminatedPlayersFrame(GameState state, Catalog catalog) {
         return switch (state.flow().stack().get(0)) {
             case Frame.BuildFrame frame when isOut(state, frame.order().owner()) ->
                     LeadershipChoiceQuery.isLeadershipBuildOrder(frame.order())
@@ -54,8 +57,33 @@ final class LapsedDecisionDecider {
                     returned(frame.order(), frame.planet());
             case Frame.HeroRetaliationFrame frame when isOut(state, frame.player()) ->
                     List.of(new Event.HeroRetaliationDeclined(frame.player()));
+            case Frame.BattleFrame frame when isOut(state, frame.attacker()) ->
+                    passInBattle(state, catalog, frame, frame.attacker());
+            case Frame.BattleFrame frame when isOut(state, frame.defender()) ->
+                    passInBattle(state, catalog, frame, frame.defender());
             default -> List.of();
         };
+    }
+
+    /** What {@code player}, who has no unit left to decide about, may still do: only pass or confirm. */
+    private static List<Event> passInBattle(
+            GameState state, Catalog catalog, Frame.BattleFrame frame, PlayerId player) {
+        OrderId order = frame.order();
+        List<Command> passes = new ArrayList<>(List.of(
+                new Command.PassStartOfBattleAbilities(player, order),
+                new Command.ConfirmArrangement(player, order),
+                new Command.ConfirmSupport(player, order),
+                new Command.ConfirmCardPlacement(player, order)));
+        frame.resolvingSkirmish().ifPresent(resolving ->
+                passes.add(new Command.DeclineRecharge(player, order, resolving.skirmishIndex())));
+        BattleQuery.unresolvedSkirmishIndices(frame).stream().findFirst().ifPresent(skirmish ->
+                passes.add(new Command.ResolveSkirmish(player, order, skirmish)));
+        for (Command pass : passes) {
+            if (Decider.dispatch(state, catalog, pass) instanceof Decider.DecideOutcome.Decided decided) {
+                return decided.events();
+            }
+        }
+        return List.of();
     }
 
     private static List<Event> returned(OrderId order, PlanetId planet) {
