@@ -1516,6 +1516,22 @@ public sealed interface Event {
     }
 
     /**
+     * ({@code LEAD-BW-050}) {@code player} can't make the decision his {@code card} opened any more:
+     * no unit left to pay for Ultimate Sacrifice, no area left for Cerebrate Doggath's token. The card
+     * is spent. Takes him off {@code Frame.RegroupingFrame.pendingLeadershipCardResolutions} and
+     * {@code pendingInstallationDecision}. Fully public.
+     */
+    record LeadershipCardDecisionLapsed(PlayerId player, LeadershipCardId card) implements Event {
+    }
+
+    /**
+     * ({@code WIN-BG-100}) {@code player} was eliminated during the Regrouping Phase: takes him off
+     * everything {@code Frame.RegroupingFrame} still waits for. Fully public.
+     */
+    record RegroupingDecisionsDropped(PlayerId player) implements Event {
+    }
+
+    /**
      * (BW11, Psi-Disruptor) {@code player}'s {@code card} just resolved and he controls at least one
      * unit somewhere: opens {@code Frame.RegroupingFrame.pendingPsiDisruptor} as {@code
      * Frame.PendingPsiDisruptor.ChoosingPlanet}. Fully public.

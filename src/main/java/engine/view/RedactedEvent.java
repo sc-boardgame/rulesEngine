@@ -379,6 +379,14 @@ public sealed interface RedactedEvent {
     record HeroPlacementPending(PlayerId player, LeadershipCardId card) implements RedactedEvent {
     }
 
+    /** A Leadership card decision nobody can make any more is always public. */
+    record LeadershipCardDecisionLapsed(PlayerId player, LeadershipCardId card) implements RedactedEvent {
+    }
+
+    /** ({@code WIN-BG-100}) an eliminated player being asked nothing more is always public. */
+    record RegroupingDecisionsDropped(PlayerId player) implements RedactedEvent {
+    }
+
     /** (BW10.1, {@code HERO-BW-040}) a player gaining no hero is always public. */
     record HeroPlacementImpossible(PlayerId player, LeadershipCardId card) implements RedactedEvent {
     }

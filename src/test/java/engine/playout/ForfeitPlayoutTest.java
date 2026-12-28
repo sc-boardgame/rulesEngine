@@ -55,7 +55,7 @@ class ForfeitPlayoutTest {
                         // Setup takes some 50 commands and a round some 100: early, so that most games get there.
                         int at = new Random(seed).nextInt(400);
                         RandomPlayout.Result result = RandomPlayout.play(ENGINE, config.players(), ruleset, seed,
-                                STEP_CAP, Set.of(at));
+                                STEP_CAP, Set.of(at), 0);
                         boolean stillGoing = result.outcome() == RandomPlayout.Outcome.STEP_CAP;
                         if ((result.defect() && !stillGoing) || (stillGoing && lingers(result.lastState()))) {
                             defects.add("gave up after " + at + ": " + result.describe());

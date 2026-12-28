@@ -321,6 +321,10 @@ public final class Applier {
             case Event.PsiDisruptorPlanetChosen psiDisruptorPlanetChosen -> TerranLeadershipApplier.applyPsiDisruptorPlanetChosen(state, psiDisruptorPlanetChosen);
             case Event.PsiDisruptorRetreatResolved psiDisruptorRetreatResolved -> TerranLeadershipApplier.applyPsiDisruptorRetreatResolved(state, psiDisruptorRetreatResolved);
             case Event.PsiDisruptorResolved psiDisruptorResolved -> TerranLeadershipApplier.applyPsiDisruptorResolved(state, psiDisruptorResolved);
+            case Event.LeadershipCardDecisionLapsed lapsed ->
+                    StageThreeLeadershipApplier.applyLeadershipCardDecisionLapsed(state, lapsed);
+            case Event.RegroupingDecisionsDropped dropped ->
+                    RegroupingApplier.applyRegroupingDecisionsDropped(state, dropped);
             case Event.HeroPlacementPending pending -> LeadershipApplier.applyHeroPlacementPending(state, pending);
             case Event.HeroPlacementImpossible impossible ->
                     LeadershipApplier.applyHeroPlacementImpossible(state, impossible);

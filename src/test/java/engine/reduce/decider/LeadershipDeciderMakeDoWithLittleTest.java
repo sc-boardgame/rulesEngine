@@ -38,6 +38,7 @@ import engine.state.OrderType;
 import engine.state.PendingLeadershipChoice;
 import engine.state.PlanetId;
 import engine.state.Player;
+import engine.state.PlaytestFixtures;
 import engine.state.PlayerId;
 import engine.state.RegroupingStep;
 import engine.state.ResourceCardId;
@@ -315,6 +316,7 @@ class LeadershipDeciderMakeDoWithLittleTest {
                 .route(ROUTE, new RouteEndpoint(PRIDEWATER, Side.NORTH), new RouteEndpoint(TARSONIS, Side.SOUTH))
                 .base(new BaseId(RAYNOR, 0), PRIDEWATER, 0)
                 .player(raynor)
+                .player(PlaytestFixtures.minimalPlayer(OTHER, Faction.KERRIGAN))
                 .stack(new Frame.BuildFrame(BuildStep.UNITS, ORDER, PRIDEWATER, 0, false, false, false, false,
                                 HashTreePSet.empty(), freeBuildUsed),
                         new Frame.ExecutionFrame(RAYNOR, Optional.of(ORDER)))

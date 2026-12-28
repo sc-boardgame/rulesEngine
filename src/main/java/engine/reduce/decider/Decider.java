@@ -245,7 +245,8 @@ public final class Decider {
      * {@code Frame.MobilizeFrame} never auto-advance — closing either one is a genuine player
      * decision ({@code Command.PassBuildStep}/{@code PassMobilizeStep}, "I'm done acting at this
      * step"), not a fact derivable from state shape alone, so those frames fall to the default
-     * no-op case exactly like {@code Frame.GameOverFrame}. Checked only once {@code
+     * no-op case exactly like {@code Frame.GameOverFrame}, unless their owner is eliminated: {@link
+     * LapsedDecisionDecider} then closes them for him. Checked only once {@code
      * Frame.GameOverFrame} isn't already the stack's top frame: once a same-command elimination has
      * already pushed it (this method's own elimination check, above, can do exactly that), nothing
      * further ever auto-transitions — in particular, {@code WinQuery.eliminationVictoryWinner}
@@ -289,10 +290,17 @@ public final class Decider {
         if (stack.isEmpty()) {
             return List.of();
         }
+        List<Event> closed = LapsedDecisionDecider.closeEliminatedPlayersFrame(state, catalog);
+        if (!closed.isEmpty()) {
+            return closed;
+        }
         return switch (stack.get(0)) {
             case Frame.SetupFrame ignored -> SetupDecider.resolveAutoSteps(state, catalog);
             case Frame.ExecutionFrame frame -> resolveExecutionFrameAutoStep(state, catalog, frame);
-            case Frame.RegroupingFrame ignored -> resolveRegroupingCascade(state, catalog, List.of());
+            case Frame.RegroupingFrame frame -> {
+                List<Event> lapsed = LapsedDecisionDecider.closeRegroupingDecisions(state, catalog, frame);
+                yield lapsed.isEmpty() ? resolveRegroupingCascade(state, catalog, List.of()) : lapsed;
+            }
             case Frame.BattleFrame frame -> BattleDecider.autoTransition(state, catalog, frame);
             default -> List.of();
         };
@@ -371,7 +379,7 @@ public final class Decider {
         };
     }
 
-    private static DecideOutcome dispatch(GameState state, Catalog catalog, Command command) {
+    static DecideOutcome dispatch(GameState state, Catalog catalog, Command command) {
         return switch (command) {
             case Command.ChooseFaction choose -> SetupDecider.decideChooseFaction(state, catalog, choose);
             case Command.ChooseLeadershipCard choose ->
