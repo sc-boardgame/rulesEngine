@@ -981,10 +981,12 @@ new subsystems.
   place the token in the "Special Order Pool" of his Faction Sheet, or (b) take the Event-card
   option (draw one Event card, returning the token to his unused orders). He may choose to
   execute only if the number of tokens already in his Special Order Pool is **less than** the
-  number of special orders allowed by his R&D modules **plus** the strategic areas he controls
-  (see `SPO-BW-037`). Special Order Pool tokens are returned to his unused orders during
-  Regrouping Step 4 (see `REGR-BW-105`). Thus a player may place special orders in the first
-  round but, lacking a module or controlled strategic area, cannot yet execute them.
+  number of special orders allowed by his R&D modules. Strategic areas do not raise this limit
+  _(FAQ: the reference to them under "Execute Special Order" is to be ignored)_; they only affect
+  orders on their own planet (see `SPO-BW-037`). Special Order Pool tokens are returned to his
+  unused orders during Regrouping Step 4 (see `REGR-BW-105`). Thus a player may place special
+  orders in the first round but, lacking a module, can execute them only on a planet where he
+  controls a strategic area.
 - **[SPO-BW-037]** _(Brood War)_ When a player controls a **strategic area** (gold hexagon), he
   may treat **all** order tokens he executes on that same planet as special orders; moreover,
   special orders he executes on that planet are **not** placed in his Special Order Pool but are

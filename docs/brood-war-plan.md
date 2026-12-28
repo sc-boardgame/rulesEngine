@@ -781,7 +781,7 @@ against an installation-only player *and* against a player holding only off-boar
 - `SPO-BW-025` supersedes `SPO-BG-020`/`SPO-BG-030`/`PLAN-BG-070`: any number of gold tokens may
   be *placed*; execution is what's gated.
 - `SPO-BW-035`: `Player.specialOrderPool`, the reveal-time execute-or-Event-card choice
-  (`EXEC-BW-055`), the `R&D modules + strategic areas controlled` allowance, and the pool's
+  (`EXEC-BW-055`), the R&D-module allowance (strategic areas don't count, official FAQ), and the pool's
   return at Regrouping step 4 (`REGR-BW-105`).
 - `SPO-BW-037`: strategic areas, via D6's `executesAsSpecial` query, plus the "returned directly
   to unused orders" exemption.

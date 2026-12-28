@@ -110,13 +110,38 @@ class SpecialOrderPoolDeciderTest {
     // -- BW5.2: ExecutionDecider.decideExecuteOrder's EXEC-BW-055 gate --
 
     /**
-     * {@code RuleId.EXEC_BW_055}/{@code SPO_BW_035}: no R&D modules, no controlled strategic area
-     * (capacity 0), empty pool (size 0) — {@code 0 >= 0} refuses outright.
+     * {@code RuleId.EXEC_BW_055}/{@code SPO_BW_035}: no R&D modules (capacity 0), empty pool (size 0) — {@code 0 >= 0} refuses outright.
      */
     @Test
     void executingAGoldOrderWithNoPoolCapacityAtAllIsRefused() {
         OrderId id = new OrderId(KERRIGAN, OrderType.BUILD, true, 0);
         GameState state = executionState(id, PRIDEWATER, minimalBroodWarPlayer(KERRIGAN));
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ExecuteOrder(KERRIGAN, id));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.SpecialOrderPoolExhausted(0, 0, RuleId.SPO_BW_035), refused.rejection());
+    }
+
+    /**
+     * {@code RuleId.SPO_BW_035}/{@code SPO_BW_037} (ui-browser issue 19): controlling a strategic
+     * area on one planet doesn't let a player without R&D modules execute a gold order on another.
+     */
+    @Test
+    void executingAGoldOrderOnAnotherPlanetThanTheControlledStrategicAreaIsRefused() {
+        OrderId id = new OrderId(KERRIGAN, OrderType.BUILD, true, 0);
+        GameState state = new GameStateBuilder()
+                .broodWar(true)
+                .firstPlayer(KERRIGAN)
+                .turnOrder(KERRIGAN, RAYNOR)
+                .planet(PRIDEWATER, 3)
+                .player(minimalBroodWarPlayer(KERRIGAN))
+                .player(minimalBroodWarPlayer(RAYNOR))
+                .base(new BaseId(KERRIGAN, 0), PRIDEWATER, 0)
+                .base(new BaseId(KERRIGAN, 1), GEHENNA_STATION, 0)
+                .stack(new Frame.ExecutionFrame(KERRIGAN, Optional.of(id)))
+                .order(id, PRIDEWATER)
+                .build();
 
         DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ExecuteOrder(KERRIGAN, id));
 

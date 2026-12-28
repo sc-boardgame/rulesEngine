@@ -1,5 +1,8 @@
 # BW5 — Special orders reworked: the pool, strategic areas & the Star order
 
+> **Correction:** this plan counted controlled strategic areas toward the pool's capacity, as the
+> rulebook prints it. The official FAQ withdraws that: only R&D modules count (`SPO-BW-035`).
+
 Working plan for `docs/brood-war-plan.md`'s BW5 (§6). This doc tracks the sub-milestone
 breakdown chosen to make the milestone tractable in solo mode, mirroring how BW3/BW4/M6/M11
 split into numbered sub-milestones. Each sub-milestone lands as its own commit, with `./gradlew

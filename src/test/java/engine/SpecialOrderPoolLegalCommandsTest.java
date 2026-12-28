@@ -52,7 +52,7 @@ class SpecialOrderPoolLegalCommandsTest {
         List<Command> offered = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
 
         assertFalse(offered.stream().anyMatch(c -> c instanceof Command.ExecuteOrder),
-                "pool-exhausted (0 capacity, 0 R&D modules, no strategic area): " + offered);
+                "pool-exhausted (0 capacity, 0 R&D modules): " + offered);
         assertTrue(offered.stream().anyMatch(c -> c instanceof Command.TakeEventCardOption));
     }
 
