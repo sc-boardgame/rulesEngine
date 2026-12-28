@@ -2,7 +2,9 @@ package engine.state;
 
 import java.io.Serializable;
 import org.pcollections.HashTreePMap;
+import org.pcollections.HashTreePSet;
 import org.pcollections.PMap;
+import org.pcollections.PSet;
 import org.pcollections.PVector;
 import org.pcollections.TreePVector;
 
@@ -51,10 +53,14 @@ public record GameState(
         PMap<PlayerId, Integer> transportImmunity,
 
         // Where each scenario item in this game is ({@code SCEN-BW-080}). Empty outside scenarios.
-        PMap<ScenarioItem, ScenarioItemPlace> scenarioItems
+        PMap<ScenarioItem, ScenarioItemPlace> scenarioItems,
+
+        // Who gave up ({@code Command.Forfeit}). They qualify for no victory at once, and are
+        // eliminated as soon as nothing is open that could still name their pieces.
+        PSet<PlayerId> forfeited
 ) implements Serializable {
 
-    /** {@code transportImmunity} and {@code scenarioItems} start empty. */
+    /** {@code transportImmunity}, {@code scenarioItems} and {@code forfeited} start empty. */
     public GameState(
             Flow flow, Rng rng, Ruleset ruleset, PMap<PlayerId, Player> players, PMap<PlanetId, Planet> planets,
             PMap<RouteId, NavigationRoute> routes, PMap<UnitId, Unit> units, PMap<OrderId, Order> orders,
@@ -66,7 +72,7 @@ public record GameState(
             PMap<ConquestPointTokenId, ConquestPointToken> conquestPointTokens) {
         this(flow, rng, ruleset, players, planets, routes, units, orders, orderStacks, bases, installations,
                 transports, resourceCards, eventCards, eventDeck, guardTokens, conquestPointTokens,
-                HashTreePMap.empty(), HashTreePMap.empty());
+                HashTreePMap.empty(), HashTreePMap.empty(), HashTreePSet.empty());
     }
 
     /**

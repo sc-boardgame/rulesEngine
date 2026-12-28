@@ -546,7 +546,7 @@ final class RegroupingDecider {
         }
         PSet<PlayerId> crossers = HashTreePSet.empty();
         for (Player player : state.players().values()) {
-            if (player.eliminated()) {
+            if (WinQuery.isOut(state, player.id())) {
                 continue;
             }
             int threshold = WinQuery.normalVictoryThreshold(state, catalog, player.id());
@@ -580,7 +580,7 @@ final class RegroupingDecider {
         }
         PSet<PlayerId> qualifiers = HashTreePSet.empty();
         for (Player player : state.players().values()) {
-            if (!player.eliminated() && WinQuery.meetsSpecialVictoryObjective(state, catalog, player.id())) {
+            if (WinQuery.meetsSpecialVictoryObjective(state, catalog, player.id())) {
                 qualifiers = qualifiers.plus(player.id());
             }
         }

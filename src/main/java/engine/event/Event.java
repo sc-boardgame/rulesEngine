@@ -3246,13 +3246,24 @@ public sealed interface Event {
     }
 
     /**
-     * {@code RuleId.VAR_BW_200}: {@code player} was eliminated for having no base while pieces of his
-     * were still on the board. They leave the game with him ({@code RuleId.WIN_BG_100}: he may not
-     * otherwise affect it). Fully public.
+     * {@code RuleId.WIN_BG_100}: {@code player} is out of the game while pieces of his are still on
+     * the board, so they leave it. Either he gave up ({@link PlayerForfeited}), or he lost his last
+     * base in Survival ({@code RuleId.VAR_BW_200}) and {@code bases} is empty. Fully public.
      */
     record EliminatedPlayerPiecesRemoved(
             PlayerId player, PSet<UnitId> units, PSet<InstallationId> installations, PSet<TransportId> transports,
-            PSet<GuardTokenId> guardTokens) implements Event {
+            PSet<GuardTokenId> guardTokens, PSet<BaseId> bases) implements Event {
+    }
+
+    /** {@code player} gave up. He can't win any more ({@code RuleId.WIN_BG_100}). Fully public. */
+    record PlayerForfeited(PlayerId player) implements Event {
+    }
+
+    /**
+     * {@code RuleId.WIN_BG_100}: {@code player}, eliminated in the middle of a Planning Phase, places
+     * no more orders and makes no more choices in it. Fully public.
+     */
+    record PlanningTurnsDropped(PlayerId player) implements Event {
     }
 
     /**

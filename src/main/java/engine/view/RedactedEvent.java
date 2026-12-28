@@ -1358,10 +1358,18 @@ public sealed interface RedactedEvent {
     record OwedResourceTokensTaken(PlayerId player, Map<ResourceType, Integer> tokens) implements RedactedEvent {
     }
 
-    /** ({@code VAR-BW-200}) an eliminated player's pieces leaving the board are public. */
+    /** ({@code WIN-BG-100}) an eliminated player's pieces leaving the board are public. */
     record EliminatedPlayerPiecesRemoved(
             PlayerId player, PSet<UnitId> units, PSet<InstallationId> installations, PSet<TransportId> transports,
-            PSet<GuardTokenId> guardTokens) implements RedactedEvent {
+            PSet<GuardTokenId> guardTokens, PSet<BaseId> bases) implements RedactedEvent {
+    }
+
+    /** Giving up is public. */
+    record PlayerForfeited(PlayerId player) implements RedactedEvent {
+    }
+
+    /** ({@code WIN-BG-100}) who still has orders to place is public. */
+    record PlanningTurnsDropped(PlayerId player) implements RedactedEvent {
     }
 
     /** Who sits where is always public. */

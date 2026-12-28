@@ -1712,6 +1712,16 @@ public sealed interface Command {
     record PickUpScenarioItem(PlayerId player, OrderId order, ScenarioItem item, UnitId unit) implements Command {
     }
 
+    /**
+     * {@code player} gives up, at any time before the game is over, whoever's turn it is. The side
+     * left alone wins at once ({@code RuleId.WIN_BG_080}). Otherwise he is eliminated ({@code
+     * RuleId.WIN_BG_100}) and his pieces leave the board, as soon as no order, battle or Regrouping
+     * Phase is open; until then he still owes the decisions it asks of him. Not among the {@code
+     * legalCommands}, so that nobody who picks from them gives up by chance.
+     */
+    record Forfeit(PlayerId player) implements Command {
+    }
+
     /** {@code RuleId.SCEN_BW_410}: the Event cards {@code player} takes into Desperate Alliance. */
     record ChooseScenarioEventCards(PlayerId player, Set<EventCardId> cards) implements Command {
     }

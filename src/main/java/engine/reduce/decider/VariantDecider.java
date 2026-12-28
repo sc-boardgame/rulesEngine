@@ -8,7 +8,10 @@ import engine.command.Rejection;
 import engine.event.Event;
 import engine.query.UnitQuery;
 import engine.query.VariantQuery;
+import engine.query.WinQuery;
+import engine.reduce.applier.Applier;
 import engine.rules.RuleId;
+import engine.state.BaseId;
 import engine.state.EventCard;
 import engine.state.EventCardId;
 import engine.state.EventCardLocation;
@@ -20,6 +23,7 @@ import engine.state.Player;
 import engine.state.PlayerId;
 import engine.state.TransportId;
 import engine.state.UnitId;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
@@ -28,6 +32,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.pcollections.HashTreePSet;
 import org.pcollections.PSet;
+import org.pcollections.PVector;
 import org.pcollections.TreePVector;
 
 /** The rules Galactic Conquest and Survival add to a game ({@code VAR-BG-010}…{@code 030}, {@code VAR-BW-200}). */
@@ -125,20 +130,69 @@ final class VariantDecider {
             if (!player.eliminated()) {
                 continue;
             }
-            PlayerId id = player.id();
-            PSet<UnitId> units = state.units().values().stream()
-                    .filter(unit -> UnitQuery.controllerOf(unit).equals(id))
-                    .map(unit -> unit.id())
-                    .collect(Collectors.collectingAndThen(Collectors.toSet(), HashTreePSet::from));
-            PSet<InstallationId> installations = ownedBy(state.installations().keySet(), id, InstallationId::owner);
-            PSet<TransportId> transports = ownedBy(state.transports().keySet(), id, TransportId::owner);
-            PSet<GuardTokenId> guardTokens = ownedBy(state.guardTokens().keySet(), id, GuardTokenId::owner);
-            if (!(units.isEmpty() && installations.isEmpty() && transports.isEmpty() && guardTokens.isEmpty())) {
-                return List.of(new Event.EliminatedPlayerPiecesRemoved(
-                        id, units, installations, transports, guardTokens));
+            Event.EliminatedPlayerPiecesRemoved pieces = pieces(state, player.id());
+            if (!(pieces.units().isEmpty() && pieces.installations().isEmpty() && pieces.transports().isEmpty()
+                    && pieces.guardTokens().isEmpty())) {
+                return List.of(pieces);
             }
         }
         return List.of();
+    }
+
+    private static Event.EliminatedPlayerPiecesRemoved pieces(GameState state, PlayerId player) {
+        PSet<UnitId> units = state.units().values().stream()
+                .filter(unit -> UnitQuery.controllerOf(unit).equals(player))
+                .map(unit -> unit.id())
+                .collect(Collectors.collectingAndThen(Collectors.toSet(), HashTreePSet::from));
+        return new Event.EliminatedPlayerPiecesRemoved(
+                player, units,
+                ownedBy(state.installations().keySet(), player, InstallationId::owner),
+                ownedBy(state.transports().keySet(), player, TransportId::owner),
+                ownedBy(state.guardTokens().keySet(), player, GuardTokenId::owner),
+                ownedBy(state.bases().keySet(), player, BaseId::owner));
+    }
+
+    /** The cascade ({@code Decider}) does the rest: it ends the game or calls {@link #eliminateWhoGaveUp}. */
+    static Decider.DecideOutcome decideForfeit(GameState state, Command.Forfeit forfeit) {
+        PlayerId player = forfeit.player();
+        if (!state.flow().turnOrder().contains(player) || WinQuery.isOut(state, player)) {
+            return new Decider.DecideOutcome.Refused(new Rejection.NotInTheGame(player, RuleId.WIN_BG_100));
+        }
+        return new Decider.DecideOutcome.Decided(List.of(new Event.PlayerForfeited(player)));
+    }
+
+    /**
+     * {@code RuleId.WIN_BG_100}: eliminates the next player who gave up, with everything he has on the
+     * board. Only between two orders or placements: a battle, an order being carried out and the
+     * Regrouping Phase's rosters name players and pieces, so they are finished first.
+     */
+    static List<Event> eliminateWhoGaveUp(GameState state, Catalog catalog) {
+        if (state.forfeited().isEmpty() || !isBetweenTurns(state)) {
+            return List.of();
+        }
+        for (PlayerId player : state.flow().turnOrder()) {
+            if (!state.forfeited().contains(player) || state.players().get(player).eliminated()) {
+                continue;
+            }
+            List<Event> events = new ArrayList<>();
+            events.add(pieces(state, player));
+            events.add(new Event.PlayerEliminated(player));
+            if (state.flow().stack().get(0) instanceof Frame.PlanningFrame) {
+                events.addAll(PlanningDecider.dropTurns(Applier.applyAll(state, events), catalog, player));
+            }
+            return events;
+        }
+        return List.of();
+    }
+
+    private static boolean isBetweenTurns(GameState state) {
+        PVector<Frame> stack = state.flow().stack();
+        // Two frames: in Trump Card the Overmind's turn is played on top of the Planning Phase.
+        return stack.size() == 1 && switch (stack.get(0)) {
+            case Frame.PlanningFrame _ -> true;
+            case Frame.ExecutionFrame turn -> turn.revealed().filter(state.orders()::containsKey).isEmpty();
+            default -> false;
+        };
     }
 
     private static <T> PSet<T> ownedBy(

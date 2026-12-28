@@ -263,6 +263,10 @@ public final class Decider {
         if (!eliminationEvents.isEmpty()) {
             return eliminationEvents;
         }
+        List<Event> gaveUp = VariantDecider.eliminateWhoGaveUp(state, catalog);
+        if (!gaveUp.isEmpty()) {
+            return gaveUp;
+        }
         List<Event> eliminatedPieces = VariantDecider.removeEliminatedPlayersPieces(state);
         if (!eliminatedPieces.isEmpty()) {
             return eliminatedPieces;
@@ -549,6 +553,7 @@ public final class Decider {
             case Command.UseDesperateMeasures use -> ExecutionDecider.decideUseDesperateMeasures(state, catalog, use);
             case Command.ExecuteOrderRemovingToken execute ->
                     ExecutionDecider.decideExecuteOrderRemovingToken(state, catalog, execute);
+            case Command.Forfeit forfeit -> VariantDecider.decideForfeit(state, forfeit);
             case Command.TakeOwedResourceTokens take -> VariantDecider.decideTakeOwedResourceTokens(state, take);
         };
     }

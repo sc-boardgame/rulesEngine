@@ -1313,6 +1313,10 @@
 > `PlaceStartingForces.transportRoute` is an `Optional`; `StartingForcesPlaced` ends with `heroes`.
 > No catalog change.
 >
+> **Giving up** ([§3.22](#322-giving-up)): command `Forfeit`; rejection `NotInTheGame`; events
+> `PlayerForfeited` and `PlanningTurnsDropped`; `EliminatedPlayerPiecesRemoved` ends with `bases`;
+> `GameState.forfeited`. `GameOverFrame` is now always the only frame on the stack. No catalog change.
+>
 > **Own unused orders:** `PlayerView` ends with `unusedOrders` and `unusedSpecialOrders` (§7), the
 > viewer's own order tokens left per type. No catalog change.
 >
@@ -1387,7 +1391,7 @@ with the one `Catalog` instance (see [§9](#9-catalog--static-game-data)).
 |---|---|---|---|
 | `reduce` | `ReduceResult reduce(GameState state, Command command)` | `ReduceResult` | Pure. Applies one command. Never mutates `state`. |
 | `viewFor` | `PlayerView viewFor(GameState state, PlayerId player)` | `PlayerView` | Redacted snapshot for bootstrap/reconnect. |
-| `legalCommands` | `List<Command> legalCommands(GameState state, PlayerId player)` | `List<Command>` | Every command `player` may legally submit now. |
+| `legalCommands` | `List<Command> legalCommands(GameState state, PlayerId player)` | `List<Command>` | Every command `player` may legally submit now, except `Forfeit` (§3.22), which is always open to them. |
 | `actingAs` | `PlayerId actingAs(GameState state, PlayerId seat)` | `PlayerId` | Whose decisions the player at `seat` makes now: his own, except in Trump Card (§3.21). Ask `viewFor` and `legalCommands` for this player, and accept his commands from `seat`. |
 
 ### `ReduceResult` (`sealed interface engine.ReduceResult`)
@@ -2084,6 +2088,20 @@ A `Ruleset` holds at most one scenario and nothing else with it. `Ruleset.scenar
 | `ChooseScenarioEventCards` | `(PlayerId player, Set<EventCardId> cards)` | (`SCEN-BW-410`) At `SetupStep.CHOOSE_SCENARIO_EVENT_CARDS`, both players in any order take four of their six. | `IllegalEventCardSelection` |
 | `RepairBunker` | `(PlayerId player, OrderId order, CardId card, Payment payment)` | (`SCEN-BW-440`) Once during a special Research `order`, at any of its steps, Raynor pays 1 gas and takes a Bunker from his draw or discard pile. | `BunkerNotRepairable`, payment rejections |
 
+### 3.22 Giving up
+
+| Command | Components | Notes |
+|---|---|---|
+| `Forfeit` | `(PlayerId player)` | (`WIN-BG-100`) `player` gives up, at any time and whoever's turn it is. Can't be undone. |
+
+- The side left alone wins at once: `PlayerForfeited`, `GameEnded` with `VictoryResolution.Elimination`.
+  Whoever gave up is not among the winners, even if his team wins.
+- Otherwise he is in `GameState.forfeited` from then on, and eliminated with all his pieces once no order,
+  battle, Setup or Regrouping Phase is open. **Until then the game can still wait for a decision of his**, so
+  whoever hosts the game has to answer with something from his `legalCommands`. In Trump Card that goes
+  on for the seat that decides for the Overmind (§2, `actingAs`).
+- `legalCommands` never offers it.
+
 ---
 
 ## 4. Rejections (why a command was refused)
@@ -2407,6 +2425,7 @@ for brevity). Group by theme:
 | `ScenarioItemOutOfReach` | `(ScenarioItem item, UnitId unit)` | (`SCEN-BW-080`) It is carried, lies elsewhere or in an area you do not control, or `unit` carries another. |
 | `ForbiddenInScenario` | `(RuleId rule)` | (Trump Card) `SCEN-BW-530`: Aldaris orders on Dylar IV. `550`: Raynor moves into an area with something of the Overmind's. `560`/`580`: the Overmind builds, risks or gives up a transport, or gives up a base. `570`: the Overmind takes an Event card for an order. |
 | `BridgeClosed` | `(PlanetId planet, int areaIndex)` | (`SCEN-BW-460`) `TransportUnit` or `Retreat` from Antiga Prime to Dylar IV past the conquest point area you do not control. |
+| `NotInTheGame` | `(PlayerId player)` | (`WIN-BG-100`) `Forfeit` for somebody who gave up before, was eliminated, or has no seat. |
 | `BunkerNotRepairable` | `(CardId card)` | (`SCEN-BW-440`) Not a special Research order, already done in this one, or no Bunker in either pile. |
 
 `AreaRestrictsBaseOrInstallation` and `UnitTypeNotUnlocked` also carry `SCEN-BW-460`/`430`.
@@ -2700,7 +2719,9 @@ Setup's `FactionDealt` and `UnplacedPlanetsReturned` are in §5.8.
 | `EventDeckRebuilt` **[rng]** | `(PVector<EventCardId> deck, Rng rng)` | (`VAR-BG-030`) The Event deck ran out: the discarded Stage III cards are the new deck. |
 | `ResourceTokensOwed` | `(PlayerId player, int amount)` | (`VAR-BW-200`) In place of `ConquestPointsGained`: adds to `Frame.RegroupingFrame.owedResourceTokens`. |
 | `OwedResourceTokensTaken` | `(PlayerId player, Map<ResourceType, Integer> tokens)` | (`VAR-BW-200`) Took them all; `tokens` go into `Player.resourceTokens`. |
-| `EliminatedPlayerPiecesRemoved` | `(PlayerId player, PSet<UnitId> units, PSet<InstallationId> installations, PSet<TransportId> transports, PSet<GuardTokenId> guardTokens)` | (`VAR-BW-200`) What an eliminated player still had on the board leaves it. |
+| `EliminatedPlayerPiecesRemoved` | `(PlayerId player, PSet<UnitId> units, PSet<InstallationId> installations, PSet<TransportId> transports, PSet<GuardTokenId> guardTokens, PSet<BaseId> bases)` | (`WIN-BG-100`) What an eliminated player still had on the board leaves it: in Survival with his last base, or because he gave up. |
+| `PlayerForfeited` | `(PlayerId player)` | (§3.22) Gave up: joins `GameState.forfeited`. `PlayerEliminated` follows at once or later, unless the game ends. |
+| `PlanningTurnsDropped` | `(PlayerId player)` | (`WIN-BG-100`) Eliminated during a Planning Phase: he leaves every roster of the open `PlanningFrame`. |
 
 ### 5.12 Scenarios (BW14)
 
@@ -2852,7 +2873,8 @@ public record GameState(
         PMap<GuardTokenId, GuardToken> guardTokens,
         PMap<ConquestPointTokenId, ConquestPointToken> conquestPointTokens,
         PMap<PlayerId, Integer> transportImmunity,
-        PMap<ScenarioItem, ScenarioItemPlace> scenarioItems
+        PMap<ScenarioItem, ScenarioItemPlace> scenarioItems,
+        PSet<PlayerId> forfeited
 ) implements Serializable
 ```
 
@@ -2877,6 +2899,7 @@ public record GameState(
 | 17 | `conquestPointTokens` | `PMap<ConquestPointTokenId, ConquestPointToken>` | Tactical Mastery's special conquest-point tokens on the board (Brood War, BW10.12) — public, never redacted, permanent once placed. |
 | 18 | `transportImmunity` | `PMap<PlayerId, Integer>` | (Brood War, BW11, Return To Aiur) players whose transports cannot be destroyed except voluntarily, with the number of Regrouping Phases the protection still lasts (counted down at each Step 10, removed at 0). Public. Empty in the common case. |
 | 19 | `scenarioItems` | `PMap<ScenarioItem, ScenarioItemPlace>` | (BW14) Where each scenario item is: `CarriedBy(UnitId unit)` or `InArea(PlanetId planet, int areaIndex)`. Public. Empty outside scenarios. |
+| 20 | `forfeited` | `PSet<PlayerId>` | Who gave up (§3.22), eliminated or about to be. Public. |
 
 There is deliberately **no** `activePlayer` field (it's whatever the top of `flow.stack()` names)
 and **no** `phase` field (the bottom-most phase frame in the stack is the phase). New games are

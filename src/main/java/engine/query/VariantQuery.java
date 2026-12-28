@@ -120,13 +120,13 @@ public final class VariantQuery {
         return !player.equals(other) && teamOf(state, player).contains(other);
     }
 
-    /** Every member of every team that {@code players} belong to, eliminated members included. */
+    /** Every member of every team that {@code players} belong to, eliminated members included, but nobody who gave up. */
     public static PSet<PlayerId> withTeammates(GameState state, Iterable<PlayerId> players) {
         PSet<PlayerId> all = HashTreePSet.empty();
         for (PlayerId player : players) {
             all = all.plusAll(teamOf(state, player));
         }
-        return all;
+        return all.minusAll(state.forfeited());
     }
 
     /**

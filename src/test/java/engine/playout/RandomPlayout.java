@@ -3,6 +3,7 @@ package engine.playout;
 import engine.Engine;
 import engine.ReduceResult;
 import engine.command.Command;
+import engine.query.WinQuery;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.PlayerId;
@@ -13,6 +14,7 @@ import java.util.Deque;
 import java.util.List;
 import java.util.Optional;
 import java.util.Random;
+import java.util.Set;
 import org.pcollections.TreePVector;
 
 /**
@@ -56,6 +58,12 @@ final class RandomPlayout {
     }
 
     static Result play(Engine engine, int players, Ruleset ruleset, long seed, int stepCap) {
+        return play(engine, players, ruleset, seed, stepCap, Set.of());
+    }
+
+    /** @param forfeitAt after how many commands somebody at random gives up, who then still makes every move he owes */
+    static Result play(
+            Engine engine, int players, Ruleset ruleset, long seed, int stepCap, Set<Integer> forfeitAt) {
         List<PlayerId> seats = new ArrayList<>();
         for (int i = 1; i <= players; i++) {
             seats.add(new PlayerId("player" + i));
@@ -86,12 +94,19 @@ final class RandomPlayout {
                 return new Result(seed, ruleset, players, Outcome.DEADLOCKED, commands,
                         Optional.of(topFrame(state)), state, List.copyOf(history));
             }
-            List<Command> legal = offers.get(pick.nextInt(offers.size()));
-            List<Command> pool = legal.stream().filter(c -> !isUndoOrSelfDestruction(c)).toList();
-            if (pool.isEmpty()) {
-                pool = legal;
+            Command command;
+            if (forfeitAt.contains(commands)) {
+                GameState now = state;
+                List<PlayerId> left = seats.stream().filter(seat -> !WinQuery.isOut(now, seat)).toList();
+                command = new Command.Forfeit(left.get(pick.nextInt(left.size())));
+            } else {
+                List<Command> legal = offers.get(pick.nextInt(offers.size()));
+                List<Command> pool = legal.stream().filter(c -> !isUndoOrSelfDestruction(c)).toList();
+                if (pool.isEmpty()) {
+                    pool = legal;
+                }
+                command = pool.get(pick.nextInt(pool.size()));
             }
-            Command command = pool.get(pick.nextInt(pool.size()));
             ReduceResult result;
             try {
                 result = engine.reduce(state, command);
