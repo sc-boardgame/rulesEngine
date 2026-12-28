@@ -399,7 +399,7 @@ milestone that lands this (BW3):
 | `CORE-BG-030` area control | no | it is in no area |
 | `UNIT-BG-010`/`020` area unit limits | no | same |
 | `REGR-BG-020` unguarded-base destruction | no | same |
-| `WIN-BG-090` elimination | **yes** | the rule counts "bases and units," and a player with figures on a card has not physically lost them — decided deliberately, alongside `INST-BW-030`'s mirror-image answer in F8 |
+| `WIN-BG-090` elimination | no | the rule counts units "on the board", and a player with nothing there may place no order (`PLAN-BG-040`), which would stop the game. _Was "yes" until 2026-12-28._ |
 | Battle participation | no | it is not on the planet |
 
 This is the second of the expansion's two core-invariant changes (D5 is the other) and the two
