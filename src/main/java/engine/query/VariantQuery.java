@@ -39,6 +39,11 @@ public final class VariantQuery {
         return has(state, Variant.DISPOSABLE_SPECIAL_ORDERS);
     }
 
+    /** {@code RuleId.VAR_BG_150}: players may undo their moves. */
+    public static boolean allowsUndo(GameState state) {
+        return has(state, Variant.UNDO);
+    }
+
     /** {@code RuleId.GAL_BG_010}, or {@code RuleId.VAR_BW_180}/{@code RuleId.VAR_BW_185}'s three tokens. */
     public static int startingPlanetsDealt(GameState state) {
         return has(state, Variant.MORE_STARTING_PLANET_TOKENS) || placesThirdPlanet(state) ? 3 : 2;

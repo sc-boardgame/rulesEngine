@@ -7,6 +7,7 @@ import engine.query.ScenarioQuery;
 import engine.reduce.applier.Applier;
 import engine.reduce.decider.Decider;
 import engine.reduce.decider.Decider.DecideOutcome;
+import engine.reduce.decider.UndoDecider;
 import engine.state.GameState;
 import engine.state.PlayerId;
 import engine.view.PlayerView;
@@ -33,11 +34,8 @@ public final class EngineImpl implements Engine {
         return switch (Decider.decide(state, catalog, command)) {
             case DecideOutcome.Refused refused -> new ReduceResult.Refused(refused.rejection());
             case DecideOutcome.Decided decided -> {
-                GameState next = state;
-                for (Event event : decided.events()) {
-                    next = Applier.apply(next, event);
-                }
-                yield new ReduceResult.Reduced(next, decided.events());
+                List<Event> events = UndoDecider.withUndo(state, command, decided.events());
+                yield new ReduceResult.Reduced(Applier.applyAll(state, events), events);
             }
         };
     }

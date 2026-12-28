@@ -3270,6 +3270,21 @@ public sealed interface Event {
     }
 
     /**
+     * {@code RuleId.VAR_BG_150}: {@code player} may undo the move whose events follow. Always the first
+     * event of its command, because it keeps the game as it is before them. Fully public.
+     */
+    record UndoPointSet(PlayerId player) implements Event {
+    }
+
+    /** {@code RuleId.VAR_BG_150}: with the move whose events follow, no earlier one can be undone. Fully public. */
+    record UndoPointsCleared() implements Event {
+    }
+
+    /** {@code RuleId.VAR_BG_150}: {@code player} undid his last move: the game is as it was before it. Fully public. */
+    record MoveUndone(PlayerId player) implements Event {
+    }
+
+    /**
      * {@code RuleId.WIN_BG_100}: {@code player}, eliminated in the middle of a Planning Phase, places
      * no more orders and makes no more choices in it. Fully public.
      */

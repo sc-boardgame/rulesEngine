@@ -4,6 +4,7 @@ import engine.catalog.Catalog;
 import engine.catalog.EventCardDef;
 import engine.catalog.Stage;
 import engine.query.OrderSupplyQuery;
+import engine.query.UndoQuery;
 import engine.state.CardId;
 import engine.state.EventCard;
 import engine.state.EventCardId;
@@ -52,6 +53,9 @@ import org.pcollections.TreePVector;
  * <p>{@code unusedOrders}/{@code unusedSpecialOrders} are the order tokens left in {@code player}'s
  * own pile, per type ({@code PLAN-BG-015}). They are his alone: another player's would tell which
  * types lie face-down on the board ({@code PLAN-BG-060}).
+ *
+ * <p>{@code undoableMoves} is how many of {@code player}'s last moves {@code Command.Undo} still takes
+ * back ({@code VAR-BG-150}). {@code state.undoPoints()} itself is always empty here: it is full state.
  */
 public record PlayerView(
         PlayerId player,
@@ -64,7 +68,8 @@ public record PlayerView(
         int eventDeckSize,
         Stage eventDeckTopStage,
         PMap<OrderType, Integer> unusedOrders,
-        PMap<OrderType, Integer> unusedSpecialOrders
+        PMap<OrderType, Integer> unusedSpecialOrders,
+        int undoableMoves
 ) {
 
     private static final Rng BLANKED_RNG = Rng.seeded(0);
@@ -87,7 +92,8 @@ public record PlayerView(
                 state.eventDeck().size(),
                 eventDeckTopStage(state, catalog),
                 OrderSupplyQuery.unusedByType(state, catalog, player, false),
-                OrderSupplyQuery.unusedByType(state, catalog, player, true));
+                OrderSupplyQuery.unusedByType(state, catalog, player, true),
+                UndoQuery.undoableMoves(state, player));
     }
 
     /**
@@ -103,8 +109,8 @@ public record PlayerView(
     }
 
     /**
-     * Blanks {@code state.rng()} to a fixed placeholder and {@code state.eventDeck()} to empty —
-     * both must never reach a client verbatim (see class Javadoc).
+     * Blanks {@code state.rng()} to a fixed placeholder, {@code state.eventDeck()} and {@code
+     * state.undoPoints()} to empty — they must never reach a client verbatim (see class Javadoc).
      */
     private static GameState withoutRngAndDeckOrder(GameState state) {
         return new GameState(
@@ -123,7 +129,7 @@ public record PlayerView(
                 state.resourceCards(),
                 state.eventCards(),
                 TreePVector.empty(),
-                state.guardTokens(), state.conquestPointTokens(), state.transportImmunity(), state.scenarioItems(), state.forfeited());
+                state.guardTokens(), state.conquestPointTokens(), state.transportImmunity(), state.scenarioItems(), state.forfeited(), TreePVector.empty());
     }
 
     private static GameState withoutOrders(GameState state) {
@@ -143,7 +149,7 @@ public record PlayerView(
                 state.resourceCards(),
                 state.eventCards(),
                 state.eventDeck(),
-                state.guardTokens(), state.conquestPointTokens(), state.transportImmunity(), state.scenarioItems(), state.forfeited());
+                state.guardTokens(), state.conquestPointTokens(), state.transportImmunity(), state.scenarioItems(), state.forfeited(), state.undoPoints());
     }
 
     /**
@@ -183,7 +189,7 @@ public record PlayerView(
                 state.resourceCards(),
                 visible,
                 state.eventDeck(),
-                state.guardTokens(), state.conquestPointTokens(), state.transportImmunity(), state.scenarioItems(), state.forfeited());
+                state.guardTokens(), state.conquestPointTokens(), state.transportImmunity(), state.scenarioItems(), state.forfeited(), state.undoPoints());
     }
 
     /**
@@ -232,7 +238,7 @@ public record PlayerView(
                 state.resourceCards(),
                 state.eventCards(),
                 state.eventDeck(),
-                state.guardTokens(), state.conquestPointTokens(), state.transportImmunity(), state.scenarioItems(), state.forfeited());
+                state.guardTokens(), state.conquestPointTokens(), state.transportImmunity(), state.scenarioItems(), state.forfeited(), state.undoPoints());
     }
 
     /**
@@ -300,7 +306,7 @@ public record PlayerView(
                 state.resourceCards(),
                 state.eventCards(),
                 state.eventDeck(),
-                state.guardTokens(), state.conquestPointTokens(), state.transportImmunity(), state.scenarioItems(), state.forfeited());
+                state.guardTokens(), state.conquestPointTokens(), state.transportImmunity(), state.scenarioItems(), state.forfeited(), state.undoPoints());
     }
 
     /**
@@ -361,7 +367,7 @@ public record PlayerView(
                 state.resourceCards(),
                 state.eventCards(),
                 state.eventDeck(),
-                state.guardTokens(), state.conquestPointTokens(), state.transportImmunity(), state.scenarioItems(), state.forfeited());
+                state.guardTokens(), state.conquestPointTokens(), state.transportImmunity(), state.scenarioItems(), state.forfeited(), state.undoPoints());
     }
 
     /**
