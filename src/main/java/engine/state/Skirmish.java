@@ -33,7 +33,7 @@ import org.pcollections.PSet;
  * <p>{@code splashTriggeredBy} ({@code KEY-BG-150}/{@code KEY-BG-220}): which sides have
  * destroyed — or, per {@code KEY-BG-220}, attempted to destroy via a cloaked unit's own
  * withdraw-or-stay decision — at least one opposing unit during this skirmish's own Destroy Units
- * step. A genuine stored fact, not a derived one: a cloak-withdrawn (or declined) victim leaves no
+ * step. A genuine stored fact, not a derived one: a cloak-withdrawn victim leaves no
  * other footprint in {@code GameState} distinguishing "was targeted for destruction" from "was
  * never targeted at all". Read once, at the skirmish's own end-of-Destroy-Units-step evaluation
  * ({@code engine.reduce.decider.BattleDecider}), to decide whether each side's own {@code

@@ -2436,9 +2436,8 @@ public sealed interface Event {
     /**
      * {@code RuleId.INST_BW_050} (BW9.15): {@code holder}'s own {@link InstallationSwapOfferAwaited}
      * pause is settled — a bare event means declined (nothing else changes), the same "bare event
-     * means declined" shape {@code Event.CloakWithdrawalResolved}/{@code RechargeChoiceResolved}
-     * already use; an accepted offer additionally carries {@link BaseDestroyed} and {@link
-     * InstallationSwapUsed} in the very same {@code decide} call. Unlike those two siblings' own
+     * means declined" shape {@code RechargeChoiceResolved} already uses; an accepted offer additionally carries {@link BaseDestroyed} and {@link
+     * InstallationSwapUsed} in the very same {@code decide} call. Unlike that sibling's own
      * "resolved" fold, this one must clear {@code Frame.BattleFrame.pending} itself — Step 9 close-out
      * has no later terminal event that would otherwise do it, the same reasoning {@code
      * Event.StartOfBattleForcedDestroyResolved}'s own Javadoc already gives for Step 2's identical
@@ -2898,8 +2897,7 @@ public sealed interface Event {
      * {@code RuleId.KEY_BW_270}: {@code side}'s own Recharge choice ({@code Event
      * .RechargeChoiceAwaited}) is settled — a bare event means declined (the card simply discards
      * normally once {@code Event.SkirmishResolved} folds); an accepted choice also emits {@code
-     * Event.CardRecharged}. Mirrors {@code Event.CloakWithdrawalResolved}'s own "bare event means
-     * declined" shape for the same reason: declining has no state effect of its own to carry.
+     * Event.CardRecharged}. Declining has no state effect of its own to carry.
      */
     record RechargeChoiceResolved(OrderId order, int skirmishIndex, BattleSide side) implements Event {
     }
@@ -3098,12 +3096,21 @@ public sealed interface Event {
     /**
      * {@code RuleId.KEY_BG_020} (Cloaking): {@code side}'s own withdraw-or-stay decision for
      * the skirmish at {@code skirmishIndex} is resolved — {@code decide} already emitted {@code
-     * Event.UnitMoved} alongside this one if he chose to withdraw; a bare {@code
-     * CloakWithdrawalResolved} with no accompanying move means he declined. {@code Applier} only
+     * Event.UnitMoved} alongside this one if he chose to withdraw, or {@code Event.UnitDestroyed}
+     * if he declined. {@code Applier} only
      * ever narrows {@code Frame.BattleFrame.pending}'s own {@code awaitingCloakWithdrawal} by
      * {@code side} — mirrors {@link CancelReplacementFulfilled}'s own shape exactly.
      */
     record CloakWithdrawalResolved(OrderId order, int skirmishIndex, BattleSide side) implements Event {
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_030} (Cloaking): {@code side}'s own cloaked, undetected {@code unit} has
+     * no area to withdraw to, so it is destroyed instead — the {@link UnitDestroyed} that follows
+     * carries the destruction, this one only says why no choice was offered. {@code Applier} folds
+     * nothing.
+     */
+    record CloakWithdrawalImpossible(OrderId order, int skirmishIndex, BattleSide side, UnitId unit) implements Event {
     }
 
     /**
@@ -3113,7 +3120,7 @@ public sealed interface Event {
      * Recorded independent of {@link UnitDestroyed}/{@link CloakWithdrawalAwaited} (which already
      * carry the physical consequence) purely so {@code engine.reduce.decider.BattleDecider}'s own
      * end-of-skirmish splash-trigger evaluation ({@code Ability.Splash}) can answer "did this side
-     * destroy an opposing unit" correctly even when the mechanism was a cloak withdrawal/decline
+     * destroy an opposing unit" correctly even when the mechanism was a cloak withdrawal
      * that leaves no other footprint in {@code GameState} — see {@code engine.state.Skirmish.
      * splashTriggeredBy}'s own Javadoc.
      */

@@ -1302,6 +1302,10 @@ public sealed interface RedactedEvent {
     record CloakWithdrawalResolved(int skirmishIndex, BattleSide side) implements RedactedEvent {
     }
 
+    /** {@code KEY-BG-030}: a cloaked unit having nowhere to withdraw to is public. */
+    record CloakWithdrawalImpossible(int skirmishIndex, BattleSide side, UnitId unit) implements RedactedEvent {
+    }
+
     /** {@code KEY-BG-150}/{@code KEY-BG-220}: which side destroyed opposing units is public. */
     record SplashTriggerCredited(int skirmishIndex, BattleSide side) implements RedactedEvent {
     }

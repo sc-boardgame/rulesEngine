@@ -151,6 +151,7 @@
     { "name": "CardPlayConstraintImposed", "fields": ["constrainedSide", "card"] },
     { "name": "CardRecharged", "fields": ["skirmishIndex", "side", "slot", "card", "grantingTechnology"] },
     { "name": "CloakWithdrawalAwaited", "fields": ["skirmishIndex", "side", "unit"] },
+    { "name": "CloakWithdrawalImpossible", "fields": ["skirmishIndex", "side", "unit"] },
     { "name": "CloakWithdrawalResolved", "fields": ["skirmishIndex", "side"] },
     { "name": "CollateralDamageResolved", "fields": ["skirmishIndex", "side"] },
     { "name": "CollateralDamageTriggered", "fields": ["skirmishIndex", "side"] },

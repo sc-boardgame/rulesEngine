@@ -424,6 +424,8 @@ public final class EventRedactor {
                     awaited.skirmishIndex(), awaited.side(), awaited.unit());
             case Event.CloakWithdrawalResolved resolved -> new RedactedEvent.CloakWithdrawalResolved(
                     resolved.skirmishIndex(), resolved.side());
+            case Event.CloakWithdrawalImpossible impossible -> new RedactedEvent.CloakWithdrawalImpossible(
+                    impossible.skirmishIndex(), impossible.side(), impossible.unit());
             case Event.SplashTriggerCredited credited -> new RedactedEvent.SplashTriggerCredited(
                     credited.skirmishIndex(), credited.side());
             case Event.ExtraCasualtiesScheduled scheduled -> new RedactedEvent.ExtraCasualtiesScheduled(

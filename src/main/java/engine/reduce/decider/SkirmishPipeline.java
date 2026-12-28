@@ -671,13 +671,11 @@ final class SkirmishPipeline {
      * {@code victimSide}, would be destroyed — appends an ordinary {@link Event.UnitDestroyed}
      * unless {@code victim} is cloaked and undetected ({@code SkirmishResolutionDecider
      * #isCloakedAndUndetected}) and its controller has at least one legal withdrawal destination
-     * ({@link BattleOutcomeDecider#hasFriendlyOrEmptyAreaOtherThan}, the same existence check {@code
-     * BattleOutcomeDecider#hasAnyRetreatDestination} uses for {@code BTL-BG-300}), in which case it
-     * appends {@link Event.CloakWithdrawalAwaited} instead — his own {@code
+     * ({@link BattleOutcomeDecider#canWithdrawCloakedUnit}), in which case it appends {@link Event.CloakWithdrawalAwaited} instead — his own {@code
      * Command.WithdrawCloakedUnit}/{@code DeclineCloakWithdrawal} decides what actually happens to
      * it. {@code RuleId.KEY_BG_030}: with no eligible destination anywhere, cloaking has nothing left
      * to offer, so this destroys {@code victim} after all rather than opening a decision with no
-     * legal answer. {@code RuleId.KEY_BG_150}/{@code RuleId.KEY_BG_220}: either way, also credits
+     * legal answer, and says why with {@link Event.CloakWithdrawalImpossible}. {@code RuleId.KEY_BG_150}/{@code RuleId.KEY_BG_220}: either way, also credits
      * the opposing side with {@link Event.SplashTriggerCredited} — a cloak withdrawal still triggers
      * splash, per {@code KEY-BG-220}.
      *
@@ -688,12 +686,13 @@ final class SkirmishPipeline {
         PlayerId controller = ctx.controllerOf(victimSide);
         BattleSide destroyingSide = opposing(victimSide);
         if (SkirmishResolutionDecider.isCloakedAndUndetected(
-                        ctx.state, ctx.catalog, ctx.frame, ctx.skirmish, victimSide, victim)
-                && BattleOutcomeDecider.hasFriendlyOrEmptyAreaOtherThan(
-                        ctx.state, ctx.catalog, controller, ctx.frame.planet(), ctx.frame.areaIndex())) {
-            ctx.events.add(new Event.CloakWithdrawalAwaited(ctx.order, ctx.skirmishIndex, victimSide, victim));
-            ctx.events.add(new Event.SplashTriggerCredited(ctx.order, ctx.skirmishIndex, destroyingSide));
-            return;
+                ctx.state, ctx.catalog, ctx.frame, ctx.skirmish, victimSide, victim)) {
+            if (BattleOutcomeDecider.canWithdrawCloakedUnit(ctx.state, ctx.catalog, controller, victim, ctx.frame)) {
+                ctx.events.add(new Event.CloakWithdrawalAwaited(ctx.order, ctx.skirmishIndex, victimSide, victim));
+                ctx.events.add(new Event.SplashTriggerCredited(ctx.order, ctx.skirmishIndex, destroyingSide));
+                return;
+            }
+            ctx.events.add(new Event.CloakWithdrawalImpossible(ctx.order, ctx.skirmishIndex, victimSide, victim));
         }
         ctx.events.add(new Event.UnitDestroyed(controller, victim));
         ctx.events.add(new Event.SplashTriggerCredited(ctx.order, ctx.skirmishIndex, destroyingSide));

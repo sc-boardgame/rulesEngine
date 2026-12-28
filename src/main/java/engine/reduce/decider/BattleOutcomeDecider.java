@@ -283,7 +283,7 @@ final class BattleOutcomeDecider {
     }
 
     /** Every area of {@code planet} except {@code excludeAreaIndex}, tried against {@code ConstructionQuery.isFriendlyOrEmptyArea}. */
-    static boolean hasFriendlyOrEmptyAreaOtherThan(
+    private static boolean hasFriendlyOrEmptyAreaOtherThan(
             GameState state, Catalog catalog, PlayerId player, PlanetId planet, int excludeAreaIndex) {
         // RuleId.SCEN_BW_590: his units "forced to withdraw or retreat are instead destroyed".
         if (ScenarioQuery.isUnplayedOvermind(state, player)) {
@@ -481,30 +481,10 @@ final class BattleOutcomeDecider {
         CloakWithdrawalCheck.Ok ok = (CloakWithdrawalCheck.Ok) check;
         Frame.BattleFrame frame = ok.frame();
 
-        PlanetDef planetDef = catalog.planets().get(new PlanetDefId(frame.planet().name()));
-        if (withdraw.destAreaIndex() < 0 || withdraw.destAreaIndex() >= planetDef.areaCount()) {
-            return new Decider.DecideOutcome.Refused(
-                    new Rejection.AreaIndexOutOfRange(frame.planet(), withdraw.destAreaIndex(), RuleId.KEY_BG_020));
-        }
-        if (withdraw.destAreaIndex() == frame.areaIndex()) {
-            return new Decider.DecideOutcome.Refused(new Rejection.RetreatDestinationSameArea(RuleId.KEY_BG_020));
-        }
-        // UnitType never differs under broodWarUnitOverlays() (SET-BW-008).
-        UnitType withdrawnUnitType = catalog.units().get(ok.unit().type()).type();
-        if (!AreaRestrictionQuery.permitsUnit(planetDef.areas().get(withdraw.destAreaIndex()), withdrawnUnitType)) {
-            return new Decider.DecideOutcome.Refused(new Rejection.AreaRestrictsUnitType(
-                    frame.planet(), withdraw.destAreaIndex(), RuleId.UNIT_BW_015));
-        }
-        if (!ConstructionQuery.isFriendlyOrEmptyArea(state, withdraw.player(), frame.planet(), withdraw.destAreaIndex())) {
-            return new Decider.DecideOutcome.Refused(
-                    new Rejection.AreaOccupiedByEnemy(frame.planet(), withdraw.destAreaIndex(), RuleId.KEY_BG_020));
-        }
-        int limit = planetDef.unitLimitPerArea().get(withdraw.destAreaIndex());
-        int occupied = ConstructionQuery.effectiveUnitCountInArea(
-                state, catalog, withdraw.player(), frame.planet(), withdraw.destAreaIndex());
-        if (occupied + 1 > limit) {
-            return new Decider.DecideOutcome.Refused(
-                    new Rejection.AreaUnitLimitExceeded(frame.planet(), withdraw.destAreaIndex(), limit, RuleId.KEY_BG_030));
+        Optional<Rejection> refusal = withdrawalRefusal(
+                state, catalog, withdraw.player(), ok.unit(), frame, withdraw.destAreaIndex());
+        if (refusal.isPresent()) {
+            return new Decider.DecideOutcome.Refused(refusal.get());
         }
 
         List<Event> events = new ArrayList<>();
@@ -516,10 +496,53 @@ final class BattleOutcomeDecider {
     }
 
     /**
+     * {@code RuleId.KEY_BG_020}/{@code RuleId.KEY_BG_030}: why {@code unit} may not withdraw to
+     * {@code destAreaIndex} of the battle's own planet, empty if it may.
+     */
+    private static Optional<Rejection> withdrawalRefusal(
+            GameState state, Catalog catalog, PlayerId player, UnitId unit, Frame.BattleFrame frame, int destAreaIndex) {
+        PlanetId planet = frame.planet();
+        PlanetDef planetDef = catalog.planets().get(new PlanetDefId(planet.name()));
+        if (destAreaIndex < 0 || destAreaIndex >= planetDef.areaCount()) {
+            return Optional.of(new Rejection.AreaIndexOutOfRange(planet, destAreaIndex, RuleId.KEY_BG_020));
+        }
+        if (destAreaIndex == frame.areaIndex()) {
+            return Optional.of(new Rejection.RetreatDestinationSameArea(RuleId.KEY_BG_020));
+        }
+        // UnitType never differs under broodWarUnitOverlays() (SET-BW-008).
+        UnitType unitType = catalog.units().get(unit.type()).type();
+        if (!AreaRestrictionQuery.permitsUnit(planetDef.areas().get(destAreaIndex), unitType)) {
+            return Optional.of(new Rejection.AreaRestrictsUnitType(planet, destAreaIndex, RuleId.UNIT_BW_015));
+        }
+        if (!ConstructionQuery.isFriendlyOrEmptyArea(state, player, planet, destAreaIndex)) {
+            return Optional.of(new Rejection.AreaOccupiedByEnemy(planet, destAreaIndex, RuleId.KEY_BG_020));
+        }
+        int limit = planetDef.unitLimitPerArea().get(destAreaIndex);
+        int occupied = ConstructionQuery.effectiveUnitCountInArea(state, catalog, player, planet, destAreaIndex);
+        if (occupied + 1 > limit) {
+            return Optional.of(new Rejection.AreaUnitLimitExceeded(planet, destAreaIndex, limit, RuleId.KEY_BG_030));
+        }
+        return Optional.empty();
+    }
+
+    /** {@code RuleId.KEY_BG_030}: whether {@code unit} has any area to withdraw to; if not, cloaking can't save it. */
+    static boolean canWithdrawCloakedUnit(
+            GameState state, Catalog catalog, PlayerId player, UnitId unit, Frame.BattleFrame frame) {
+        // RuleId.SCEN_BW_590: his units "forced to withdraw or retreat are instead destroyed".
+        if (ScenarioQuery.isUnplayedOvermind(state, player)) {
+            return false;
+        }
+        int areaCount = catalog.planets().get(new PlanetDefId(frame.planet().name())).areaCount();
+        return IntStream.range(0, areaCount)
+                .anyMatch(area -> withdrawalRefusal(state, catalog, player, unit, frame, area).isEmpty());
+    }
+
+    /**
      * {@code RuleId.KEY_BG_020}: {@code decline.player()} — named by the open {@code
      * Frame.BattleFrame.pending}'s own {@code awaitingCloakWithdrawal} for his side —
-     * declines to withdraw his own pending unit; it simply is never destroyed. Mirrors {@link
-     * #decideWithdrawCloakedUnit}'s own tail exactly, minus the move.
+     * declines to withdraw his own pending unit, so the destruction it was avoiding happens.
+     * Mirrors {@link #decideWithdrawCloakedUnit}'s own tail, with the destruction in place of the
+     * move.
      */
     static Decider.DecideOutcome decideDeclineCloakWithdrawal(
             GameState state, Catalog catalog, Command.DeclineCloakWithdrawal decline) {
@@ -532,6 +555,7 @@ final class BattleOutcomeDecider {
         Frame.BattleFrame frame = ok.frame();
 
         List<Event> events = new ArrayList<>();
+        events.add(new Event.UnitDestroyed(decline.player(), ok.unit()));
         events.add(new Event.CloakWithdrawalResolved(decline.order(), decline.skirmishIndex(), ok.side()));
         events = SkirmishResolutionDecider.resumeAfterCloakWithdrawal(
                 state, catalog, frame, decline.order(), decline.skirmishIndex(), ok.side(), events);
