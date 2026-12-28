@@ -1405,6 +1405,12 @@ _Base game (`BG`):_
   a combined total of 30+ conquest points (raised to 40 if the Aldaris faction is in play, except
   Aldaris' own team, which still needs only 30). Tiebreak by combining both members' relevant
   elements.
+- **[VAR-BG-150]** _(house rule, not in the rulebook)_ **Undo:** during his turn a player may undo his
+  moves one after the other, the last one first, and play on from there.
+  > **Adopted interpretation:** it ends with the turn, with a move of another player, and with a move
+  > that let anybody see something hidden (a drawn or flipped card, a random result). Such a move can't
+  > be undone, nor anything before it. In a battle the turn ends when the opponent has to decide. It
+  > goes with every other variant and scenario.
 
 **Brood War optional rules and game modes**
 

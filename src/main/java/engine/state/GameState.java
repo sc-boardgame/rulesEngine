@@ -57,10 +57,15 @@ public record GameState(
 
         // Who gave up ({@code Command.Forfeit}). They qualify for no victory at once, and are
         // eliminated as soon as nothing is open that could still name their pieces.
-        PSet<PlayerId> forfeited
+        PSet<PlayerId> forfeited,
+
+        // The game before each move its player may still undo, the oldest first ({@code
+        // RuleId.VAR_BG_150}). All of one player, and none of them holds undo points itself. Never
+        // shown to anybody: a client only learns how many there are.
+        PVector<UndoPoint> undoPoints
 ) implements Serializable {
 
-    /** {@code transportImmunity}, {@code scenarioItems} and {@code forfeited} start empty. */
+    /** {@code transportImmunity} and everything after it start empty. */
     public GameState(
             Flow flow, Rng rng, Ruleset ruleset, PMap<PlayerId, Player> players, PMap<PlanetId, Planet> planets,
             PMap<RouteId, NavigationRoute> routes, PMap<UnitId, Unit> units, PMap<OrderId, Order> orders,
@@ -72,7 +77,7 @@ public record GameState(
             PMap<ConquestPointTokenId, ConquestPointToken> conquestPointTokens) {
         this(flow, rng, ruleset, players, planets, routes, units, orders, orderStacks, bases, installations,
                 transports, resourceCards, eventCards, eventDeck, guardTokens, conquestPointTokens,
-                HashTreePMap.empty(), HashTreePMap.empty(), HashTreePSet.empty());
+                HashTreePMap.empty(), HashTreePMap.empty(), HashTreePSet.empty(), TreePVector.empty());
     }
 
     /**

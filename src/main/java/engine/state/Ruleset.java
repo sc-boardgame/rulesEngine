@@ -40,7 +40,8 @@ public record Ruleset(boolean broodWar, PSet<Variant> variants) implements Seria
      * flag without Brood War ({@code RuleId.VAR_BW_150}), a second game mode or a game mode next to
      * an optional rule ({@code RuleId.VAR_BW_210}), Team Play without four or six players ({@code
      * RuleId.VAR_BG_050}), or a scenario next to anything else or with the wrong number of players
-     * ({@code RuleId.SCEN_BW_090}, {@code RuleId.SCEN_BW_010}). Whoever offers a ruleset asks this
+     * ({@code RuleId.SCEN_BW_090}, {@code RuleId.SCEN_BW_010}). {@code UNDO} goes with everything
+     * ({@code RuleId.VAR_BG_150}). Whoever offers a ruleset asks this
      * first; {@link GameState#newGame} refuses to start a game that fails it.
      */
     public Optional<Violation> violation(int playerCount) {
@@ -75,7 +76,7 @@ public record Ruleset(boolean broodWar, PSet<Variant> variants) implements Seria
 
     private Optional<Violation> scenarioViolation(ScenarioDef scenario, int playerCount) {
         for (Variant other : Variant.values()) {
-            if (other != scenario.variant() && variants.contains(other)) {
+            if (other != scenario.variant() && other != Variant.UNDO && variants.contains(other)) {
                 return Optional.of(new Violation(
                         RuleId.SCEN_BW_090, scenario.variant() + " cannot be combined with " + other));
             }

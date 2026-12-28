@@ -1320,6 +1320,10 @@
 > **Own unused orders:** `PlayerView` ends with `unusedOrders` and `unusedSpecialOrders` (§7), the
 > viewer's own order tokens left per type. No catalog change.
 >
+> **Undo** ([§3.23](#323-undo)): `Variant.UNDO`, which goes with every other variant; command `Undo`;
+> rejection `NothingToUndo`; events `UndoPointSet`, `UndoPointsCleared` and `MoveUndone`;
+> `PlayerView.undoableMoves`; `GameState.undoPoints`. No catalog change.
+>
 > Rule IDs like `PLAN-BG-040` reference [`rules.md`](rules.md).
 >
 > **Keeping this current:** this document has no build-time check keeping it honest — nothing
@@ -1391,7 +1395,7 @@ with the one `Catalog` instance (see [§9](#9-catalog--static-game-data)).
 |---|---|---|---|
 | `reduce` | `ReduceResult reduce(GameState state, Command command)` | `ReduceResult` | Pure. Applies one command. Never mutates `state`. |
 | `viewFor` | `PlayerView viewFor(GameState state, PlayerId player)` | `PlayerView` | Redacted snapshot for bootstrap/reconnect. |
-| `legalCommands` | `List<Command> legalCommands(GameState state, PlayerId player)` | `List<Command>` | Every command `player` may legally submit now, except `Forfeit` (§3.22), which is always open to them. |
+| `legalCommands` | `List<Command> legalCommands(GameState state, PlayerId player)` | `List<Command>` | Every command `player` may legally submit now, except `Forfeit` (§3.22), which is always open to them, and `Undo` (§3.23), which `PlayerView.undoableMoves` announces. |
 | `actingAs` | `PlayerId actingAs(GameState state, PlayerId seat)` | `PlayerId` | Whose decisions the player at `seat` makes now: his own, except in Trump Card (§3.21). Ask `viewFor` and `legalCommands` for this player, and accept his commands from `seat`. |
 
 ### `ReduceResult` (`sealed interface engine.ReduceResult`)
@@ -2101,6 +2105,21 @@ A `Ruleset` holds at most one scenario and nothing else with it. `Ruleset.scenar
   on for the seat that decides for the Overmind (§2, `actingAs`).
 - `legalCommands` never offers it.
 
+### 3.23 Undo
+
+| Command | Components | Notes |
+|---|---|---|
+| `Undo` | `(PlayerId player)` | (`VAR-BG-150`) Takes back `player`'s last move. Only with `Variant.UNDO`. |
+
+- `PlayerView.undoableMoves` says how many moves in a row the viewer may undo now; at 0 it is refused with
+  `NothingToUndo`. `legalCommands` never offers it.
+- A move can't be undone once the turn is over (in a battle: once the opponent has to decide), once another
+  player has moved, or if it let anybody see something hidden. That ends the undoing of everything before it, too.
+- With the variant on, `UndoPointSet` leads the events of every move that can be undone, and
+  `UndoPointsCleared` those of the first one that can't.
+- **`MoveUndone` stands alone and doesn't say what changed.** A client that keeps its own state from events has
+  to ask for `viewFor` again. Units, orders and everything else can come back or vanish with it.
+
 ---
 
 ## 4. Rejections (why a command was refused)
@@ -2425,6 +2444,7 @@ for brevity). Group by theme:
 | `ForbiddenInScenario` | `(RuleId rule)` | (Trump Card) `SCEN-BW-530`: Aldaris orders on Dylar IV. `550`: Raynor moves into an area with something of the Overmind's. `560`/`580`: the Overmind builds, risks or gives up a transport, or gives up a base. `570`: the Overmind takes an Event card for an order. |
 | `BridgeClosed` | `(PlanetId planet, int areaIndex)` | (`SCEN-BW-460`) `TransportUnit` or `Retreat` from Antiga Prime to Dylar IV past the conquest point area you do not control. |
 | `NotInTheGame` | `(PlayerId player)` | (`WIN-BG-100`) `Forfeit` for somebody who gave up before, was eliminated, or has no seat. |
+| `NothingToUndo` | `(PlayerId player)` | (`VAR-BG-150`) `Undo` without a move that can be undone. |
 | `BunkerNotRepairable` | `(CardId card)` | (`SCEN-BW-440`) Not a special Research order, already done in this one, or no Bunker in either pile. |
 
 `AreaRestrictsBaseOrInstallation` and `UnitTypeNotUnlocked` also carry `SCEN-BW-460`/`430`.
@@ -2723,6 +2743,9 @@ Setup's `FactionDealt` and `UnplacedPlanetsReturned` are in §5.8.
 | `OwedResourceTokensTaken` | `(PlayerId player, Map<ResourceType, Integer> tokens)` | (`VAR-BW-200`) Took them all; `tokens` go into `Player.resourceTokens`. |
 | `EliminatedPlayerPiecesRemoved` | `(PlayerId player, PSet<UnitId> units, PSet<InstallationId> installations, PSet<TransportId> transports, PSet<GuardTokenId> guardTokens, PSet<BaseId> bases)` | (`WIN-BG-100`) What an eliminated player still had on the board leaves it: in Survival with his last base, because he gave up, or as units held on his Leadership cards. |
 | `PlayerForfeited` | `(PlayerId player)` | (§3.22) Gave up: joins `GameState.forfeited`. `PlayerEliminated` follows at once or later, unless the game ends. |
+| `UndoPointSet` | `(PlayerId player)` | (§3.23) The move this leads can be undone: joins `GameState.undoPoints`. |
+| `UndoPointsCleared` | `()` | (§3.23) The move this leads can't be undone, and nothing before it any more. |
+| `MoveUndone` | `(PlayerId player)` | (§3.23) The game is as it was before the player's last move. |
 | `PlanningTurnsDropped` | `(PlayerId player)` | (`WIN-BG-100`) Eliminated during a Planning Phase: he leaves every roster of the open `PlanningFrame`. |
 
 ### 5.12 Scenarios (BW14)
@@ -2806,6 +2829,7 @@ bootstrap and reconnection (not the steady-state channel, which is `RedactedEven
 | `eventDeckTopStage` | `Stage` (nullable) | (ui-browser#139) The printed stage (`I`/`II`/`III`) of the Event deck's top card — public, because it is printed on the card's back (`SET-BG-050`). It is how a player sees that a new stage has been reached, so the Leadership choice for it is due at the next Regrouping Phase (`REGR-BW-107`), and whether `WIN-BG-060`'s Stage III restriction is lifted. `null` when the deck is empty. |
 | `unusedOrders` | `PMap<OrderType, Integer>` | The viewer's **own** normal order tokens still unused, per type (`PLAN-BG-015`); `0` for a used-up type. `STAR` only while a Leadership card grants it. Never sent for another player, since it would tell which types he placed (`PLAN-BG-060`). |
 | `unusedSpecialOrders` | `PMap<OrderType, Integer>` | The same for the viewer's own special (gold) tokens: those on the board, in his Special Order Pool (`SPO-BW-035`) or given up (`VAR-BW-170`) are not counted. A token left here may still be unplaceable for another reason (`SPO-BG-020`). |
+| `undoableMoves` | `int` | How many of the viewer's last moves `Undo` still takes back (§3.23). 0 without `Variant.UNDO`. |
 
 What the embedded `state` has stripped, per `PlayerView.of`:
 
@@ -2877,7 +2901,8 @@ public record GameState(
         PMap<ConquestPointTokenId, ConquestPointToken> conquestPointTokens,
         PMap<PlayerId, Integer> transportImmunity,
         PMap<ScenarioItem, ScenarioItemPlace> scenarioItems,
-        PSet<PlayerId> forfeited
+        PSet<PlayerId> forfeited,
+        PVector<UndoPoint> undoPoints
 ) implements Serializable
 ```
 
@@ -2903,6 +2928,7 @@ public record GameState(
 | 18 | `transportImmunity` | `PMap<PlayerId, Integer>` | (Brood War, BW11, Return To Aiur) players whose transports cannot be destroyed except voluntarily, with the number of Regrouping Phases the protection still lasts (counted down at each Step 10, removed at 0). Public. Empty in the common case. |
 | 19 | `scenarioItems` | `PMap<ScenarioItem, ScenarioItemPlace>` | (BW14) Where each scenario item is: `CarriedBy(UnitId unit)` or `InArea(PlanetId planet, int areaIndex)`. Public. Empty outside scenarios. |
 | 20 | `forfeited` | `PSet<PlayerId>` | Who gave up (§3.22), eliminated or about to be. Public. |
+| 21 | `undoPoints` | `PVector<UndoPoint(PlayerId player, GameState before)>` | The game before each move that can still be undone (§3.23), the oldest first. **Never leaves the server:** always empty in a `PlayerView`. |
 
 There is deliberately **no** `activePlayer` field (it's whatever the top of `flow.stack()` names)
 and **no** `phase` field (the bottom-most phase frame in the stack is the phase). New games are

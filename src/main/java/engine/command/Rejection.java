@@ -1833,4 +1833,8 @@ public sealed interface Rejection {
     /** {@code player} can't give up: he has already, was eliminated, or has no seat ({@code RuleId.WIN_BG_100}). */
     record NotInTheGame(PlayerId player, RuleId rule) implements Rejection {
     }
+
+    /** {@code player} has no move he may still undo ({@code RuleId.VAR_BG_150}). */
+    record NothingToUndo(PlayerId player, RuleId rule) implements Rejection {
+    }
 }

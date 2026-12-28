@@ -106,6 +106,10 @@ public final class Decider {
         if (!stack.isEmpty() && stack.get(0) instanceof Frame.GameOverFrame gameOver) {
             return new DecideOutcome.Refused(new Rejection.GameOver(victoryRuleId(gameOver.resolution().kind())));
         }
+        if (command instanceof Command.Undo undo) {
+            // No cascade: compared with the game now, the one before may lack a base or a unit, but nobody lost it.
+            return UndoDecider.decideUndo(state, undo);
+        }
         List<Event> setupPrelude = SetupDecider.resolveAutoSteps(state, catalog);
         GameState afterPrelude = Applier.applyAll(state, setupPrelude);
         DecideOutcome outcome = dispatch(afterPrelude, catalog, command);
@@ -554,6 +558,7 @@ public final class Decider {
             case Command.ExecuteOrderRemovingToken execute ->
                     ExecutionDecider.decideExecuteOrderRemovingToken(state, catalog, execute);
             case Command.Forfeit forfeit -> VariantDecider.decideForfeit(state, forfeit);
+            case Command.Undo undo -> UndoDecider.decideUndo(state, undo);
             case Command.TakeOwedResourceTokens take -> VariantDecider.decideTakeOwedResourceTokens(state, take);
         };
     }

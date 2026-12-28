@@ -42,6 +42,9 @@ import org.pcollections.TreePVector;
  */
 public sealed interface Command {
 
+    /** Whose move it is. */
+    PlayerId player();
+
     /**
      * {@code SET-BG-020}: {@code player}, whose turn it currently is (clockwise from {@code
      * Flow.firstPlayer}, {@code engine.query.SetupQuery.currentFactionChooser} — whoever, in
@@ -1720,6 +1723,14 @@ public sealed interface Command {
      * legalCommands}, so that nobody who picks from them gives up by chance.
      */
     record Forfeit(PlayerId player) implements Command {
+    }
+
+    /**
+     * {@code RuleId.VAR_BG_150}: undoes {@code player}'s last move, if {@code GameState.undoPoints}
+     * still holds one of his. Not among the {@code legalCommands}, so that nobody who picks from them
+     * goes back and forth.
+     */
+    record Undo(PlayerId player) implements Command {
     }
 
     /** {@code RuleId.SCEN_BW_410}: the Event cards {@code player} takes into Desperate Alliance. */
