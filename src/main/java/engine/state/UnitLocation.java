@@ -13,10 +13,10 @@ import java.io.Serializable;
  * compiler to enumerate every reader.
  *
  * <p>Which readings count an off-board unit and which don't is a standing table, not a per-call
- * judgment — see {@code docs/brood-war-plan.md}'s own D11 table: {@code ComponentLimitQuery} and
- * {@code WIN-BG-090} elimination count it (it is still a physical figure out of the box, and its
- * owner has not physically lost it); area control, area unit limits, {@code REGR-BG-020}
- * unguarded-base destruction, and battle participation all don't (it is on no planet at all).
+ * judgment — see {@code docs/brood-war-plan.md}'s own D11 table: {@code ComponentLimitQuery} counts
+ * it (it is still a physical figure out of the box); area control, area unit limits, {@code
+ * REGR-BG-020} unguarded-base destruction, {@code WIN-BG-090} elimination, and battle participation
+ * all don't (it is on no planet at all).
  */
 public sealed interface UnitLocation extends Serializable {
 

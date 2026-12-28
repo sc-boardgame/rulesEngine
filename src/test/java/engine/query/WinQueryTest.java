@@ -380,20 +380,13 @@ class WinQueryTest {
     }
 
     /**
-     * Decision D11 (BW3.11): a unit held off-board on a Leadership card ({@code
-     * UnitLocation.HeldOnLeadershipCard}) still counts toward {@code WIN-BG-090} — {@code
-     * isEliminated} reads {@code state.units()}' owner filter alone, never gated on {@code
-     * UnitLocation} — the mirror image of {@link #isEliminatedIsNotSavedByAnInstallationAlone}'s
-     * own installation answer.
+     * {@code RuleId.WIN_BG_090} (Decision D11): a unit held on a Leadership card is not on the
+     * board, so like {@link #isEliminatedIsNotSavedByAnInstallationAlone}'s installation it doesn't
+     * save its owner, who could place no order any more ({@code RuleId.PLAN_BG_040}).
      */
     @Test
-    void isEliminatedIsNotTriggeredByAUnitHeldOffBoardOnALeadershipCard() {
+    void isEliminatedIsNotSavedByAUnitHeldOffBoardOnALeadershipCard() {
         LeadershipCardId coveredOperations = new LeadershipCardId(Faction.RAYNOR, Stage.I, 0);
-        GameState onBoard = new GameStateBuilder()
-                .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, RAYNOR)
-                .player(player(KERRIGAN, 0)).player(player(RAYNOR, 0))
-                .planet(PRIDEWATER, 1)
-                .build();
         UnitId ghost = new UnitId(KERRIGAN, CatalogFixtures.TERRAN_GHOST, 0);
         GameState offBoardOnly = new GameStateBuilder()
                 .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, RAYNOR)
@@ -408,8 +401,7 @@ class WinQueryTest {
                 offBoardOnly.orders(), offBoardOnly.orderStacks(), offBoardOnly.bases(), offBoardOnly.installations(),
                 offBoardOnly.transports(), offBoardOnly.resourceCards(), offBoardOnly.eventCards(), offBoardOnly.eventDeck(), offBoardOnly.guardTokens(), offBoardOnly.conquestPointTokens());
 
-        assertTrue(WinQuery.isEliminated(onBoard, KERRIGAN));
-        assertFalse(WinQuery.isEliminated(offBoardOnly, KERRIGAN));
+        assertTrue(WinQuery.isEliminated(offBoardOnly, KERRIGAN));
     }
 
     /**

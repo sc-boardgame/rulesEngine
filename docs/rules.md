@@ -534,6 +534,8 @@ new subsystems.
   remaining player wins.
 - **[WIN-BG-090]** A player is eliminated immediately if at any point he has no bases and no
   units on the board.
+  > **Adopted interpretation:** units held on a Leadership card (Covert Operations, Conclave Fleet)
+  > are not on the board, so they don't keep a player in the game.
 - **[WIN-BG-100]** An eliminated player may not qualify for any victory condition, may not place
   orders, may not play Event cards, and may not otherwise affect the game. Any of his orders
   remaining in stacks are discarded without effect when they reach the top.

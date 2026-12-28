@@ -3230,9 +3230,10 @@ public sealed interface Event {
     }
 
     /**
-     * {@code RuleId.WIN_BG_100}: {@code player} is out of the game while pieces of his are still on
-     * the board, so they leave it. Either he gave up ({@link PlayerForfeited}), or he lost his last
-     * base in Survival ({@code RuleId.VAR_BW_200}) and {@code bases} is empty. Fully public.
+     * {@code RuleId.WIN_BG_100}: {@code player} is out of the game while pieces of his are still in it,
+     * so they leave it. Either he gave up ({@link PlayerForfeited}), or he lost his last base in
+     * Survival ({@code RuleId.VAR_BW_200}), or his last units are held on a Leadership card ({@code
+     * RuleId.WIN_BG_090}); in the last two cases {@code bases} is empty. Fully public.
      */
     record EliminatedPlayerPiecesRemoved(
             PlayerId player, PSet<UnitId> units, PSet<InstallationId> installations, PSet<TransportId> transports,
