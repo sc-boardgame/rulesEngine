@@ -72,6 +72,14 @@ final class StageThreeLeadershipApplier {
         return drainResolution(state, event.player());
     }
 
+    /** Closes the decision {@code event.player()}'s card had open. */
+    static GameState applyLeadershipCardDecisionLapsed(GameState state, Event.LeadershipCardDecisionLapsed event) {
+        return updateRegroupingFrame(state, frame -> frame
+                .withPendingLeadershipCardResolutions(frame.pendingLeadershipCardResolutions().minus(event.player()))
+                .withPendingInstallationDecision(frame.pendingInstallationDecision()
+                        .filter(pending -> !pending.player().equals(event.player()))));
+    }
+
     /** (Destiny) purely informational — the skip itself is a decision {@code RegroupingDecider} already made. */
     static GameState applyVictoryChecksSkippedByLeadershipCard(
             GameState state, Event.VictoryChecksSkippedByLeadershipCard event) {

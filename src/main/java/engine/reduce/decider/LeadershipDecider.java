@@ -182,7 +182,7 @@ final class LeadershipDecider {
      * the deferred choice waits until that Build order finishes too. With nobody committed (every
      * remaining player deferred) there is nothing to reveal, and only the re-open fires.
      */
-    private static List<Event> closeRoster(GameState state, Catalog catalog) {
+    static List<Event> closeRoster(GameState state, Catalog catalog) {
         PendingLeadershipChoice choice = LeadershipChoiceQuery.pendingChoice(state).orElseThrow();
         PMap<PlayerId, LeadershipCardId> allChosen = choice.committed();
         PMap<PlayerId, LeadershipCardResolution> resolutions = choice.resolutions();

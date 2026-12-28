@@ -255,6 +255,23 @@ final class TerranLeadershipDecider {
     }
 
     /**
+     * The open card's next step if nobody has to be asked for it: with no unit left its holder can't
+     * choose a planet any more, and the retreats go on as {@link #advanceRetreats} finds them now.
+     */
+    static List<Event> closePsiDisruptor(GameState state, Catalog catalog) {
+        boolean noPlanetLeft = regroupingFrame(state)
+                .flatMap(Frame.RegroupingFrame::pendingPsiDisruptor)
+                .filter(pending -> pending instanceof Frame.PendingPsiDisruptor.ChoosingPlanet
+                        && TerranLeadershipQuery.planetsWithControlledUnits(state, pending.player()).isEmpty())
+                .isPresent();
+        if (noPlanetLeft) {
+            PlayerId holder = regroupingFrame(state).orElseThrow().pendingPsiDisruptor().orElseThrow().player();
+            return List.of(new Event.PsiDisruptorResolved(holder));
+        }
+        return advanceRetreats(state, catalog);
+    }
+
+    /**
      * Walks the retreat queue from its head: an opponent with no units left there is simply popped;
      * one with no legal destination ({@code BTL-BG-310}: "e.g. if there is no eligible retreat
      * area") loses every unit there without being asked; the first opponent who has a choice to

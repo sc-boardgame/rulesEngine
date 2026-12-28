@@ -236,6 +236,14 @@ public final class LeadershipChoiceQuery {
         return Optional.empty();
     }
 
+    /** The first of {@code player}'s chosen Leadership cards that carries an {@code effectType} effect, if any. */
+    public static Optional<LeadershipCardId> cardWithEffect(
+            GameState state, Catalog catalog, PlayerId player, Class<? extends LeadershipCardEffect> effectType) {
+        return state.players().get(player).chosenLeadershipCards().stream()
+                .filter(card -> catalog.leadershipCards().get(card).effects().stream().anyMatch(effectType::isInstance))
+                .min(Comparator.comparing(LeadershipCardId::stage).thenComparingInt(LeadershipCardId::index));
+    }
+
     private static boolean hasEffect(
             GameState state, Catalog catalog, PlayerId player, Class<? extends LeadershipCardEffect> effectType) {
         return findEffect(state, catalog, player, effectType).isPresent();
@@ -282,11 +290,12 @@ public final class LeadershipChoiceQuery {
      * (Storage Facilities) the roster {@code Event.RegroupingPhaseBegan.pendingResourceTokenChoices}
      * installs: the card's own holder, but only while he'd actually be granted at least one token
      * this Regrouping Phase — {@code min(Player.workerPool.available, maxPerRegroupingPhase) > 0} —
-     * so a holder with an empty Worker Pool is never asked a meaningless choice.
+     * so a holder with an empty Worker Pool is never asked a meaningless choice, and never one who is
+     * eliminated ({@code RuleId.WIN_BG_100}).
      */
     public static List<PlayerId> pendingResourceTokenChoiceRoster(GameState state, Catalog catalog) {
         Optional<PlayerId> holder = resourceTokenGrantHolder(state, catalog);
-        if (holder.isEmpty()) {
+        if (holder.isEmpty() || state.players().get(holder.get()).eliminated()) {
             return List.of();
         }
         var grant = resourceTokenGrantEffect(state, catalog, holder.get()).orElseThrow();
@@ -344,7 +353,8 @@ public final class LeadershipChoiceQuery {
      */
     public static List<PlayerId> pendingUndepleteChoiceRoster(GameState state, Catalog catalog) {
         Optional<PlayerId> holder = undepleteHolder(state, catalog);
-        if (holder.isEmpty() || !hasAnyUndepletableResourceCard(state, holder.get())) {
+        if (holder.isEmpty() || state.players().get(holder.get()).eliminated()
+                || !hasAnyUndepletableResourceCard(state, holder.get())) {
             return List.of();
         }
         return List.of(holder.get());
@@ -542,7 +552,7 @@ public final class LeadershipChoiceQuery {
     public static int conquestPointTokensOwed(GameState state, Catalog catalog, PlayerId player) {
         Optional<LeadershipCardEffect.PlacesConquestPointTokensAtResolution> effect =
                 findEffect(state, catalog, player, LeadershipCardEffect.PlacesConquestPointTokensAtResolution.class);
-        if (effect.isEmpty()) {
+        if (effect.isEmpty() || state.players().get(player).eliminated()) {
             return 0;
         }
         long placed = state.conquestPointTokens().keySet().stream().filter(id -> id.owner().equals(player)).count();
@@ -874,7 +884,8 @@ public final class LeadershipChoiceQuery {
         for (Player player : state.players().values()) {
             // A hero still owed its first placement was never gained, so there is nothing to
             // respawn: respawning it here would place it twice (HERO-BW-020).
-            if (stillPlacing.contains(player.id())) {
+            // RuleId.WIN_BG_100: nor does a hero bring an eliminated player back.
+            if (stillPlacing.contains(player.id()) || player.eliminated()) {
                 continue;
             }
             Optional<LeadershipCardId> respawning = heroCardWhere(

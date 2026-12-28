@@ -117,6 +117,10 @@ public final class EventRedactor {
             case Event.PsiDisruptorPlanetChosen psiDisruptorPlanetChosen -> new RedactedEvent.PsiDisruptorPlanetChosen(psiDisruptorPlanetChosen.player(), psiDisruptorPlanetChosen.planet(), psiDisruptorPlanetChosen.retreatQueue());
             case Event.PsiDisruptorRetreatResolved psiDisruptorRetreatResolved -> new RedactedEvent.PsiDisruptorRetreatResolved(psiDisruptorRetreatResolved.player());
             case Event.PsiDisruptorResolved psiDisruptorResolved -> new RedactedEvent.PsiDisruptorResolved(psiDisruptorResolved.player());
+            case Event.LeadershipCardDecisionLapsed lapsed ->
+                    new RedactedEvent.LeadershipCardDecisionLapsed(lapsed.player(), lapsed.card());
+            case Event.RegroupingDecisionsDropped dropped ->
+                    new RedactedEvent.RegroupingDecisionsDropped(dropped.player());
             case Event.HeroPlacementPending pending ->
                     new RedactedEvent.HeroPlacementPending(pending.player(), pending.card());
             case Event.HeroPlacementImpossible impossible ->

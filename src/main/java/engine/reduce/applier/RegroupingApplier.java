@@ -11,6 +11,7 @@ import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.ModuleType;
 import engine.state.NavigationRoute;
+import engine.state.PendingLeadershipChoice;
 import engine.state.Planet;
 import engine.state.PlanetId;
 import engine.state.Player;
@@ -85,6 +86,48 @@ final class RegroupingApplier {
         PVector<Frame> newStack = stack.with(0, advanced);
         Flow flow = state.flow();
         return Applier.withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
+    }
+
+    /**
+     * {@code RuleId.WIN_BG_100}: takes {@code event.player()} off every roster of the open {@code
+     * RegroupingFrame}. A Psi-Disruptor whose planet is already chosen goes on without him.
+     */
+    static GameState applyRegroupingDecisionsDropped(GameState state, Event.RegroupingDecisionsDropped event) {
+        PlayerId player = event.player();
+        PVector<Frame> stack = state.flow().stack();
+        Frame.RegroupingFrame frame = (Frame.RegroupingFrame) stack.get(0);
+        Frame.RegroupingFrame without = frame
+                .withOwesDiscard(frame.owesDiscard().minus(player))
+                .withPendingStrategyChoices(frame.pendingStrategyChoices().minus(player))
+                .withPendingLeadershipChoice(frame.pendingLeadershipChoice().flatMap(choice -> without(choice, player)))
+                .withPendingResourceTokenChoices(frame.pendingResourceTokenChoices().minus(player))
+                .withPendingUndepleteChoices(frame.pendingUndepleteChoices().minus(player))
+                .withPendingWarpGateRelocationChoices(frame.pendingWarpGateRelocationChoices().minus(player))
+                .withPendingHeroPlacements(frame.pendingHeroPlacements().minus(player))
+                .withPendingFreeHeroResearch(frame.pendingFreeHeroResearch().minus(player))
+                .withPendingHeroRespawn(frame.pendingHeroRespawn().minus(player))
+                .withPendingCombatDeckSearch(frame.pendingCombatDeckSearch().minus(player))
+                .withPendingInstallationDecision(
+                        frame.pendingInstallationDecision().filter(pending -> !pending.player().equals(player)))
+                .withPendingFreeUnitPlacement(
+                        frame.pendingFreeUnitPlacement().filter(pending -> !pending.player().equals(player)))
+                .withPendingPsiDisruptor(frame.pendingPsiDisruptor()
+                        .filter(pending -> pending instanceof Frame.PendingPsiDisruptor.Retreating
+                                || !pending.player().equals(player)))
+                .withPendingLeadershipCardResolutions(frame.pendingLeadershipCardResolutions().minus(player))
+                .withOwedResourceTokens(frame.owedResourceTokens().minus(player));
+        Flow flow = state.flow();
+        return Applier.withFlow(state, new Flow(
+                flow.round(), flow.firstPlayer(), flow.turnOrder(), stack.with(0, without)));
+    }
+
+    /** {@code choice} without {@code player}; empty once nobody is left in it. */
+    private static Optional<PendingLeadershipChoice> without(PendingLeadershipChoice choice, PlayerId player) {
+        PendingLeadershipChoice left = new PendingLeadershipChoice(
+                choice.stage(), choice.committed().minus(player), choice.awaiting().minus(player),
+                choice.deferred().minus(player), choice.resolutions().minus(player));
+        return left.committed().isEmpty() && left.awaiting().isEmpty() && left.deferred().isEmpty()
+                ? Optional.empty() : Optional.of(left);
     }
 
     /**
