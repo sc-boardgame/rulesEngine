@@ -305,7 +305,8 @@
 > .BattleFrame.guardTokenHealthBonus: PSet<BattleSide>` field, deliberately kept disjoint from
 > `battleWideBonus` so an attack-only shared-slot grant (Raynor, Flawless Attack Plan) can still
 > combine with it additively, while `DEF-BW-060`'s no-combine rule is enforced by an explicit check
-> (`Rejection.HealthBonusAlreadyGranted`) against both fields together. `DEF-BW-070`'s own
+> (`Rejection.HealthBonusAlreadyGranted`) against both fields together. Health bonuses that
+> only show in the skirmish (a Combat card, a hero) don't add to it either: the higher one counts. `DEF-BW-070`'s own
 > loss-of-control cleanup rides Regrouping Step 1 (`RegroupingDecider.destroyBasesAndTransports`,
 > now also emitting `Event.GuardTokenDiscarded` for a token whose area still holds an enemy unit
 > once this round's battles have settled), the same trigger and timing `REGR-BG-020`/`REGR-BW-025`

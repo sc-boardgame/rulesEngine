@@ -75,6 +75,8 @@ import org.pcollections.TreePVector;
  */
 final class SkirmishPipeline {
 
+    private static final Ability SPECIAL_MOBILIZE_BONUS = new Ability.GrantsBattleWideBonus(1, 0);
+
     private SkirmishPipeline() {
     }
 
@@ -596,28 +598,31 @@ final class SkirmishPipeline {
                     .filter(ability -> !(ability instanceof Ability.GrantsAntiAircraftDefensesIfOwnBaseInArea))
                     .toList());
         }
+        // RuleId.HERO_BW_030: a hero's own "when this hero is a front-line unit, gain ..." clause counts too.
+        playAreaAbilities = playAreaAbilities.plusAll(
+                SkirmishResolutionDecider.innateAbilitiesFor(ctx.state, ctx.catalog, frontLine, ownSupport));
+        // RuleId.SPO_BG_080: +1 attack in every skirmish of a battle that a special Mobilize order started,
+        // or an ordinary one that counts as special (RuleId.SPO_BW_037).
+        if (side == BattleSide.ATTACKER && SpecialOrderQuery.executesAsSpecial(
+                ctx.state, ctx.catalog, ctx.frame.order(), ctx.frame.planet())) {
+            playAreaAbilities = playAreaAbilities.plus(SPECIAL_MOBILIZE_BONUS);
+        }
         CombatValueRules.SideValues values = ValuePipeline.compute(
                 ctx.catalog, ctx.state.units(), ctx.state.ruleset().broodWar(), standard, frontLine, ownSupport,
                 opposingType, opposingFrontLine.type(), standard.abilities(), reinforcementAbilities,
                 playAreaAbilities, opposingActiveAbilities, overrides, ownBaseInBattleArea, side == BattleSide.ATTACKER,
                 opposingFinalHealth);
-        // RuleId.SPO_BG_080: a special Mobilize order adds one to the attacker's own final attack
-        // value in every skirmish of the battle it starts — a flat, order-level fact rather than a
-        // card/technology Ability, so it's applied here directly instead of through ValuePipeline.
-        // SpecialOrderQuery.executesAsSpecial (D6/SPO-BW-037): a strategic-area-promoted ordinary
-        // Mobilize order gets this bonus too, not just a genuinely gold one. Applied after
-        // ValuePipeline.compute returns, so GainCondition.HasSufficientStrength's own "own final
-        // attack" reading (evaluated inside compute, BW9.6) does not see this +1 — a documented,
-        // narrow gap (ValuePipeline#applyAdditiveBonuses' own Javadoc) rather than a solved one,
-        // since no card combines Metabolic Boost with a special/gold Mobilize order's own bonus.
-        int finalAttack = values.finalAttack()
-                + (side == BattleSide.ATTACKER
-                        && SpecialOrderQuery.executesAsSpecial(ctx.state, ctx.catalog, ctx.frame.order(), ctx.frame.planet())
-                                ? 1 : 0);
+        // RuleId.DEF_BW_060: a guard token's +2 health doesn't add to other health bonuses, the higher counts.
+        int finalHealth = values.finalHealth();
+        if (ctx.frame.guardTokenHealthBonus().contains(side)) {
+            int cardHealth = values.majorUsed() ? standard.majorHealth() : standard.minorHealth();
+            finalHealth = Math.max(
+                    finalHealth, cardHealth + BattleAbilityDecider.GUARD_TOKEN_HEALTH_BONUS.healthBonus());
+        }
 
         return new Event.SkirmishCardsRevealed.SideResult(
                 placement.standard().orElseThrow(), placement.reinforcement(), reinforcementEligible,
-                values.majorUsed(), finalAttack, values.finalHealth());
+                values.majorUsed(), values.finalAttack(), finalHealth);
     }
 
     // ------------------------------------------------------------------------------------------
