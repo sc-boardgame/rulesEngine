@@ -9,7 +9,10 @@ import engine.catalog.UnitType;
 import engine.rules.CombatValueRules;
 import engine.state.Unit;
 import engine.state.UnitId;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import org.pcollections.HashTreePSet;
 import org.pcollections.PMap;
@@ -220,13 +223,10 @@ public final class ValuePipeline {
      * GrantsBattleWideBonus} (Flawless Defense/Attack Plan) is unconditional — a whole-battle
      * grant carries no {@link GainCondition} list of its own, unlike a per-card {@link Gain}.
      *
-     * <p>{@code GainCondition.HasSufficientStrength} (BW9.6) reads {@code attack}, the running
-     * accumulator, as "the ability owner's own final attack" at the point its own {@code Gain} is
-     * reached in {@code activeAbilities}' own order — correct for every currently-printed carrier
-     * (Metabolic Boost only ever adds health, never attack, so no earlier-or-later ability in this
-     * same loop changes what "own final attack" means) but taken <em>before</em> {@link
-     * #applyOverrides}' own Stage 4 (Stasis Field can still zero the true final attack afterward);
-     * documented rather than solved, since no printed card combines the two.
+     * <p>{@code GainCondition.HasSufficientStrength} (BW9.6, Metabolic Boost) reads {@code attack} as
+     * "the ability owner's own final attack", so every {@code Gain} behind it is added last, once
+     * all other bonuses are in. It is still read <em>before</em> {@link #applyOverrides}' Stage 4
+     * (Stasis Field can zero the true final attack afterward).
      *
      * <p>{@code RuleId.MOD_BG_050} (Air Support — Anti-aircraft Defenses): {@code
      * Ability.GrantsAntiAircraftDefensesIfOwnBaseInArea} contributes the same {@code (+1, 0)} a
@@ -247,7 +247,9 @@ public final class ValuePipeline {
         int attack = base.finalAttack();
         int health = base.finalHealth();
         boolean antiAircraftDefensesSuppressed = hasSuppressesOpposingAntiAircraftDefenses(opposingActiveAbilities);
-        for (Ability ability : HookRegistry.at(HookPoint.COMPUTE_VALUES, activeAbilities)) {
+        List<Ability> bonuses = new ArrayList<>(HookRegistry.at(HookPoint.COMPUTE_VALUES, activeAbilities));
+        bonuses.sort(Comparator.comparing(ValuePipeline::dependsOnOwnFinalAttack)); // stable, false first
+        for (Ability ability : bonuses) {
             if (ability instanceof Ability.Gain gain
                     && conditionsHold(catalog, gain.conditions(), frontLineInstance, frontLine, ownSupportingUnits,
                             opposingFrontLineType, opposingFrontLineUnit, ownBaseInBattleArea, isAttacker, attack,
@@ -264,6 +266,11 @@ public final class ValuePipeline {
             }
         }
         return new CombatValueRules.SideValues(base.majorUsed(), attack, health);
+    }
+
+    private static boolean dependsOnOwnFinalAttack(Ability ability) {
+        return ability instanceof Ability.Gain gain
+                && gain.conditions().stream().anyMatch(GainCondition.HasSufficientStrength.class::isInstance);
     }
 
     private static boolean hasSuppressesOpposingAntiAircraftDefenses(PVector<Ability> abilities) {

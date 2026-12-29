@@ -369,15 +369,14 @@ final class SkirmishResolutionDecider {
      * technology stays in {@code Player.playAreaTechnologies}, not just one skirmish, so they carry
      * no {@code BTL-BG-180} icon gate of their own ({@link ValuePipeline#activeAbilities} appends
      * them ungated). {@code frame.battleWideBonus()} (Flawless Defense/Attack Plan, {@code
-     * BTL-BG-030}'s shared Step-2 slot), {@code frame.guardTokenHealthBonus()} ({@code
-     * BTL-BW-035}/{@code DEF-BW-060}), and {@code frame.heroBattleWideBonus()} ({@code
-     * HERO-BW-030}, Raynor's own automatic grant) are folded in the same ungated way — all three are
+     * BTL-BG-030}'s shared Step-2 slot) and {@code frame.heroBattleWideBonus()} ({@code
+     * HERO-BW-030}, Raynor's own automatic grant) are folded in the same ungated way — both are
      * whole-battle grants no less permanent, for the purposes of this one battle, than an owned
      * Technology card. They are deliberately separate {@code Ability} instances rather than merged
-     * into one, so a side that has more than one of them (e.g. an attack-only shared-slot grant plus
-     * an independently-discarded guard token plus Raynor's own automatic bonus) gets all of them
-     * summed additively by {@link ValuePipeline#applyAdditiveBonuses}, which sums every {@code
-     * Ability.GrantsBattleWideBonus} instance it's handed rather than expecting exactly one.
+     * into one, so a side that has both gets them summed additively by {@link
+     * ValuePipeline#applyAdditiveBonuses}, which sums every {@code Ability.GrantsBattleWideBonus}
+     * instance it's handed rather than expecting exactly one. The guard token's own bonus is not
+     * among them: {@code DEF-BW-060} doesn't add it up, see {@code SkirmishPipeline#sideResult}.
      */
     static PVector<Ability> playAreaAbilitiesFor(
             GameState state, Catalog catalog, Frame.BattleFrame frame, BattleSide side) {
@@ -386,9 +385,6 @@ final class SkirmishResolutionDecider {
         Ability.GrantsBattleWideBonus bonus = frame.battleWideBonus().get(side);
         if (bonus != null) {
             abilities = abilities.plus(bonus);
-        }
-        if (frame.guardTokenHealthBonus().contains(side)) {
-            abilities = abilities.plus(BattleAbilityDecider.GUARD_TOKEN_HEALTH_BONUS);
         }
         Ability.GrantsBattleWideBonus heroBonus = frame.heroBattleWideBonus().get(side);
         if (heroBonus != null) {
