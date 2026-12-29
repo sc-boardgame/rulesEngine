@@ -1742,6 +1742,15 @@ public sealed interface Command {
     record Undo(PlayerId player) implements Command {
     }
 
+    /**
+     * {@code RuleId.VAR_BG_160}: {@code player}, an AI, chooses his faction after everybody else; with
+     * {@code last} false he is back in seating order, because a person has taken the seat. Legal until he
+     * has chosen, whoever's turn it is. For whoever hosts the game and for the AI itself, and not among
+     * the {@code legalCommands}.
+     */
+    record MoveFactionChoice(PlayerId player, boolean last) implements Command {
+    }
+
     /** {@code RuleId.SCEN_BW_410}: the Event cards {@code player} takes into Desperate Alliance. */
     record ChooseScenarioEventCards(PlayerId player, Set<EventCardId> cards) implements Command {
     }

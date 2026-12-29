@@ -561,6 +561,7 @@ public final class Decider {
                     ExecutionDecider.decideExecuteOrderRemovingToken(state, catalog, execute);
             case Command.Forfeit forfeit -> VariantDecider.decideForfeit(state, forfeit);
             case Command.Undo undo -> UndoDecider.decideUndo(state, undo);
+            case Command.MoveFactionChoice move -> SetupDecider.decideMoveFactionChoice(state, move);
             case Command.TakeOwedResourceTokens take -> VariantDecider.decideTakeOwedResourceTokens(state, take);
         };
     }

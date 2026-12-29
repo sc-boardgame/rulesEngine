@@ -16,6 +16,6 @@ public enum Variant {
     SURVIVAL,
     // The scenarios (SCEN-BW-*), one of which makes a game a scenario.
     QUEST_FOR_URAJ_AND_KHALIS, EYE_OF_THE_STORM, DESPERATE_ALLIANCE, TRUMP_CARD,
-    // A house rule (VAR-BG-150), which goes with every other flag.
-    UNDO
+    // The house rules (VAR-BG-150, VAR-BG-160), which go with every other flag.
+    UNDO, AI_FACTIONS_LAST
 }

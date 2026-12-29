@@ -1329,6 +1329,10 @@
 > engine used to pick. Command `DestroyExcessUnits`; rejection `NoExcessUnitLossPending`; event
 > `ExcessUnitLossPending`; `PendingBattleDecision.ExcessUnitLoss`. No catalog change.
 >
+> **AIs choose last** ([§3.24](#324-ais-choose-last)): `Variant.AI_FACTIONS_LAST`, which goes with every
+> other variant; command `MoveFactionChoice`; rejection `FactionChoiceNotMovable`; event
+> `FactionChoiceMoved`; `SetupFrame.choosingFactionLast`. No catalog change.
+>
 > Rule IDs like `PLAN-BG-040` reference [`rules.md`](rules.md).
 >
 > **Keeping this current:** this document has no build-time check keeping it honest — nothing
@@ -1400,7 +1404,7 @@ with the one `Catalog` instance (see [§9](#9-catalog--static-game-data)).
 |---|---|---|---|
 | `reduce` | `ReduceResult reduce(GameState state, Command command)` | `ReduceResult` | Pure. Applies one command. Never mutates `state`. |
 | `viewFor` | `PlayerView viewFor(GameState state, PlayerId player)` | `PlayerView` | Redacted snapshot for bootstrap/reconnect. |
-| `legalCommands` | `List<Command> legalCommands(GameState state, PlayerId player)` | `List<Command>` | Every command `player` may legally submit now, except `Forfeit` (§3.22), which is always open to them, and `Undo` (§3.23), which `PlayerView.undoableMoves` announces. |
+| `legalCommands` | `List<Command> legalCommands(GameState state, PlayerId player)` | `List<Command>` | Every command `player` may legally submit now, except `Forfeit` (§3.22), which is always open to them, `Undo` (§3.23), which `PlayerView.undoableMoves` announces, and `MoveFactionChoice` (§3.24), which is not a player's move. |
 | `actingAs` | `PlayerId actingAs(GameState state, PlayerId seat)` | `PlayerId` | Whose decisions the player at `seat` makes now: his own, except in Trump Card (§3.21). Ask `viewFor` and `legalCommands` for this player, and accept his commands from `seat`. |
 
 ### `ReduceResult` (`sealed interface engine.ReduceResult`)
@@ -2126,6 +2130,18 @@ A `Ruleset` holds at most one scenario and nothing else with it. `Ruleset.scenar
 - **`MoveUndone` stands alone and doesn't say what changed.** A client that keeps its own state from events has
   to ask for `viewFor` again. Units, orders and everything else can come back or vanish with it.
 
+### 3.24 AIs choose last
+
+| Command | Components | Notes |
+|---|---|---|
+| `MoveFactionChoice` | `(PlayerId player, boolean last)` | (`VAR-BG-160`) `player` chooses his faction after everybody else, or (`last` false) in seating order again. Only with `Variant.AI_FACTIONS_LAST`. |
+
+- The engine doesn't know which players are AIs. Whoever hosts the game sends this for every AI, and again
+  with `last` false if a person takes the seat; an AI can also send it for itself.
+- Legal at `SetupStep.CHOOSE_FACTIONS`, whoever's turn it is, until `player` has a faction. `legalCommands`
+  never offers it.
+- Where factions are dealt (`RANDOMIZED_FACTIONS`, `TEAM_PLAY`) the variant changes nothing.
+
 ---
 
 ## 4. Rejections (why a command was refused)
@@ -2452,6 +2468,7 @@ for brevity). Group by theme:
 | `BridgeClosed` | `(PlanetId planet, int areaIndex)` | (`SCEN-BW-460`) `TransportUnit` or `Retreat` from Antiga Prime to Dylar IV past the conquest point area you do not control. |
 | `NotInTheGame` | `(PlayerId player)` | (`WIN-BG-100`) `Forfeit` for somebody who gave up before, was eliminated, or has no seat. |
 | `NothingToUndo` | `(PlayerId player)` | (`VAR-BG-150`) `Undo` without a move that can be undone. |
+| `FactionChoiceNotMovable` | `(PlayerId player)` | (`VAR-BG-160`) `MoveFactionChoice` without the variant, for somebody who has a faction or no seat, or that changes nothing. |
 | `BunkerNotRepairable` | `(CardId card)` | (`SCEN-BW-440`) Not a special Research order, already done in this one, or no Bunker in either pile. |
 
 `AreaRestrictsBaseOrInstallation` and `UnitTypeNotUnlocked` also carry `SCEN-BW-460`/`430`.
@@ -2755,6 +2772,7 @@ Setup's `FactionDealt` and `UnplacedPlanetsReturned` are in §5.8.
 | `UndoPointSet` | `(PlayerId player)` | (§3.23) The move this leads can be undone: joins `GameState.undoPoints`. |
 | `UndoPointsCleared` | `()` | (§3.23) The move this leads can't be undone, and nothing before it any more. |
 | `MoveUndone` | `(PlayerId player)` | (§3.23) The game is as it was before the player's last move. |
+| `FactionChoiceMoved` | `(PlayerId player, boolean last)` | (§3.24) Joins `SetupFrame.choosingFactionLast`, or leaves it. |
 | `PlanningTurnsDropped` | `(PlayerId player)` | (`WIN-BG-100`) Eliminated during a Planning Phase: he leaves every roster of the open `PlanningFrame`. |
 
 ### 5.12 Scenarios (BW14)
@@ -2961,7 +2979,7 @@ eliminated seats, so it is stored, not recomputed.
 
 | Frame | Components | Role |
 |---|---|---|
-| `SetupFrame` | `(SetupStep step, Optional<PendingBaseDecision> pendingBaseDecision, PVector<PlayerId> pendingZAxisRoutePlacement, Optional<PendingLeadershipChoice> pendingLeadershipChoice, Optional<PendingInstallationDecision> pendingInstallationDecision, PVector<PendingStartingForce> pendingStartingForces)` | Setup's 11-step cursor (Brood War); first frame any game holds. `pendingLeadershipChoice` (BW3, `SET-BW-075`): the open "Choose Stage I Leadership Cards" roster, if any — see §8.2's own `PendingLeadershipChoice` entry below. `pendingInstallationDecision` (BW4.4, The Overmind/Warp Gate): the one player, if any, who must place his installation token before Setup can proceed to the next seat's own `PlaceStartingForces` turn. Extra fields empty outside their step. |
+| `SetupFrame` | `(SetupStep step, Optional<PendingBaseDecision> pendingBaseDecision, PVector<PlayerId> pendingZAxisRoutePlacement, Optional<PendingLeadershipChoice> pendingLeadershipChoice, Optional<PendingInstallationDecision> pendingInstallationDecision, PVector<PendingStartingForce> pendingStartingForces, PSet<PlayerId> choosingFactionLast)` | Setup's 11-step cursor (Brood War); first frame any game holds. `pendingLeadershipChoice` (BW3, `SET-BW-075`): the open "Choose Stage I Leadership Cards" roster, if any — see §8.2's own `PendingLeadershipChoice` entry below. `pendingInstallationDecision` (BW4.4, The Overmind/Warp Gate): the one player, if any, who must place his installation token before Setup can proceed to the next seat's own `PlaceStartingForces` turn. Extra fields empty outside their step. `choosingFactionLast` (`VAR-BG-160`, §3.24): who chooses his faction after everybody else; empty without `Variant.AI_FACTIONS_LAST`. |
 | ↳ `PendingStartingForce` | `(PlayerId player, ScenarioForce force, int workers)` | (BW14) What `player` places next in a scenario. `ScenarioForce(PlanetId planet, boolean base, PVector<UnitDefId> units, Optional<LeadershipCardId> hero, boolean transport, Optional<InstallationDefId> installation, Optional<ScenarioItem> item)`. |
 | ↳ `PendingBaseDecision` | `(PlayerId player, PlanetId planet)` | `player` placed `planet`, owes a base decision. |
 | ↳ `PendingInstallationDecision` | `(PlayerId player, InstallationDefId installation)` | (BW4.4/BW10.9) `player` owes placement of his `installation` token (`INST-BW-010`…`050`) — mandatory, no decline branch. Shared field shape between `SetupFrame` (The Overmind/Warp Gate, opened once starting forces are placed) and `RegroupingFrame` (Cerebrate Doggath, BW10.9, opened at reveal — see that frame's own row below). |

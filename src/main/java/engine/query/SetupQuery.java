@@ -44,15 +44,21 @@ public final class SetupQuery {
     /**
      * Whoever, in seating order from {@code Flow.firstPlayer}, has no {@code Player} entry yet —
      * empty once every seat in {@code Flow.turnOrder} has chosen (the step should already have
-     * advanced past {@code CHOOSE_FACTIONS} by then).
+     * advanced past {@code CHOOSE_FACTIONS} by then). Those who choose last ({@code
+     * RuleId.VAR_BG_160}) follow in the same order once all others have chosen.
      */
     public static Optional<PlayerId> currentFactionChooser(GameState state) {
-        for (PlayerId player : RoundQuery.seatingOrder(state)) {
-            if (!state.players().containsKey(player)) {
-                return Optional.of(player);
-            }
-        }
-        return Optional.empty();
+        List<PlayerId> undecided = RoundQuery.seatingOrder(state).stream()
+                .filter(player -> !state.players().containsKey(player)).toList();
+        return undecided.stream().filter(player -> !choosesFactionLast(state, player)).findFirst()
+                .or(() -> undecided.stream().findFirst());
+    }
+
+    /** {@code RuleId.VAR_BG_160}: whether {@code player} chooses his faction after everybody else. */
+    public static boolean choosesFactionLast(GameState state, PlayerId player) {
+        PVector<Frame> stack = state.flow().stack();
+        return !stack.isEmpty() && stack.get(0) instanceof Frame.SetupFrame setup
+                && setup.choosingFactionLast().contains(player);
     }
 
     /** Whether any seated player has already claimed {@code faction} this game. */

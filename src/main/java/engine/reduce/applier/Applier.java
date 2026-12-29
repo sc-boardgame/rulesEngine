@@ -270,6 +270,7 @@ public final class Applier {
                     SetupApplier.applyFirstPlayerDetermined(state, determined);
             case Event.FirstPlayerReassigned reassigned ->
                     SetupApplier.applyFirstPlayerReassigned(state, reassigned);
+            case Event.FactionChoiceMoved moved -> SetupApplier.applyFactionChoiceMoved(state, moved);
             case Event.FactionChosen chosen -> SetupApplier.applyFactionChosen(state, chosen);
             case Event.OvermindOrdersPlaced placed -> ScenarioApplier.applyOvermindOrdersPlaced(state, placed);
             case Event.OvermindTurnEnded ignored -> ScenarioApplier.applyOvermindTurnEnded(state);

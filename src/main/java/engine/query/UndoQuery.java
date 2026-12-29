@@ -45,9 +45,10 @@ public final class UndoQuery {
         return stack.get(stack.size() - 1);
     }
 
-    /** The next Execution turn can be the same player's. What a forfeit does is nobody's move to undo. */
+    /** The next Execution turn can be the same player's. What a forfeit or the host does is nobody's move to undo. */
     private static boolean endsForGood(Event event) {
-        return event instanceof Event.ExecutionTurnAdvanced || event instanceof Event.PlayerForfeited;
+        return event instanceof Event.ExecutionTurnAdvanced || event instanceof Event.PlayerForfeited
+                || event instanceof Event.FactionChoiceMoved;
     }
 
     /**

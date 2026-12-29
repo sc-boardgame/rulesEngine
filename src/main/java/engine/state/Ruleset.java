@@ -27,6 +27,9 @@ public record Ruleset(boolean broodWar, PSet<Variant> variants) implements Seria
             Variant.RANDOMIZED_FACTIONS, Variant.DISPOSABLE_SPECIAL_ORDERS, Variant.MORE_STARTING_PLANET_TOKENS,
             Variant.LARGER_GALAXY, Variant.NO_LEADERSHIP_CARDS);
 
+    /** {@code VAR-BG-150} and {@code VAR-BG-160}, which go with everything. */
+    private static final Set<Variant> HOUSE_RULES = EnumSet.of(Variant.UNDO, Variant.AI_FACTIONS_LAST);
+
     private static boolean isBroodWarOnly(Variant variant) {
         return OPTIONAL_RULES.contains(variant) || variant == Variant.SURVIVAL || Scenarios.of(variant).isPresent();
     }
@@ -40,8 +43,8 @@ public record Ruleset(boolean broodWar, PSet<Variant> variants) implements Seria
      * flag without Brood War ({@code RuleId.VAR_BW_150}), a second game mode or a game mode next to
      * an optional rule ({@code RuleId.VAR_BW_210}), Team Play without four or six players ({@code
      * RuleId.VAR_BG_050}), or a scenario next to anything else or with the wrong number of players
-     * ({@code RuleId.SCEN_BW_090}, {@code RuleId.SCEN_BW_010}). {@code UNDO} goes with everything
-     * ({@code RuleId.VAR_BG_150}). Whoever offers a ruleset asks this
+     * ({@code RuleId.SCEN_BW_090}, {@code RuleId.SCEN_BW_010}). The house rules go with everything
+     * ({@code RuleId.VAR_BG_150}, {@code RuleId.VAR_BG_160}). Whoever offers a ruleset asks this
      * first; {@link GameState#newGame} refuses to start a game that fails it.
      */
     public Optional<Violation> violation(int playerCount) {
@@ -76,7 +79,7 @@ public record Ruleset(boolean broodWar, PSet<Variant> variants) implements Seria
 
     private Optional<Violation> scenarioViolation(ScenarioDef scenario, int playerCount) {
         for (Variant other : Variant.values()) {
-            if (other != scenario.variant() && other != Variant.UNDO && variants.contains(other)) {
+            if (other != scenario.variant() && !HOUSE_RULES.contains(other) && variants.contains(other)) {
                 return Optional.of(new Violation(
                         RuleId.SCEN_BW_090, scenario.variant() + " cannot be combined with " + other));
             }

@@ -1394,6 +1394,10 @@ public sealed interface RedactedEvent {
     record MoveUndone(PlayerId player) implements RedactedEvent {
     }
 
+    /** ({@code VAR-BG-160}) who chooses a faction when is public. */
+    record FactionChoiceMoved(PlayerId player, boolean last) implements RedactedEvent {
+    }
+
     /** ({@code WIN-BG-100}) who still has orders to place is public. */
     record PlanningTurnsDropped(PlayerId player) implements RedactedEvent {
     }

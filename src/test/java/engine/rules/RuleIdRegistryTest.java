@@ -19,8 +19,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class RuleIdRegistryTest {
 
     @Test
-    void hasExactly383Constants() {
-        assertEquals(383, RuleId.values().length);
+    void hasExactly384Constants() {
+        assertEquals(384, RuleId.values().length);
     }
 
     @Test
