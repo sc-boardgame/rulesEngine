@@ -1297,6 +1297,16 @@ public sealed interface Command {
     }
 
     /**
+     * {@code RuleId.BTL_BG_260}/{@code RuleId.BTL_BG_310} (Step 9): {@code player} — named by the
+     * open {@code Frame.BattleFrame.pendingExcessUnitLoss}'s own {@code side} — destroys {@code
+     * units}, exactly as many of his own units in the contested area as {@code requiredCount}
+     * names, his own choice of which. What stays must fit the area's unit limit. The battle then
+     * closes as it does after {@link Retreat}.
+     */
+    record DestroyExcessUnits(PlayerId player, OrderId order, List<UnitId> units) implements Command {
+    }
+
+    /**
      * {@code RuleId.INST_BW_050} (Step 9 close-out, BW9.15's Infest Command Center): {@code
      * player} — named by the open {@code Frame.BattleFrame.pendingInstallationSwapOffer}'s own
      * {@code holder} — accepts the offer: {@code target}, the one opposing base {@code

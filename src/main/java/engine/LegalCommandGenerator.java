@@ -204,6 +204,7 @@ final class LegalCommandGenerator {
         legal.addAll(legalUseRecharges(state, player));
         legal.addAll(legalDeclineRecharges(state, player));
         legal.addAll(legalRetreats(state, player));
+        legal.addAll(legalDestroyExcessUnits(state, player));
         legal.addAll(legalUseInfestCommandCenterSwaps(state, player));
         legal.addAll(legalDeclineInfestCommandCenterSwaps(state, player));
         legal.addAll(legalChooseSplashCasualties(state, player));
@@ -2371,6 +2372,29 @@ final class LegalCommandGenerator {
                 if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
                     legal.add(candidate);
                 }
+            }
+        }
+        return legal;
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_260}/{@code RuleId.BTL_BG_310} (Step 9): every {@code
+     * pending.requiredCount()}-sized subset of the owing side's own units in the contested area,
+     * small for the same reason {@link #legalRetreats}'s is.
+     */
+    private List<Command> legalDestroyExcessUnits(GameState state, PlayerId player) {
+        Optional<Frame.BattleFrame> frameOpt = openBattleFrame(state);
+        if (frameOpt.isEmpty() || frameOpt.get().pendingExcessUnitLoss().isEmpty()) {
+            return List.of();
+        }
+        Frame.BattleFrame frame = frameOpt.get();
+        List<Command> legal = new ArrayList<>();
+        for (List<UnitId> units : combinations(
+                BattleQuery.unitsInContestedArea(state, frame, player),
+                frame.pendingExcessUnitLoss().get().requiredCount())) {
+            Command candidate = new Command.DestroyExcessUnits(player, frame.order(), units);
+            if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                legal.add(candidate);
             }
         }
         return legal;

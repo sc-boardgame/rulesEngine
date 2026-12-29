@@ -2411,6 +2411,17 @@ public sealed interface Event {
     }
 
     /**
+     * {@code RuleId.BTL_BG_260}/{@code RuleId.BTL_BG_310} (Step 9): {@code side} has {@code
+     * requiredCount} units too many in the contested area and cannot retreat them, so {@code
+     * order}'s open {@code Frame.BattleFrame} now awaits his {@code Command.DestroyExcessUnits}.
+     * Fired when the defender's Retreat Event card leaves the attacker over the area's unit limit,
+     * or when an excess retreat has no eligible area. Never fired when his units there are all
+     * alike: there is nothing to choose, so the excess is destroyed directly.
+     */
+    record ExcessUnitLossPending(OrderId order, BattleSide side, int requiredCount) implements Event {
+    }
+
+    /**
      * {@code RuleId.BTL_BG_320} (Step 9 close-out): pops the {@code Frame.BattleFrame}
      * {@link OrderTokenPlacedInBattle} pushed — the order token leaves the contested area and the
      * battle is over. Fired either immediately after {@link BattleOutcomeDetermined} (no retreat

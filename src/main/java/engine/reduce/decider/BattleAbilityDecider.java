@@ -565,8 +565,9 @@ final class BattleAbilityDecider {
      * destination's area restriction excludes ({@code RuleId.UNIT_BW_015}) is destroyed too, and a
      * destination admitting none of his units is refused (ui-browser#97: a Hydralisk used to land
      * in Hydrax's flying-only area).
-     * When the defender plays it, the attacker's own units beyond the contested area's unit limit
-     * are destroyed too ({@code BTL-BG-260}/{@code UNIT-BG-010}).
+     * When the defender plays it, the attacker loses his own units beyond the contested area's unit
+     * limit too ({@code BTL-BG-260}/{@code UNIT-BG-010}), his choice of which ({@code
+     * Command.DestroyExcessUnits}).
      * Unlike every other Step 2 action, this doesn't call {@link #closeStartOfBattleTurn} at all: the
      * battle is over, so it closes via {@link BattleOutcomeDecider#concludeBattle} directly instead,
      * mirroring {@code decideRetreat}'s own tail.
@@ -657,14 +658,17 @@ final class BattleAbilityDecider {
         // alone in the area, and MOB-BG-090's limit-plus-two allowance ends with the canceled
         // battle. Per docs/reference/Ambiguous_rules_HQ_revised.pdf ("Retreat Event Card"), Steps
         // 2-9 are canceled for the attacker, Step 9's retreat included, so his excess units are
-        // destroyed rather than retreated. Without this an attack at limit-plus-two stayed over
-        // the limit for the rest of the game (ui-browser#98).
+        // destroyed rather than retreated, and he decides which ones (bug-reports#7). Without this
+        // an attack at limit-plus-two stayed over the limit for the rest of the game (ui-browser#98).
         GameState after = Applier.applyAll(state, events);
         if (use.player().equals(frame.defender())) {
             int excess = BattleOutcomeDecider.attackerExcess(after, catalog, frame);
             if (excess > 0) {
                 int before = events.size();
-                BattleOutcomeDecider.destroyAttackerExcess(after, frame, excess, events);
+                if (BattleOutcomeDecider.loseAttackerExcess(after, frame, excess, events)) {
+                    events.add(before, new Event.BattleStepAdvanced(BattleStep.RESOLVE_RETREATS));
+                    return new Decider.DecideOutcome.Decided(events);
+                }
                 after = Applier.applyAll(after, events.subList(before, events.size()));
             }
         }

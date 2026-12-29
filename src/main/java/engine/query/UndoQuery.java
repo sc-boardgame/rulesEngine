@@ -114,7 +114,8 @@ public final class UndoQuery {
             case ESTABLISH_SKIRMISHES -> Optional.of(battle.attacker());
             case RESOLVE_SKIRMISHES -> battle.resolvingSkirmish().isPresent()
                     ? Optional.empty() : Optional.of(battle.attacker());
-            case RESOLVE_RETREATS -> battle.pendingRetreat().map(retreat -> controller(battle, retreat.side()));
+            case RESOLVE_RETREATS -> battle.pendingRetreat().map(retreat -> controller(battle, retreat.side()))
+                    .or(() -> battle.pendingExcessUnitLoss().map(loss -> controller(battle, loss.side())));
             case PLACE_ORDER_TOKEN, DRAW_COMBAT_CARDS, RESOLVE_SPLASH_DAMAGE -> Optional.empty();
         };
     }

@@ -92,6 +92,15 @@ final class BattleApplier {
     }
 
     /**
+     * {@code RuleId.BTL_BG_260}/{@code RuleId.BTL_BG_310}: installs the choice of which excess units
+     * are destroyed onto the frame.
+     */
+    static GameState applyExcessUnitLossPending(GameState state, Event.ExcessUnitLossPending event) {
+        return replaceBattleFrame(state, frame -> frame.withPending(
+                Optional.of(new PendingBattleDecision.ExcessUnitLoss(event.side(), event.requiredCount()))));
+    }
+
+    /**
      * {@code RuleId.BTL_BG_320}: pops the top-of-stack {@code Frame.BattleFrame}.
      * The battle ends and the order token leaves the contested area.
      */

@@ -100,7 +100,11 @@ final class BattleOutcomeDecider {
             return events;
         }
         if (!hasAnyRetreatDestination(state, catalog, retreatingPlayer, frame.planet(), frame.areaIndex())) {
-            for (UnitId unit : retreatingSurvivors.subList(0, requiredRetreatCount)) {
+            if (outcome == BattleOutcome.ATTACKER_WINS) {
+                loseAttackerExcess(state, frame, requiredRetreatCount, events);
+                return events;
+            }
+            for (UnitId unit : retreatingSurvivors) {
                 events.add(new Event.UnitDestroyed(retreatingPlayer, unit));
             }
             if (retreatingSide == BattleSide.DEFENDER) {
@@ -133,9 +137,8 @@ final class BattleOutcomeDecider {
      * he owes {@code BTL-BG-260}'s excess-only retreat exactly as an ordinary {@code ATTACKER_WINS}
      * does — without this, an attack made at {@code MOB-BG-090}'s limit-plus-two stayed over the
      * limit for the rest of the game (ui-browser#98). Appends {@link Event.RetreatPending} for the
-     * attacker and returns {@code true} when he has somewhere to retreat to; destroys the excess
-     * directly ({@code BTL-BG-310}) and returns {@code false} when he doesn't, or when nothing is
-     * in excess.
+     * attacker and returns {@code true} when he has somewhere to retreat to; otherwise the excess is
+     * lost ({@link #loseAttackerExcess}). Returns {@code false} when nothing is in excess.
      */
     private static boolean openAttackerExcessRetreat(
             GameState after, Catalog catalog, Frame.BattleFrame frame, List<Event> events) {
@@ -144,23 +147,84 @@ final class BattleOutcomeDecider {
             return false;
         }
         if (!hasAnyRetreatDestination(after, catalog, frame.attacker(), frame.planet(), frame.areaIndex())) {
-            destroyAttackerExcess(after, frame, excess, events);
-            return false;
+            return loseAttackerExcess(after, frame, excess, events);
         }
         events.add(new Event.RetreatPending(frame.order(), BattleSide.ATTACKER, excess));
         return true;
     }
 
     /**
-     * {@code RuleId.BTL_BG_310}: destroys {@code excess} of the attacker's own units in the contested
-     * area, in {@code BattleQuery.unitsInContestedArea}'s order — the same automatic pick {@link
-     * #concludeBattleOutcome} already makes when a retreat has no eligible destination.
+     * {@code RuleId.BTL_BG_260}/{@code RuleId.BTL_BG_310}: the attacker must lose {@code excess} of
+     * his own units in the contested area, and {@code docs/reference/Ambiguous_rules_HQ_revised.pdf}
+     * ("Retreat Event Card") lets him decide which. Appends {@link Event.ExcessUnitLossPending} and
+     * returns {@code true}; when his units there are all alike there is nothing to decide, so it
+     * destroys them directly and returns {@code false}.
      */
-    static void destroyAttackerExcess(GameState state, Frame.BattleFrame frame, int excess, List<Event> events) {
+    static boolean loseAttackerExcess(GameState state, Frame.BattleFrame frame, int excess, List<Event> events) {
         List<UnitId> attackers = BattleQuery.unitsInContestedArea(state, frame, frame.attacker());
-        for (UnitId unit : attackers.subList(0, Math.min(excess, attackers.size()))) {
+        if (!allAlike(state, attackers)) {
+            events.add(new Event.ExcessUnitLossPending(frame.order(), BattleSide.ATTACKER, excess));
+            return true;
+        }
+        for (UnitId unit : attackers.subList(0, excess)) {
             events.add(new Event.UnitDestroyed(frame.attacker(), unit));
         }
+        return false;
+    }
+
+    /** Whether {@code units} differ in nothing but their figure number: same owner and type, and no hero or mind-controlled unit apart from the rest. */
+    private static boolean allAlike(GameState state, List<UnitId> units) {
+        return units.stream()
+                .map(id -> state.units().get(id))
+                .map(unit -> List.of(unit.id().owner(), unit.id().type(), unit.heroFrom(), unit.mindControlledBy()))
+                .distinct()
+                .count() <= 1;
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_260}/{@code RuleId.BTL_BG_310} (Step 9): {@code destroy.player()} must be
+     * whichever side the open {@code Frame.BattleFrame.pendingExcessUnitLoss} names, and {@code
+     * destroy.units()} exactly that many of his own units in the contested area. A choice that would
+     * leave the area over its unit limit is refused, which only happens when it gives up the one
+     * Assist unit {@code MOD-BW-130} doesn't count. Closes the battle once resolved.
+     */
+    static Decider.DecideOutcome decideDestroyExcessUnits(
+            GameState state, Catalog catalog, Command.DestroyExcessUnits destroy) {
+        BattleDecider.FrameTurn turn = BattleDecider.battleFrameTurn(state, destroy.order());
+        if (!(turn instanceof BattleDecider.FrameTurn.Ready(Frame.BattleFrame frame))) {
+            return ((BattleDecider.FrameTurn.Refused) turn).outcome();
+        }
+        if (frame.pendingExcessUnitLoss().isEmpty()) {
+            return new Decider.DecideOutcome.Refused(new Rejection.NoExcessUnitLossPending(RuleId.BTL_BG_260));
+        }
+        PendingBattleDecision.ExcessUnitLoss pending = frame.pendingExcessUnitLoss().get();
+        PlayerId expected = pending.side() == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
+        if (!destroy.player().equals(expected)) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.NotYourTurn(expected, destroy.player(), RuleId.BTL_BG_260));
+        }
+        List<UnitId> units = destroy.units();
+        if (units.size() != pending.requiredCount() || new HashSet<>(units).size() != units.size()) {
+            return new Decider.DecideOutcome.Refused(new Rejection.RetreatUnitCountMismatch(
+                    pending.requiredCount(), units.size(), RuleId.BTL_BG_260));
+        }
+        List<UnitId> inArea = BattleQuery.unitsInContestedArea(state, frame, destroy.player());
+        List<Event> events = new ArrayList<>();
+        for (UnitId unit : units) {
+            if (!inArea.contains(unit)) {
+                return new Decider.DecideOutcome.Refused(new Rejection.UnitNotInContestedArea(
+                        unit, frame.planet(), frame.areaIndex(), RuleId.BTL_BG_260));
+            }
+            events.add(new Event.UnitDestroyed(destroy.player(), unit));
+        }
+        GameState after = Applier.applyAll(state, events);
+        if (attackerExcess(after, catalog, frame) > 0) {
+            int limit = catalog.planets().get(new PlanetDefId(frame.planet().name()))
+                    .unitLimitPerArea().get(frame.areaIndex());
+            return new Decider.DecideOutcome.Refused(new Rejection.AreaUnitLimitExceeded(
+                    frame.planet(), frame.areaIndex(), limit, RuleId.BTL_BG_260));
+        }
+        return new Decider.DecideOutcome.Decided(concludeBattle(after, catalog, frame, events));
     }
 
     /**

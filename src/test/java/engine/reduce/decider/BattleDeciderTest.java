@@ -73,6 +73,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Stream;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.pcollections.HashTreePMap;
@@ -7510,6 +7511,186 @@ class BattleDeciderTest {
                         new Event.OrderReturned(ORDER, PLANET),
                         new Event.ExecutionTurnAdvanced(DEFENDER)),
                 decided.events());
+    }
+
+    // -- bug-reports#7: the attacker chooses which of his excess units are lost --
+
+    private static final UnitId BATTLECRUISER_HERO = new UnitId(ATTACKER, CatalogFixtures.TERRAN_BATTLECRUISER, 0);
+    private static final UnitId MARINE_7 = new UnitId(ATTACKER, CatalogFixtures.TERRAN_MARINE, 7);
+    private static final UnitId TANK_1 = new UnitId(ATTACKER, CatalogFixtures.TERRAN_SIEGE_TANK, 1);
+    private static final UnitId TANK_2 = new UnitId(ATTACKER, CatalogFixtures.TERRAN_SIEGE_TANK, 2);
+    private static final UnitId VULTURE_2 = new UnitId(ATTACKER, CatalogFixtures.TERRAN_VULTURE, 2);
+
+    /** The reported battle: five attackers, a hero Battlecruiser among them, in Pridewater's area 0 (unit limit 4). */
+    private static GameStateBuilder excessBehindARetreatCard(Player attacker) {
+        return new GameStateBuilder()
+                .broodWar(true)
+                .firstPlayer(ATTACKER)
+                .turnOrder(ATTACKER, DEFENDER)
+                .player(attacker)
+                .player(player(DEFENDER, Faction.ALDARIS, List.of(), List.of()))
+                .planet(PLANET, 3)
+                .unit(DEFENDER_UNIT, PLANET, 0)
+                .eventCard(RETREAT_EVENT_CARD, new EventCardLocation.InPlayArea(DEFENDER))
+                .order(new OrderId(DEFENDER, OrderType.MOBILIZE, false, 0), PLANET)
+                .order(ORDER, PLANET)
+                .stack(
+                        new Frame.BattleFrame(BattleStep.START_OF_BATTLE_ABILITIES, ORDER, PLANET, 0, ATTACKER, DEFENDER)
+                                .withAwaiting(Optional.of(BattleSide.DEFENDER)),
+                        new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)));
+    }
+
+    private static GameState reportedRetreat() {
+        return excessBehindARetreatCard(player(ATTACKER, Faction.MENGSK, List.of(), List.of()))
+                .heroUnit(BATTLECRUISER_HERO, PLANET, 0, new LeadershipCardId(Faction.MENGSK, Stage.II, 0))
+                .unit(MARINE_7, PLANET, 0)
+                .unit(TANK_1, PLANET, 0)
+                .unit(TANK_2, PLANET, 0)
+                .unit(VULTURE_2, PLANET, 0)
+                .build();
+    }
+
+    private static GameState afterDefenderPlaysRetreat(GameState state) {
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, Decider.decide(
+                state, CATALOG, new Command.UseRetreatEventCard(DEFENDER, ORDER, RETREAT_EVENT_CARD, 1)));
+        return Applier.applyAll(state, decided.events());
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_260}/{@code RuleId.BTL_BG_310}: {@code
+     * docs/reference/Ambiguous_rules_HQ_revised.pdf} ("Retreat Event Card") has the attacker decide
+     * which excess units are destroyed. The engine took the first by type name, his hero.
+     */
+    @Test
+    void useRetreatEventCardByTheDefenderAsksTheAttackerWhichExcessUnitIsLost() {
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, Decider.decide(
+                reportedRetreat(), CATALOG, new Command.UseRetreatEventCard(DEFENDER, ORDER, RETREAT_EVENT_CARD, 1)));
+
+        assertEquals(
+                List.of(
+                        new Event.EventCardDiscardedFromPlayArea(DEFENDER, RETREAT_EVENT_CARD),
+                        new Event.UnitMoved(DEFENDER_UNIT, PLANET, 1),
+                        new Event.BattleStepAdvanced(BattleStep.RESOLVE_RETREATS),
+                        new Event.ExcessUnitLossPending(ORDER, BattleSide.ATTACKER, 1)),
+                decided.events());
+    }
+
+    /** {@code RuleId.BTL_BG_260}: only the chosen unit is destroyed, then the battle is over. */
+    @Test
+    void destroyExcessUnitsDestroysOnlyTheChosenUnitAndClosesTheBattle() {
+        GameState state = afterDefenderPlaysRetreat(reportedRetreat());
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, Decider.decide(
+                state, CATALOG, new Command.DestroyExcessUnits(ATTACKER, ORDER, List.of(MARINE_7))));
+
+        assertEquals(
+                List.of(
+                        new Event.UnitDestroyed(ATTACKER, MARINE_7),
+                        new Event.BattleConcluded(ORDER, PLANET, 0, ATTACKER, DEFENDER),
+                        new Event.OrderReturned(ORDER, PLANET),
+                        new Event.ExecutionTurnAdvanced(DEFENDER)),
+                decided.events());
+        assertTrue(Applier.applyAll(state, decided.events()).units().get(BATTLECRUISER_HERO).heroFrom().isPresent());
+    }
+
+    /** {@code RuleId.BTL_BG_260}: each of the attacker's five units is offered, and nothing else to either player. */
+    @Test
+    void legalCommandsOffersEveryExcessUnitToTheAttackerOnly() {
+        GameState state = afterDefenderPlaysRetreat(reportedRetreat());
+        engine.EngineImpl engine = new engine.EngineImpl(CATALOG);
+
+        assertEquals(
+                Stream.of(BATTLECRUISER_HERO, MARINE_7, TANK_1, TANK_2, VULTURE_2)
+                        .map(unit -> (Command) new Command.DestroyExcessUnits(ATTACKER, ORDER, List.of(unit)))
+                        .toList(),
+                engine.legalCommands(state, ATTACKER).stream()
+                        .filter(command -> !(command instanceof Command.Forfeit)).toList());
+        assertTrue(engine.legalCommands(state, DEFENDER).stream().allMatch(Command.Forfeit.class::isInstance));
+    }
+
+    @Test
+    void destroyExcessUnitsRefusesAWrongPlayerOrChoice() {
+        GameState state = afterDefenderPlaysRetreat(reportedRetreat());
+
+        assertEquals(new Rejection.NotYourTurn(ATTACKER, DEFENDER, RuleId.BTL_BG_260),
+                refusal(state, new Command.DestroyExcessUnits(DEFENDER, ORDER, List.of(DEFENDER_UNIT))));
+        assertEquals(new Rejection.RetreatUnitCountMismatch(1, 0, RuleId.BTL_BG_260),
+                refusal(state, new Command.DestroyExcessUnits(ATTACKER, ORDER, List.of())));
+        assertEquals(new Rejection.RetreatUnitCountMismatch(1, 2, RuleId.BTL_BG_260),
+                refusal(state, new Command.DestroyExcessUnits(ATTACKER, ORDER, List.of(MARINE_7, TANK_1))));
+        assertEquals(new Rejection.UnitNotInContestedArea(DEFENDER_UNIT, PLANET, 0, RuleId.BTL_BG_260),
+                refusal(state, new Command.DestroyExcessUnits(ATTACKER, ORDER, List.of(DEFENDER_UNIT))));
+        assertEquals(new Rejection.NoExcessUnitLossPending(RuleId.BTL_BG_260),
+                refusal(reportedRetreat(), new Command.DestroyExcessUnits(ATTACKER, ORDER, List.of(MARINE_7))));
+    }
+
+    private static Rejection refusal(GameState state, Command command) {
+        return assertInstanceOf(DecideOutcome.Refused.class, Decider.decide(state, CATALOG, command)).rejection();
+    }
+
+    /** {@code RuleId.BTL_BG_260}: a hero among otherwise identical units is still worth a choice. */
+    @Test
+    void aHeroAmongUnitsOfItsOwnTypeIsStillAChoice() {
+        GameStateBuilder builder =
+                excessBehindARetreatCard(player(ATTACKER, Faction.MENGSK, List.of(), List.of()));
+        UnitId hero = new UnitId(ATTACKER, CatalogFixtures.TERRAN_MARINE, 0);
+        builder.heroUnit(hero, PLANET, 0, new LeadershipCardId(Faction.RAYNOR, Stage.I, 0));
+        for (int i = 1; i < 5; i++) {
+            builder.unit(new UnitId(ATTACKER, CatalogFixtures.TERRAN_MARINE, i), PLANET, 0);
+        }
+
+        GameState after = afterDefenderPlaysRetreat(builder.build());
+
+        assertTrue(after.units().containsKey(hero));
+        assertEquals(Optional.of(new PendingBattleDecision.ExcessUnitLoss(BattleSide.ATTACKER, 1)),
+                assertInstanceOf(Frame.BattleFrame.class, after.flow().stack().get(0)).pendingExcessUnitLoss());
+    }
+
+    /**
+     * {@code RuleId.MOD_BW_130}: with an Assist module one Assist unit doesn't count toward the
+     * limit, so giving up the only one would leave the area over it.
+     */
+    @Test
+    void destroyExcessUnitsRefusesGivingUpTheOnlyUncountedAssistUnit() {
+        UnitId queen = new UnitId(ATTACKER, CatalogFixtures.ZERG_QUEEN, 0);
+        GameStateBuilder builder = excessBehindARetreatCard(playerWithModuleCounts(
+                ATTACKER, Faction.OVERMIND, HashTreePMap.<ModuleType, Integer>empty().plus(ModuleType.ASSIST, 1)))
+                .unit(queen, PLANET, 0);
+        for (int i = 0; i < 5; i++) {
+            builder.unit(new UnitId(ATTACKER, CatalogFixtures.ZERG_ZERGLING, i), PLANET, 0);
+        }
+        GameState state = afterDefenderPlaysRetreat(builder.build());
+
+        assertEquals(new Rejection.AreaUnitLimitExceeded(PLANET, 0, 4, RuleId.BTL_BG_260),
+                refusal(state, new Command.DestroyExcessUnits(ATTACKER, ORDER, List.of(queen))));
+        assertInstanceOf(DecideOutcome.Decided.class, Decider.decide(
+                state, CATALOG, new Command.DestroyExcessUnits(ATTACKER, ORDER, List.of(ATTACKER_UNIT))));
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_260}/{@code RuleId.BTL_BG_310}: the same choice when an ordinary win
+     * leaves the attacker over the limit with every other area held by the enemy.
+     */
+    @Test
+    void anExcessRetreatWithNowhereToGoAsksWhichUnitIsLost() {
+        GameState state = excessBehindARetreatCard(player(ATTACKER, Faction.MENGSK, List.of(), List.of()))
+                .unit(DEFENDER_UNIT, PLANET, 1)
+                .unit(new UnitId(DEFENDER, CatalogFixtures.TERRAN_MARINE, 1), PLANET, 2)
+                .unit(BATTLECRUISER_HERO, PLANET, 0)
+                .unit(MARINE_7, PLANET, 0)
+                .unit(TANK_1, PLANET, 0)
+                .unit(TANK_2, PLANET, 0)
+                .unit(VULTURE_2, PLANET, 0)
+                .build();
+        Frame.BattleFrame frame =
+                new Frame.BattleFrame(BattleStep.RESOLVE_SPLASH_DAMAGE, ORDER, PLANET, 0, ATTACKER, DEFENDER);
+
+        assertEquals(
+                List.of(
+                        new Event.BattleStepAdvanced(BattleStep.RESOLVE_RETREATS),
+                        new Event.BattleOutcomeDetermined(ORDER, BattleOutcome.ATTACKER_WINS),
+                        new Event.ExcessUnitLossPending(ORDER, BattleSide.ATTACKER, 1)),
+                BattleOutcomeDecider.concludeBattleOutcome(state, CATALOG, frame));
     }
 
     // -- ui-browser#97: the Retreat card's area restriction and survivor order --
