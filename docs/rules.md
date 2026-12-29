@@ -1412,6 +1412,11 @@ _Base game (`BG`):_
   > that let anybody see something hidden (a drawn or flipped card, a random result). Such a move can't
   > be undone, nor anything before it. In a battle the turn ends when the opponent has to decide. It
   > goes with every other variant and scenario.
+- **[VAR-BG-160]** _(house rule, not in the rulebook)_ **AIs choose last:** AI players choose their
+  factions after all other players, in seating order among themselves (changes `SET-BG-020`).
+  > **Adopted interpretation:** only the order of that choice changes, not who goes first. A seat that
+  > passes from an AI to a person before it has a faction is back in its normal place. It goes with every
+  > other variant and scenario, and changes nothing where factions are dealt.
 
 **Brood War optional rules and game modes**
 

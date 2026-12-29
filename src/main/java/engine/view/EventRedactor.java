@@ -480,6 +480,7 @@ public final class EventRedactor {
             case Event.UndoPointSet set -> new RedactedEvent.UndoPointSet(set.player());
             case Event.UndoPointsCleared _ -> new RedactedEvent.UndoPointsCleared();
             case Event.MoveUndone undone -> new RedactedEvent.MoveUndone(undone.player());
+            case Event.FactionChoiceMoved moved -> new RedactedEvent.FactionChoiceMoved(moved.player(), moved.last());
             case Event.PlanningTurnsDropped dropped -> new RedactedEvent.PlanningTurnsDropped(dropped.player());
             case Event.UnusedLeadershipCardExecuted executed -> new RedactedEvent.UnusedLeadershipCardExecuted(
                     executed.player(), executed.eventCard(), executed.card(), executed.keptInPlayArea());

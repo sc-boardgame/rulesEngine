@@ -146,6 +146,26 @@ final class SetupDecider {
         return new Decider.DecideOutcome.Decided(events);
     }
 
+    /** {@code RuleId.VAR_BG_160}: {@code command.player()} joins those who choose their faction last, or leaves them. */
+    static Decider.DecideOutcome decideMoveFactionChoice(GameState state, Command.MoveFactionChoice command) {
+        PlayerId player = command.player();
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.SetupFrame setupFrame)) {
+            return new Decider.DecideOutcome.Refused(new Rejection.WrongPhase(RuleId.VAR_BG_160));
+        }
+        if (setupFrame.step() != SetupStep.CHOOSE_FACTIONS) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.WrongSetupStep(setupFrame.step(), RuleId.VAR_BG_160));
+        }
+        if (!VariantQuery.letsAisChooseFactionsLast(state) || !state.flow().turnOrder().contains(player)
+                || state.players().containsKey(player)
+                || SetupQuery.choosesFactionLast(state, player) == command.last()) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.FactionChoiceNotMovable(player, RuleId.VAR_BG_160));
+        }
+        return new Decider.DecideOutcome.Decided(List.of(new Event.FactionChoiceMoved(player, command.last())));
+    }
+
     /**
      * Folds every zero-player-agency Setup step currently open, in order, until landing on {@code
      * CHOOSE_FACTIONS} (awaiting commands) or a step past this milestone's own scope — a no-op the

@@ -44,13 +44,27 @@ public sealed interface Frame extends Serializable {
      * {@code engine.query.RoundQuery#seatingOrder} when {@link SetupStep#PLACE_Z_AXIS_ROUTES}
      * begins ({@code Event.ZAxisRoutePlacementBegan}), with the head removed after each player's
      * own attempt, successful or bounced alike. Empty at every other step.
+     *
+     * <p>{@code choosingFactionLast} ({@code VAR-BG-160}): who chooses his faction after everybody
+     * else. The engine doesn't know which players are AIs; whoever hosts the game says so.
      */
     record SetupFrame(
             SetupStep step, Optional<PendingBaseDecision> pendingBaseDecision,
             PVector<PlayerId> pendingZAxisRoutePlacement,
             Optional<PendingLeadershipChoice> pendingLeadershipChoice,
             Optional<PendingInstallationDecision> pendingInstallationDecision,
-            PVector<PendingStartingForce> pendingStartingForces) implements Frame {
+            PVector<PendingStartingForce> pendingStartingForces,
+            PSet<PlayerId> choosingFactionLast) implements Frame {
+
+        /** {@code choosingFactionLast} starts empty, and stays so without {@code Variant.AI_FACTIONS_LAST}. */
+        public SetupFrame(SetupStep step, Optional<PendingBaseDecision> pendingBaseDecision,
+                PVector<PlayerId> pendingZAxisRoutePlacement,
+                Optional<PendingLeadershipChoice> pendingLeadershipChoice,
+                Optional<PendingInstallationDecision> pendingInstallationDecision,
+                PVector<PendingStartingForce> pendingStartingForces) {
+            this(step, pendingBaseDecision, pendingZAxisRoutePlacement, pendingLeadershipChoice,
+                    pendingInstallationDecision, pendingStartingForces, HashTreePSet.empty());
+        }
 
         /** {@code pendingStartingForces} starts empty, and stays so outside scenarios. */
         public SetupFrame(SetupStep step, Optional<PendingBaseDecision> pendingBaseDecision,
@@ -82,7 +96,7 @@ public sealed interface Frame extends Serializable {
         /** {@code this} with {@code pendingLeadershipChoice} replaced — every other field carried over verbatim. */
         public SetupFrame withPendingLeadershipChoice(Optional<PendingLeadershipChoice> pendingLeadershipChoice) {
             return new SetupFrame(step, pendingBaseDecision, pendingZAxisRoutePlacement, pendingLeadershipChoice,
-                    pendingInstallationDecision, pendingStartingForces);
+                    pendingInstallationDecision, pendingStartingForces, choosingFactionLast);
         }
 
         /**
@@ -92,48 +106,54 @@ public sealed interface Frame extends Serializable {
         public SetupFrame withPendingInstallationDecision(
                 Optional<PendingInstallationDecision> pendingInstallationDecision) {
             return new SetupFrame(step, pendingBaseDecision, pendingZAxisRoutePlacement, pendingLeadershipChoice,
-                    pendingInstallationDecision, pendingStartingForces);
+                    pendingInstallationDecision, pendingStartingForces, choosingFactionLast);
         }
 
         /** {@code this} at {@code step} — every other field carried over verbatim. */
         public SetupFrame withStep(SetupStep step) {
             return new SetupFrame(step, pendingBaseDecision, pendingZAxisRoutePlacement, pendingLeadershipChoice,
-                    pendingInstallationDecision, pendingStartingForces);
+                    pendingInstallationDecision, pendingStartingForces, choosingFactionLast);
         }
 
         /** {@code this} with {@code pendingBaseDecision} replaced — every other field carried over verbatim. */
         public SetupFrame withPendingBaseDecision(Optional<PendingBaseDecision> pendingBaseDecision) {
             return new SetupFrame(step, pendingBaseDecision, pendingZAxisRoutePlacement, pendingLeadershipChoice,
-                    pendingInstallationDecision, pendingStartingForces);
+                    pendingInstallationDecision, pendingStartingForces, choosingFactionLast);
         }
 
         /** {@code this} with {@code pendingZAxisRoutePlacement} replaced — every other field carried over verbatim. */
         public SetupFrame withPendingZAxisRoutePlacement(PVector<PlayerId> pendingZAxisRoutePlacement) {
             return new SetupFrame(step, pendingBaseDecision, pendingZAxisRoutePlacement, pendingLeadershipChoice,
-                    pendingInstallationDecision, pendingStartingForces);
+                    pendingInstallationDecision, pendingStartingForces, choosingFactionLast);
         }
 
         /** {@code this} with {@code pendingStartingForces} replaced — every other field carried over verbatim. */
         public SetupFrame withPendingStartingForces(PVector<PendingStartingForce> pendingStartingForces) {
             return new SetupFrame(step, pendingBaseDecision, pendingZAxisRoutePlacement, pendingLeadershipChoice,
-                    pendingInstallationDecision, pendingStartingForces);
+                    pendingInstallationDecision, pendingStartingForces, choosingFactionLast);
+        }
+
+        /** {@code this} with {@code choosingFactionLast} replaced — every other field carried over verbatim. */
+        public SetupFrame withChoosingFactionLast(PSet<PlayerId> choosingFactionLast) {
+            return new SetupFrame(step, pendingBaseDecision, pendingZAxisRoutePlacement, pendingLeadershipChoice,
+                    pendingInstallationDecision, pendingStartingForces, choosingFactionLast);
         }
 
         private Object writeReplace() {
             return new SerialProxy(
                     step, pendingBaseDecision.orElse(null), pendingZAxisRoutePlacement,
                     pendingLeadershipChoice.orElse(null), pendingInstallationDecision.orElse(null),
-                    pendingStartingForces);
+                    pendingStartingForces, choosingFactionLast);
         }
 
         private record SerialProxy(
                 SetupStep step, PendingBaseDecision pendingBaseDecision, PVector<PlayerId> pendingZAxisRoutePlacement,
                 PendingLeadershipChoice pendingLeadershipChoice, PendingInstallationDecision pendingInstallationDecision,
-                PVector<PendingStartingForce> pendingStartingForces) implements Serializable {
+                PVector<PendingStartingForce> pendingStartingForces, PSet<PlayerId> choosingFactionLast) implements Serializable {
             private Object readResolve() {
                 return new SetupFrame(step, Optional.ofNullable(pendingBaseDecision), pendingZAxisRoutePlacement,
                         Optional.ofNullable(pendingLeadershipChoice), Optional.ofNullable(pendingInstallationDecision),
-                        pendingStartingForces);
+                        pendingStartingForces, choosingFactionLast);
             }
         }
     }

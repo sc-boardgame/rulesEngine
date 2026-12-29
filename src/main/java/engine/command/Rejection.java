@@ -1844,4 +1844,11 @@ public sealed interface Rejection {
     /** {@code player} has no move he may still undo ({@code RuleId.VAR_BG_150}). */
     record NothingToUndo(PlayerId player, RuleId rule) implements Rejection {
     }
+
+    /**
+     * {@code player}'s faction choice can't be moved: the rule isn't in play, he has no seat or a faction
+     * already, or he chooses when he should anyway ({@code RuleId.VAR_BG_160}).
+     */
+    record FactionChoiceNotMovable(PlayerId player, RuleId rule) implements Rejection {
+    }
 }

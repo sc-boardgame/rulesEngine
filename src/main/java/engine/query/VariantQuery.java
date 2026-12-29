@@ -44,6 +44,11 @@ public final class VariantQuery {
         return has(state, Variant.UNDO);
     }
 
+    /** {@code RuleId.VAR_BG_160}: AIs choose their factions after everybody else. */
+    public static boolean letsAisChooseFactionsLast(GameState state) {
+        return has(state, Variant.AI_FACTIONS_LAST);
+    }
+
     /** {@code RuleId.GAL_BG_010}, or {@code RuleId.VAR_BW_180}/{@code RuleId.VAR_BW_185}'s three tokens. */
     public static int startingPlanetsDealt(GameState state) {
         return has(state, Variant.MORE_STARTING_PLANET_TOKENS) || placesThirdPlanet(state) ? 3 : 2;

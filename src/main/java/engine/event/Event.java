@@ -3307,6 +3307,13 @@ public sealed interface Event {
     }
 
     /**
+     * {@code RuleId.VAR_BG_160}: {@code player} chooses his faction after everybody else ({@code last}),
+     * or in seating order again. Fully public.
+     */
+    record FactionChoiceMoved(PlayerId player, boolean last) implements Event {
+    }
+
+    /**
      * {@code RuleId.WIN_BG_100}: {@code player}, eliminated in the middle of a Planning Phase, places
      * no more orders and makes no more choices in it. Fully public.
      */

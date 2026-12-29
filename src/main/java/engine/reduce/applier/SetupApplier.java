@@ -27,6 +27,7 @@ import java.util.Optional;
 import org.pcollections.HashTreePMap;
 import org.pcollections.HashTreePSet;
 import org.pcollections.PMap;
+import org.pcollections.PSet;
 import org.pcollections.PVector;
 import org.pcollections.TreePVector;
 
@@ -61,6 +62,14 @@ final class SetupApplier {
     static GameState applyFirstPlayerReassigned(GameState state, Event.FirstPlayerReassigned event) {
         Flow flow = state.flow();
         return Applier.withFlow(state, new Flow(flow.round(), event.player(), flow.turnOrder(), flow.stack()));
+    }
+
+    /** {@code RuleId.VAR_BG_160}: puts {@code event.player()} among those who choose last, or takes him out. */
+    static GameState applyFactionChoiceMoved(GameState state, Event.FactionChoiceMoved event) {
+        Frame.SetupFrame setup = (Frame.SetupFrame) state.flow().stack().get(0);
+        PSet<PlayerId> last = setup.choosingFactionLast();
+        return withFlow(state, setup.withChoosingFactionLast(
+                event.last() ? last.plus(event.player()) : last.minus(event.player())));
     }
 
     /**
