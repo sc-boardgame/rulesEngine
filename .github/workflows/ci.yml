@@ -42,10 +42,6 @@ jobs:
   verify:
     name: verify (compile + tests + rule coverage)
     runs-on: ubuntu-latest
-    # The self-hosted Gitea runner also executes .github/workflows/ (see push-to-gitea.yml), and
-    # this job has no business running there — .gitea/workflows/ is that side's pipeline. On
-    # Gitea, github.server_url is the Gitea instance URL, so the job is skipped.
-    if: ${{ github.server_url == 'https://github.com' }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
