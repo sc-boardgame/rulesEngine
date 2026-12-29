@@ -1402,6 +1402,15 @@ public sealed interface Frame extends Serializable {
         }
 
         /**
+         * {@code pending} narrowed to {@link PendingBattleDecision.ExcessUnitLoss} — empty unless
+         * excess units are waiting to be destroyed. Mirrors {@link #pendingRetreat}.
+         */
+        public Optional<PendingBattleDecision.ExcessUnitLoss> pendingExcessUnitLoss() {
+            return pending.filter(p -> p instanceof PendingBattleDecision.ExcessUnitLoss)
+                    .map(p -> (PendingBattleDecision.ExcessUnitLoss) p);
+        }
+
+        /**
          * {@code pending} narrowed to {@link PendingBattleDecision.InstallationSwapOffer} — empty
          * unless a Step-9 close-out swap offer (BW9.15) is genuinely open. Mirrors {@link
          * #pendingRetreat}.

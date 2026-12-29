@@ -383,6 +383,20 @@ class EventRedactorTest {
         assertEquals(expected, forOwner);
     }
 
+    /** {@code RuleId.BTL_BG_260}/{@code RuleId.BTL_BG_310}: who must destroy excess units is always public. */
+    @Test
+    void excessUnitLossPendingIsFullyVisibleToEveryViewer() {
+        Event.ExcessUnitLossPending pending = new Event.ExcessUnitLossPending(
+                new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0), BattleSide.ATTACKER, 2);
+
+        RedactedEvent forNonOwner = EventRedactor.redact(pending, GameStateFixtures.RAYNOR);
+        RedactedEvent forOwner = EventRedactor.redact(pending, GameStateFixtures.KERRIGAN);
+
+        RedactedEvent.ExcessUnitLossPending expected = new RedactedEvent.ExcessUnitLossPending(BattleSide.ATTACKER, 2);
+        assertEquals(expected, forNonOwner);
+        assertEquals(expected, forOwner);
+    }
+
     /** {@code RuleId.BTL_BG_320} (M8.6): a battle concluding is always public. */
     @Test
     void battleConcludedIsFullyVisibleToEveryViewer() {

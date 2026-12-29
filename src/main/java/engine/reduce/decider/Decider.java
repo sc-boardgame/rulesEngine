@@ -494,6 +494,8 @@ public final class Decider {
             case Command.ChooseSkirmishTarget choose ->
                     SkirmishResolutionDecider.decideChooseSkirmishTarget(state, catalog, choose);
             case Command.Retreat retreat -> BattleOutcomeDecider.decideRetreat(state, catalog, retreat);
+            case Command.DestroyExcessUnits destroy ->
+                    BattleOutcomeDecider.decideDestroyExcessUnits(state, catalog, destroy);
             case Command.UseInfestCommandCenterSwap use ->
                     BattleOutcomeDecider.decideUseInfestCommandCenterSwap(state, catalog, use);
             case Command.DeclineInfestCommandCenterSwap decline ->

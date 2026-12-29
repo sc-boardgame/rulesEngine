@@ -1404,6 +1404,34 @@ class GameStateSerializationTest {
     }
 
     /**
+     * {@code Frame.BattleFrame.pending} ({@code RuleId.BTL_BG_260}): a present {@code
+     * PendingBattleDecision.ExcessUnitLoss} round-trips.
+     */
+    @Test
+    void battleFrameWithAPendingExcessUnitLossRoundTripsThroughSerialization() {
+        PlayerId attacker = new PlayerId("attacker");
+        PlayerId defender = new PlayerId("defender");
+        OrderId order = new OrderId(attacker, OrderType.MOBILIZE, false, 0);
+        PendingBattleDecision.ExcessUnitLoss pending =
+                new PendingBattleDecision.ExcessUnitLoss(BattleSide.ATTACKER, 1);
+        GameState original = new GameStateBuilder()
+                .firstPlayer(attacker)
+                .turnOrder(attacker, defender)
+                .planet(new PlanetId("abaddon"), 2)
+                .stack(new Frame.BattleFrame(
+                                BattleStep.RESOLVE_RETREATS, order, new PlanetId("abaddon"), 0, attacker, defender)
+                        .withPending(java.util.Optional.of(pending)))
+                .build();
+
+        GameState restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+        Frame.BattleFrame frame = (Frame.BattleFrame) restored.flow().stack().get(0);
+        assertEquals(java.util.Optional.of(pending), frame.pendingExcessUnitLoss());
+    }
+
+    /**
      * {@code Skirmish.splashTriggeredBy}/{@code Frame.BattleFrame.triggeredSplash} (M9.7, {@code
      * KEY-BG-140}/{@code KEY-BG-150}/{@code BTL-BG-230}): a skirmish with a nonempty {@code
      * splashTriggeredBy}, plus a battle-level accumulator holding both a {@code CardTriggered} and

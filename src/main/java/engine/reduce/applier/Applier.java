@@ -123,6 +123,7 @@ public final class Applier {
             case Event.BattleOutcomeDetermined determined ->
                     BattleApplier.applyBattleOutcomeDetermined(state, determined);
             case Event.RetreatPending pending -> BattleApplier.applyRetreatPending(state, pending);
+            case Event.ExcessUnitLossPending pending -> BattleApplier.applyExcessUnitLossPending(state, pending);
             case Event.BattleConcluded concluded -> BattleApplier.applyBattleConcluded(state, concluded);
             case Event.InstallationSwapOfferAwaited awaited ->
                     BattleApplier.applyInstallationSwapOfferAwaited(state, awaited);

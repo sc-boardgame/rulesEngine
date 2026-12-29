@@ -205,6 +205,19 @@ class BattleApplierTest {
                 Optional.of(new PendingBattleDecision.Retreat(BattleSide.ATTACKER, 2)), battleFrame.pendingRetreat());
     }
 
+    /** {@code RuleId.BTL_BG_260}/{@code RuleId.BTL_BG_310}: installs the choice of which excess units are lost. */
+    @Test
+    void excessUnitLossPendingInstallsThePendingChoice() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen();
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 3);
+
+        GameState next = Applier.apply(state, new Event.ExcessUnitLossPending(order, BattleSide.ATTACKER, 2));
+
+        Frame.BattleFrame battleFrame = assertInstanceOf(Frame.BattleFrame.class, next.flow().stack().get(0));
+        assertEquals(Optional.of(new PendingBattleDecision.ExcessUnitLoss(BattleSide.ATTACKER, 2)),
+                battleFrame.pendingExcessUnitLoss());
+    }
+
     /**
      * {@code RuleId.KEY_BG_100} (M9.6, {@code BTL-BG-290}'s exception): the same fold, but for the
      * defender's own retreat obligation — {@code PendingBattleDecision.Retreat} was already generic

@@ -880,7 +880,7 @@ public sealed interface Rejection {
 
     /**
      * {@code Command.PlaceStartingForces} would push {@code areaIndex} of {@code planet} past its
-     * printed {@code limit} ({@code RuleId.UNIT_BG_010}/{@code RuleId.GAL_BG_160}: bases don't
+     * printed {@code limit}, or {@code Command.DestroyExcessUnits} would leave it past that limit ({@code RuleId.UNIT_BG_010}/{@code RuleId.GAL_BG_160}: bases don't
      * count toward it, {@code RuleId.UNIT_BG_020}, but every unit already there plus every one
      * this command assigns there does).
      */
@@ -1263,6 +1263,13 @@ public sealed interface Rejection {
      * ({@code RuleId.BTL_BG_310}).
      */
     record NoRetreatPending(RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.DestroyExcessUnits} ({@code RuleId.BTL_BG_260}) was submitted while the open
+     * {@code Frame.BattleFrame.pendingExcessUnitLoss} is empty.
+     */
+    record NoExcessUnitLossPending(RuleId rule) implements Rejection {
     }
 
     /**

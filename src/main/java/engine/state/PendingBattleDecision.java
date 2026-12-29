@@ -11,7 +11,7 @@ import org.pcollections.PSet;
  * A player decision {@code Frame.BattleFrame} is genuinely paused on — held in {@code
  * Frame.BattleFrame.pending}.
  *
- * <p>Four variants, not five/six, because the four Step-7 concerns are not mutually exclusive
+ * <p>One variant for Step 7, because the four Step-7 concerns are not mutually exclusive
  * alternatives: {@code SkirmishPipeline}'s own {@code COMPARE_AND_DESTROY} stage can,
  * within one skirmish, open a cloak-withdrawal pause for one side and a {@code GVF-BG-040} target
  * choice for the other in the very same {@code decide} call — both are genuinely outstanding at
@@ -227,6 +227,14 @@ public sealed interface PendingBattleDecision extends Serializable {
      * all ({@code BTL-BG-270}/{@code 280}).
      */
     record Retreat(BattleSide side, int requiredCount) implements PendingBattleDecision {
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_260}/{@code RuleId.BTL_BG_310} (Step 9): {@code side} has {@code
+     * requiredCount} units too many in the contested area and no way to retreat them, and owes
+     * {@code Command.DestroyExcessUnits} naming which ones are lost.
+     */
+    record ExcessUnitLoss(BattleSide side, int requiredCount) implements PendingBattleDecision {
     }
 
     /**

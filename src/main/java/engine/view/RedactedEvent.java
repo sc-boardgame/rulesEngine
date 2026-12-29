@@ -980,6 +980,12 @@ public sealed interface RedactedEvent {
     }
 
     /**
+     * {@code BTL-BG-260}/{@code BTL-BG-310}: who must destroy excess units is always public.
+     */
+    record ExcessUnitLossPending(BattleSide side, int requiredCount) implements RedactedEvent {
+    }
+
+    /**
      * {@code BTL-BG-320}: a battle concluding is always public.
      */
     record BattleConcluded(PlanetId planet, int areaIndex, PlayerId attacker, PlayerId defender)

@@ -316,6 +316,8 @@ public final class EventRedactor {
                     new RedactedEvent.BattleOutcomeDetermined(determined.outcome());
             case Event.RetreatPending pending -> new RedactedEvent.RetreatPending(
                     pending.side(), pending.requiredCount());
+            case Event.ExcessUnitLossPending pending -> new RedactedEvent.ExcessUnitLossPending(
+                    pending.side(), pending.requiredCount());
             case Event.BattleConcluded concluded -> new RedactedEvent.BattleConcluded(
                     concluded.planet(), concluded.areaIndex(), concluded.attacker(), concluded.defender());
             case Event.InstallationSwapOfferAwaited awaited ->
