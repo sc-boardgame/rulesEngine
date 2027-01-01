@@ -596,7 +596,7 @@ class RuleCoverageReportTest {
             // BW12 (docs/plans/bw12-optional-rules-plan.md): the optional rules and game modes.
             "VAR-BG-010", "VAR-BG-020", "VAR-BG-030", "VAR-BG-040", "VAR-BG-050", "VAR-BG-060",
             "VAR-BG-070", "VAR-BG-080", "VAR-BG-090", "VAR-BG-100", "VAR-BG-110", "VAR-BG-120",
-            "VAR-BG-130", "VAR-BG-140", "VAR-BG-150", "VAR-BG-160", "VAR-BW-150", "VAR-BW-160", "VAR-BW-170", "VAR-BW-180",
+            "VAR-BG-130", "VAR-BG-140", "VAR-BG-150", "VAR-BG-160", "VAR-BG-170", "VAR-BW-150", "VAR-BW-160", "VAR-BW-170", "VAR-BW-180",
             "VAR-BW-185", "VAR-BW-190", "VAR-BW-200", "VAR-BW-210",
             // BW14 (docs/plans/bw14-scenarios-plan.md): the scenarios.
             "SCEN-BW-010", "SCEN-BW-020", "SCEN-BW-030", "SCEN-BW-040", "SCEN-BW-050", "SCEN-BW-060",
@@ -612,10 +612,10 @@ class RuleCoverageReportTest {
     void m3ThroughM104AreImplementedAndTestedAndNothingElseIsYet() {
         RuleCoverageReport.Coverage coverage = RuleCoverageReport.compute();
 
-        assertEquals(384, coverage.total());
+        assertEquals(385, coverage.total());
         assertEquals(IMPLEMENTED_RULES, coverage.implementedIds());
         assertEquals(IMPLEMENTED_RULES, coverage.testedIds());
-        assertEquals(384 - IMPLEMENTED_RULES.size(), coverage.unimplementedCount());
+        assertEquals(385 - IMPLEMENTED_RULES.size(), coverage.unimplementedCount());
     }
 
     @Test

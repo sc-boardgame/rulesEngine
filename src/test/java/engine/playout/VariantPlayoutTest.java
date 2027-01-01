@@ -36,6 +36,7 @@ class VariantPlayoutTest {
             new Config(4, false, Set.of(Variant.TEAM_PLAY), 5),
             new Config(6, true, Set.of(Variant.TEAM_PLAY), 3),
             new Config(4, true, Set.of(Variant.TEAM_PLAY, Variant.GALACTIC_CONQUEST), 2),
+            new Config(4, true, Set.of(Variant.TEAM_PLAY, Variant.TEAMS_CHOOSE_FACTIONS), 2),
             new Config(3, true, Set.of(Variant.RANDOMIZED_FACTIONS, Variant.MORE_STARTING_PLANET_TOKENS), 6),
             new Config(2, true, Set.of(Variant.DISPOSABLE_SPECIAL_ORDERS), 10),
             new Config(3, true, Set.of(Variant.LARGER_GALAXY), 4),

@@ -22,6 +22,8 @@ import engine.query.ComponentLimitQuery;
 import engine.query.ConstructionQuery;
 import engine.query.LeadershipChoiceQuery;
 import engine.query.RegroupingQuery;
+import engine.query.RoundQuery;
+import engine.query.SetupQuery;
 import engine.query.VariantQuery;
 import engine.query.WinQuery;
 import engine.reduce.applier.Applier;
@@ -122,6 +124,40 @@ class VariantRulesTest {
 
         assertEquals(4, opened.players().values().stream().map(Player::faction).distinct().count());
         assertEquals(SetupStep.PLACE_PLANETS_ROUND_1, setup(opened).step());
+    }
+
+    /** {@code RuleId.VAR_BG_170}: teams choose in the normal order, and stay who they were. */
+    @Test
+    void teamsCanChooseTheirFactions() {
+        GameState opened = Decider.opened(
+                newGame(4, false, 3, Variant.TEAM_PLAY, Variant.TEAMS_CHOOSE_FACTIONS), CATALOG);
+        assertEquals(SetupStep.CHOOSE_FACTIONS, setup(opened).step());
+
+        // Raynor and Mengsk are both Terran, and go to teammates.
+        List<Faction> wanted = List.of(Faction.RAYNOR, Faction.ALDARIS, Faction.MENGSK, Faction.KERRIGAN);
+        List<PlayerId> order = List.copyOf(RoundQuery.seatingOrder(opened));
+        GameState state = opened;
+        for (int i = 0; i < order.size(); i++) {
+            assertEquals(Optional.of(order.get(i)), SetupQuery.currentFactionChooser(state));
+            state = reduced(state, new Command.ChooseFaction(order.get(i), wanted.get(i)));
+        }
+
+        assertEquals(SetupStep.PLACE_PLANETS_ROUND_1, setup(state).step());
+        for (int i = 0; i < order.size(); i++) {
+            assertEquals(wanted.get(i), state.players().get(order.get(i)).faction());
+        }
+        assertTrue(VariantQuery.areTeammates(state, order.get(0), order.get(2)));
+        assertTrue(VariantQuery.areTeammates(state, order.get(1), order.get(3)));
+    }
+
+    /** {@code RuleId.VAR_BG_170}: nothing to choose without teams, or where the factions are dealt anyway. */
+    @Test
+    void choosingTeamsNeedTeamPlayAndNoRandomizedFactions() {
+        assertEquals(RuleId.VAR_BG_170, violation(true, 4, Variant.TEAMS_CHOOSE_FACTIONS));
+        assertEquals(RuleId.VAR_BG_170, violation(true, 4,
+                Variant.TEAM_PLAY, Variant.TEAMS_CHOOSE_FACTIONS, Variant.RANDOMIZED_FACTIONS));
+        assertEquals(Optional.empty(), new Ruleset(true, HashTreePSet.from(List.of(Variant.TEAM_PLAY,
+                Variant.TEAMS_CHOOSE_FACTIONS, Variant.SURVIVAL, Variant.AI_FACTIONS_LAST, Variant.UNDO))).violation(6));
     }
 
     /** {@code RuleId.VAR_BW_180}: three planets to choose from, two placed, the third goes back to the box. */

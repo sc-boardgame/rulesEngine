@@ -42,8 +42,9 @@ public record Ruleset(boolean broodWar, PSet<Variant> variants) implements Seria
      * What makes this ruleset unplayable with {@code playerCount} players, if anything: a Brood War
      * flag without Brood War ({@code RuleId.VAR_BW_150}), a second game mode or a game mode next to
      * an optional rule ({@code RuleId.VAR_BW_210}), Team Play without four or six players ({@code
-     * RuleId.VAR_BG_050}), or a scenario next to anything else or with the wrong number of players
-     * ({@code RuleId.SCEN_BW_090}, {@code RuleId.SCEN_BW_010}). The house rules go with everything
+     * RuleId.VAR_BG_050}), teams that choose their factions without teams or where factions are dealt
+     * ({@code RuleId.VAR_BG_170}), or a scenario next to anything else or with the wrong number of players
+     * ({@code RuleId.SCEN_BW_090}, {@code RuleId.SCEN_BW_010}). The other house rules go with everything
      * ({@code RuleId.VAR_BG_150}, {@code RuleId.VAR_BG_160}). Whoever offers a ruleset asks this
      * first; {@link GameState#newGame} refuses to start a game that fails it.
      */
@@ -68,6 +69,15 @@ public record Ruleset(boolean broodWar, PSet<Variant> variants) implements Seria
         if (variants.contains(Variant.TEAM_PLAY) && playerCount != 4 && playerCount != 6) {
             return Optional.of(new Violation(
                     RuleId.VAR_BG_050, "TEAM_PLAY needs four or six players, not " + playerCount));
+        }
+        if (variants.contains(Variant.TEAMS_CHOOSE_FACTIONS)) {
+            if (!variants.contains(Variant.TEAM_PLAY)) {
+                return Optional.of(new Violation(RuleId.VAR_BG_170, "TEAMS_CHOOSE_FACTIONS needs TEAM_PLAY"));
+            }
+            if (variants.contains(Variant.RANDOMIZED_FACTIONS)) {
+                return Optional.of(new Violation(
+                        RuleId.VAR_BG_170, "TEAMS_CHOOSE_FACTIONS cannot be combined with RANDOMIZED_FACTIONS"));
+            }
         }
         return Optional.empty();
     }
