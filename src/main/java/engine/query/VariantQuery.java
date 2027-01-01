@@ -29,9 +29,13 @@ public final class VariantQuery {
         return state.ruleset().variants().contains(variant);
     }
 
-    /** {@code RuleId.VAR_BW_160}/{@code RuleId.VAR_BG_060}: factions are dealt at random, not chosen. */
+    /**
+     * {@code RuleId.VAR_BW_160}/{@code RuleId.VAR_BG_060}: factions are dealt at random, not chosen,
+     * unless teams choose theirs ({@code RuleId.VAR_BG_170}).
+     */
     public static boolean dealsFactions(GameState state) {
-        return has(state, Variant.RANDOMIZED_FACTIONS) || has(state, Variant.TEAM_PLAY);
+        return has(state, Variant.RANDOMIZED_FACTIONS)
+                || has(state, Variant.TEAM_PLAY) && !has(state, Variant.TEAMS_CHOOSE_FACTIONS);
     }
 
     /** {@code RuleId.VAR_BW_170}: a special order may be executed at the cost of its token. */

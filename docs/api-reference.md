@@ -1333,6 +1333,8 @@
 > other variant; command `MoveFactionChoice`; rejection `FactionChoiceNotMovable`; event
 > `FactionChoiceMoved`; `SetupFrame.choosingFactionLast`. No catalog change.
 >
+> **Teams choose factions** (§3.20): `Variant.TEAMS_CHOOSE_FACTIONS`. No new command or event, no catalog change.
+>
 > Rule IDs like `PLAN-BG-040` reference [`rules.md`](rules.md).
 >
 > **Keeping this current:** this document has no build-time check keeping it honest — nothing
@@ -2049,7 +2051,8 @@ Galactic Conquest and Team Play needs Brood War. Scenarios are in §3.21.
 | `LARGER_GALAXY` | Three planets placed (`SetupStep.PLACE_PLANETS_ROUND_3`, in turn order), one base, 25 points to win, no special-victory Leadership card and no Special Victory. |
 | `NO_LEADERSHIP_CARDS` | Everybody holds his special-victory card from the start; nobody ever chooses one. |
 | `DISPOSABLE_SPECIAL_ORDERS` | `ExecuteOrderRemovingToken` next to `ExecuteOrder`. |
-| `TEAM_PLAY` | Factions are dealt. With `n` seats there are `n / 2` teams, and seat `i` of `Flow.turnOrder` is in team `i % (n / 2)`. Teammates win together with 30 combined points (40 against Aldaris' team, 50 in a Larger Galaxy); `VictoryStandings` hold the team's combined numbers and `GameEnded.winners` the whole team. |
+| `TEAM_PLAY` | Factions are dealt, unless `TEAMS_CHOOSE_FACTIONS` is on. With `n` seats there are `n / 2` teams, and seat `i` of `Flow.turnOrder` is in team `i % (n / 2)`. Teammates win together with 30 combined points (40 against Aldaris' team, 50 in a Larger Galaxy); `VictoryStandings` hold the team's combined numbers and `GameEnded.winners` the whole team. |
+| `TEAMS_CHOOSE_FACTIONS` | (`VAR-BG-170`) `ChooseFaction` in Team Play, as in a normal game. Needs `TEAM_PLAY`; not with `RANDOMIZED_FACTIONS`. |
 | `GALACTIC_CONQUEST` | No conquest points and no "The End Draws Near": last player or team standing. The Event deck is rebuilt when it runs out. |
 | `SURVIVAL` | Galactic Conquest, plus: no base means eliminated, destroyed bases can't be rebuilt, conquest points become resource tokens. |
 
@@ -2140,7 +2143,7 @@ A `Ruleset` holds at most one scenario and nothing else with it. `Ruleset.scenar
   with `last` false if a person takes the seat; an AI can also send it for itself.
 - Legal at `SetupStep.CHOOSE_FACTIONS`, whoever's turn it is, until `player` has a faction. `legalCommands`
   never offers it.
-- Where factions are dealt (`RANDOMIZED_FACTIONS`, `TEAM_PLAY`) the variant changes nothing.
+- Where factions are dealt (`RANDOMIZED_FACTIONS`, `TEAM_PLAY` without `TEAMS_CHOOSE_FACTIONS`) the variant changes nothing.
 
 ---
 
@@ -3237,7 +3240,7 @@ holding two grants records two equal entries.
 | `ModuleType` | `SUPPLY`, `RESEARCH_AND_DEVELOPMENT`, `AIR_SUPPORT`, `DEFENSIVE`, `ASSIST`, `OFFENSIVE` (`MOD-BW-110`…`140`; `DEFENSIVE`'s own effect landed BW7.1, `ASSIST`'s BW7.2, `OFFENSIVE`'s BW7.3 — all three command/query-gated, none folded into `abilities`) |
 | `CombatCardSlot` | `STANDARD`, `REINFORCEMENT` |
 | `Depletion` | `NONE`, `PARTIALLY_DEPLETED`, `FULLY_DEPLETED` |
-| `Variant` | `GALACTIC_CONQUEST`, `TEAM_PLAY`, `RANDOMIZED_FACTIONS`, `DISPOSABLE_SPECIAL_ORDERS`, `MORE_STARTING_PLANET_TOKENS`, `LARGER_GALAXY`, `NO_LEADERSHIP_CARDS`, `SURVIVAL`, `QUEST_FOR_URAJ_AND_KHALIS`, `EYE_OF_THE_STORM`, `DESPERATE_ALLIANCE`, `TRUMP_CARD` |
+| `Variant` | `GALACTIC_CONQUEST`, `TEAM_PLAY`, `RANDOMIZED_FACTIONS`, `DISPOSABLE_SPECIAL_ORDERS`, `MORE_STARTING_PLANET_TOKENS`, `LARGER_GALAXY`, `NO_LEADERSHIP_CARDS`, `SURVIVAL`, `QUEST_FOR_URAJ_AND_KHALIS`, `EYE_OF_THE_STORM`, `DESPERATE_ALLIANCE`, `TRUMP_CARD`, `UNDO`, `AI_FACTIONS_LAST`, `TEAMS_CHOOSE_FACTIONS` |
 | `ScenarioItem` | `URAJ_CRYSTAL`, `KHALIS_CRYSTAL`, `PSI_EMITTER` |
 | `ScenarioGoal` | `BOTH_CRYSTALS_HOME`, `BOTH_HEROES_DESTROYED`, `CONQUEST_POINTS`, `OVERMIND_REACHED`, `RAYNOR_DEFEATED`, `DYLAR_IV_FALLEN`, `ZERG_BASES_DESTROYED`, `END_DRAWS_NEAR`, `ROUNDS_SURVIVED` |
 

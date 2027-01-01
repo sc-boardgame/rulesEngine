@@ -112,6 +112,15 @@ class AiFactionsLastTest {
     }
 
     @Test
+    void itWorksWhereTeamsChoose() {
+        GameState state = newGame(Variant.AI_FACTIONS_LAST, Variant.TEAM_PLAY, Variant.TEAMS_CHOOSE_FACTIONS);
+        List<PlayerId> order = normalOrder(state);
+
+        assertEquals(List.of(order.get(1), order.get(2), order.get(3), order.get(0)),
+                choose(move(state, order.get(0), true)));
+    }
+
+    @Test
     void nobodyIsOfferedItAndNobodyCanUndoIt() {
         GameState state = newGame(Variant.AI_FACTIONS_LAST, Variant.UNDO);
         PlayerId first = normalOrder(state).get(0);

@@ -1417,6 +1417,12 @@ _Base game (`BG`):_
   > **Adopted interpretation:** only the order of that choice changes, not who goes first. A seat that
   > passes from an AI to a person before it has a faction is back in its normal place. It goes with every
   > other variant and scenario, and changes nothing where factions are dealt.
+- **[VAR-BG-170]** _(house rule, not in the rulebook)_ **Teams choose factions:** in the Team Play
+  variant the players choose their factions as in a normal game, instead of `VAR-BG-060`'s random
+  assignment.
+  > **Adopted interpretation:** the teams are still set before, and everybody chooses in the normal
+  > order (`SET-BG-020`). Teammates may take factions of the same race. It needs Team Play and can't be
+  > combined with Randomized Factions (`VAR-BW-160`).
 
 **Brood War optional rules and game modes**
 
