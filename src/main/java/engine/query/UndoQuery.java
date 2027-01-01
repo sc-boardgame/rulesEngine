@@ -52,7 +52,7 @@ public final class UndoQuery {
     }
 
     /**
-     * Whether somebody sees something hidden: a card, or how a random choice came out. A technology
+     * Whether somebody sees something hidden: an order, a card, or how a random choice came out. A technology
      * that is bought only shuffles cards nobody sees into a deck, and an Event card is drawn unread
      * ({@code RuleId.EXEC_BG_060}).
      */
@@ -60,7 +60,7 @@ public final class UndoQuery {
         return switch (event) {
             case Event.TechnologyPurchased _, Event.TechnologyGrantedByEventCard _,
                  Event.TechnologyGrantedByHeroGain _ -> false;
-            case Event.EventCardDrawnForImmediateExecution _, Event.EventCardsRevealedToOwner _,
+            case Event.OrderRevealed _, Event.EventCardDrawnForImmediateExecution _, Event.EventCardsRevealedToOwner _,
                  Event.LeadershipCardsRevealed _, Event.CombatDeckSearchPending _, Event.CombatCardsFlipped _,
                  Event.SkirmishCardsRevealed _ -> true;
             default -> event.rngAfter().isPresent();

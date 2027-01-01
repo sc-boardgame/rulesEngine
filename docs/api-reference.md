@@ -2127,7 +2127,7 @@ A `Ruleset` holds at most one scenario and nothing else with it. `Ruleset.scenar
 - `PlayerView.undoableMoves` says how many moves in a row the viewer may undo now; at 0 it is refused with
   `NothingToUndo`. `legalCommands` never offers it.
 - A move can't be undone once the turn is over (in a battle: once the opponent has to decide), once another
-  player has moved, or if it let anybody see something hidden. That ends the undoing of everything before it, too.
+  player has moved, or if it let anybody see something hidden, such as a revealed order. That ends the undoing of everything before it, too.
 - With the variant on, `UndoPointSet` leads the events of every move that can be undone, and
   `UndoPointsCleared` those of the first one that can't.
 - **`MoveUndone` stands alone and doesn't say what changed.** A client that keeps its own state from events has
