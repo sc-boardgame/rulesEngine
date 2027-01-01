@@ -49,7 +49,7 @@ class UndoPlayoutTest {
     private static final int STEP_CAP = 2_500;
 
     /** How often a player undoes a move he may undo. */
-    private static final double UNDO = 0.15;
+    private static final double UNDO = 0.3;
 
     private record Config(int players, boolean broodWar, Set<Variant> variants, int seeds) {
     }
@@ -97,6 +97,7 @@ class UndoPlayoutTest {
                 continue;
             }
             assertInstanceOf(Event.UndoPointSet.class, reduced.events().get(0));
+            assertTrue(reduced.events().stream().noneMatch(Event.OrderRevealed.class::isInstance), command::toString);
             assertNothingWasSeen(before, command, reduced, seats, pick);
 
             ReduceResult.Reduced back = reduced(state, new Command.Undo(actor));

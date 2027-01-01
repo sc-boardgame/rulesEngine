@@ -52,7 +52,7 @@ class UndoTest {
 
     @Test
     void movesAreUndoneOneAfterTheOtherTheLastOneFirst() {
-        Move second = move(ON, Command.ExecuteOrder.class, move -> undoable(move.after(), move.player()) == 2);
+        Move second = move(ON, Command.BuildUnit.class, move -> undoable(move.after(), move.player()) == 2);
         PlayerId player = second.player();
 
         GameState once = undo(second.after(), player);
@@ -62,8 +62,7 @@ class UndoTest {
         GameState twice = undo(once, player);
         assertEquals(0, undoable(twice, player));
         assertTrue(twice.undoPoints().isEmpty());
-        assertInstanceOf(Command.RevealOrder.class, ENGINE.legalCommands(twice, player).stream()
-                .filter(command -> !command.getClass().getSimpleName().startsWith("Destroy")).findFirst().orElseThrow());
+        assertTrue(ENGINE.legalCommands(twice, player).stream().anyMatch(Command.ExecuteOrder.class::isInstance));
         assertEquals(new Rejection.NothingToUndo(player, RuleId.VAR_BG_150), refusal(twice, player));
     }
 
@@ -88,11 +87,11 @@ class UndoTest {
 
     @Test
     void theOtherPlayerCanNotUndoIt() {
-        Move revealed = move(ON, Command.RevealOrder.class, _ -> true);
-        PlayerId other = revealed.player().equals(P1) ? P2 : P1;
+        Move built = move(ON, Command.BuildUnit.class, _ -> true);
+        PlayerId other = built.player().equals(P1) ? P2 : P1;
 
-        assertEquals(0, undoable(revealed.after(), other));
-        assertEquals(new Rejection.NothingToUndo(other, RuleId.VAR_BG_150), refusal(revealed.after(), other));
+        assertEquals(0, undoable(built.after(), other));
+        assertEquals(new Rejection.NothingToUndo(other, RuleId.VAR_BG_150), refusal(built.after(), other));
     }
 
     @Test
@@ -101,6 +100,18 @@ class UndoTest {
         assertFinal(move(ON, Command.PassBuildStep.class,
                 move -> move.events().stream().anyMatch(Event.ExecutionTurnAdvanced.class::isInstance)
                         && !move.before().undoPoints().isEmpty()));
+    }
+
+    /** The other players have seen it. */
+    @Test
+    void aRevealedOrderIsFinal() {
+        Move revealed = move(ON, Command.RevealOrder.class, _ -> true);
+        assertFinal(revealed);
+
+        Move executed = move(ON, Command.ExecuteOrder.class, move -> undoable(move.after(), move.player()) > 0);
+        GameState back = undo(executed.after(), executed.player());
+        assertEquals(executed.before(), back);
+        assertEquals(new Rejection.NothingToUndo(executed.player(), RuleId.VAR_BG_150), refusal(back, executed.player()));
     }
 
     @Test
@@ -139,27 +150,27 @@ class UndoTest {
     /** Whoever picks among the legal commands must not go back and forth. */
     @Test
     void itIsNotOfferedButCounted() {
-        Move revealed = move(ON, Command.RevealOrder.class, _ -> true);
+        Move built = move(ON, Command.BuildUnit.class, _ -> true);
 
-        assertTrue(ENGINE.legalCommands(revealed.after(), revealed.player()).stream()
+        assertTrue(ENGINE.legalCommands(built.after(), built.player()).stream()
                 .noneMatch(Command.Undo.class::isInstance));
-        assertEquals(1, undoable(revealed.after(), revealed.player()));
+        assertTrue(undoable(built.after(), built.player()) > 0);
     }
 
     /** An earlier position holds every hidden card of the game. */
     @Test
     void nobodySeesTheEarlierPositions() {
-        Move revealed = move(ON, Command.RevealOrder.class, _ -> true);
+        Move built = move(ON, Command.BuildUnit.class, _ -> true);
 
         for (PlayerId seat : List.of(P1, P2)) {
-            PlayerView view = ENGINE.viewFor(revealed.after(), seat);
+            PlayerView view = ENGINE.viewFor(built.after(), seat);
             assertTrue(view.state().undoPoints().isEmpty());
         }
     }
 
     @Test
     void itSurvivesSaving() throws IOException, ClassNotFoundException {
-        GameState state = move(ON, Command.ExecuteOrder.class, move -> undoable(move.after(), move.player()) == 2).after();
+        GameState state = move(ON, Command.BuildUnit.class, move -> undoable(move.after(), move.player()) == 2).after();
 
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try (ObjectOutputStream out = new ObjectOutputStream(bytes)) {
