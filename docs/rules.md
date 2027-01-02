@@ -474,6 +474,9 @@ new subsystems.
 - **[REGR-BG-110]** Step 5: each player gains conquest points equal to the sum of the conquest
   point values of all areas he controls (each conquest area shows a numeral in its conquest
   point icon).
+  _Clarification (`docs/reference/Ambiguous_rules_HQ_revised.pdf`, "The Overmind"): the point for the Overmind's
+  installation is gained in this step, not at the start of the phase, so not in a round whose Step 1
+  destroyed it._
 - **[REGR-BG-120]** Step 6: if one or more players have 15+ conquest points, the game ends
   immediately and the player with the most conquest points wins (see `WIN-BG-*`).
 - **[REGR-BG-130]** Step 7: if any player has achieved his faction's special victory objective,
@@ -481,6 +484,8 @@ new subsystems.
 - **[REGR-BG-140]** Step 8: players simultaneously and secretly read the Event cards they drew
   this round. Then, clockwise from the first player, each player may execute **one** of his
   Event cards; his remaining Event cards are revealed and discarded without effect.
+  _Clarification (`docs/reference/Ambiguous_rules_HQ_revised.pdf`, "Versatile Strategy"): a player who takes Versatile Strategy
+  with Informant may execute a second Event card in the same step, before the rest is discarded._
 
   > _Note:_ several Event cards granting free units (Scouting Party, Air Support, Invasion
   > Preparation, Reinforcements, Flagship) print one "OR" branch per race (e.g. Air Support: "1
@@ -499,6 +504,8 @@ new subsystems.
 - **[REGR-BG-160]** Step 8: a player who drew one or more "The End Draws Near" Event cards **must**
   play one this step (discarding any other Event cards without effect); if he holds more than
   one, he resolves all of them one at a time.
+  _Clarification (official FAQ, "The End Draws Near"): several of them give the conquest point or the
+  extra Event card only once._
 - **[REGR-BG-170]** Step 8: a resolved "The End Draws Near" Event card is not discarded but
   placed in the common play area as a warning that the game is nearing its end (see
   `WIN-BG-*`).
@@ -524,6 +531,8 @@ new subsystems.
   then most workers in the Worker Pool. If still tied, the tied players share the victory.
 - **[WIN-BG-040]** Special Victory: at the end of Regrouping Step 7, if any player has achieved
   his faction's special victory objective, the game ends immediately and that player wins.
+  _Clarification (official FAQ, "Special Victory"): if the galaxy has fewer areas of a kind than the
+  objective names, controlling all of them is enough (at least one)._
 - **[WIN-BW-045]** _(Brood War)_ A player may achieve his Special Victory only if he chose his
   faction's **Special Victory Leadership card** (a Stage I card; see `LEAD-BW-070`). A player
   who did not take that card can win only by conquest points. (Under Brood War this check
@@ -1173,6 +1182,9 @@ _Base game (`BG`):_
   not removed; instead, during the Destroy Units step, its controller may withdraw it — removing it
   from the battle and moving it to a friendly or empty area on the active planet. A unit that is
   not withdrawn is destroyed.
+  _Clarification (`docs/reference/Ambiguous_rules_HQ_revised.pdf`, "Cloaking"; official FAQ for Scourge): this also holds
+  for a card that destroys the unit during the skirmish (Spawn Broodling, Feedback, Scourge), not for one
+  before or after the skirmishes. If both sides withdraw, the defender goes first._
 - **[KEY-BG-030]** A withdrawing cloaked unit that has no eligible area to move to, or whose move
   would exceed the destination area's unit limit, is destroyed instead.
 - **[KEY-BG-040]** **Detector:** cancels the cloaking ability of enemy units in the same skirmish;
@@ -1223,6 +1235,9 @@ _Base game (`BG`):_
   battle (Resolve Splash Damage step).
 - **[KEY-BG-150]** Splash damage is triggered when a side whose Combat card bears the splash damage
   keyword destroys at least one opposing unit during the Destroy Units step of a skirmish.
+  _Clarification (`docs/reference/Ambiguous_rules_HQ_revised.pdf`, "Spawn Broodling"; official FAQ for Scourge): a unit that
+  only Spawn Broodling or a Scourge card destroys triggers no splash damage; it does if the side's attack would have
+  destroyed it anyway._
 - **[KEY-BG-160]** If an opposing unit is destroyed in a skirmish, each friendly card with the
   splash damage keyword in that skirmish is triggered (so a standard card and a reinforcement card
   that both have splash damage both trigger).
@@ -1263,6 +1278,9 @@ _Base game (`BG`):_
   of its **original** owner's Combat deck. Each Protoss faction may control at most two
   mind-controlled units at a time (it may voluntarily destroy units under its control). Hero
   units may never be mind-controlled (see `HERO-BW-070`).
+  _Clarification (official FAQ, "Mind Control"; `docs/reference/Ambiguous_rules_HQ_revised.pdf`): the unit never uses a
+  standard card from its controller's hand, but he may add a reinforcement card from his hand to the card
+  from the deck. If the owner's Combat deck has no standard card left, a random one from the owner's hand is used._
 - **[KEY-BW-270]** _(Brood War)_ **Recharge:** when the specified card type would be discarded,
   its owner may instead return it to his hand. Most Recharge abilities may be used only once per
   Action (Execution) Phase; mark a used card with a depletion token and remove that token at the
@@ -1272,6 +1290,9 @@ _Base game (`BG`):_
   whether the opponent has sufficient strength to destroy it. This ability is ignored if the
   sacrifice unit is unable to attack the opposing front-line unit (due to its attack capability;
   see `GVF-BG-*`).
+  _Clarification (official FAQ, "Sacrifice"): it is ignored only if the unit can attack none of the
+  opposing units in the skirmish, supporting units included, or if the unit it attacks (the front-line
+  one where it can) is cloaked and no detector cancels that._
 - **[KEY-BG-290]** **Move a worker to the Unavailable Pool:** such a card instructs its owner, if
   able (i.e., if he has at least one worker in his Worker Pool's available area), to move one
   worker from his Worker Pool to his unavailable-workers area; if no worker is available, the
@@ -1319,6 +1340,8 @@ _Base game (`BG`):_
   switch any two of his own units between skirmishes (front-line or support units, but not
   assist units). He may switch a unit into the front-line of a skirmish only if the opponent's
   front-line unit has the ability to attack it (see `BTL-BW-065`).
+  _Clarification (`docs/reference/Ambiguous_rules_HQ_revised.pdf`, "Defensive Module"): he may also switch a
+  skirmish's front-line unit with a supporting unit of the same skirmish._
 - **[MOD-BW-130]** _(Brood War)_ **Assist module** (cost in gas — Zerg 2, Terran 1,
   Protoss 2): allows one of the player's assist units in an area to not count toward that area's
   unit limit, and allows a single assist unit to not count toward unit limits when he is
@@ -1394,6 +1417,8 @@ _Base game (`BG`):_
 - **[HERO-BW-070]** Heroes are immune to the Mind Control ability (`KEY-BW-260`) and to all
   Technology-card abilities that destroy units (e.g. Protoss "Leg Enhancements" or Zerg "Spawn
   Broodling").
+  _Clarification (`docs/reference/Ambiguous_rules_HQ_revised.pdf`, "Heroes"): this holds for the text of any
+  opponent's card, Hero cards (Gantrithor), Event cards and Leadership cards included._
 
 ---
 
@@ -1418,6 +1443,9 @@ _Base game (`BG`):_
   > **Adopted interpretation:** an area is a teammate's while he controls it or has units in it. An
   > opponent's units standing on a teammate's base are neither, and may be attacked.
 - **[VAR-BG-090]** Team Play: a teammate's areas are considered enemy areas for all game purposes.
+- **[VAR-BG-095]** Team Play, only without the Brood War expansion (official FAQ, "Team Game
+  Restriction"): a player may not build a base on a planet if that gives his team a base in every area
+  of it.
 - **[VAR-BG-100]** Team Play: a teammate's units, bases, and areas do not count toward a player's own
   special victory objective.
 - **[VAR-BG-110]** Team Play — Special Victory: if either member of a team achieves its special
@@ -1498,6 +1526,9 @@ _Base game (`BG`):_
 - **[VAR-BW-205]** _(Brood War, FAQ)_ **Faster Survival:** to shorten a Survival game
   (`VAR-BW-200`), all but three bases of each faction go back to the box at the start, so a player
   builds no more than three bases in the entire game. His starting base is one of the three.
+  >
+  > _Clarification (official FAQ, "Survival"):_ a player without a base on the active planet may build
+  > transports there if he controls an area of it.
 - **[VAR-BW-210]** _(Brood War)_ The **game modes** (Survival `VAR-BW-200` and Scenario
   `SCEN-BW-*`) may not be used together with the optional rules (`VAR-BW-150`…`VAR-BW-190`), and
   at most one game mode may be used in a given game.

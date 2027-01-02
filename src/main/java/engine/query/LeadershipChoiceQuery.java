@@ -452,10 +452,8 @@ public final class LeadershipChoiceQuery {
     /**
      * (The Overmind) the one seated player, if any, whose chosen Leadership card grants {@code
      * LeadershipCardEffect.PlacesInstallationAfterStartingUnitsAndGrantsConquestPointWhileInPlay}
-     * <em>and</em> whose own installation token is still on the board right now — read at the
-     * instant each Regrouping Phase opens (before Step 1's own destruction can remove the token),
-     * mirroring {@link #pendingResourceTokenChoiceRoster}'s own pre-Step-4 worker-count snapshot.
-     * At most one player can ever hold this — the card is the Overmind's own.
+     * <em>and</em> whose own installation token is still on the board right now — read at the Gain
+     * Conquest Points step. At most one player can ever hold this — the card is the Overmind's own.
      */
     public static Optional<PlayerId> overmindConquestPointGrantHolder(GameState state, Catalog catalog) {
         for (Player player : state.players().values()) {

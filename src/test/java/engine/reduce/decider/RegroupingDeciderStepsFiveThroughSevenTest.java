@@ -192,7 +192,7 @@ class RegroupingDeciderStepsFiveThroughSevenTest {
         PlanetId bhekarRo = new PlanetId(CatalogFixtures.BHEKAR_RO.name());
         GameState state = withBoard(List.of(KERRIGAN, RAYNOR), List.of(player(KERRIGAN, 0), player(RAYNOR, 0)), b -> b
                 .eventDeck(CatalogFixtures.EVENT_CARD_NORMAL)
-                .planet(bhekarRo, 3)
+                .planet(bhekarRo, 3).planet(PRIDEWATER, 3)
                 .base(new BaseId(RAYNOR, 0), bhekarRo, 0)
                 .base(new BaseId(RAYNOR, 1), bhekarRo, 1)
                 .base(new BaseId(RAYNOR, 2), bhekarRo, 2)
@@ -220,7 +220,7 @@ class RegroupingDeciderStepsFiveThroughSevenTest {
         PlanetId bhekarRo = new PlanetId(CatalogFixtures.BHEKAR_RO.name());
         GameState state = withBoard(List.of(KERRIGAN, RAYNOR), List.of(player(KERRIGAN, 0), player(RAYNOR, 0)), b -> b
                 .eventDeck(CatalogFixtures.EVENT_CARD_END_DRAWS_NEAR)
-                .planet(bhekarRo, 3)
+                .planet(bhekarRo, 3).planet(PRIDEWATER, 3)
                 .base(new BaseId(RAYNOR, 0), bhekarRo, 0)
                 .base(new BaseId(RAYNOR, 1), bhekarRo, 1)
                 .base(new BaseId(RAYNOR, 2), bhekarRo, 2)
@@ -250,7 +250,7 @@ class RegroupingDeciderStepsFiveThroughSevenTest {
         PlanetId bhekarRo = new PlanetId(CatalogFixtures.BHEKAR_RO.name());
         GameState state = withBoard(List.of(KERRIGAN, RAYNOR), List.of(player(KERRIGAN, 0), player(RAYNOR, 0)), b -> b
                 .eventDeck(CatalogFixtures.EVENT_CARD_END_DRAWS_NEAR)
-                .planet(TARSONIS, 3).planet(braken, 3).planet(chauSara, 3).planet(bhekarRo, 3)
+                .planet(TARSONIS, 3).planet(braken, 3).planet(chauSara, 3).planet(bhekarRo, 3).planet(PRIDEWATER, 3)
                 .base(new BaseId(KERRIGAN, 0), TARSONIS, 0)
                 .base(new BaseId(KERRIGAN, 1), braken, 0)
                 .base(new BaseId(KERRIGAN, 2), chauSara, 0)

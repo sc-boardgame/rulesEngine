@@ -617,6 +617,10 @@ public sealed interface Frame extends Serializable {
      * <p>{@code owedResourceTokens} ({@code RuleId.VAR_BW_200}, Survival): how many resource tokens of
      * his choice each player still has to take in place of conquest points gained this phase. It holds
      * Step 10 back, never an earlier step. Always empty outside Survival.
+     *
+     * <p>{@code extraEventCardExecution} ({@code RuleId.REGR_BG_140}): who stole a Versatile Strategy
+     * with Informant during Step 8 and may still execute one more Event card before his others are
+     * discarded.
      */
     record RegroupingFrame(
             RegroupingStep step, PSet<PlayerId> owesDiscard, PSet<PlayerId> pendingStrategyChoices,
@@ -630,10 +634,11 @@ public sealed interface Frame extends Serializable {
             Optional<PendingPsiDisruptor> pendingPsiDisruptor,
             PSet<LeadershipCardId> leadershipCardsRevealedThisPhase,
             PSet<PlayerId> pendingLeadershipCardResolutions,
-            PMap<PlayerId, Integer> owedResourceTokens)
+            PMap<PlayerId, Integer> owedResourceTokens,
+            Optional<PlayerId> extraEventCardExecution)
             implements Frame {
 
-        /** {@code owedResourceTokens} (Survival) starts empty — the pre-BW13 16-arg shape. */
+        /** {@code owedResourceTokens} (Survival) and {@code extraEventCardExecution} start empty. */
         public RegroupingFrame(
                 RegroupingStep step, PSet<PlayerId> owesDiscard, PSet<PlayerId> pendingStrategyChoices,
                 Optional<PendingLeadershipChoice> pendingLeadershipChoice,
@@ -650,7 +655,7 @@ public sealed interface Frame extends Serializable {
                     pendingUndepleteChoices, pendingWarpGateRelocationChoices, pendingHeroPlacements,
                     pendingFreeHeroResearch, pendingHeroRespawn, pendingCombatDeckSearch, pendingInstallationDecision,
                     pendingFreeUnitPlacement, pendingPsiDisruptor, leadershipCardsRevealedThisPhase,
-                    pendingLeadershipCardResolutions, HashTreePMap.empty());
+                    pendingLeadershipCardResolutions, HashTreePMap.empty(), Optional.empty());
         }
 
         /**
@@ -813,7 +818,8 @@ public sealed interface Frame extends Serializable {
                     pendingResourceTokenChoices, pendingUndepleteChoices, pendingWarpGateRelocationChoices,
                     pendingHeroPlacements, pendingFreeHeroResearch, pendingHeroRespawn, pendingCombatDeckSearch,
                     pendingInstallationDecision, pendingFreeUnitPlacement, pendingPsiDisruptor,
-                    leadershipCardsRevealedThisPhase, pendingLeadershipCardResolutions, owedResourceTokens);
+                    leadershipCardsRevealedThisPhase, pendingLeadershipCardResolutions, owedResourceTokens,
+                    extraEventCardExecution);
         }
 
         /**
@@ -825,7 +831,8 @@ public sealed interface Frame extends Serializable {
                     pendingResourceTokenChoices, pendingUndepleteChoices, pendingWarpGateRelocationChoices,
                     pendingHeroPlacements, pendingFreeHeroResearch, pendingHeroRespawn, pendingCombatDeckSearch,
                     pendingInstallationDecision, pendingFreeUnitPlacement, pendingPsiDisruptor,
-                    leadershipCardsRevealedThisPhase, pendingLeadershipCardResolutions, owedResourceTokens);
+                    leadershipCardsRevealedThisPhase, pendingLeadershipCardResolutions, owedResourceTokens,
+                    extraEventCardExecution);
         }
 
         /** {@code this} with {@code pendingLeadershipChoice} replaced — every other field carried over verbatim. */
@@ -834,7 +841,8 @@ public sealed interface Frame extends Serializable {
                     pendingResourceTokenChoices, pendingUndepleteChoices, pendingWarpGateRelocationChoices,
                     pendingHeroPlacements, pendingFreeHeroResearch, pendingHeroRespawn, pendingCombatDeckSearch,
                     pendingInstallationDecision, pendingFreeUnitPlacement, pendingPsiDisruptor,
-                    leadershipCardsRevealedThisPhase, pendingLeadershipCardResolutions, owedResourceTokens);
+                    leadershipCardsRevealedThisPhase, pendingLeadershipCardResolutions, owedResourceTokens,
+                    extraEventCardExecution);
         }
 
         /**
@@ -846,7 +854,8 @@ public sealed interface Frame extends Serializable {
                     pendingResourceTokenChoices, pendingUndepleteChoices, pendingWarpGateRelocationChoices,
                     pendingHeroPlacements, pendingFreeHeroResearch, pendingHeroRespawn, pendingCombatDeckSearch,
                     pendingInstallationDecision, pendingFreeUnitPlacement, pendingPsiDisruptor,
-                    leadershipCardsRevealedThisPhase, pendingLeadershipCardResolutions, owedResourceTokens);
+                    leadershipCardsRevealedThisPhase, pendingLeadershipCardResolutions, owedResourceTokens,
+                    extraEventCardExecution);
         }
 
         /**
@@ -858,7 +867,8 @@ public sealed interface Frame extends Serializable {
                     pendingResourceTokenChoices, pendingUndepleteChoices, pendingWarpGateRelocationChoices,
                     pendingHeroPlacements, pendingFreeHeroResearch, pendingHeroRespawn, pendingCombatDeckSearch,
                     pendingInstallationDecision, pendingFreeUnitPlacement, pendingPsiDisruptor,
-                    leadershipCardsRevealedThisPhase, pendingLeadershipCardResolutions, owedResourceTokens);
+                    leadershipCardsRevealedThisPhase, pendingLeadershipCardResolutions, owedResourceTokens,
+                    extraEventCardExecution);
         }
 
         /**
@@ -870,7 +880,8 @@ public sealed interface Frame extends Serializable {
                     pendingResourceTokenChoices, pendingUndepleteChoices, pendingWarpGateRelocationChoices,
                     pendingHeroPlacements, pendingFreeHeroResearch, pendingHeroRespawn, pendingCombatDeckSearch,
                     pendingInstallationDecision, pendingFreeUnitPlacement, pendingPsiDisruptor,
-                    leadershipCardsRevealedThisPhase, pendingLeadershipCardResolutions, owedResourceTokens);
+                    leadershipCardsRevealedThisPhase, pendingLeadershipCardResolutions, owedResourceTokens,
+                    extraEventCardExecution);
         }
 
         /**
@@ -882,7 +893,8 @@ public sealed interface Frame extends Serializable {
                     pendingResourceTokenChoices, pendingUndepleteChoices, pendingWarpGateRelocationChoices,
                     pendingHeroPlacements, pendingFreeHeroResearch, pendingHeroRespawn, pendingCombatDeckSearch,
                     pendingInstallationDecision, pendingFreeUnitPlacement, pendingPsiDisruptor,
-                    leadershipCardsRevealedThisPhase, pendingLeadershipCardResolutions, owedResourceTokens);
+                    leadershipCardsRevealedThisPhase, pendingLeadershipCardResolutions, owedResourceTokens,
+                    extraEventCardExecution);
         }
 
         /**
@@ -894,7 +906,8 @@ public sealed interface Frame extends Serializable {
                     pendingResourceTokenChoices, pendingUndepleteChoices, pendingWarpGateRelocationChoices,
                     pendingHeroPlacements, pendingFreeHeroResearch, pendingHeroRespawn, pendingCombatDeckSearch,
                     pendingInstallationDecision, pendingFreeUnitPlacement, pendingPsiDisruptor,
-                    leadershipCardsRevealedThisPhase, pendingLeadershipCardResolutions, owedResourceTokens);
+                    leadershipCardsRevealedThisPhase, pendingLeadershipCardResolutions, owedResourceTokens,
+                    extraEventCardExecution);
         }
 
         /**
@@ -906,7 +919,8 @@ public sealed interface Frame extends Serializable {
                     pendingResourceTokenChoices, pendingUndepleteChoices, pendingWarpGateRelocationChoices,
                     pendingHeroPlacements, pendingFreeHeroResearch, pendingHeroRespawn, pendingCombatDeckSearch,
                     pendingInstallationDecision, pendingFreeUnitPlacement, pendingPsiDisruptor,
-                    leadershipCardsRevealedThisPhase, pendingLeadershipCardResolutions, owedResourceTokens);
+                    leadershipCardsRevealedThisPhase, pendingLeadershipCardResolutions, owedResourceTokens,
+                    extraEventCardExecution);
         }
 
         /**
@@ -918,7 +932,8 @@ public sealed interface Frame extends Serializable {
                     pendingResourceTokenChoices, pendingUndepleteChoices, pendingWarpGateRelocationChoices,
                     pendingHeroPlacements, pendingFreeHeroResearch, pendingHeroRespawn, pendingCombatDeckSearch,
                     pendingInstallationDecision, pendingFreeUnitPlacement, pendingPsiDisruptor,
-                    leadershipCardsRevealedThisPhase, pendingLeadershipCardResolutions, owedResourceTokens);
+                    leadershipCardsRevealedThisPhase, pendingLeadershipCardResolutions, owedResourceTokens,
+                    extraEventCardExecution);
         }
 
         /**
@@ -931,7 +946,8 @@ public sealed interface Frame extends Serializable {
                     pendingResourceTokenChoices, pendingUndepleteChoices, pendingWarpGateRelocationChoices,
                     pendingHeroPlacements, pendingFreeHeroResearch, pendingHeroRespawn, pendingCombatDeckSearch,
                     pendingInstallationDecision, pendingFreeUnitPlacement, pendingPsiDisruptor,
-                    leadershipCardsRevealedThisPhase, pendingLeadershipCardResolutions, owedResourceTokens);
+                    leadershipCardsRevealedThisPhase, pendingLeadershipCardResolutions, owedResourceTokens,
+                    extraEventCardExecution);
         }
 
         /**
@@ -944,7 +960,8 @@ public sealed interface Frame extends Serializable {
                     pendingResourceTokenChoices, pendingUndepleteChoices, pendingWarpGateRelocationChoices,
                     pendingHeroPlacements, pendingFreeHeroResearch, pendingHeroRespawn, pendingCombatDeckSearch,
                     pendingInstallationDecision, pendingFreeUnitPlacement, pendingPsiDisruptor,
-                    leadershipCardsRevealedThisPhase, pendingLeadershipCardResolutions, owedResourceTokens);
+                    leadershipCardsRevealedThisPhase, pendingLeadershipCardResolutions, owedResourceTokens,
+                    extraEventCardExecution);
         }
 
         /**
@@ -957,7 +974,8 @@ public sealed interface Frame extends Serializable {
                     pendingResourceTokenChoices, pendingUndepleteChoices, pendingWarpGateRelocationChoices,
                     pendingHeroPlacements, pendingFreeHeroResearch, pendingHeroRespawn, pendingCombatDeckSearch,
                     pendingInstallationDecision, pendingFreeUnitPlacement, pendingPsiDisruptor,
-                    leadershipCardsRevealedThisPhase, pendingLeadershipCardResolutions, owedResourceTokens);
+                    leadershipCardsRevealedThisPhase, pendingLeadershipCardResolutions, owedResourceTokens,
+                    extraEventCardExecution);
         }
 
         /**
@@ -969,7 +987,8 @@ public sealed interface Frame extends Serializable {
                     pendingResourceTokenChoices, pendingUndepleteChoices, pendingWarpGateRelocationChoices,
                     pendingHeroPlacements, pendingFreeHeroResearch, pendingHeroRespawn, pendingCombatDeckSearch,
                     pendingInstallationDecision, pendingFreeUnitPlacement, pendingPsiDisruptor,
-                    leadershipCardsRevealedThisPhase, pendingLeadershipCardResolutions, owedResourceTokens);
+                    leadershipCardsRevealedThisPhase, pendingLeadershipCardResolutions, owedResourceTokens,
+                    extraEventCardExecution);
         }
 
         /** {@code this} with {@code pendingFreeUnitPlacement} replaced (BW11, Scorched Earth Policy) — every other field carried over verbatim. */
@@ -978,7 +997,8 @@ public sealed interface Frame extends Serializable {
                     pendingResourceTokenChoices, pendingUndepleteChoices, pendingWarpGateRelocationChoices,
                     pendingHeroPlacements, pendingFreeHeroResearch, pendingHeroRespawn, pendingCombatDeckSearch,
                     pendingInstallationDecision, pendingFreeUnitPlacement, pendingPsiDisruptor,
-                    leadershipCardsRevealedThisPhase, pendingLeadershipCardResolutions, owedResourceTokens);
+                    leadershipCardsRevealedThisPhase, pendingLeadershipCardResolutions, owedResourceTokens,
+                    extraEventCardExecution);
         }
 
         /** {@code this} with {@code pendingPsiDisruptor} replaced (BW11, Psi-Disruptor) — every other field carried over verbatim. */
@@ -987,7 +1007,8 @@ public sealed interface Frame extends Serializable {
                     pendingResourceTokenChoices, pendingUndepleteChoices, pendingWarpGateRelocationChoices,
                     pendingHeroPlacements, pendingFreeHeroResearch, pendingHeroRespawn, pendingCombatDeckSearch,
                     pendingInstallationDecision, pendingFreeUnitPlacement, pendingPsiDisruptor,
-                    leadershipCardsRevealedThisPhase, pendingLeadershipCardResolutions, owedResourceTokens);
+                    leadershipCardsRevealedThisPhase, pendingLeadershipCardResolutions, owedResourceTokens,
+                    extraEventCardExecution);
         }
 
         /** {@code this} with {@code owedResourceTokens} replaced (Survival) — every other field carried over verbatim. */
@@ -996,7 +1017,18 @@ public sealed interface Frame extends Serializable {
                     pendingResourceTokenChoices, pendingUndepleteChoices, pendingWarpGateRelocationChoices,
                     pendingHeroPlacements, pendingFreeHeroResearch, pendingHeroRespawn, pendingCombatDeckSearch,
                     pendingInstallationDecision, pendingFreeUnitPlacement, pendingPsiDisruptor,
-                    leadershipCardsRevealedThisPhase, pendingLeadershipCardResolutions, owedResourceTokens);
+                    leadershipCardsRevealedThisPhase, pendingLeadershipCardResolutions, owedResourceTokens,
+                    extraEventCardExecution);
+        }
+
+        /** {@code this} with {@code extraEventCardExecution} replaced — every other field carried over verbatim. */
+        public RegroupingFrame withExtraEventCardExecution(Optional<PlayerId> extraEventCardExecution) {
+            return new RegroupingFrame(step, owesDiscard, pendingStrategyChoices, pendingLeadershipChoice,
+                    pendingResourceTokenChoices, pendingUndepleteChoices, pendingWarpGateRelocationChoices,
+                    pendingHeroPlacements, pendingFreeHeroResearch, pendingHeroRespawn, pendingCombatDeckSearch,
+                    pendingInstallationDecision, pendingFreeUnitPlacement, pendingPsiDisruptor,
+                    leadershipCardsRevealedThisPhase, pendingLeadershipCardResolutions, owedResourceTokens,
+                    extraEventCardExecution);
         }
 
         private Object writeReplace() {
@@ -1005,7 +1037,8 @@ public sealed interface Frame extends Serializable {
                     pendingHeroPlacements, pendingFreeHeroResearch, pendingHeroRespawn, pendingCombatDeckSearch,
                     pendingInstallationDecision.orElse(null), pendingFreeUnitPlacement.orElse(null),
                     pendingPsiDisruptor.orElse(null), leadershipCardsRevealedThisPhase,
-                    pendingLeadershipCardResolutions, owedResourceTokens);
+                    pendingLeadershipCardResolutions, owedResourceTokens,
+                    extraEventCardExecution.orElse(null));
         }
 
         private record SerialProxy(
@@ -1018,7 +1051,7 @@ public sealed interface Frame extends Serializable {
                 PendingFreeUnitPlacement pendingFreeUnitPlacement, PendingPsiDisruptor pendingPsiDisruptor,
                 PSet<LeadershipCardId> leadershipCardsRevealedThisPhase,
                 PSet<PlayerId> pendingLeadershipCardResolutions,
-                PMap<PlayerId, Integer> owedResourceTokens)
+                PMap<PlayerId, Integer> owedResourceTokens, PlayerId extraEventCardExecution)
                 implements Serializable {
             private Object readResolve() {
                 return new RegroupingFrame(
@@ -1027,7 +1060,8 @@ public sealed interface Frame extends Serializable {
                         pendingHeroPlacements, pendingFreeHeroResearch, pendingHeroRespawn, pendingCombatDeckSearch,
                         Optional.ofNullable(pendingInstallationDecision), Optional.ofNullable(pendingFreeUnitPlacement),
                         Optional.ofNullable(pendingPsiDisruptor), leadershipCardsRevealedThisPhase,
-                        pendingLeadershipCardResolutions, owedResourceTokens);
+                        pendingLeadershipCardResolutions, owedResourceTokens,
+                        Optional.ofNullable(extraEventCardExecution));
             }
         }
     }

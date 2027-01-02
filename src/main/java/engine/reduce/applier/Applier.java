@@ -215,6 +215,8 @@ public final class Applier {
                     RegroupingApplier.applyUnitsGrantedByEventCard(state, granted);
             case Event.TransportsGrantedByEventCard granted ->
                     RegroupingApplier.applyTransportsGrantedByEventCard(state, granted);
+            case Event.ExtraEventCardExecutionChanged changed ->
+                    RegroupingApplier.applyExtraEventCardExecutionChanged(state, changed);
             case Event.StrategyCardSuperseded superseded ->
                     RegroupingApplier.applyStrategyCardSuperseded(state, superseded);
             case Event.AreasDepletedByEventCard depleted ->

@@ -586,6 +586,24 @@ class BattleApplierTest {
         assertEquals(HashTreePSet.singleton(discardedReinforcement), kerrigan.discardPile());
     }
 
+    /** {@code RuleId.KEY_BW_260}: a mind-controlled unit's card that came from its owner's hand leaves that hand. */
+    @Test
+    void combatCardPlacedFromDeckTakesTheCardOutOfTheHandWhenTheEventSaysSo() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen();
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 3);
+        GameState paired = Applier.apply(state, new Event.SkirmishPaired(order, ATTACKER_UNIT, DEFENDER_UNIT));
+        Player before = paired.players().get(GameStateFixtures.KERRIGAN);
+        CardId fromHand = before.hand().iterator().next();
+
+        GameState next = Applier.apply(paired, new Event.CombatCardPlacedFromDeck(
+                order, GameStateFixtures.KERRIGAN, BattleSide.DEFENDER, 0, fromHand,
+                before.combatCardDrawPile(), before.discardPile(), state.rng(), false, true));
+
+        Frame.BattleFrame battleFrame = assertInstanceOf(Frame.BattleFrame.class, next.flow().stack().get(0));
+        assertEquals(Optional.of(fromHand), battleFrame.skirmishes().get(0).defenderCards().standard());
+        assertEquals(before.hand().minus(fromHand), next.players().get(GameStateFixtures.KERRIGAN).hand());
+    }
+
     /** (post-M11.6 gap-fix): same {@code faceUp} installation as {@link #standardCardPlacedInstallsFaceUpWhenTheEventCarriesIt}, off a deck-drawn standard. */
     @Test
     void combatCardPlacedFromDeckInstallsFaceUpWhenTheEventCarriesIt() {
@@ -1114,7 +1132,7 @@ class BattleApplierTest {
         GameState state = replaceBattleFrameSkirmishes(base, TreePVector.singleton(skirmish));
         OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 3);
         PVector<TriggeredSplash> triggered = TreePVector.<TriggeredSplash>empty()
-                .plus(new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, attackerTriggered));
+                .plus(new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, attackerTriggered, GameStateFixtures.KERRIGAN));
 
         GameState next = Applier.apply(
                 state, new Event.SkirmishResolved(order, 0, HashTreePSet.empty(), triggered));
@@ -1333,8 +1351,8 @@ class BattleApplierTest {
     void splashCasualtyResolvedRemovesTheEntryAndDiscardsOrReturnsTheCardPerDecidesClassification() {
         CardId ordinaryCard = new CardId(9505);
         CardId returningCard = new CardId(9506);
-        TriggeredSplash ordinary = new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, ordinaryCard);
-        TriggeredSplash returning = new TriggeredSplash.CardTriggered(BattleSide.DEFENDER, returningCard);
+        TriggeredSplash ordinary = new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, ordinaryCard, GameStateFixtures.KERRIGAN);
+        TriggeredSplash returning = new TriggeredSplash.CardTriggered(BattleSide.DEFENDER, returningCard, GameStateFixtures.RAYNOR);
         TriggeredSplash extra = new TriggeredSplash.ExtraCasualty(BattleSide.ATTACKER);
         PVector<TriggeredSplash> triggered =
                 TreePVector.<TriggeredSplash>empty().plus(ordinary).plus(returning).plus(extra);
@@ -1353,6 +1371,14 @@ class BattleApplierTest {
         assertEquals(TreePVector.<TriggeredSplash>empty().plus(ordinary).plus(extra), afterReturningFrame.triggeredSplash());
         assertTrue(afterReturning.players().get(GameStateFixtures.RAYNOR).technologyDeck().contains(returningCard));
         assertFalseCardInDiscard(afterReturning.players().get(GameStateFixtures.RAYNOR), returningCard);
+
+        // KEY-BW-260: a card a mind-controlled unit used on the attacker's side goes back to its own owner.
+        TriggeredSplash borrowed =
+                new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, ordinaryCard, GameStateFixtures.RAYNOR);
+        GameState afterBorrowed = Applier.apply(
+                withBattleFrame(base, frame.withTriggeredSplash(TreePVector.singleton(borrowed))),
+                new Event.SplashCasualtyResolved(order, borrowed, false));
+        assertTrue(afterBorrowed.players().get(GameStateFixtures.RAYNOR).discardPile().contains(ordinaryCard));
 
         GameState afterExtra = Applier.apply(state, new Event.SplashCasualtyResolved(order, extra, false));
         Frame.BattleFrame afterExtraFrame = assertInstanceOf(Frame.BattleFrame.class, afterExtra.flow().stack().get(0));

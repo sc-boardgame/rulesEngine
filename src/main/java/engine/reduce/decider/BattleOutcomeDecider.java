@@ -42,6 +42,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.IntStream;
+import org.pcollections.HashTreePMap;
+import org.pcollections.PMap;
 import org.pcollections.PSet;
 
 /**
@@ -529,6 +531,13 @@ final class BattleOutcomeDecider {
                 || !frame.resolvingSkirmish().get().awaitingCloakWithdrawal().containsKey(side.get())) {
             return new CloakWithdrawalCheck.Refused(new Rejection.NoCloakWithdrawalPending(rule));
         }
+        // The defender withdraws first (docs/reference/Ambiguous_rules_HQ_revised.pdf), and a target
+        // choice he still owes may yet end in a withdrawal.
+        if (side.get() == BattleSide.ATTACKER
+                && (frame.resolvingSkirmish().get().awaitingCloakWithdrawal().containsKey(BattleSide.DEFENDER)
+                        || frame.resolvingSkirmish().get().awaitingTargetChoice().contains(BattleSide.DEFENDER))) {
+            return new CloakWithdrawalCheck.Refused(new Rejection.NotYourTurn(frame.defender(), player, rule));
+        }
         UnitId unit = frame.resolvingSkirmish().get().awaitingCloakWithdrawal().get(side.get());
         return new CloakWithdrawalCheck.Ok(frame, side.get(), unit);
     }
@@ -562,9 +571,7 @@ final class BattleOutcomeDecider {
         List<Event> events = new ArrayList<>();
         events.add(new Event.UnitMoved(ok.unit(), frame.planet(), withdraw.destAreaIndex()));
         events.add(new Event.CloakWithdrawalResolved(withdraw.order(), withdraw.skirmishIndex(), ok.side()));
-        events = SkirmishResolutionDecider.resumeAfterCloakWithdrawal(
-                state, catalog, frame, withdraw.order(), withdraw.skirmishIndex(), ok.side(), events);
-        return new Decider.DecideOutcome.Decided(events);
+        return settleCloakWithdrawal(state, catalog, frame, withdraw.skirmishIndex(), events);
     }
 
     /**
@@ -627,12 +634,34 @@ final class BattleOutcomeDecider {
         Frame.BattleFrame frame = ok.frame();
 
         List<Event> events = new ArrayList<>();
-        events.add(new Event.UnitDestroyed(decline.player(), ok.unit(), SkirmishPipeline.hitOn(
-                frame.skirmishes().get(decline.skirmishIndex()), decline.skirmishIndex(), ok.side(), ok.unit())));
+        events.add(new Event.UnitDestroyed(decline.player(), ok.unit(), SkirmishResolutionDecider.withdrawalCause(
+                state, catalog, frame, decline.skirmishIndex(), ok.side(), ok.unit())));
         events.add(new Event.CloakWithdrawalResolved(decline.order(), decline.skirmishIndex(), ok.side()));
-        events = SkirmishResolutionDecider.resumeAfterCloakWithdrawal(
-                state, catalog, frame, decline.order(), decline.skirmishIndex(), ok.side(), events);
-        return new Decider.DecideOutcome.Decided(events);
+        return settleCloakWithdrawal(state, catalog, frame, decline.skirmishIndex(), events);
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_030}: {@code events} settle one withdrawal. If the other side still owes
+     * his and the unit that just moved took his last area, his unit is destroyed right here; then
+     * the skirmish resumes.
+     */
+    private static Decider.DecideOutcome settleCloakWithdrawal(
+            GameState state, Catalog catalog, Frame.BattleFrame frame, int skirmishIndex, List<Event> events) {
+        GameState after = Applier.applyAll(state, events);
+        PMap<BattleSide, UnitId> owed = ((Frame.BattleFrame) after.flow().stack().get(0)).resolvingSkirmish()
+                .map(PendingBattleDecision.SkirmishResolution::awaitingCloakWithdrawal)
+                .orElse(HashTreePMap.empty());
+        owed.forEach((side, unit) -> {
+            PlayerId controller = side == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
+            if (!canWithdrawCloakedUnit(after, catalog, controller, unit, frame)) {
+                events.add(new Event.CloakWithdrawalImpossible(frame.order(), skirmishIndex, side, unit));
+                events.add(new Event.UnitDestroyed(controller, unit, SkirmishResolutionDecider.withdrawalCause(
+                        state, catalog, frame, skirmishIndex, side, unit)));
+                events.add(new Event.CloakWithdrawalResolved(frame.order(), skirmishIndex, side));
+            }
+        });
+        return new Decider.DecideOutcome.Decided(SkirmishResolutionDecider.resumeAfterCloakWithdrawal(
+                state, catalog, frame, frame.order(), skirmishIndex, events));
     }
 
     /**

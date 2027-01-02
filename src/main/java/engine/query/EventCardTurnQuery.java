@@ -8,6 +8,7 @@ import engine.catalog.EventCardKind;
 import engine.state.EventCard;
 import engine.state.EventCardId;
 import engine.state.EventCardLocation;
+import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.Player;
 import engine.state.PlayerId;
@@ -187,14 +188,26 @@ public final class EventCardTurnQuery {
     /**
      * (Versatile Strategy) {@code RuleId.REGR_BG_140}'s printed "may execute one" cap (1)
      * plus every active {@code EventCardEffect.IncreasesEventCardsExecutedPerRegroupingPhase}
-     * bonus {@code player} currently holds.
+     * bonus {@code player} currently holds. Just the one left while {@link #mayExecuteOneMore}.
      */
     public static int eventCardExecutionLimit(GameState state, Catalog catalog, PlayerId player) {
+        if (mayExecuteOneMore(state, player)) {
+            return 1;
+        }
         int bonus = activeStrategyEffects(state, catalog, player).stream()
                 .filter(effect -> effect instanceof EventCardEffect.IncreasesEventCardsExecutedPerRegroupingPhase)
                 .mapToInt(effect -> ((EventCardEffect.IncreasesEventCardsExecutedPerRegroupingPhase) effect).amount())
                 .sum();
         return 1 + bonus;
+    }
+
+    /**
+     * {@code RuleId.REGR_BG_140}: whether {@code player} stole a Versatile Strategy with Informant
+     * this Step 8 and hasn't used the second execution it gives him yet.
+     */
+    public static boolean mayExecuteOneMore(GameState state, PlayerId player) {
+        return state.flow().stack().stream().anyMatch(frame -> frame instanceof Frame.RegroupingFrame regrouping
+                && regrouping.extraEventCardExecution().equals(Optional.of(player)));
     }
 
     /**

@@ -858,7 +858,7 @@ class ScenarioRulesTest {
         }
     }
 
-    /** RuleId.REGR_BG_160: each of the two may execute another card, and both together have thousands of combinations. */
+    /** RuleId.REGR_BG_160: the two together give the point or execute one other card, with each of its resolutions. */
     @Test
     void twoEndDrawsNearCardsOnTheLargeMapAreOfferedInGoodTime() {
         PlayerId overmind = player(EYE_WITH_THREE, Faction.OVERMIND);
@@ -876,15 +876,8 @@ class ScenarioRulesTest {
         for (EventCardId gift : gifts) {
             Set<EventCardResolution> alone = resolutionsOf(gift, playsOffered(playingEventCards(overmind, List.of(gift)), overmind));
             EventCardResolution execute = new EventCardResolution.ExecuteAnotherEventCardChoice(gift);
-            for (int i = 0; i < 2; i++) {
-                EventCardId executing = endDrawsNear.get(i);
-                EventCardId other = endDrawsNear.get(1 - i);
-                assertEquals(alone, resolutionsOf(gift, plays.stream()
-                        .filter(play -> execute.equals(play.resolutions().get(executing))
-                                && point.equals(play.resolutions().get(other))).toList()));
-            }
-            assertTrue(plays.stream().anyMatch(play -> execute.equals(play.resolutions().get(endDrawsNear.get(0)))
-                    && !point.equals(play.resolutions().get(endDrawsNear.get(1)))));
+            assertEquals(alone, resolutionsOf(gift, plays.stream()
+                    .filter(play -> execute.equals(play.resolutions().get(endDrawsNear.get(0)))).toList()));
         }
     }
 

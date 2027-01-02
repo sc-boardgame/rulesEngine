@@ -348,6 +348,7 @@ public enum RuleId {
     VAR_BG_070,
     VAR_BG_080,
     VAR_BG_090,
+    VAR_BG_095,
     VAR_BG_100,
     VAR_BG_110,
     VAR_BG_120,

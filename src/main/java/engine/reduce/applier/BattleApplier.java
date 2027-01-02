@@ -6,6 +6,7 @@ import engine.state.AdaptiveStrategyDraw;
 import engine.state.BattleSide;
 import engine.state.BattleStep;
 import engine.state.CardId;
+import engine.state.CombatCardSlot;
 import engine.state.EventCard;
 import engine.state.EventCardId;
 import engine.state.EventCardLocation;
@@ -200,6 +201,14 @@ final class BattleApplier {
         return replaceBattleFrame(state, frame -> {
             Skirmish skirmishA = frame.skirmishes().get(event.skirmishIndexA());
             Skirmish skirmishB = frame.skirmishes().get(event.skirmishIndexB());
+            if (event.skirmishIndexA() == event.skirmishIndexB()) {
+                UnitId incoming = event.frontLineA() ? event.unitB() : event.unitA();
+                UnitId outgoing = event.frontLineA() ? event.unitA() : event.unitB();
+                return frame.withSkirmishes(frame.skirmishes().with(event.skirmishIndexA(), new Skirmish(
+                                skirmishA.attackerUnit(), incoming,
+                                skirmishA.supportingUnits().minus(incoming).plus(outgoing))))
+                        .withDefensiveModuleUsed(true);
+            }
             Skirmish updatedA = event.frontLineA()
                     ? new Skirmish(skirmishA.attackerUnit(), event.unitB(), skirmishA.supportingUnits())
                     : new Skirmish(skirmishA.attackerUnit(), skirmishA.defenderUnit(),
@@ -279,7 +288,8 @@ final class BattleApplier {
                         Optional.of(event.standardCard()), placement.reinforcement(), true, event.faceUp()));
         Player player = withSkirmish.players().get(event.player());
         Player updated = Applier.withHandDiscardAndCombatCardDrawPile(
-                player, player.hand(), event.combatCardDrawPile(), event.discardPile());
+                player, event.fromHand() ? player.hand().minus(event.standardCard()) : player.hand(),
+                event.combatCardDrawPile(), event.discardPile());
         return Applier.withPlayers(withSkirmish, withSkirmish.players().plus(event.player(), updated));
     }
 
@@ -300,10 +310,18 @@ final class BattleApplier {
         PMap<BattleSide, Integer> finalAttack = HashTreePMap.<BattleSide, Integer>empty()
                 .plus(BattleSide.ATTACKER, event.attacker().finalAttack())
                 .plus(BattleSide.DEFENDER, event.defender().finalAttack());
+        PSet<BattleSide> eligibleReinforcements = HashTreePSet.empty();
+        if (event.attacker().reinforcementEligible()) {
+            eligibleReinforcements = eligibleReinforcements.plus(BattleSide.ATTACKER);
+        }
+        if (event.defender().reinforcementEligible()) {
+            eligibleReinforcements = eligibleReinforcements.plus(BattleSide.DEFENDER);
+        }
+        PSet<BattleSide> eligible = eligibleReinforcements;
         return replaceBattleFrame(revealed, frame -> {
             Skirmish skirmish = frame.skirmishes().get(event.skirmishIndex());
             return frame.withSkirmishes(frame.skirmishes().with(
-                    event.skirmishIndex(), skirmish.withRevealedValues(finalHealth, finalAttack)));
+                    event.skirmishIndex(), skirmish.withRevealedValues(finalHealth, finalAttack, eligible)));
         });
     }
 
@@ -342,9 +360,9 @@ final class BattleApplier {
         Set<CardId> triggeredCards = triggeredSplashCardIds(event.triggeredSplash());
 
         GameState withDiscards = discardSkirmishCards(
-                state, frame.attacker(), skirmish.attackerCards(), event.returnedToTechnologyDeck(), triggeredCards);
+                state, frame.attacker(), skirmish, BattleSide.ATTACKER, event.returnedToTechnologyDeck(), triggeredCards);
         withDiscards = discardSkirmishCards(
-                withDiscards, frame.defender(), skirmish.defenderCards(), event.returnedToTechnologyDeck(), triggeredCards);
+                withDiscards, frame.defender(), skirmish, BattleSide.DEFENDER, event.returnedToTechnologyDeck(), triggeredCards);
 
         Skirmish cleared = new Skirmish(
                 skirmish.attackerUnit(), skirmish.defenderUnit(), skirmish.supportingUnits(),
@@ -374,26 +392,28 @@ final class BattleApplier {
      * {@code placement} by the time this event fires at all.
      */
     private static GameState discardSkirmishCards(
-            GameState state, PlayerId owner, Skirmish.CardPlacement placement, PSet<CardId> returnedToTechnologyDeck,
-            Set<CardId> triggeredSplashCards) {
-        Set<CardId> used = new HashSet<>();
-        placement.standard().ifPresent(used::add);
-        placement.reinforcement().ifPresent(used::add);
-        used.removeAll(triggeredSplashCards);
-        if (used.isEmpty()) {
-            return state;
-        }
-        Player player = state.players().get(owner);
-        PSet<CardId> discarded = HashTreePSet.from(used);
-        PSet<CardId> returned = HashTreePSet.empty();
-        for (CardId card : used) {
-            if (returnedToTechnologyDeck.contains(card)) {
-                discarded = discarded.minus(card);
-                returned = returned.plus(card);
+            GameState state, PlayerId controller, Skirmish skirmish, BattleSide side,
+            PSet<CardId> returnedToTechnologyDeck, Set<CardId> triggeredSplashCards) {
+        Skirmish.CardPlacement placement = skirmish.cardsOf(side);
+        GameState result = state;
+        for (CombatCardSlot slot : CombatCardSlot.values()) {
+            Optional<CardId> used = slot == CombatCardSlot.STANDARD ? placement.standard() : placement.reinforcement();
+            if (used.isPresent() && !triggeredSplashCards.contains(used.get())) {
+                result = withUsedCardPutAway(result, skirmish.cardOwner(side, slot, controller), used.get(),
+                        returnedToTechnologyDeck.contains(used.get()));
             }
         }
-        Player updated = Applier.withDiscardPileAndTechnologyDeck(
-                player, player.discardPile().plusAll(discarded), player.technologyDeck().plusAll(returned));
+        return result;
+    }
+
+    /** Puts a used card on {@code owner}'s discard pile, or back into his Technology deck. */
+    private static GameState withUsedCardPutAway(
+            GameState state, PlayerId owner, CardId card, boolean returnedToTechnologyDeck) {
+        Player player = state.players().get(owner);
+        Player updated = returnedToTechnologyDeck
+                ? Applier.withDiscardPileAndTechnologyDeck(
+                        player, player.discardPile(), player.technologyDeck().plus(card))
+                : Applier.withHandAndDiscardPile(player, player.hand(), player.discardPile().plus(card));
         return Applier.withPlayers(state, state.players().plus(owner, updated));
     }
 
@@ -494,7 +514,8 @@ final class BattleApplier {
      */
     static GameState applyCombatCardCanceled(GameState state, Event.CombatCardCanceled event) {
         Frame.BattleFrame frame = (Frame.BattleFrame) state.flow().stack().get(0);
-        PlayerId owner = event.side() == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
+        PlayerId owner = frame.skirmishes().get(event.skirmishIndex()).cardOwner(event.side(), event.slot(),
+                event.side() == BattleSide.ATTACKER ? frame.attacker() : frame.defender());
         GameState withSlotCleared = updateCardPlacement(state, event.side(), event.skirmishIndex(), placement ->
                 switch (event.slot()) {
                     case STANDARD -> new Skirmish.CardPlacement(
@@ -502,9 +523,7 @@ final class BattleApplier {
                     case REINFORCEMENT -> new Skirmish.CardPlacement(
                             placement.standard(), Optional.empty(), placement.standardFromDeck(), placement.faceUp());
                 });
-        Player player = withSlotCleared.players().get(owner);
-        Player updated = Applier.withHandAndDiscardPile(player, player.hand(), player.discardPile().plus(event.card()));
-        return Applier.withPlayers(withSlotCleared, withSlotCleared.players().plus(owner, updated));
+        return withUsedCardPutAway(withSlotCleared, owner, event.card(), false);
     }
 
     /**
@@ -625,7 +644,10 @@ final class BattleApplier {
         return replaceBattleFrame(state, frame -> {
             PendingBattleDecision.SkirmishResolution pending = skirmishResolution(frame, event.skirmishIndex());
             PMap<BattleSide, UnitId> updated = pending.awaitingCloakWithdrawal().plus(event.side(), event.unit());
-            return frame.withPending(Optional.of(pending.withAwaitingCloakWithdrawal(updated)));
+            // An ability that destroyed the unit is settled: only the withdrawal is still owed.
+            PendingBattleDecision.SkirmishResolution open = event.ability().isPresent()
+                    ? pending.withAwaitingAbilityChoice(Optional.empty()) : pending;
+            return frame.withPending(Optional.of(open.withAwaitingCloakWithdrawal(updated, event.ability())));
         });
     }
 
@@ -809,7 +831,8 @@ final class BattleApplier {
                     skirmish.attackerUnit(), skirmish.defenderUnit(), skirmish.supportingUnits(),
                     skirmish.attackerCards(), skirmish.defenderCards(),
                     skirmish.splashTriggeredBy().plus(event.side()), skirmish.cardsRevealed(),
-                    skirmish.revealedFinalHealth(), skirmish.revealedFinalAttack());
+                    skirmish.revealedFinalHealth(), skirmish.revealedFinalAttack(),
+                    skirmish.eligibleReinforcements());
             return frame.withSkirmishes(frame.skirmishes().with(event.skirmishIndex(), updated));
         });
     }
@@ -835,14 +858,8 @@ final class BattleApplier {
         Frame.BattleFrame frame = (Frame.BattleFrame) state.flow().stack().get(0);
         GameState withCard = state;
         if (event.resolved() instanceof TriggeredSplash.CardTriggered cardTriggered) {
-            PlayerId owner = cardTriggered.side() == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
-            Player player = state.players().get(owner);
-            Player updated = event.returnedToTechnologyDeck()
-                    ? Applier.withDiscardPileAndTechnologyDeck(
-                            player, player.discardPile(), player.technologyDeck().plus(cardTriggered.card()))
-                    : Applier.withHandAndDiscardPile(
-                            player, player.hand(), player.discardPile().plus(cardTriggered.card()));
-            withCard = Applier.withPlayers(state, state.players().plus(owner, updated));
+            withCard = withUsedCardPutAway(
+                    state, cardTriggered.owner(), cardTriggered.card(), event.returnedToTechnologyDeck());
         }
         return replaceBattleFrame(withCard, current ->
                 current.withTriggeredSplash(current.triggeredSplash().minus(event.resolved())));

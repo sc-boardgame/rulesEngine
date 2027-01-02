@@ -577,6 +577,10 @@ public sealed interface RedactedEvent {
     record StrategyCardSuperseded(PlayerId player, EventCardId superseded) implements RedactedEvent {
     }
 
+    /** See {@link Event.ExtraEventCardExecutionChanged}. */
+    record ExtraEventCardExecutionChanged(PlayerId player, boolean available) implements RedactedEvent {
+    }
+
     /** A depletion token flipping is fully public. */
     record AreasDepletedByEventCard(
             PlayerId player, EventCardId card, Map<ResourceCardId.AreaResourceCardId, Depletion> depletions)

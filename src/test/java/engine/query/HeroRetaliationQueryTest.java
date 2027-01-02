@@ -162,6 +162,22 @@ class HeroRetaliationQueryTest {
                 candidates);
     }
 
+    /** {@code RuleId.HERO_BW_070}: no opponent's card text destroys a hero. */
+    @Test
+    void candidatesExcludeEnemyHeroes() {
+        UnitId enemyHero = new UnitId(ENEMY, CatalogFixtures.TERRAN_VULTURE, 0);
+        UnitId enemyUnit = new UnitId(ENEMY, CatalogFixtures.TERRAN_MARINE, 0);
+        GameState state = new GameStateBuilder()
+                .broodWar(true).firstPlayer(OWNER).turnOrder(OWNER, ENEMY).planet(PLANET, 1)
+                .heroUnit(enemyHero, PLANET, 0, JIM_RAYNOR)
+                .unit(enemyUnit, PLANET, 0)
+                .build();
+
+        assertEquals(
+                Set.of(new HeroRetaliationTarget.DestroyUnit(enemyUnit)),
+                HeroRetaliationQuery.candidates(state, OWNER, PLANET));
+    }
+
     @Test
     void candidatesExcludeEntitiesOnOtherPlanets() {
         UnitId enemyElsewhere = new UnitId(ENEMY, CatalogFixtures.TERRAN_MARINE, 0);

@@ -237,6 +237,7 @@ class LeadershipDeciderTacticalMasteryTest {
                 .planet(ABADDON, 2)
                 .planet(ANTIGA_PRIME, 3)
                 .planet(BHEKAR_RO, 3)
+                .planet(new PlanetId(CatalogFixtures.BRAKEN.name()), 3)
                 .unit(new UnitId(KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0), ABADDON, 1)
                 .unit(new UnitId(KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 1), ANTIGA_PRIME, 1)
                 .unit(new UnitId(KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 2), BHEKAR_RO, 0);

@@ -1,6 +1,9 @@
 package engine.query;
 
+import engine.catalog.CardDef;
 import engine.catalog.Catalog;
+import engine.catalog.Cost;
+import engine.catalog.TechnologyOutcome;
 import engine.catalog.UnitDef;
 import engine.catalog.UnitDefId;
 import engine.catalog.UnitPredicate;
@@ -8,6 +11,7 @@ import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.PlayerId;
 import engine.state.UnitId;
+import java.util.stream.Stream;
 
 /**
  * The single reading every {@code Ability.ForcesOpponentToDestroyMatchingUnit} candidate set uses
@@ -39,8 +43,24 @@ public final class UnitPredicateQuery {
             case UnitPredicate.OfType p -> def.type() == p.type();
             case UnitPredicate.AssistUnit ignored -> def.assist();
             case UnitPredicate.CostBelowUnitCount p -> def.type() == p.type()
-                    && def.cost().mineral() + def.cost().gas() < liveCountOf(state, frame, abilityOwner, p.countedUnit());
+                    && costWithUnitsSpent(state, catalog, candidate.type()) < liveCountOf(state, frame, abilityOwner, p.countedUnit());
         };
+    }
+
+    /**
+     * A unit's printed gas and mineral cost, plus that of the units destroyed to build it ({@code
+     * RuleId.BLG_BG_090}): the official FAQ counts an Archon as 4, 2 of them for its High Templars.
+     */
+    private static int costWithUnitsSpent(GameState state, Catalog catalog, UnitDefId unit) {
+        Cost own = UnitDefQuery.of(catalog, state.ruleset().broodWar(), unit).cost();
+        return own.mineral() + own.gas() + catalog.cards().values().stream()
+                .flatMap(card -> card instanceof CardDef.TechnologyCard tech
+                        && tech.outcome() instanceof TechnologyOutcome.PermanentPlayAreaEffect effect
+                        ? effect.unlock().stream() : Stream.empty())
+                .filter(unlock -> unlock.unit().equals(unit))
+                .findFirst()
+                .map(unlock -> unlock.destroyCount() * costWithUnitsSpent(state, catalog, unlock.destroys()))
+                .orElse(0);
     }
 
     private static long liveCountOf(GameState state, Frame.BattleFrame frame, PlayerId owner, UnitDefId countedUnit) {

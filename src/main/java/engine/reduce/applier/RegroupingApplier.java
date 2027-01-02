@@ -299,7 +299,7 @@ final class RegroupingApplier {
      * his limit, so this is a mechanical add, never a re-check of his hand size.
      */
     static GameState applyHandLimitExceeded(GameState state, Event.HandLimitExceeded event) {
-        return withOwesDiscard(state, frame -> frame.withOwesDiscard(frame.owesDiscard().plus(event.player())));
+        return withRegroupingFrame(state, frame -> frame.withOwesDiscard(frame.owesDiscard().plus(event.player())));
     }
 
     /**
@@ -324,16 +324,22 @@ final class RegroupingApplier {
      * or under his limit.
      */
     static GameState applyHandLimitSatisfied(GameState state, Event.HandLimitSatisfied event) {
-        return withOwesDiscard(state, frame -> frame.withOwesDiscard(frame.owesDiscard().minus(event.player())));
+        return withRegroupingFrame(state, frame -> frame.withOwesDiscard(frame.owesDiscard().minus(event.player())));
     }
 
-    /** Rewrites the open {@code Frame.RegroupingFrame}'s {@code owesDiscard} field via {@code update}. */
-    private static GameState withOwesDiscard(GameState state, UnaryOperator<Frame.RegroupingFrame> update) {
+    /** Rewrites the open {@code Frame.RegroupingFrame} via {@code update}. */
+    private static GameState withRegroupingFrame(GameState state, UnaryOperator<Frame.RegroupingFrame> update) {
         Flow flow = state.flow();
         PVector<Frame> stack = flow.stack();
         Frame.RegroupingFrame frame = (Frame.RegroupingFrame) stack.get(0);
         PVector<Frame> newStack = stack.with(0, update.apply(frame));
         return Applier.withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
+    }
+
+    /** {@code RuleId.REGR_BG_140}: opens or closes {@code Frame.RegroupingFrame.extraEventCardExecution}. */
+    static GameState applyExtraEventCardExecutionChanged(GameState state, Event.ExtraEventCardExecutionChanged event) {
+        return withRegroupingFrame(state, frame -> frame.withExtraEventCardExecution(
+                event.available() ? Optional.of(event.player()) : Optional.empty()));
     }
 
     /**

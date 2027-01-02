@@ -58,6 +58,10 @@ import org.pcollections.PSet;
  * so {@code engine.view.PlayerView} carries it untouched. {@code revealedFinalAttack} ({@code
  * RuleId.BTL_BG_160}) is its counterpart, kept so that a unit destroyed in a later command still
  * names the values that decided it ({@link UnitLossCause.SkirmishHit}).
+ *
+ * <p>{@code eligibleReinforcements} ({@code RuleId.BTL_BG_110}/{@code RuleId.BTL_BG_190}): the
+ * sides whose reinforcement card passed its eligibility check at the reveal. Its ability stays in
+ * effect from then on, even once the unit that matched it is gone. Empty until then.
  */
 public record Skirmish(
         UnitId attackerUnit,
@@ -68,7 +72,8 @@ public record Skirmish(
         PSet<BattleSide> splashTriggeredBy,
         boolean cardsRevealed,
         PMap<BattleSide, Integer> revealedFinalHealth,
-        PMap<BattleSide, Integer> revealedFinalAttack
+        PMap<BattleSide, Integer> revealedFinalAttack,
+        PSet<BattleSide> eligibleReinforcements
 ) implements Serializable {
 
     /** Both revealed values empty — every shape built before {@code Event.SkirmishCardsRevealed} folds. */
@@ -76,7 +81,7 @@ public record Skirmish(
             UnitId attackerUnit, UnitId defenderUnit, PSet<UnitId> supportingUnits, CardPlacement attackerCards,
             CardPlacement defenderCards, PSet<BattleSide> splashTriggeredBy, boolean cardsRevealed) {
         this(attackerUnit, defenderUnit, supportingUnits, attackerCards, defenderCards, splashTriggeredBy,
-                cardsRevealed, HashTreePMap.empty(), HashTreePMap.empty());
+                cardsRevealed, HashTreePMap.empty(), HashTreePMap.empty(), HashTreePSet.empty());
     }
 
     /** {@code supportingUnits} empty, both sides' card placement empty, {@code splashTriggeredBy} empty — the shape every freshly-paired {@code Skirmish} starts in. */
@@ -118,19 +123,30 @@ public record Skirmish(
         return side == BattleSide.ATTACKER ? attackerCards : defenderCards;
     }
 
+    /**
+     * Whom the card in {@code slot} of {@code side} belongs to. {@code controller} plays for {@code
+     * side}; a card from the deck is the front-line unit's owner's, which differs while the unit is
+     * mind-controlled ({@code RuleId.KEY_BW_260}).
+     */
+    public PlayerId cardOwner(BattleSide side, CombatCardSlot slot, PlayerId controller) {
+        boolean fromDeck = slot == CombatCardSlot.STANDARD && cardsOf(side).standardFromDeck();
+        return fromDeck ? (side == BattleSide.ATTACKER ? attackerUnit : defenderUnit).owner() : controller;
+    }
+
     /** {@code this} with {@code cardsRevealed} replaced — every other field carried over verbatim. */
     public Skirmish withCardsRevealed(boolean cardsRevealed) {
         return new Skirmish(
                 attackerUnit, defenderUnit, supportingUnits, attackerCards, defenderCards, splashTriggeredBy,
-                cardsRevealed, revealedFinalHealth, revealedFinalAttack);
+                cardsRevealed, revealedFinalHealth, revealedFinalAttack, eligibleReinforcements);
     }
 
-    /** {@code this} with both sides' revealed final values replaced — every other field carried over verbatim. */
+    /** {@code this} with everything fixed at the reveal replaced — every other field carried over verbatim. */
     public Skirmish withRevealedValues(
-            PMap<BattleSide, Integer> revealedFinalHealth, PMap<BattleSide, Integer> revealedFinalAttack) {
+            PMap<BattleSide, Integer> revealedFinalHealth, PMap<BattleSide, Integer> revealedFinalAttack,
+            PSet<BattleSide> eligibleReinforcements) {
         return new Skirmish(
                 attackerUnit, defenderUnit, supportingUnits, attackerCards, defenderCards, splashTriggeredBy,
-                cardsRevealed, revealedFinalHealth, revealedFinalAttack);
+                cardsRevealed, revealedFinalHealth, revealedFinalAttack, eligibleReinforcements);
     }
 
     /**

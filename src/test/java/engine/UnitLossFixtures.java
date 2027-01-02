@@ -8,6 +8,8 @@ import engine.state.UnitId;
 import engine.state.UnitLossCause;
 import java.util.Optional;
 import org.pcollections.HashTreePMap;
+import org.pcollections.HashTreePSet;
+import org.pcollections.PSet;
 
 /** Short forms of {@link UnitLossCause}, and of a skirmish whose values are already revealed. */
 public final class UnitLossFixtures {
@@ -54,12 +56,20 @@ public final class UnitLossFixtures {
         return new UnitLossCause.GivenUp(forNewUnits);
     }
 
+    /** Every placed reinforcement card counts as eligible. */
     public static Skirmish withRevealedValues(
             Skirmish skirmish, int attackerAttack, int attackerHealth, int defenderAttack, int defenderHealth) {
+        PSet<BattleSide> eligible = HashTreePSet.empty();
+        for (BattleSide side : BattleSide.values()) {
+            if (skirmish.cardsOf(side).reinforcement().isPresent()) {
+                eligible = eligible.plus(side);
+            }
+        }
         return skirmish.withRevealedValues(
                 HashTreePMap.<BattleSide, Integer>empty()
                         .plus(BattleSide.ATTACKER, attackerHealth).plus(BattleSide.DEFENDER, defenderHealth),
                 HashTreePMap.<BattleSide, Integer>empty()
-                        .plus(BattleSide.ATTACKER, attackerAttack).plus(BattleSide.DEFENDER, defenderAttack));
+                        .plus(BattleSide.ATTACKER, attackerAttack).plus(BattleSide.DEFENDER, defenderAttack),
+                eligible);
     }
 }

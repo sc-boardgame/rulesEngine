@@ -24,7 +24,8 @@ public final class BuildOrderQuery {
      * RuleId.BLG_BG_080} widens this: a friendly unit plus any owned tech-required-unit unlock
      * also opens {@link BuildStep#UNITS}, since a tech-required unit needs no base at all, only an
      * existing friendly unit to pay {@code RuleId.BLG_BG_090}'s destroy-cost with (the exact unit
-     * type/count match is {@code BuildDecider.decideBuildUnit}'s own job) — {@code
+     * type/count match is {@code BuildDecider.decideBuildUnit}'s own job), and so does Survival's
+     * transport without a base ({@link ConstructionQuery#mayBuildTransports}) — {@code
      * RuleId.BLD_BG_050} (a friendly base or unit) for {@link BuildStep#UPGRADES}, {@code
      * RuleId.BLD_BG_060} (a friendly unit but no base — a second base can never be built where one
      * already stands) for {@link BuildStep#BASE}.
@@ -36,7 +37,7 @@ public final class BuildOrderQuery {
         boolean techRequiredUnitBuildable =
                 unit && ConstructionQuery.hasAnyTechRequiredUnitUnlock(state, catalog, player);
         return switch (step) {
-            case UNITS -> base || techRequiredUnitBuildable;
+            case UNITS -> ConstructionQuery.mayBuildTransports(state, catalog, player, planet) || techRequiredUnitBuildable;
             case UPGRADES -> base || unit;
             case BASE -> unit && !base;
         };

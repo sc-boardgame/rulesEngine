@@ -1800,8 +1800,8 @@ final class LegalCommandGenerator {
 
     /**
      * {@code RuleId.MOD_BW_120}/{@code RuleId.BTL_BW_065} (Step 5, Brood War): every unordered
-     * pair of {@code player}'s own non-Assist units currently front-line or supporting in a
-     * different skirmish ({@code BattleQuery#positionOf}) is tried — {@code decide} keeps only the
+     * pair of {@code player}'s own non-Assist units currently front-line or supporting
+     * ({@code BattleQuery#positionOf}) is tried — {@code decide} keeps only the
      * pairs that are genuinely legal (defender-only, module owned, unused this battle, the
      * front-line targeting restriction).
      */
@@ -2639,57 +2639,24 @@ final class LegalCommandGenerator {
 
     /**
      * {@code RuleId.REGR_BG_160}: a player holding "The End Draws Near" cards must name exactly that
-     * set. Offered are the conquest point for every one of them, one of them executing another held
-     * card (with each of its resolutions) while the rest take the point, and two of them each
-     * executing another card. One of them executing another of them is left out, because it only
-     * wastes the other one. Three or more each executing a card can still be composed and submitted.
+     * set, and only one of them gives its benefit. Offered on the first one, as they are all alike:
+     * the conquest point, or executing another held card with each of its resolutions.
      */
     private List<Command> endDrawsNearPlays(
             GameState state, PlayerId player, List<EventCardId> mandatory,
             Map<EventCardId, List<Map<EventCardId, EventCardResolution>>> resolutionsByCard) {
-        Map<EventCardId, EventCardResolution> allPoints = new LinkedHashMap<>();
-        for (EventCardId id : mandatory) {
-            allPoints.put(id, new EventCardResolution.GainConquestPointChoice());
-        }
+        EventCardId benefiting = mandatory.get(0);
         List<Command> legal = new ArrayList<>();
-        legalPlay(state, player, mandatory, allPoints).ifPresent(legal::add);
-        Map<EventCardId, List<Map<EventCardId, EventCardResolution>>> legalAlone = new LinkedHashMap<>();
-        for (EventCardId id : mandatory) {
-            resolutionsByCard.forEach((other, candidates) -> {
-                for (Map<EventCardId, EventCardResolution> nested : candidates) {
-                    legalPlay(state, player, mandatory, executing(allPoints, id, other, nested)).ifPresent(play -> {
-                        legal.add(play);
-                        legalAlone.computeIfAbsent(other, card -> new ArrayList<>()).add(nested);
-                    });
-                }
-            });
-        }
-        List<TwoCards> pairs = new ArrayList<>();
-        for (int i = 0; i < mandatory.size(); i++) {
-            for (int j = i + 1; j < mandatory.size(); j++) {
-                EventCardId first = mandatory.get(i);
-                EventCardId second = mandatory.get(j);
-                resolutionsByCard.forEach((x, ofX) -> resolutionsByCard.forEach((y, ofY) -> {
-                    if (!x.equals(y)) {
-                        pairs.add(new TwoCards(ofX, ofY, partners(legalAlone, x), partners(legalAlone, y),
-                                (a, b) -> legalPlay(state, player, mandatory,
-                                        executing(executing(allPoints, first, x, a), second, y, b))));
-                    }
-                }));
+        legalPlay(state, player, mandatory, Map.of(benefiting, new EventCardResolution.GainConquestPointChoice()))
+                .ifPresent(legal::add);
+        resolutionsByCard.forEach((other, candidates) -> {
+            for (Map<EventCardId, EventCardResolution> nested : candidates) {
+                Map<EventCardId, EventCardResolution> resolutions = new LinkedHashMap<>(nested);
+                resolutions.put(benefiting, new EventCardResolution.ExecuteAnotherEventCardChoice(other));
+                legalPlay(state, player, mandatory, resolutions).ifPresent(legal::add);
             }
-        }
-        legal.addAll(playsOfTwo(pairs));
+        });
         return legal;
-    }
-
-    /** {@code resolutions} with {@code endDrawsNear} executing {@code other}, itself resolved by {@code nested}. */
-    private static Map<EventCardId, EventCardResolution> executing(
-            Map<EventCardId, EventCardResolution> resolutions, EventCardId endDrawsNear, EventCardId other,
-            Map<EventCardId, EventCardResolution> nested) {
-        Map<EventCardId, EventCardResolution> merged = new LinkedHashMap<>(resolutions);
-        merged.putAll(nested);
-        merged.put(endDrawsNear, new EventCardResolution.ExecuteAnotherEventCardChoice(other));
-        return merged;
     }
 
     /**

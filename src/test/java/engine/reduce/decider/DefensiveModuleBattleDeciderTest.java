@@ -237,12 +237,41 @@ class DefensiveModuleBattleDeciderTest {
         assertEquals(new Rejection.UnitHasAssist(MEDIC, RuleId.MOD_BW_120), refused.rejection());
     }
 
+    /** The front-line unit of one skirmish may switch with its own supporting unit, named in either order. */
     @Test
-    void useDefensiveModuleRefusesUnitsInTheSameSkirmish() {
+    void useDefensiveModuleSwapsFrontLineAndSupportOfTheSameSkirmish() {
+        GameState state = twoSkirmishState(baseSkirmishes(HYDRALISK)).build();
+
+        for (Command.UseDefensiveModule command : List.of(
+                new Command.UseDefensiveModule(DEFENDER, ORDER, MARINE_1, WRAITH),
+                new Command.UseDefensiveModule(DEFENDER, ORDER, WRAITH, MARINE_1))) {
+            DecideOutcome.Decided decided =
+                    assertInstanceOf(DecideOutcome.Decided.class, Decider.decide(state, CATALOG, command));
+            GameState folded = Applier.applyAll(state, decided.events());
+
+            Frame.BattleFrame frame = (Frame.BattleFrame) folded.flow().stack().get(0);
+            assertEquals(new Skirmish(HYDRALISK, WRAITH, HashTreePSet.singleton(MARINE_1)), frame.skirmishes().get(1));
+            assertEquals(new Skirmish(ZERGLING, MARINE_0), frame.skirmishes().get(0));
+            assertTrue(frame.defensiveModuleUsed());
+        }
+    }
+
+    /** {@code RuleId.BTL_BW_065} holds within one skirmish too: a Zergling can't attack a Wraith. */
+    @Test
+    void useDefensiveModuleRefusesASameSkirmishSwapTheOpponentCouldNotTarget() {
+        GameState state = twoSkirmishState(baseSkirmishes(ZERGLING)).build();
+
+        DecideOutcome outcome =
+                Decider.decide(state, CATALOG, new Command.UseDefensiveModule(DEFENDER, ORDER, MARINE_0, WRAITH));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.DefensiveModuleTargetIneligible(WRAITH, RuleId.BTL_BW_065), refused.rejection());
+    }
+
+    @Test
+    void useDefensiveModuleRefusesUnitsHoldingTheSamePosition() {
         GameState state = twoSkirmishState(baseSkirmishes(ZERGLING))
                 .build();
-        // MARINE_0 (front-line) and a hypothetical support in skirmish 0 would differ, but naming
-        // MARINE_0 twice trivially resolves to the same skirmish.
         DecideOutcome outcome =
                 Decider.decide(state, CATALOG, new Command.UseDefensiveModule(DEFENDER, ORDER, MARINE_0, MARINE_0));
 

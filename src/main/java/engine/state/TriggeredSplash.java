@@ -22,9 +22,10 @@ public sealed interface TriggeredSplash extends Serializable {
      * An ordinary triggered {@code Ability.Splash} card — {@code card} is looked up in the catalog
      * at resolution time both for its own restriction/icon data and for {@code KEY-BG-210}'s own
      * "goes to its owner's discard pile" (or, if it also carries {@code Ability.
-     * ReturnsToTechnologyDeck}, his Technology deck instead).
+     * ReturnsToTechnologyDeck}, his Technology deck instead). {@code owner} is who it goes back to,
+     * not {@code side}'s player for a card a mind-controlled unit used ({@code RuleId.KEY_BW_260}).
      */
-    record CardTriggered(BattleSide side, CardId card) implements TriggeredSplash {
+    record CardTriggered(BattleSide side, CardId card, PlayerId owner) implements TriggeredSplash {
     }
 
     /**
