@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import engine.catalog.Catalog;
 import engine.catalog.CatalogFixtures;
+import engine.catalog.UnitDefId;
 import engine.catalog.UnitPredicate;
 import engine.catalog.UnitType;
 import engine.state.BattleStep;
@@ -17,6 +18,7 @@ import engine.state.OrderType;
 import engine.state.PlanetId;
 import engine.state.PlayerId;
 import engine.state.UnitId;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -136,5 +138,24 @@ class UnitPredicateQueryTest {
         UnitPredicate predicate = new UnitPredicate.CostBelowUnitCount(UnitType.GROUND, CatalogFixtures.PROTOSS_ZEALOT);
 
         assertFalse(UnitPredicateQuery.matches(state, CATALOG, frame(), ABILITY_OWNER, HIGH_TEMPLAR, predicate));
+    }
+
+    /** The official FAQ: an Archon's cost includes its two High Templars (4 in Brood War), a Lurker's its Hydralisk (4). */
+    @Test
+    void costBelowUnitCountIncludesTheUnitsDestroyedToBuildIt() {
+        UnitPredicate predicate = new UnitPredicate.CostBelowUnitCount(UnitType.GROUND, CatalogFixtures.PROTOSS_ZEALOT);
+        for (UnitDefId type : List.of(CatalogFixtures.PROTOSS_ARCHON, CatalogFixtures.ZERG_LURKER)) {
+            UnitId unit = new UnitId(OPPONENT, type, 0);
+            GameStateBuilder builder = baseState().broodWar(true).unit(unit, PLANET, 0);
+            for (int i = 0; i < 4; i++) {
+                builder.unit(new UnitId(ABILITY_OWNER, CatalogFixtures.PROTOSS_ZEALOT, i), PLANET, 0);
+            }
+            GameState fourZealots = builder.build();
+            GameState fiveZealots = builder
+                    .unit(new UnitId(ABILITY_OWNER, CatalogFixtures.PROTOSS_ZEALOT, 4), PLANET, 0).build();
+
+            assertFalse(UnitPredicateQuery.matches(fourZealots, CATALOG, frame(), ABILITY_OWNER, unit, predicate), type::toString);
+            assertTrue(UnitPredicateQuery.matches(fiveZealots, CATALOG, frame(), ABILITY_OWNER, unit, predicate), type::toString);
+        }
     }
 }

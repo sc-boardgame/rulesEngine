@@ -139,6 +139,21 @@ public final class VariantQuery {
         return !player.equals(other) && teamOf(state, player).contains(other);
     }
 
+    /**
+     * {@code RuleId.VAR_BG_095}: whether {@code player}'s next base on {@code planet} would give his
+     * team a base in every one of its {@code areaCount} areas. Only the base game forbids that.
+     */
+    public static boolean teamWouldHoldEveryArea(GameState state, PlayerId player, PlanetId planet, int areaCount) {
+        if (!teamPlay(state) || state.ruleset().broodWar()) {
+            return false;
+        }
+        List<PlayerId> team = teamOf(state, player);
+        long held = state.bases().values().stream()
+                .filter(base -> base.planet().equals(planet) && team.contains(base.id().owner()))
+                .count();
+        return held + 1 >= areaCount;
+    }
+
     /** Every member of every team that {@code players} belong to, eliminated members included, but nobody who gave up. */
     public static PSet<PlayerId> withTeammates(GameState state, Iterable<PlayerId> players) {
         PSet<PlayerId> all = HashTreePSet.empty();

@@ -637,9 +637,7 @@ class EventCardDeciderPlanningAndMetaTest {
 
         DecideOutcome outcome = EventCardDecider.decidePlayEventCard(state, CATALOG, new Command.PlayEventCard(
                 KERRIGAN, TreePVector.from(List.of(first, second)),
-                Map.of(
-                        first, new EventCardResolution.ExecuteAnotherEventCardChoice(second),
-                        second, new EventCardResolution.GainConquestPointChoice())));
+                Map.of(first, new EventCardResolution.ExecuteAnotherEventCardChoice(second))));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.EventCardNotHeld(second, RuleId.REGR_BG_140), refused.rejection());

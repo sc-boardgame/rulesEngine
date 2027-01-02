@@ -187,6 +187,8 @@ public final class EventRedactor {
                     granted.player(), granted.card(), granted.units(), granted.planet(), granted.areaIndex());
             case Event.TransportsGrantedByEventCard granted -> new RedactedEvent.TransportsGrantedByEventCard(
                     granted.player(), granted.card(), granted.transportRoutes());
+            case Event.ExtraEventCardExecutionChanged changed ->
+                    new RedactedEvent.ExtraEventCardExecutionChanged(changed.player(), changed.available());
             case Event.StrategyCardSuperseded superseded -> new RedactedEvent.StrategyCardSuperseded(
                     superseded.player(), superseded.superseded());
             case Event.AreasDepletedByEventCard depleted -> new RedactedEvent.AreasDepletedByEventCard(

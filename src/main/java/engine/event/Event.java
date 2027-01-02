@@ -31,6 +31,7 @@ import engine.state.LeadershipCardResolution;
 import engine.state.ModuleType;
 import engine.state.OrderId;
 import engine.state.OrderType;
+import engine.state.PendingBattleDecision;
 import engine.state.PlanetId;
 import engine.state.PlayerId;
 import engine.state.RegroupingStep;
@@ -798,6 +799,14 @@ public sealed interface Event {
      * already gets.
      */
     record StrategyCardSuperseded(PlayerId player, EventCardId superseded) implements Event {
+    }
+
+    /**
+     * {@code RuleId.REGR_BG_140}: {@code player} stole a Versatile Strategy with Informant and may
+     * execute one more Event card this Step 8 before his others are discarded ({@code available}
+     * true), or that chance has just been used or passed up (false). Fully public.
+     */
+    record ExtraEventCardExecutionChanged(PlayerId player, boolean available) implements Event {
     }
 
     /**
@@ -2624,7 +2633,7 @@ public sealed interface Event {
 
     /**
      * {@code RuleId.MOD_BW_120}/{@code RuleId.BTL_BW_065} (Step 5, Brood War): {@code order}'s open
-     * {@code Frame.BattleFrame} swaps two of its defender's own units between skirmishes — {@code
+     * {@code Frame.BattleFrame} swaps two of its defender's own units, between skirmishes or within one — {@code
      * unitA} (found by {@code decide} sitting at {@code skirmishIndexA}, front-line if {@code
      * frontLineA} else supporting) and {@code unitB} (symmetric, at {@code skirmishIndexB}/{@code
      * frontLineB}) trade positions: {@code unitB} takes over {@code unitA}'s old skirmish/role and
@@ -2713,11 +2722,23 @@ public sealed interface Event {
      * reinforcement lands there openly, exactly as {@code CombatCardsDrawn.discardPile} already
      * does. {@code faceUp} is {@link StandardCardPlaced}'s own computed fact, carried here
      * identically.
+     *
+     * <p>{@code player} is the deck's owner: for a mind-controlled front-line unit its original owner
+     * ({@code RuleId.KEY_BW_260}). {@code fromHand}: neither of his piles had a standard card left, so
+     * {@code standardCard} was picked at random from his hand.
      */
     record CombatCardPlacedFromDeck(
             OrderId order, PlayerId player, BattleSide side, int skirmishIndex, CardId standardCard,
-            PVector<CardId> combatCardDrawPile, PSet<CardId> discardPile, Rng rng, boolean faceUp)
+            PVector<CardId> combatCardDrawPile, PSet<CardId> discardPile, Rng rng, boolean faceUp, boolean fromHand)
             implements Event {
+
+        /** From the deck itself. */
+        public CombatCardPlacedFromDeck(
+                OrderId order, PlayerId player, BattleSide side, int skirmishIndex, CardId standardCard,
+                PVector<CardId> combatCardDrawPile, PSet<CardId> discardPile, Rng rng, boolean faceUp) {
+            this(order, player, side, skirmishIndex, standardCard, combatCardDrawPile, discardPile, rng, faceUp, false);
+        }
+
         @Override
         public Optional<Rng> rngAfter() {
             return Optional.of(rng);
@@ -3099,7 +3120,14 @@ public sealed interface Event {
      * continue. Mirrors {@link SkirmishTargetChoiceAwaited}'s own shape, for a later, independent
      * pause than {@code GVF-BG-040}'s.
      */
-    record CloakWithdrawalAwaited(OrderId order, int skirmishIndex, BattleSide side, UnitId unit) implements Event {
+    record CloakWithdrawalAwaited(
+            OrderId order, int skirmishIndex, BattleSide side, UnitId unit,
+            Optional<PendingBattleDecision.AbilityPause> ability) implements Event {
+
+        /** {@code unit} would be destroyed by the opposing front-line unit's own attack. */
+        public CloakWithdrawalAwaited(OrderId order, int skirmishIndex, BattleSide side, UnitId unit) {
+            this(order, skirmishIndex, side, unit, Optional.empty());
+        }
     }
 
     /**

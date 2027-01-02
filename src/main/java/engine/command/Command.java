@@ -1164,8 +1164,8 @@ public sealed interface Command {
      * {@code RuleId.MOD_BW_120}/{@code RuleId.BTL_BW_065} (Step 5, Brood War): {@code player} —
      * the open {@code Frame.BattleFrame}'s own defender, and only while genuinely defending, never
      * as attacker — switches {@code unitA} and {@code unitB}, two of his own non-Assist units
-     * ({@code Rejection.UnitHasAssist}) each currently front-line or supporting in a *different*
-     * skirmish, into each other's position (front-line for front-line, support for support, or one
+     * ({@code Rejection.UnitHasAssist}) each currently front-line or supporting, in different
+     * skirmishes or the front line and support of one, into each other's position (front-line for front-line, support for support, or one
      * of each). Switching a unit into a skirmish's front-line is refused unless that skirmish's own
      * opposing front-line unit has the printed capability to target it ({@code
      * engine.rules.CombatValueRules#canTarget}, {@code BTL-BW-065}'s own restriction). Refused

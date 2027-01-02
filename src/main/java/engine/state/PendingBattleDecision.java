@@ -47,7 +47,10 @@ public sealed interface PendingBattleDecision extends Serializable {
      * <p>{@code awaitingCloakWithdrawal} ({@code RuleId.KEY_BG_020}): per {@link BattleSide}, the
      * cloaked-and-undetected unit up for {@code Command.WithdrawCloakedUnit}/{@code
      * DeclineCloakWithdrawal} — a map because both sides' own front lines can destroy each other
-     * while both cloaked, so both can owe one at once.
+     * while both cloaked, so both can owe one at once. The defender settles his first.
+     *
+     * <p>{@code withdrawalAbility}: the already settled ability that destroyed the unit in {@code
+     * awaitingCloakWithdrawal}, so the skirmish resumes right after it; empty if an attack did.
      *
      * <p>{@code awaitingAbilityChoice} ({@code BTL-BG-210}, {@code BTL-BW-205}, F13): the one
      * ability-triggered pause a skirmish can be parked on — see {@link AbilityPause}. This is a
@@ -74,14 +77,15 @@ public sealed interface PendingBattleDecision extends Serializable {
             PSet<BattleSide> awaitingTargetChoice,
             PMap<BattleSide, UnitId> awaitingCloakWithdrawal,
             Optional<AbilityPause> awaitingAbilityChoice,
-            Optional<BattleSide> awaitingRechargeChoice
+            Optional<BattleSide> awaitingRechargeChoice,
+            Optional<AbilityPause> withdrawalAbility
     ) implements PendingBattleDecision {
 
         /** Every facet empty — the shape a skirmish's resolution opens with before anything is known. */
         public static SkirmishResolution beginning(int skirmishIndex) {
             return new SkirmishResolution(
                     skirmishIndex, HashTreePSet.empty(), HashTreePSet.empty(), HashTreePMap.empty(),
-                    Optional.empty(), Optional.empty());
+                    Optional.empty(), Optional.empty(), Optional.empty());
         }
 
         /** Whether any facet still owes a player decision — {@code false} means this skirmish is done. */
@@ -95,21 +99,27 @@ public sealed interface PendingBattleDecision extends Serializable {
         public SkirmishResolution withAwaitingCancelReplacement(PSet<BattleSide> awaitingCancelReplacement) {
             return new SkirmishResolution(
                     skirmishIndex, awaitingCancelReplacement, awaitingTargetChoice, awaitingCloakWithdrawal,
-                    awaitingAbilityChoice, awaitingRechargeChoice);
+                    awaitingAbilityChoice, awaitingRechargeChoice, withdrawalAbility);
         }
 
         /** {@code this} with {@code awaitingTargetChoice} replaced — every other field carried over verbatim. */
         public SkirmishResolution withAwaitingTargetChoice(PSet<BattleSide> awaitingTargetChoice) {
             return new SkirmishResolution(
                     skirmishIndex, awaitingCancelReplacement, awaitingTargetChoice, awaitingCloakWithdrawal,
-                    awaitingAbilityChoice, awaitingRechargeChoice);
+                    awaitingAbilityChoice, awaitingRechargeChoice, withdrawalAbility);
         }
 
-        /** {@code this} with {@code awaitingCloakWithdrawal} replaced — every other field carried over verbatim. */
+        /** {@code this} with {@code awaitingCloakWithdrawal} replaced, no ability behind it. */
         public SkirmishResolution withAwaitingCloakWithdrawal(PMap<BattleSide, UnitId> awaitingCloakWithdrawal) {
+            return withAwaitingCloakWithdrawal(awaitingCloakWithdrawal, Optional.empty());
+        }
+
+        /** {@code this} with {@code awaitingCloakWithdrawal} and what caused it replaced — every other field carried over verbatim. */
+        public SkirmishResolution withAwaitingCloakWithdrawal(
+                PMap<BattleSide, UnitId> awaitingCloakWithdrawal, Optional<AbilityPause> withdrawalAbility) {
             return new SkirmishResolution(
                     skirmishIndex, awaitingCancelReplacement, awaitingTargetChoice, awaitingCloakWithdrawal,
-                    awaitingAbilityChoice, awaitingRechargeChoice);
+                    awaitingAbilityChoice, awaitingRechargeChoice, withdrawalAbility);
         }
 
         /**
@@ -121,31 +131,33 @@ public sealed interface PendingBattleDecision extends Serializable {
         public SkirmishResolution withAwaitingAbilityChoice(Optional<AbilityPause> awaitingAbilityChoice) {
             return new SkirmishResolution(
                     skirmishIndex, awaitingCancelReplacement, awaitingTargetChoice, awaitingCloakWithdrawal,
-                    awaitingAbilityChoice, Optional.empty());
+                    awaitingAbilityChoice, Optional.empty(), withdrawalAbility);
         }
 
         /** {@code this} parked on {@code awaitingRechargeChoice} — clears {@code awaitingAbilityChoice}, see {@link #withAwaitingAbilityChoice}. */
         public SkirmishResolution withAwaitingRechargeChoice(Optional<BattleSide> awaitingRechargeChoice) {
             return new SkirmishResolution(
                     skirmishIndex, awaitingCancelReplacement, awaitingTargetChoice, awaitingCloakWithdrawal,
-                    Optional.empty(), awaitingRechargeChoice);
+                    Optional.empty(), awaitingRechargeChoice, withdrawalAbility);
         }
 
         private Object writeReplace() {
             return new SerialProxy(
                     skirmishIndex, awaitingCancelReplacement, awaitingTargetChoice, awaitingCloakWithdrawal,
-                    awaitingAbilityChoice.orElse(null), awaitingRechargeChoice.orElse(null));
+                    awaitingAbilityChoice.orElse(null), awaitingRechargeChoice.orElse(null),
+                    withdrawalAbility.orElse(null));
         }
 
         private record SerialProxy(
                 int skirmishIndex, PSet<BattleSide> awaitingCancelReplacement, PSet<BattleSide> awaitingTargetChoice,
                 PMap<BattleSide, UnitId> awaitingCloakWithdrawal, AbilityPause awaitingAbilityChoice,
-                BattleSide awaitingRechargeChoice)
+                BattleSide awaitingRechargeChoice, AbilityPause withdrawalAbility)
                 implements Serializable {
             private Object readResolve() {
                 return new SkirmishResolution(
                         skirmishIndex, awaitingCancelReplacement, awaitingTargetChoice, awaitingCloakWithdrawal,
-                        Optional.ofNullable(awaitingAbilityChoice), Optional.ofNullable(awaitingRechargeChoice));
+                        Optional.ofNullable(awaitingAbilityChoice), Optional.ofNullable(awaitingRechargeChoice),
+                        Optional.ofNullable(withdrawalAbility));
             }
         }
     }
@@ -187,7 +199,9 @@ public sealed interface PendingBattleDecision extends Serializable {
             /** {@code BTL-BG-210}: Spawn Broodling — the opposing side chooses the casualty. */
             SPAWN_BROODLING,
             /** F13 (BW8.6): an end-of-Destroy-Units forced destroy — the opposing side chooses, battle-wide pool. */
-            FORCED_DESTROY
+            FORCED_DESTROY,
+            /** The Scourge card's own destruction of the opposing unit: nobody chooses, so only ever a {@code withdrawalAbility}. */
+            SCOURGE
         }
     }
 

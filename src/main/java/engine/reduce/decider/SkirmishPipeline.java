@@ -168,12 +168,9 @@ final class SkirmishPipeline {
      * rest of this call but are not folded into {@code state} until {@code reduce} applies the
      * events this call returns.
      *
-     * <p>{@code targetChoicesRemaining}/{@code cloakWithdrawalsRemaining} are the obligations the
-     * resuming command has <em>already discharged</em> this call, which {@code frame}'s own
-     * pre-call {@code pending} still shows as outstanding. They override the frame for the two
-     * barriers that read them, and replace the old {@code justResolvedCloakSide} parameter and the
-     * caller-side {@code remaining.isEmpty()} check that used to do the same job in two different
-     * shapes. {@code null} means "nothing discharged, read the frame".
+     * <p>{@code targetChoicesRemaining} is what the resuming command left of the target choices that
+     * {@code frame}'s own pre-call {@code pending} still shows as outstanding. {@code null} means
+     * "nothing discharged, read the frame".
      */
     static final class Ctx {
 
@@ -186,7 +183,6 @@ final class SkirmishPipeline {
         Skirmish skirmish;
         Event.SkirmishCardsRevealed revealed;
         PSet<BattleSide> targetChoicesRemaining;
-        PMap<BattleSide, UnitId> cloakWithdrawalsRemaining;
 
         Ctx(GameState state, Catalog catalog, Frame.BattleFrame frame, OrderId order, int skirmishIndex,
                 Skirmish skirmish, List<Event> events) {
@@ -210,20 +206,6 @@ final class SkirmishPipeline {
         Optional<PendingBattleDecision.SkirmishResolution> pending() {
             return frame.resolvingSkirmish();
         }
-    }
-
-    /**
-     * {@code side}'s front-line final health as revealed at {@code BTL-BG-180} (BW11, Heroic
-     * Strategy): this call's own {@code ctx.revealed} when the reveal ran in this same call, else
-     * the value {@code Event.SkirmishCardsRevealed} already folded into {@code
-     * Skirmish.revealedFinalHealth} before the pipeline parked and resumed. The front line itself
-     * may be gone from {@code GameState.units} by then, so the value is never recomputed.
-     */
-    private static int revealedFinalHealth(Ctx ctx, BattleSide side) {
-        if (ctx.revealed != null) {
-            return finalValuesOf(ctx.revealed, side).finalHealth();
-        }
-        return ctx.skirmish.revealedFinalHealth().get(side);
     }
 
     /** {@code BattleSide}'s own opposite — the pairing half this class's per-side stages all need. */
@@ -316,7 +298,7 @@ final class SkirmishPipeline {
         Set<CombatCardSlot> victimSlotsCanceledByAttacker = new HashSet<>();
 
         Optional<CancelSource> attackerSource = eligibleCancelSource(
-                state, catalog, skirmish, BattleSide.ATTACKER, skirmish.attackerUnit(), frame.attacker());
+                state, catalog, frame, skirmish, BattleSide.ATTACKER, skirmish.attackerUnit(), frame.attacker());
         if (attackerSource.isPresent()) {
             CombatCardSlot target = attackerSource.get().target();
             Optional<CardId> victim = cardIn(skirmish.cardsOf(BattleSide.DEFENDER), target);
@@ -331,7 +313,7 @@ final class SkirmishPipeline {
         }
 
         Optional<CancelSource> defenderSource = eligibleCancelSource(
-                state, catalog, skirmish, BattleSide.DEFENDER, skirmish.defenderUnit(), frame.defender());
+                state, catalog, frame, skirmish, BattleSide.DEFENDER, skirmish.defenderUnit(), frame.defender());
         if (defenderSource.isPresent() && !victimSlotsCanceledByAttacker.contains(defenderSource.get().sourceSlot())) {
             CombatCardSlot target = defenderSource.get().target();
             Optional<CardId> victim = cardIn(skirmish.cardsOf(BattleSide.ATTACKER), target);
@@ -356,8 +338,8 @@ final class SkirmishPipeline {
      * ability already gets.
      */
     private static Optional<CancelSource> eligibleCancelSource(
-            GameState state, Catalog catalog, Skirmish skirmish, BattleSide side, UnitId ownFrontLine,
-            PlayerId controller) {
+            GameState state, Catalog catalog, Frame.BattleFrame frame, Skirmish skirmish, BattleSide side,
+            UnitId ownFrontLine, PlayerId controller) {
         Skirmish.CardPlacement placement = skirmish.cardsOf(side);
         Optional<CardDef.CombatCard.Standard> standardOpt = placement.standard().isPresent()
                 ? CombatCardQuery.asStandard(catalog, placement.standard().get()) : Optional.empty();
@@ -377,7 +359,7 @@ final class SkirmishPipeline {
             CardDef.CombatCard.Reinforcement reinforcement = reinforcementOpt.get();
             Optional<CombatCardSlot> target = cancelTargetOf(reinforcement.abilities());
             if (target.isPresent()) {
-                Set<UnitId> ownSupport = SkirmishResolutionDecider.ownSupportingUnits(state, skirmish, controller);
+                Set<UnitId> ownSupport = SkirmishResolutionDecider.ownSupportingUnits(state, frame, skirmish, controller);
                 if (CombatValueRules.reinforcementEligible(catalog, state.units(), reinforcement, ownFrontLine, ownSupport)) {
                     return Optional.of(new CancelSource(CombatCardSlot.REINFORCEMENT, target.get()));
                 }
@@ -526,9 +508,9 @@ final class SkirmishPipeline {
                 ctx.state, ctx.catalog, ctx.frame, ctx.skirmish, BattleSide.DEFENDER);
         CombatValueRules.CapabilityOverrides overrides = ValuePipeline.capabilityOverrides(ctx.catalog,
                 ctx.skirmish.attackerUnit(),
-                SkirmishResolutionDecider.ownSupportingUnits(ctx.state, ctx.skirmish, ctx.frame.attacker()),
+                SkirmishResolutionDecider.ownSupportingUnits(ctx.state, ctx.frame, ctx.skirmish, ctx.frame.attacker()),
                 attackerActive, ctx.skirmish.defenderUnit(),
-                SkirmishResolutionDecider.ownSupportingUnits(ctx.state, ctx.skirmish, ctx.frame.defender()),
+                SkirmishResolutionDecider.ownSupportingUnits(ctx.state, ctx.frame, ctx.skirmish, ctx.frame.defender()),
                 defenderActive);
 
         // GainCondition.HasSufficientStrength (BW9.6, Metabolic Boost) needs the OPPOSING side's
@@ -545,6 +527,20 @@ final class SkirmishPipeline {
 
         ctx.revealed = new Event.SkirmishCardsRevealed(ctx.order, ctx.skirmishIndex, attackerResult, defenderResult);
         ctx.events.add(ctx.revealed);
+        PSet<BattleSide> eligibleReinforcements = HashTreePSet.empty();
+        for (BattleSide side : BattleSide.values()) {
+            if (finalValuesOf(ctx.revealed, side).reinforcementEligible()) {
+                eligibleReinforcements = eligibleReinforcements.plus(side);
+            }
+        }
+        ctx.skirmish = ctx.skirmish.withRevealedValues(
+                HashTreePMap.<BattleSide, Integer>empty()
+                        .plus(BattleSide.ATTACKER, attackerResult.finalHealth())
+                        .plus(BattleSide.DEFENDER, defenderResult.finalHealth()),
+                HashTreePMap.<BattleSide, Integer>empty()
+                        .plus(BattleSide.ATTACKER, attackerResult.finalAttack())
+                        .plus(BattleSide.DEFENDER, defenderResult.finalAttack()),
+                eligibleReinforcements);
         return StageResult.CONTINUE;
     }
 
@@ -570,7 +566,7 @@ final class SkirmishPipeline {
         Skirmish.CardPlacement placement = ctx.skirmish.cardsOf(side);
         CardDef.CombatCard.Standard standard =
                 CombatCardQuery.asStandard(ctx.catalog, placement.standard().orElseThrow()).orElseThrow();
-        Set<UnitId> ownSupport = SkirmishResolutionDecider.ownSupportingUnits(ctx.state, ctx.skirmish, controller);
+        Set<UnitId> ownSupport = SkirmishResolutionDecider.ownSupportingUnits(ctx.state, ctx.frame, ctx.skirmish, controller);
         // UnitType never differs under broodWarUnitOverlays() (SET-BW-008).
         UnitType opposingType = ctx.catalog.units().get(opposingFrontLine.type()).type();
 
@@ -645,7 +641,7 @@ final class SkirmishPipeline {
 
         if (ctx.revealed.attacker().finalAttack() >= ctx.revealed.defender().finalHealth()) {
             Set<UnitId> defenderSupport =
-                    SkirmishResolutionDecider.ownSupportingUnits(ctx.state, ctx.skirmish, ctx.frame.defender());
+                    SkirmishResolutionDecider.ownSupportingUnits(ctx.state, ctx.frame, ctx.skirmish, ctx.frame.defender());
             CombatValueRules.TargetOutcome outcome = CombatValueRules.targetOutcome(
                     ctx.catalog, ctx.skirmish.attackerUnit(), ctx.skirmish.defenderUnit(), defenderSupport, overrides);
             if (outcome instanceof CombatValueRules.TargetOutcome.DestroyFrontLine) {
@@ -656,7 +652,7 @@ final class SkirmishPipeline {
         }
         if (ctx.revealed.defender().finalAttack() >= ctx.revealed.attacker().finalHealth()) {
             Set<UnitId> attackerSupport =
-                    SkirmishResolutionDecider.ownSupportingUnits(ctx.state, ctx.skirmish, ctx.frame.attacker());
+                    SkirmishResolutionDecider.ownSupportingUnits(ctx.state, ctx.frame, ctx.skirmish, ctx.frame.attacker());
             CombatValueRules.TargetOutcome outcome = CombatValueRules.targetOutcome(
                     ctx.catalog, ctx.skirmish.defenderUnit(), ctx.skirmish.attackerUnit(), attackerSupport, overrides);
             if (outcome instanceof CombatValueRules.TargetOutcome.DestroyFrontLine) {
@@ -672,57 +668,53 @@ final class SkirmishPipeline {
     }
 
     /**
-     * {@code RuleId.KEY_BG_020}/{@code RuleId.KEY_BG_030}: {@code victim}, controlled by
-     * {@code victimSide}, would be destroyed — appends an ordinary {@link Event.UnitDestroyed}
-     * unless {@code victim} is cloaked and undetected ({@code SkirmishResolutionDecider
-     * #isCloakedAndUndetected}) and its controller has at least one legal withdrawal destination
-     * ({@link BattleOutcomeDecider#canWithdrawCloakedUnit}), in which case it appends {@link Event.CloakWithdrawalAwaited} instead — his own {@code
-     * Command.WithdrawCloakedUnit}/{@code DeclineCloakWithdrawal} decides what actually happens to
-     * it. {@code RuleId.KEY_BG_030}: with no eligible destination anywhere, cloaking has nothing left
-     * to offer, so this destroys {@code victim} after all rather than opening a decision with no
-     * legal answer, and says why with {@link Event.CloakWithdrawalImpossible}. {@code RuleId.KEY_BG_150}/{@code RuleId.KEY_BG_220}: either way, also credits
-     * the opposing side with {@link Event.SplashTriggerCredited} — a cloak withdrawal still triggers
-     * splash, per {@code KEY-BG-220}.
+     * {@code RuleId.KEY_BG_150}/{@code RuleId.KEY_BG_220}: {@code victim}, controlled by {@code
+     * victimSide}, would be destroyed by the opposing front-line unit's attack — {@link
+     * #destroyOrWithdraw} plus the opposing side's {@link Event.SplashTriggerCredited}, which a cloak
+     * withdrawal still earns.
      *
      * <p>Shared with {@code SkirmishResolutionDecider#decideChooseSkirmishTarget}, which destroys
      * the very same way once its own {@code GVF-BG-040} choice lands.
      */
     static void destroyOrCloak(Ctx ctx, BattleSide victimSide, UnitId victim) {
+        destroyOrWithdraw(
+                ctx, victimSide, victim, hitOn(ctx.skirmish, ctx.skirmishIndex, victimSide, victim), Optional.empty());
+        ctx.events.add(new Event.SplashTriggerCredited(ctx.order, ctx.skirmishIndex, opposing(victimSide)));
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_020}/{@code RuleId.KEY_BG_030}: {@code victim} would be destroyed during
+     * this skirmish, by an attack or (if {@code ability} is present) by a card's ability — appends
+     * {@link Event.UnitDestroyed}, unless it is cloaked and undetected and has an area to withdraw
+     * to: then {@link Event.CloakWithdrawalAwaited}, and its controller decides. With no such area it
+     * is destroyed after all, and {@link Event.CloakWithdrawalImpossible} says why.
+     *
+     * @return whether a withdrawal decision is now owed
+     */
+    static boolean destroyOrWithdraw(
+            Ctx ctx, BattleSide victimSide, UnitId victim, UnitLossCause cause,
+            Optional<PendingBattleDecision.AbilityPause> ability) {
         PlayerId controller = ctx.controllerOf(victimSide);
-        BattleSide destroyingSide = opposing(victimSide);
         if (SkirmishResolutionDecider.isCloakedAndUndetected(
                 ctx.state, ctx.catalog, ctx.frame, ctx.skirmish, victimSide, victim)) {
             if (BattleOutcomeDecider.canWithdrawCloakedUnit(ctx.state, ctx.catalog, controller, victim, ctx.frame)) {
-                ctx.events.add(new Event.CloakWithdrawalAwaited(ctx.order, ctx.skirmishIndex, victimSide, victim));
-                ctx.events.add(new Event.SplashTriggerCredited(ctx.order, ctx.skirmishIndex, destroyingSide));
-                return;
+                ctx.events.add(new Event.CloakWithdrawalAwaited(
+                        ctx.order, ctx.skirmishIndex, victimSide, victim, ability));
+                return true;
             }
             ctx.events.add(new Event.CloakWithdrawalImpossible(ctx.order, ctx.skirmishIndex, victimSide, victim));
         }
-        ctx.events.add(new Event.UnitDestroyed(
-                controller, victim,
-                ctx.revealed == null
-                        ? hitOn(ctx.skirmish, ctx.skirmishIndex, victimSide, victim)
-                        : hitOn(ctx.skirmish, ctx.skirmishIndex, victimSide, victim,
-                                finalValuesOf(ctx.revealed, destroyingSide).finalAttack(),
-                                finalValuesOf(ctx.revealed, victimSide).finalHealth())));
-        ctx.events.add(new Event.SplashTriggerCredited(ctx.order, ctx.skirmishIndex, destroyingSide));
-    }
-
-    /** {@code RuleId.GVF_BG_030}/{@code RuleId.GVF_BG_040}: as below, with the values {@code skirmish} kept from its reveal. */
-    static UnitLossCause hitOn(Skirmish skirmish, int skirmishIndex, BattleSide victimSide, UnitId victim) {
-        return hitOn(skirmish, skirmishIndex, victimSide, victim,
-                skirmish.revealedFinalAttack().get(opposing(victimSide)),
-                skirmish.revealedFinalHealth().get(victimSide));
+        ctx.events.add(new Event.UnitDestroyed(controller, victim, cause));
+        return false;
     }
 
     /** {@code RuleId.GVF_BG_030}/{@code RuleId.GVF_BG_040}: {@code victim} lost to the opposing front-line unit's own attack. */
-    private static UnitLossCause hitOn(
-            Skirmish skirmish, int skirmishIndex, BattleSide victimSide, UnitId victim, int attack, int health) {
+    static UnitLossCause hitOn(Skirmish skirmish, int skirmishIndex, BattleSide victimSide, UnitId victim) {
         boolean attackerLost = victimSide == BattleSide.ATTACKER;
         UnitId frontLine = attackerLost ? skirmish.attackerUnit() : skirmish.defenderUnit();
         return new UnitLossCause.SkirmishHit(
-                skirmishIndex, attackerLost ? skirmish.defenderUnit() : skirmish.attackerUnit(), attack, health,
+                skirmishIndex, attackerLost ? skirmish.defenderUnit() : skirmish.attackerUnit(),
+                skirmish.revealedFinalAttack().get(opposing(victimSide)), skirmish.revealedFinalHealth().get(victimSide),
                 victim.equals(frontLine) ? Optional.empty() : Optional.of(frontLine));
     }
 
@@ -770,17 +762,14 @@ final class SkirmishPipeline {
 
     /**
      * {@code RuleId.KEY_BG_020}: parks while either side still owes a cloak-withdrawal decision —
-     * one this call just opened, or one {@code frame} was already carrying that the resuming
-     * command did not discharge. Both sides can owe one at once ({@code
+     * one this call just opened, or one {@code frame} was already carrying. Both sides can owe one at once ({@code
      * PendingBattleDecision.SkirmishResolution#awaitingCloakWithdrawal} is a map for exactly that
      * reason), so this is a barrier.
      */
     private static StageResult awaitCloakWithdrawals(Ctx ctx) {
-        PMap<BattleSide, UnitId> outstanding = ctx.cloakWithdrawalsRemaining != null
-                ? ctx.cloakWithdrawalsRemaining
-                : ctx.pending()
-                        .map(PendingBattleDecision.SkirmishResolution::awaitingCloakWithdrawal)
-                        .orElse(HashTreePMap.empty());
+        PMap<BattleSide, UnitId> outstanding = ctx.pending()
+                .map(PendingBattleDecision.SkirmishResolution::awaitingCloakWithdrawal)
+                .orElse(HashTreePMap.empty());
         for (Event event : ctx.events) {
             if (event instanceof Event.CloakWithdrawalAwaited awaited && awaited.skirmishIndex() == ctx.skirmishIndex) {
                 outstanding = outstanding.plus(awaited.side(), awaited.unit());
@@ -848,18 +837,21 @@ final class SkirmishPipeline {
         for (int index = fromIndex; index < abilities.size(); index++) {
             Ability ability = abilities.get(index);
             if (ability instanceof Ability.Scourge) {
-                if (!SkirmishResolutionDecider.isDestroyed(ctx.state, destroyed, ownFrontLine)) {
-                    ctx.events.add(new Event.UnitDestroyed(
-                            ownController, ownFrontLine, cardEffect(ctx, side, ability)));
+                if (!SkirmishResolutionDecider.hasLeftSkirmish(ctx.state, ctx.frame, destroyed, ownFrontLine)) {
+                    UnitLossCause cause = cardEffect(ctx, side, ability);
+                    ctx.events.add(new Event.UnitDestroyed(ownController, ownFrontLine, cause));
                     destroyed.add(ownFrontLine);
                     // UnitType never differs under broodWarUnitOverlays() (SET-BW-008).
                     UnitType opposingType = ctx.catalog.units().get(opposingFrontLine.type()).type();
-                    if (opposingType == UnitType.FLYING
-                            && !SkirmishResolutionDecider.isDestroyed(ctx.state, destroyed, opposingFrontLine)) {
-                        ctx.events.add(new Event.UnitDestroyed(
-                                opposingController, opposingFrontLine, cardEffect(ctx, side, ability)));
+                    // Never credits splash damage: the attack didn't destroy the unit (RuleId.KEY_BG_150).
+                    if (opposingType == UnitType.FLYING && !SkirmishResolutionDecider.hasLeftSkirmish(
+                            ctx.state, ctx.frame, destroyed, opposingFrontLine)) {
+                        if (destroyOrWithdraw(ctx, opposing(side), opposingFrontLine, cause,
+                                Optional.of(new PendingBattleDecision.AbilityPause(
+                                        PendingBattleDecision.AbilityPause.Kind.SCOURGE, side, index)))) {
+                            return StageResult.PAUSED;
+                        }
                         destroyed.add(opposingFrontLine);
-                        ctx.events.add(new Event.SplashTriggerCredited(ctx.order, ctx.skirmishIndex, side));
                     }
                 }
             } else if (ability instanceof Ability.NukeExtraCasualties) {
@@ -879,12 +871,9 @@ final class SkirmishPipeline {
                     ctx.events.add(new Event.WorkerMovedToUnavailablePool(ownController, ctx.order, ctx.skirmishIndex));
                 }
             } else if (ability instanceof Ability.Sacrifice) {
-                // canTarget below only reads canTargetGround/canTargetFlying/type, none of which
-                // differ under broodWarUnitOverlays() (SET-BW-008) — base entries are correct.
-                UnitDef ownDef = ctx.catalog.units().get(ownFrontLine.type());
-                UnitType opposingType = ctx.catalog.units().get(opposingFrontLine.type()).type();
-                if (!SkirmishResolutionDecider.isDestroyed(ctx.state, destroyed, ownFrontLine)
-                        && CombatValueRules.canTarget(ownDef, opposingType)) {
+                if (!SkirmishResolutionDecider.hasLeftSkirmish(ctx.state, ctx.frame, destroyed, ownFrontLine)
+                        && SkirmishResolutionDecider.sacrificesItself(
+                                ctx.state, ctx.catalog, ctx.frame, ctx.skirmish, side)) {
                     ctx.events.add(new Event.UnitDestroyed(
                             ownController, ownFrontLine, cardEffect(ctx, side, ability)));
                     destroyed.add(ownFrontLine);
@@ -896,12 +885,13 @@ final class SkirmishPipeline {
                 if (!SkirmishResolutionDecider.isDestroyed(ctx.state, destroyed, ownFrontLine)
                         && SkirmishResolutionDecider.collateralDamageConditionsHold(
                                 ctx.state, ctx.catalog, ctx.frame, ctx.skirmish, side, grantsCollateralDamage,
-                                revealedFinalHealth(ctx, side), revealedFinalHealth(ctx, opposing(side)))) {
+                                ctx.skirmish.revealedFinalHealth().get(side),
+                                ctx.skirmish.revealedFinalHealth().get(opposing(side)))) {
                     ctx.events.add(new Event.CollateralDamageTriggered(
                             ctx.order, new TriggeredCollateralDamage(ctx.skirmishIndex, side)));
                 }
             } else if (ability instanceof Ability.MindControlsOpponentFrontLine) {
-                if (!SkirmishResolutionDecider.isDestroyed(ctx.state, destroyed, opposingFrontLine)
+                if (!SkirmishResolutionDecider.hasLeftSkirmish(ctx.state, ctx.frame, destroyed, opposingFrontLine)
                         && ComponentLimitQuery.mindControlledUnitsInPlay(ctx.state, ownController)
                                 < ComponentLimitQuery.MIND_CONTROL_TOKEN_LIMIT
                         && !UnitQuery.isHero(ctx.state.units().get(opposingFrontLine))) {
@@ -933,7 +923,7 @@ final class SkirmishPipeline {
             return new UnitLossCause.CardEffect(owner, card, Optional.empty());
         }
         List<UnitId> units = new ArrayList<>(List.of(ctx.frontLineOf(side)));
-        units.addAll(SkirmishResolutionDecider.ownSupportingUnits(ctx.state, ctx.skirmish, owner));
+        units.addAll(SkirmishResolutionDecider.ownSupportingUnits(ctx.state, ctx.frame, ctx.skirmish, owner));
         return new UnitLossCause.CardEffect(owner, Optional.empty(), units.stream()
                 .filter(unit -> SkirmishResolutionDecider.innateAbilitiesFor(
                         ctx.state, ctx.catalog, unit, Set.of()).contains(ability))
@@ -994,7 +984,8 @@ final class SkirmishPipeline {
         PSet<CardId> depleted = ExecutionTurnQuery.currentExecutionFrame(state).rechargeDepletedThisPhase();
         for (CombatCardSlot slot : CombatCardSlot.values()) {
             Optional<CardId> card = slot == CombatCardSlot.STANDARD ? placement.standard() : placement.reinforcement();
-            if (card.isEmpty()) {
+            // Only a card of his own goes back to his hand, not the one a mind-controlled unit used.
+            if (card.isEmpty() || !skirmish.cardOwner(side, slot, owner).equals(owner)) {
                 continue;
             }
             Optional<CardId> grant = BattleQuery.activeRechargeGrant(state, catalog, owner, slot, depleted);
@@ -1072,7 +1063,7 @@ final class SkirmishPipeline {
         PlayerId controller = ctx.controllerOf(side);
         UnitId frontLine = ctx.frontLineOf(side);
         UnitId opposingFrontLine = ctx.frontLineOf(opposing(side));
-        Set<UnitId> ownSupport = SkirmishResolutionDecider.ownSupportingUnits(ctx.state, ctx.skirmish, controller);
+        Set<UnitId> ownSupport = SkirmishResolutionDecider.ownSupportingUnits(ctx.state, ctx.frame, ctx.skirmish, controller);
         // UnitType never differs under broodWarUnitOverlays() (SET-BW-008).
         UnitType opposingFrontLineType = ctx.catalog.units().get(opposingFrontLine.type()).type();
         boolean ownBaseInBattleArea = ConstructionQuery.hasFriendlyBaseInArea(
@@ -1095,13 +1086,14 @@ final class SkirmishPipeline {
                     ctx.state, ctx.catalog, ctx.frame, ctx.skirmish, opposing(side))) {
                 continue;
             }
-            triggered.add(new TriggeredSplash.CardTriggered(side, candidate.card()));
+            triggered.add(new TriggeredSplash.CardTriggered(
+                    side, candidate.card(), ctx.skirmish.cardOwner(side, candidate.slot(), controller)));
         }
         return triggered;
     }
 
     /** One of {@code side}'s own placed cards and its own {@code Ability.Splash} — see {@link #splashCandidatesFor}. */
-    private record SplashCandidate(CardId card, Ability.Splash ability) {
+    private record SplashCandidate(CombatCardSlot slot, CardId card, Ability.Splash ability) {
     }
 
     /**
@@ -1116,7 +1108,6 @@ final class SkirmishPipeline {
      * to discard, which a play-area ability (permanent, not placed into any one skirmish) does not have.
      */
     private static List<SplashCandidate> splashCandidatesFor(Ctx ctx, BattleSide side) {
-        PlayerId controller = ctx.controllerOf(side);
         UnitId frontLine = ctx.frontLineOf(side);
         Skirmish.CardPlacement placement = ctx.skirmish.cardsOf(side);
 
@@ -1127,25 +1118,26 @@ final class SkirmishPipeline {
         // correct (SET-BW-008), see SkirmishResolutionDecider.anyUnitMatches.
         if (standard.matchingUnits().matches(
                 ctx.catalog.units().get(frontLine.type()), ctx.state.units().get(frontLine))) {
-            addSplashCandidates(standard.abilities(), placement.standard().get(), candidates);
+            addSplashCandidates(standard.abilities(), CombatCardSlot.STANDARD, placement.standard().get(), candidates);
         }
         if (placement.reinforcement().isPresent()) {
             CardDef.CombatCard.Reinforcement reinforcement =
                     CombatCardQuery.asReinforcement(ctx.catalog, placement.reinforcement().get()).orElseThrow();
-            Set<UnitId> ownSupport = SkirmishResolutionDecider.ownSupportingUnits(ctx.state, ctx.skirmish, controller);
-            if (CombatValueRules.reinforcementEligible(
-                    ctx.catalog, ctx.state.units(), reinforcement, frontLine, ownSupport)) {
-                addSplashCandidates(reinforcement.abilities(), placement.reinforcement().get(), candidates);
+            if (SkirmishResolutionDecider.reinforcementActive(
+                    ctx.state, ctx.catalog, ctx.frame, ctx.skirmish, side, reinforcement)) {
+                addSplashCandidates(
+                        reinforcement.abilities(), CombatCardSlot.REINFORCEMENT, placement.reinforcement().get(), candidates);
             }
         }
         return candidates;
     }
 
     /** Every {@code Ability.Splash} among {@code abilities}, paired with {@code card} — see {@link #splashCandidatesFor}. */
-    private static void addSplashCandidates(PVector<Ability> abilities, CardId card, List<SplashCandidate> candidates) {
+    private static void addSplashCandidates(
+            PVector<Ability> abilities, CombatCardSlot slot, CardId card, List<SplashCandidate> candidates) {
         for (Ability ability : abilities) {
             if (ability instanceof Ability.Splash splash) {
-                candidates.add(new SplashCandidate(card, splash));
+                candidates.add(new SplashCandidate(slot, card, splash));
             }
         }
     }

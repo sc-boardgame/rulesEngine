@@ -32,6 +32,7 @@ import engine.state.Skirmish;
 import engine.state.Unit;
 import engine.state.UnitId;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -300,7 +301,8 @@ final class SkirmishArrangementDecider {
 
         BattleQuery.UnitPosition posA = BattleQuery.positionOf(frame, use.unitA()).orElseThrow();
         BattleQuery.UnitPosition posB = BattleQuery.positionOf(frame, use.unitB()).orElseThrow();
-        if (posA.skirmishIndex() == posB.skirmishIndex()) {
+        // One skirmish's front-line unit may switch with its own supporting unit.
+        if (posA.skirmishIndex() == posB.skirmishIndex() && posA.frontLine() == posB.frontLine()) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.DefensiveModuleUnitsMustDifferSkirmishes(RuleId.MOD_BW_120));
         }
@@ -385,6 +387,10 @@ final class SkirmishArrangementDecider {
                     new Rejection.SkirmishAlreadyHasStandardCard(place.skirmishIndex(), RuleId.CBT_BG_120));
         }
         Skirmish targetSkirmish = frame.skirmishes().get(place.skirmishIndex());
+        if (usesOriginalOwnersCards(state, catalog, targetSkirmish, side)) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.MindControlledUnitUsesOwnersDeck(place.skirmishIndex(), RuleId.KEY_BW_260));
+        }
         Event.StandardCardPlaced placed = new Event.StandardCardPlaced(
                 place.order(), place.player(), side, place.skirmishIndex(), place.card(),
                 mustPlayFaceUp(state, catalog, frame, targetSkirmish, side));
@@ -401,7 +407,8 @@ final class SkirmishArrangementDecider {
      * {@code frame.awaiting()} currently names; {@code place.card()} must be a {@code
      * CardDef.CombatCard.Reinforcement} currently in his own hand; the skirmish at {@code
      * place.skirmishIndex()} must already hold a hand-placed standard card of his own (not one from
-     * the deck, {@code RuleId.BTL_BG_080}) and no reinforcement yet.
+     * the deck, {@code RuleId.BTL_BG_080}, unless his front-line unit is mind-controlled and had no
+     * other choice, {@code RuleId.KEY_BW_260}) and no reinforcement yet.
      */
     static Decider.DecideOutcome decidePlaceReinforcementCard(
             GameState state, Catalog catalog, Command.PlaceReinforcementCard place) {
@@ -428,7 +435,8 @@ final class SkirmishArrangementDecider {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.SkirmishStandardCardMissing(place.skirmishIndex(), RuleId.CBT_BG_130));
         }
-        if (existing.standardFromDeck()) {
+        if (existing.standardFromDeck()
+                && !isMindControlled(state, frame.skirmishes().get(place.skirmishIndex()), side)) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.SkirmishStandardCardFromDeck(place.skirmishIndex(), RuleId.BTL_BG_080));
         }
@@ -460,7 +468,8 @@ final class SkirmishArrangementDecider {
      * controller for every other purpose (it is still his turn to place a card in his own
      * skirmish) — only the deck identity changes, so {@code Event.CombatCardPlacedFromDeck.player()}
      * carries the deck owner, the one player whose {@code combatCardDrawPile}/{@code discardPile}
-     * this event's own {@code Applier} fold actually updates.
+     * this event's own {@code Applier} fold actually updates. With no standard card left in either of
+     * his piles, a random one of his hand is used ({@code Ambiguous_rules_HQ_revised.pdf}).
      */
     static Decider.DecideOutcome decidePlaceCombatCardFromDeck(
             GameState state, Catalog catalog, Command.PlaceCombatCardFromDeck place) {
@@ -485,12 +494,20 @@ final class SkirmishArrangementDecider {
         Player player = state.players().get(deckOwner);
         List<CardId> drawPile = new ArrayList<>(player.combatCardDrawPile());
         List<CardId> discardPile = new ArrayList<>(player.discardPile());
-        if (!BattleDecider.anyStandardCardReachable(catalog, drawPile, discardPile)) {
-            return new Decider.DecideOutcome.Refused(
-                    new Rejection.NoStandardCombatCardRemaining(RuleId.RCH_BG_080));
-        }
         Rng rng = state.rng();
         CardId standard = null;
+        boolean fromHand = false;
+        if (!BattleDecider.anyStandardCardReachable(catalog, drawPile, discardPile)) {
+            List<CardId> inHand = standardCardsInHand(catalog, player);
+            if (inHand.isEmpty() || !isMindControlled(state, targetSkirmish, side)) {
+                return new Decider.DecideOutcome.Refused(
+                        new Rejection.NoStandardCombatCardRemaining(RuleId.RCH_BG_080));
+            }
+            BattleDecider.Shuffled<CardId> shuffled = BattleDecider.shuffle(rng, inHand);
+            standard = shuffled.items().get(0);
+            rng = shuffled.next();
+            fromHand = true;
+        }
         while (standard == null) {
             if (drawPile.isEmpty()) {
                 BattleDecider.Shuffled<CardId> reshuffled = BattleDecider.shuffle(rng, discardPile);
@@ -508,7 +525,7 @@ final class SkirmishArrangementDecider {
         Event.CombatCardPlacedFromDeck placed = new Event.CombatCardPlacedFromDeck(
                 place.order(), deckOwner, side, place.skirmishIndex(), standard,
                 TreePVector.from(drawPile), HashTreePSet.from(discardPile), rng,
-                mustPlayFaceUp(state, catalog, frame, targetSkirmish, side));
+                mustPlayFaceUp(state, catalog, frame, targetSkirmish, side), fromHand);
         if (!replacement) {
             return new Decider.DecideOutcome.Decided(List.of(placed));
         }
@@ -522,10 +539,40 @@ final class SkirmishArrangementDecider {
      * skirmish} — his own, or the original owner's of his mind-controlled front-line unit.
      */
     private static PlayerId deckOwner(GameState state, Skirmish skirmish, BattleSide side, PlayerId controller) {
-        UnitId frontLineUnitId = side == BattleSide.ATTACKER ? skirmish.attackerUnit() : skirmish.defenderUnit();
-        Unit frontLineUnit = state.units().get(frontLineUnitId);
-        boolean mindControlled = frontLineUnit != null && frontLineUnit.mindControlledBy().isPresent();
-        return mindControlled ? frontLineUnitId.owner() : controller;
+        return isMindControlled(state, skirmish, side) ? frontLineOf(skirmish, side).owner() : controller;
+    }
+
+    /** {@code RuleId.KEY_BW_260}: whether {@code side}'s front-line unit in {@code skirmish} is mind-controlled. */
+    private static boolean isMindControlled(GameState state, Skirmish skirmish, BattleSide side) {
+        Unit frontLineUnit = state.units().get(frontLineOf(skirmish, side));
+        return frontLineUnit != null && frontLineUnit.mindControlledBy().isPresent();
+    }
+
+    private static UnitId frontLineOf(Skirmish skirmish, BattleSide side) {
+        return side == BattleSide.ATTACKER ? skirmish.attackerUnit() : skirmish.defenderUnit();
+    }
+
+    /**
+     * {@code RuleId.KEY_BW_260}: whether {@code side} must use a standard card of its mind-controlled
+     * front-line unit's original owner. Should that player have none left at all, {@code side} plays
+     * from its own hand, so that the battle can go on.
+     */
+    private static boolean usesOriginalOwnersCards(
+            GameState state, Catalog catalog, Skirmish skirmish, BattleSide side) {
+        if (!isMindControlled(state, skirmish, side)) {
+            return false;
+        }
+        Player owner = state.players().get(frontLineOf(skirmish, side).owner());
+        return BattleDecider.anyStandardCardReachable(
+                catalog, owner.combatCardDrawPile(), List.copyOf(owner.discardPile()))
+                || !standardCardsInHand(catalog, owner).isEmpty();
+    }
+
+    private static List<CardId> standardCardsInHand(Catalog catalog, Player player) {
+        return player.hand().stream()
+                .filter(card -> CombatCardQuery.asStandard(catalog, card).isPresent())
+                .sorted(Comparator.comparingInt(CardId::index))
+                .toList();
     }
 
     /**
@@ -560,6 +607,10 @@ final class SkirmishArrangementDecider {
         if (BattleQuery.hasStandardCard(frame, side, use.skirmishIndex())) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.SkirmishAlreadyHasStandardCard(use.skirmishIndex(), RuleId.BTL_BG_080));
+        }
+        if (usesOriginalOwnersCards(state, catalog, frame.skirmishes().get(use.skirmishIndex()), side)) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.MindControlledUnitUsesOwnersDeck(use.skirmishIndex(), RuleId.KEY_BW_260));
         }
         if (frame.pendingAdaptiveDraw().isPresent()) {
             return new Decider.DecideOutcome.Refused(new Rejection.NoAdaptiveStrategyChoicePending(RuleId.BTL_BG_080));
@@ -747,7 +798,7 @@ final class SkirmishArrangementDecider {
         if (opposingSide != BattleSide.DEFENDER) {
             return false;
         }
-        Set<UnitId> defenderSupport = SkirmishResolutionDecider.ownSupportingUnits(state, skirmish, frame.defender());
+        Set<UnitId> defenderSupport = SkirmishResolutionDecider.ownSupportingUnits(state, frame, skirmish, frame.defender());
         PVector<Ability> opposingPlayArea = SkirmishResolutionDecider.playAreaAbilitiesFor(state, catalog, frame, opposingSide);
         for (Ability ability : HookRegistry.at(HookPoint.CARD_PLAY_CONSTRAINTS, opposingPlayArea)) {
             // UnitIconSet.matches reads id/type plus (BW10.3) the live instance's own heroFrom —

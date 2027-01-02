@@ -198,6 +198,13 @@ public sealed interface Rejection {
     }
 
     /**
+     * {@code Command.BuildBase} would give the player's team a base in every area of {@code planet}
+     * ({@code RuleId.VAR_BG_095}, Team Play without Brood War).
+     */
+    record TeamWouldHoldEveryArea(PlanetId planet, RuleId rule) implements Rejection {
+    }
+
+    /**
      * {@code Command.BuildBase} named an area with no friendly unit present ({@code
      * RuleId.BLD_BG_120}: a base must be founded where the player already has a unit).
      */
@@ -1183,6 +1190,14 @@ public sealed interface Rejection {
     }
 
     /**
+     * {@code Command.PlaceStandardCard} or {@code Command.UseAdaptiveStrategy} for a mind-controlled
+     * front-line unit, whose standard card always comes from the top of its original owner's Combat
+     * deck ({@code RuleId.KEY_BW_260}, {@code Command.PlaceCombatCardFromDeck}).
+     */
+    record MindControlledUnitUsesOwnersDeck(int skirmishIndex, RuleId rule) implements Rejection {
+    }
+
+    /**
      * {@code Command.PlaceReinforcementCard} ({@code RuleId.CBT_BG_130}) named a {@code
      * skirmishIndex} whose acting side already holds a reinforcement card there — "at most one".
      */
@@ -1771,10 +1786,9 @@ public sealed interface Rejection {
     }
 
     /**
-     * {@code Command.UseDefensiveModule} named {@code unitA}/{@code unitB} currently occupying the
-     * same skirmish — {@code MOD-BW-120}'s own "switch... between skirmishes" requires two
-     * genuinely different ones (this also covers the degenerate case of naming the same unit
-     * twice, which trivially resolves to the same position).
+     * {@code Command.UseDefensiveModule} named two units supporting the same skirmish (or the same
+     * unit twice), so switching them would change nothing. A skirmish's front-line unit and its own
+     * supporting unit may switch.
      */
     record DefensiveModuleUnitsMustDifferSkirmishes(RuleId rule) implements Rejection {
     }

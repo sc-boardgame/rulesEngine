@@ -446,25 +446,31 @@ public final class WinQuery {
      * printed catalog facts match {@code kind} — {@code RESOURCE} (a catalog {@code
      * ResourceCardDef} keyed to that area, mineral or gas either counting) or {@code
      * CONQUEST_POINT} ({@link RegroupingQuery#conquestPointValue} for that area is greater than
-     * zero — a Tactical Mastery token makes an otherwise-blank area count, Decision D8).
+     * zero — a Tactical Mastery token makes an otherwise-blank area count, Decision D8). With fewer
+     * such areas on the board than {@code count}, every one of them is enough (the official FAQ).
      */
     private static boolean meetsAreasControlledAtLeast(
             GameState state, Catalog catalog, PlayerId player, int count, SpecialVictoryObjective.AreaKind kind) {
-        int matching = 0;
+        int onTheBoard = 0;
+        int controlled = 0;
         for (PlanetDef def : catalog.planets().values()) {
             PlanetId planet = new PlanetId(def.id().name());
+            if (!state.planets().containsKey(planet)) {
+                continue;
+            }
             for (int areaIndex = 0; areaIndex < def.areaCount(); areaIndex++) {
                 boolean matches = switch (kind) {
                     case RESOURCE -> catalog.resourceCards()
                             .containsKey(new ResourceCardId.AreaResourceCardId(planet, areaIndex));
                     case CONQUEST_POINT -> RegroupingQuery.conquestPointValue(state, def, planet, areaIndex) > 0;
                 };
-                if (matches && RegroupingQuery.controlsArea(state, player, planet, areaIndex)) {
-                    matching++;
+                if (matches) {
+                    onTheBoard++;
+                    controlled += RegroupingQuery.controlsArea(state, player, planet, areaIndex) ? 1 : 0;
                 }
             }
         }
-        return matching >= count;
+        return onTheBoard > 0 && controlled >= Math.min(count, onTheBoard);
     }
 
     /** Overmind: the count of distinct planets on which {@code player} owns at least one base is at least {@code count}. */

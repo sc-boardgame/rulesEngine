@@ -97,19 +97,26 @@ class RandomPlayoutDefectsTest {
                 .eventCard(endDrawsNear.get(1), new EventCardLocation.Revealed(KERRIGAN))
                 .eventCard(endDrawsNear.get(2), new EventCardLocation.Revealed(KERRIGAN))
                 .build();
-        Map<EventCardId, EventCardResolution> allPoints = Map.of(
-                endDrawsNear.get(0), new EventCardResolution.GainConquestPointChoice(),
-                endDrawsNear.get(1), new EventCardResolution.GainConquestPointChoice(),
-                endDrawsNear.get(2), new EventCardResolution.GainConquestPointChoice());
-        Command playAll = new Command.PlayEventCard(KERRIGAN, TreePVector.from(endDrawsNear), allPoints);
+        EventCardResolution point = new EventCardResolution.GainConquestPointChoice();
+        Command playAll = new Command.PlayEventCard(
+                KERRIGAN, TreePVector.from(endDrawsNear), Map.of(endDrawsNear.get(0), point));
 
-        // RuleId.REGR_BG_160: the whole mandatory set, never fewer.
-        assertTrue(ENGINE.legalCommands(state, KERRIGAN).contains(playAll), RuleId.REGR_BG_160::toString);
-        assertInstanceOf(ReduceResult.Reduced.class, ENGINE.reduce(state, playAll));
+        // RuleId.REGR_BG_160: the whole mandatory set, never fewer, for the benefit of one of them.
+        assertEquals(List.of(playAll), ENGINE.legalCommands(state, KERRIGAN));
+        List<Event> events = assertInstanceOf(ReduceResult.Reduced.class, ENGINE.reduce(state, playAll)).events();
+        assertEquals(1, events.stream().filter(Event.ConquestPointsGained.class::isInstance).count(), events::toString);
+
+        Command everyPoint = new Command.PlayEventCard(KERRIGAN, TreePVector.from(endDrawsNear), Map.of(
+                endDrawsNear.get(0), point, endDrawsNear.get(1), point, endDrawsNear.get(2), point));
+        for (Command refused : List.of(everyPoint,
+                new Command.PlayEventCard(KERRIGAN, TreePVector.from(endDrawsNear), Map.of()))) {
+            assertEquals(new Rejection.IllegalEventCardResolution(endDrawsNear.get(0), RuleId.REGR_BG_160),
+                    assertInstanceOf(ReduceResult.Refused.class, ENGINE.reduce(state, refused)).rejection());
+        }
     }
 
     @Test
-    void twoHeldEndDrawsNearCardsAreOfferedInEveryCombination() {
+    void twoHeldEndDrawsNearCardsGiveTheBenefitOfOne() {
         List<EventCardId> endDrawsNear = eventCardsOfKind(EventCardKind.END_DRAWS_NEAR).subList(0, 2);
         EventCardId doubleTime = eventCardNamed("Double Time");
         EventCardId retreat = eventCardNamed("Retreat");
@@ -125,15 +132,11 @@ class RandomPlayoutDefectsTest {
 
         List<Command> offered = ENGINE.legalCommands(state, KERRIGAN);
 
-        // RuleId.REGR_BG_160: either card takes the point or executes one of the other two cards, never both the same.
+        // RuleId.REGR_BG_160: the point, or one of the other two cards.
         List<Command> expected = new ArrayList<>();
-        for (EventCardResolution a : List.of(point, first, second)) {
-            for (EventCardResolution b : List.of(point, first, second)) {
-                if (a.equals(point) || !a.equals(b)) {
-                    expected.add(new Command.PlayEventCard(KERRIGAN, TreePVector.from(endDrawsNear),
-                            Map.of(endDrawsNear.get(0), a, endDrawsNear.get(1), b)));
-                }
-            }
+        for (EventCardResolution benefit : List.of(point, first, second)) {
+            expected.add(new Command.PlayEventCard(
+                    KERRIGAN, TreePVector.from(endDrawsNear), Map.of(endDrawsNear.get(0), benefit)));
         }
         assertEquals(new HashSet<>(expected), new HashSet<>(offered));
         assertEquals(expected.size(), offered.size());
@@ -155,17 +158,14 @@ class RandomPlayoutDefectsTest {
                 .build();
         EventCardResolution point = new EventCardResolution.GainConquestPointChoice();
         EventCardResolution execute = new EventCardResolution.ExecuteAnotherEventCardChoice(acceleratedProgress);
-        Map<EventCardId, EventCardResolution> firstExecutes =
-                Map.of(endDrawsNear.get(0), execute, endDrawsNear.get(1), point);
-        Map<EventCardId, EventCardResolution> secondExecutes =
-                Map.of(endDrawsNear.get(0), point, endDrawsNear.get(1), execute);
+        Map<EventCardId, EventCardResolution> firstExecutes = Map.of(endDrawsNear.get(0), execute);
+        Map<EventCardId, EventCardResolution> secondExecutes = Map.of(endDrawsNear.get(1), execute);
         PVector<EventCardId> firstLast = TreePVector.from(List.of(endDrawsNear.get(1), endDrawsNear.get(0)));
         PVector<EventCardId> secondLast = TreePVector.from(endDrawsNear);
 
         assertEquals(Set.of(
-                        new Command.PlayEventCard(KERRIGAN, secondLast, Map.of(endDrawsNear.get(0), point, endDrawsNear.get(1), point)),
-                        new Command.PlayEventCard(KERRIGAN, firstLast, firstExecutes),
-                        new Command.PlayEventCard(KERRIGAN, secondLast, secondExecutes)),
+                        new Command.PlayEventCard(KERRIGAN, secondLast, Map.of(endDrawsNear.get(0), point)),
+                        new Command.PlayEventCard(KERRIGAN, firstLast, firstExecutes)),
                 Set.copyOf(ENGINE.legalCommands(state, KERRIGAN)));
         ReduceResult.Refused refused = assertInstanceOf(ReduceResult.Refused.class,
                 ENGINE.reduce(state, new Command.PlayEventCard(KERRIGAN, secondLast, firstExecutes)));
@@ -203,6 +203,83 @@ class RandomPlayoutDefectsTest {
         ReduceResult.Refused refused = assertInstanceOf(ReduceResult.Refused.class, ENGINE.reduce(state,
                 new Command.PlayEventCard(KERRIGAN, TreePVector.from(List.of(acceleratedProgress, doubleTime)))));
         assertEquals(new Rejection.IllegalEventCardSelection(RuleId.REGR_BG_140), refused.rejection());
+    }
+
+    /** RuleId.REGR_BG_140: whoever steals a Versatile Strategy executes a second card before the rest is discarded. */
+    @Test
+    void aStolenVersatileStrategyAllowsASecondEventCard() {
+        EventCardId informant = eventCardNamed("Informant");
+        EventCardId versatile = eventCardNamed("Versatile Strategy");
+        EventCardId doubleTime = eventCardNamed("Double Time");
+        EventCardId retreat = eventCardNamed("Retreat");
+        GameState state = versatileInRaynorsPlayArea(versatile)
+                .eventCard(informant, new EventCardLocation.Revealed(KERRIGAN))
+                .eventCard(doubleTime, new EventCardLocation.Revealed(KERRIGAN))
+                .eventCard(retreat, new EventCardLocation.Revealed(KERRIGAN))
+                .build();
+
+        GameState stolen = reduced(state, new Command.PlayEventCard(
+                KERRIGAN, informant, new EventCardResolution.ChooseOpponentsEventCardChoice(versatile)));
+
+        assertEquals(Set.of(doubleTime, retreat), Set.copyOf(EventCardTurnQuery.heldRevealedCards(stolen, KERRIGAN)));
+        assertEquals(Set.of(new Command.PlayEventCard(KERRIGAN, doubleTime), new Command.PlayEventCard(KERRIGAN, retreat),
+                new Command.DeclineEventCards(KERRIGAN)), Set.copyOf(ENGINE.legalCommands(stolen, KERRIGAN)));
+
+        GameState played = reduced(stolen, new Command.PlayEventCard(KERRIGAN, doubleTime));
+        assertEquals(new EventCardLocation.InPlayArea(KERRIGAN), played.eventCards().get(doubleTime).location());
+        assertEquals(new EventCardLocation.Discarded(), played.eventCards().get(retreat).location());
+        assertFalse(EventCardTurnQuery.mayExecuteOneMore(played, KERRIGAN));
+
+        GameState declined = reduced(stolen, new Command.DeclineEventCards(KERRIGAN));
+        assertEquals(new EventCardLocation.Discarded(), declined.eventCards().get(doubleTime).location());
+        assertFalse(EventCardTurnQuery.mayExecuteOneMore(declined, KERRIGAN));
+    }
+
+    /** RuleId.REGR_BG_140: the same when Accelerated Progress draws the Informant. */
+    @Test
+    void anInformantDrawnByAcceleratedProgressAllowsTheSecondCardToo() {
+        EventCardId informant = eventCardNamed("Informant");
+        EventCardId versatile = eventCardNamed("Versatile Strategy");
+        EventCardId doubleTime = eventCardNamed("Double Time");
+        GameState state = versatileInRaynorsPlayArea(versatile)
+                .eventCard(informant, new EventCardLocation.DrawnForImmediateExecution(KERRIGAN))
+                .eventCard(doubleTime, new EventCardLocation.Revealed(KERRIGAN))
+                .build();
+
+        GameState stolen = reduced(state, new Command.ResolveDrawnEventCard(KERRIGAN, informant,
+                Map.of(informant, new EventCardResolution.ChooseOpponentsEventCardChoice(versatile))));
+
+        assertTrue(ENGINE.legalCommands(stolen, KERRIGAN).contains(new Command.PlayEventCard(KERRIGAN, doubleTime)));
+    }
+
+    /** RuleId.REGR_BG_140: with a Versatile Strategy of his own he could already execute two cards. */
+    @Test
+    void aStolenVersatileStrategyAddsNothingToOnesOwn() {
+        EventCardId informant = eventCardNamed("Informant");
+        List<EventCardId> versatile = CATALOG.eventCards().entrySet().stream()
+                .filter(e -> e.getValue().printedName().equals("Versatile Strategy")).map(Map.Entry::getKey).toList();
+        EventCardId doubleTime = eventCardNamed("Double Time");
+        GameState state = versatileInRaynorsPlayArea(versatile.get(0))
+                .eventCard(versatile.get(1), new EventCardLocation.InPlayArea(KERRIGAN))
+                .eventCard(informant, new EventCardLocation.Revealed(KERRIGAN))
+                .eventCard(doubleTime, new EventCardLocation.Revealed(KERRIGAN))
+                .build();
+
+        GameState stolen = reduced(state, new Command.PlayEventCard(
+                KERRIGAN, informant, new EventCardResolution.ChooseOpponentsEventCardChoice(versatile.get(0))));
+
+        assertEquals(new EventCardLocation.Discarded(), stolen.eventCards().get(doubleTime).location());
+    }
+
+    private static GameStateBuilder versatileInRaynorsPlayArea(EventCardId versatile) {
+        return stepEight()
+                .turnOrder(KERRIGAN, GameStateFixtures.RAYNOR)
+                .player(PlaytestFixtures.minimalPlayer(GameStateFixtures.RAYNOR, Faction.RAYNOR))
+                .eventCard(versatile, new EventCardLocation.InPlayArea(GameStateFixtures.RAYNOR));
+    }
+
+    private static GameState reduced(GameState state, Command command) {
+        return assertInstanceOf(ReduceResult.Reduced.class, ENGINE.reduce(state, command)).state();
     }
 
     @Test
@@ -353,6 +430,25 @@ class RandomPlayoutDefectsTest {
                 .build();
 
         assertEquals(raynor, engine.query.ExecutionTurnQuery.firstTurn(state), RuleId.EXEC_BG_080::toString);
+    }
+
+    /** {@code RuleId.REGR_BG_140}: the fold opens and closes the one further card, and it survives serialization. */
+    @Test
+    void anExtraEventCardExecutionIsFoldedAndRoundTripsThroughSerialization() throws Exception {
+        GameState state = stepEight().build();
+
+        GameState open = engine.reduce.applier.Applier.apply(state, new Event.ExtraEventCardExecutionChanged(KERRIGAN, true));
+
+        assertEquals(java.util.Optional.of(KERRIGAN),
+                ((Frame.RegroupingFrame) open.flow().stack().get(0)).extraEventCardExecution());
+        var bytes = new java.io.ByteArrayOutputStream();
+        try (var out = new java.io.ObjectOutputStream(bytes)) {
+            out.writeObject(open);
+        }
+        try (var in = new java.io.ObjectInputStream(new java.io.ByteArrayInputStream(bytes.toByteArray()))) {
+            assertEquals(open, in.readObject());
+        }
+        assertEquals(state, engine.reduce.applier.Applier.apply(open, new Event.ExtraEventCardExecutionChanged(KERRIGAN, false)));
     }
 
     // -- helpers --

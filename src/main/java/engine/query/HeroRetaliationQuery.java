@@ -71,13 +71,14 @@ public final class HeroRetaliationQuery {
      * that planet, not merely in the contested area" reading). "Enemy" reads {@code
      * UnitQuery#controllerOf} for units (Mind Control's own controller-not-owner definition,
      * {@code RuleId.KEY_BW_260}) and plain ownership for bases/installations, neither of which has a
-     * separate controller concept. A stable iteration order ({@code LinkedHashSet}, units then bases
+     * separate controller concept. Never a hero: no opponent's card text destroys one ({@code
+     * RuleId.HERO_BW_070}). A stable iteration order ({@code LinkedHashSet}, units then bases
      * then installations) keeps a client-facing candidate list deterministic.
      */
     public static Set<HeroRetaliationTarget> candidates(GameState state, PlayerId owner, PlanetId planet) {
         Set<HeroRetaliationTarget> candidates = new LinkedHashSet<>();
         for (Unit unit : state.units().values()) {
-            if (!UnitQuery.controllerOf(unit).equals(owner)
+            if (!UnitQuery.isHero(unit) && !UnitQuery.controllerOf(unit).equals(owner)
                     && unit.inArea().isPresent() && unit.inArea().get().planet().equals(planet)) {
                 candidates.add(new HeroRetaliationTarget.DestroyUnit(unit.id()));
             }

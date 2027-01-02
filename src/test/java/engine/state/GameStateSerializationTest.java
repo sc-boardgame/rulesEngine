@@ -1133,12 +1133,18 @@ class GameStateSerializationTest {
         Skirmish skirmish = new Skirmish(
                 attackerUnit, defenderUnit, HashTreePSet.empty(),
                 new Skirmish.CardPlacement(java.util.Optional.of(new CardId(301)), java.util.Optional.empty(), false),
-                new Skirmish.CardPlacement(java.util.Optional.of(new CardId(302)), java.util.Optional.empty(), false));
+                new Skirmish.CardPlacement(java.util.Optional.of(new CardId(302)), java.util.Optional.empty(), false))
+                .withRevealedValues(
+                        org.pcollections.HashTreePMap.singleton(BattleSide.ATTACKER, 3),
+                        org.pcollections.HashTreePMap.singleton(BattleSide.ATTACKER, 4),
+                        HashTreePSet.singleton(BattleSide.DEFENDER));
 
         for (PendingBattleDecision.AbilityPause.Kind kind : PendingBattleDecision.AbilityPause.Kind.values()) {
             PendingBattleDecision.AbilityPause pause =
                     new PendingBattleDecision.AbilityPause(kind, BattleSide.DEFENDER, 2);
             PendingBattleDecision.SkirmishResolution pending = PendingBattleDecision.SkirmishResolution.beginning(0)
+                    .withAwaitingCloakWithdrawal(org.pcollections.HashTreePMap.singleton(BattleSide.ATTACKER, attackerUnit),
+                            java.util.Optional.of(pause))
                     .withAwaitingAbilityChoice(java.util.Optional.of(pause));
             GameState original = new GameStateBuilder()
                     .firstPlayer(attacker)
@@ -1246,7 +1252,8 @@ class GameStateSerializationTest {
                         org.pcollections.HashTreePMap.<BattleSide, Integer>empty()
                                 .plus(BattleSide.ATTACKER, 8).plus(BattleSide.DEFENDER, 5),
                         org.pcollections.HashTreePMap.<BattleSide, Integer>empty()
-                                .plus(BattleSide.ATTACKER, 7).plus(BattleSide.DEFENDER, 6));
+                                .plus(BattleSide.ATTACKER, 7).plus(BattleSide.DEFENDER, 6),
+                        HashTreePSet.singleton(BattleSide.DEFENDER));
         List<UnitLossCause> causes = List.of(
                 new UnitLossCause.SkirmishHit(0, attackerUnit, 7, 5, Optional.empty()),
                 new UnitLossCause.SkirmishHit(0, attackerUnit, 7, 5, Optional.of(defenderUnit)),
@@ -1304,7 +1311,9 @@ class GameStateSerializationTest {
                 .withAwaitingCancelReplacement(HashTreePSet.singleton(BattleSide.DEFENDER))
                 .withAwaitingTargetChoice(HashTreePSet.singleton(BattleSide.ATTACKER))
                 .withAwaitingCloakWithdrawal(
-                        org.pcollections.HashTreePMap.singleton(BattleSide.DEFENDER, defenderUnit))
+                        org.pcollections.HashTreePMap.singleton(BattleSide.DEFENDER, defenderUnit),
+                        java.util.Optional.of(new PendingBattleDecision.AbilityPause(
+                                PendingBattleDecision.AbilityPause.Kind.SCOURGE, BattleSide.ATTACKER, 2)))
                 .withAwaitingAbilityChoice(java.util.Optional.of(new PendingBattleDecision.AbilityPause(
                         PendingBattleDecision.AbilityPause.Kind.SPAWN_BROODLING, BattleSide.ATTACKER, 1)));
         GameState original = new GameStateBuilder()
@@ -1468,7 +1477,7 @@ class GameStateSerializationTest {
                 attackerUnit, defenderUnit, HashTreePSet.empty(), Skirmish.CardPlacement.empty(),
                 Skirmish.CardPlacement.empty(), HashTreePSet.singleton(BattleSide.ATTACKER));
         PVector<TriggeredSplash> triggeredSplash = TreePVector.<TriggeredSplash>empty()
-                .plus(new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, new CardId(401)))
+                .plus(new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, new CardId(401), GameStateFixtures.KERRIGAN))
                 .plus(new TriggeredSplash.ExtraCasualty(BattleSide.DEFENDER));
         GameState original = new GameStateBuilder()
                 .firstPlayer(attacker)

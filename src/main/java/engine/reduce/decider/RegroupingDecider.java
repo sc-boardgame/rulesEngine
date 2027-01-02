@@ -511,14 +511,19 @@ final class RegroupingDecider {
     /**
      * Step 5 ({@code RuleId.REGR_BG_110}): every player gains the conquest points his controlled
      * areas are worth this round ({@code RegroupingQuery#conquestPointsControlled}) — skipped for
-     * a player whose contribution is zero, matching {@link #retrieveWorkers}'s no-op skip.
+     * a player whose contribution is zero, matching {@link #retrieveWorkers}'s no-op skip. The
+     * Overmind's installation adds its 1 point here too, so not once Step 1 destroyed it.
      */
     private static List<Event> gainConquestPoints(GameState state, Catalog catalog) {
         List<Event> events = new ArrayList<>();
+        Optional<PlayerId> overmind = LeadershipChoiceQuery.overmindConquestPointGrantHolder(state, catalog);
         for (PlayerId playerId : RoundQuery.seatingOrder(state)) {
             int amount = RegroupingQuery.conquestPointsControlled(state, catalog, playerId);
             if (amount > 0) {
                 events.addAll(VariantDecider.conquestPoints(state, playerId, amount));
+            }
+            if (overmind.equals(Optional.of(playerId)) && !state.players().get(playerId).eliminated()) {
+                events.addAll(VariantDecider.conquestPoints(state, playerId, 1));
             }
         }
         return events;

@@ -5,6 +5,7 @@ import engine.catalog.BuildingDef;
 import engine.catalog.Catalog;
 import engine.catalog.CardDef;
 import engine.catalog.InstallationDef;
+import engine.catalog.PlanetDefId;
 import engine.catalog.Race;
 import engine.catalog.TechRequiredUnitUnlock;
 import engine.catalog.TechnologyOutcome;
@@ -29,6 +30,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.IntStream;
 import java.util.Set;
 import org.pcollections.PSet;
 
@@ -628,5 +630,19 @@ public final class ConstructionQuery {
             return Optional.of(a.planet());
         }
         return Optional.empty();
+    }
+
+    /**
+     * {@code RuleId.BLD_BG_040}: building a transport needs a friendly base on {@code planet}; in
+     * Survival ({@code RuleId.VAR_BW_200}, the official FAQ) a controlled area there is enough.
+     */
+    public static boolean mayBuildTransports(
+            GameState state, Catalog catalog, PlayerId player, PlanetId planet) {
+        if (OrderPlacementQuery.hasFriendlyBase(state, player, planet)) {
+            return true;
+        }
+        return VariantQuery.survival(state)
+                && IntStream.range(0, catalog.planets().get(new PlanetDefId(planet.name())).areaCount())
+                .anyMatch(area -> RegroupingQuery.controlsArea(state, player, planet, area));
     }
 }

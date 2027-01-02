@@ -14,11 +14,13 @@ import engine.catalog.CatalogFixtures;
 import engine.catalog.EventCardDef;
 import engine.catalog.EventCardKind;
 import engine.catalog.Faction;
+import engine.catalog.Side;
 import engine.catalog.Stage;
 import engine.command.Command;
 import engine.command.Payment;
 import engine.command.Rejection;
 import engine.event.Event;
+import engine.query.BuildOrderQuery;
 import engine.query.ComponentLimitQuery;
 import engine.query.ConstructionQuery;
 import engine.query.LeadershipChoiceQuery;
@@ -45,7 +47,11 @@ import engine.state.Player;
 import engine.state.PlayerId;
 import engine.state.RegroupingStep;
 import engine.catalog.ResourceType;
+import engine.state.ResourceCardId;
+import engine.state.RouteEndpoint;
+import engine.state.RouteId;
 import engine.state.Ruleset;
+
 import engine.state.SetupStep;
 import engine.state.UnitId;
 import engine.state.Variant;
@@ -626,6 +632,69 @@ class VariantRulesTest {
         assertTrue(VariantDecider.removeEliminatedPlayersPieces(after).isEmpty(), "once is enough");
         assertInstanceOf(RedactedEvent.EliminatedPlayerPiecesRemoved.class,
                 EventRedactor.redact(events.get(0), P1));
+    }
+
+    /** {@code RuleId.VAR_BG_095}: a team may not have a base in every area of a planet, except in Brood War. */
+    @Test
+    void aTeamMayNotHaveABaseInEveryAreaOfAPlanet() {
+        PlanetId abaddon = new PlanetId(CatalogFixtures.ABADDON.name());
+        Command build = new Command.BuildBase(P3, BUILD_P3, 1, payment(P3, 2), false);
+
+        assertEquals(new Rejection.TeamWouldHoldEveryArea(abaddon, RuleId.VAR_BG_095),
+                refusal(teamBuildingBase(abaddon, 2, P1, false), build));
+        for (GameState allowed : List.of(teamBuildingBase(abaddon, 2, P2, false),
+                teamBuildingBase(abaddon, 2, P1, true), teamBuildingBase(TARSONIS, 3, P1, false))) {
+            assertInstanceOf(Event.BaseBuilt.class, decided(allowed, build).get(0));
+        }
+    }
+
+    private static Payment payment(PlayerId player, int minerals) {
+        return new Payment(Map.of(new ResourceCardId.PermanentResourceId(player, 0), minerals));
+    }
+
+    private static final OrderId BUILD_P3 = new OrderId(P3, OrderType.BUILD, false, 0);
+
+    /** player3, teamed with player1, may build a base in area 1 of {@code planet}; area 0 holds one of {@code other}. */
+    private static GameState teamBuildingBase(PlanetId planet, int areas, PlayerId other, boolean broodWar) {
+        return teams(0, 0, 0, 0).broodWar(broodWar)
+                .planet(planet, areas)
+                .base(new BaseId(other, 0), planet, 0)
+                .unit(new UnitId(P3, CatalogFixtures.PROTOSS_ZEALOT, 0), planet, 1)
+                .order(BUILD_P3, planet)
+                .stack(new Frame.BuildFrame(BuildStep.BASE, BUILD_P3, planet, 0, false, false, false, false, HashTreePSet.empty()),
+                        new Frame.ExecutionFrame(P3, Optional.of(BUILD_P3)))
+                .build();
+    }
+
+    /** {@code RuleId.VAR_BW_200}, the official FAQ: in Survival a controlled area is enough to build transports. */
+    @Test
+    void survivalBuildsTransportsWithoutABase() {
+        OrderId order = new OrderId(P1, OrderType.BUILD, false, 0);
+        Command build = new Command.BuildTransport(P1, order, new RouteId(0), payment(P1, 1), false);
+
+        GameState survival = buildingWithoutABase(order, zergling(P1), Variant.SURVIVAL);
+        assertEquals(Optional.of(BuildStep.UNITS),
+                BuildOrderQuery.firstReachableStep(survival, CATALOG, P1, PRIDEWATER));
+        assertInstanceOf(Event.TransportBuilt.class, decided(survival, build).get(0));
+        assertEquals(new Rejection.NoFriendlyBase(PRIDEWATER, RuleId.BLD_BG_040),
+                refusal(survival, new Command.BuildWorkers(P1, order, 1, payment(P1, 1), false)));
+        assertEquals(new Rejection.NoFriendlyBase(PRIDEWATER, RuleId.BLD_BG_040),
+                refusal(buildingWithoutABase(order, zergling(P1)), build));
+        assertEquals(new Rejection.NoFriendlyBase(PRIDEWATER, RuleId.BLD_BG_040),
+                refusal(buildingWithoutABase(order, marine(P2), Variant.SURVIVAL), build));
+    }
+
+    private static GameState buildingWithoutABase(OrderId order, UnitId onThePlanet, Variant... variants) {
+        return game(true, variants)
+                .player(player(P1, Faction.OVERMIND, 0)).player(player(P2, Faction.RAYNOR, 0))
+                .planet(PRIDEWATER, 3).planet(TARSONIS, 3)
+                .base(new BaseId(P1, 0), TARSONIS, 0)
+                .route(new RouteId(0), new RouteEndpoint(PRIDEWATER, Side.EAST), new RouteEndpoint(TARSONIS, Side.WEST))
+                .unit(onThePlanet, PRIDEWATER, 0)
+                .order(order, PRIDEWATER)
+                .stack(new Frame.BuildFrame(BuildStep.UNITS, order, PRIDEWATER, 0, false, false, false, false, HashTreePSet.empty()),
+                        new Frame.ExecutionFrame(P1, Optional.of(order)))
+                .build();
     }
 
     // -- Helpers --

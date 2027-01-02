@@ -343,32 +343,46 @@ class LeadershipDeciderInstallationTest {
                 Optional.empty(), LeadershipChoiceQuery.overmindConquestPointGrantHolder(withoutInstallation, CATALOG));
     }
 
-    /**
-     * End to end: when the Execution Phase's last order returns, {@code Event.ConquestPointsGained}
-     * for the Overmind's own holder rides alongside {@code Event.RegroupingPhaseBegan} itself —
-     * "at the start of" the phase, not gated behind Step 1's own destruction cascade.
-     */
+    /** {@code RuleId.REGR_BG_110}: the installation's point comes with the other conquest points. */
     @Test
-    void overmindsConquestPointRidesAlongsideRegroupingPhaseBegan() {
+    void theOvermindsConquestPointComesInTheGainConquestPointsStep() {
+        List<Event> events = eventsOfTheLastOrderReturning(new PlanetId("other_planet"));
+
+        assertTrue(events.contains(new Event.ConquestPointsGained(OVERMIND_PLAYER, 1)));
+    }
+
+    /** No point in a round whose own Step 1 ({@code RuleId.REGR_BW_025}) destroys the installation. */
+    @Test
+    void theOvermindGainsNoPointInTheRoundHisInstallationIsDestroyed() {
+        List<Event> events = eventsOfTheLastOrderReturning(new PlanetId("far_planet"));
+
+        assertTrue(events.stream().anyMatch(Event.InstallationDestroyed.class::isInstance));
+        assertTrue(events.stream().noneMatch(Event.ConquestPointsGained.class::isInstance));
+    }
+
+    /** The Overmind's installation stands on {@code far_planet}; the other player's only unit on {@code enemyAt}. */
+    private static List<Event> eventsOfTheLastOrderReturning(PlanetId enemyAt) {
         OrderId order = new OrderId(OVERMIND_PLAYER, OrderType.BUILD, false, 0);
         PlanetId farPlanet = new PlanetId("far_planet");
         GameState state = new GameStateBuilder()
                 .broodWar(true)
                 .firstPlayer(OVERMIND_PLAYER)
                 .turnOrder(OVERMIND_PLAYER, OTHER)
-                .player(withChosenCard(PlaytestFixtures.minimalPlayer(OVERMIND_PLAYER, Faction.OVERMIND), THE_OVERMIND))
+                .player(withChosenCard(
+                        PlaytestFixtures.minimalPlayer(OVERMIND_PLAYER, Faction.OVERMIND), THE_OVERMIND))
                 .player(PlaytestFixtures.minimalPlayer(OTHER, Faction.RAYNOR))
                 .planet(farPlanet, 1)
+                .planet(new PlanetId("other_planet"), 1)
+                .planet(ABADDON, 2)
+                .base(new BaseId(OVERMIND_PLAYER, 0), ABADDON, 0)
                 .installation(new InstallationId(OVERMIND_PLAYER, CatalogFixtures.OVERMIND_TOKEN, 0), farPlanet, 0)
+                .unit(new UnitId(OTHER, CatalogFixtures.TERRAN_MARINE, 0), enemyAt, 0)
                 .stack(new Frame.ExecutionFrame(OVERMIND_PLAYER, Optional.of(order)))
                 .order(order, farPlanet)
                 .eventDeck(new EventCardId(10))
                 .build();
-
-        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ExecuteOrder(OVERMIND_PLAYER, order));
-
-        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
-        assertTrue(decided.events().contains(new Event.ConquestPointsGained(OVERMIND_PLAYER, 1)));
+        return assertInstanceOf(DecideOutcome.Decided.class,
+                Decider.decide(state, CATALOG, new Command.ExecuteOrder(OVERMIND_PLAYER, order))).events();
     }
 
     // -- Warp Gate: the end-of-Regrouping relocation option --

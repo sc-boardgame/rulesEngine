@@ -316,6 +316,12 @@ final class EventCardDecider {
                 return new Decider.DecideOutcome.Refused(
                         new Rejection.EndDrawsNearCardMustBePlayedFirst(RuleId.REGR_BG_160));
             }
+            // The official FAQ: several of these cards together give the benefit of one of them.
+            List<EventCardId> benefiting = mandatory.stream().filter(command.resolutions()::containsKey).toList();
+            if (mandatory.size() > 1 && benefiting.size() != 1) {
+                return new Decider.DecideOutcome.Refused(
+                        new Rejection.IllegalEventCardResolution(mandatory.get(0), RuleId.REGR_BG_160));
+            }
         } else {
             int limit = EventCardTurnQuery.eventCardExecutionLimit(state, catalog, player);
             if (toExecute.isEmpty() || toExecute.size() > limit
@@ -324,8 +330,8 @@ final class EventCardDecider {
             }
         }
 
-        List<Event> events = new ArrayList<>();
-        GameState current = state;
+        List<Event> events = new ArrayList<>(extraExecutionUsed(state, player));
+        GameState current = Applier.applyAll(state, events);
         for (EventCardId card : toExecute) {
             if (!(current.eventCards().get(card) != null
                     && current.eventCards().get(card).location() instanceof EventCardLocation.Revealed revealed
@@ -388,6 +394,11 @@ final class EventCardDecider {
         if (!mandatory.isEmpty()) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.EndDrawsNearCardMustBePlayedFirst(RuleId.REGR_BG_160));
+        }
+        if (EventCardTurnQuery.mayExecuteOneMore(state, player)) {
+            List<Event> events = new ArrayList<>(extraExecutionUsed(state, player));
+            events.addAll(finishEventCardTurn(Applier.applyAll(state, events), catalog, player));
+            return new Decider.DecideOutcome.Decided(events);
         }
         List<EventCardId> held = EventCardTurnQuery.heldRevealedCards(state, player);
         if (ScenarioQuery.isDesperateAlliance(state)) {
@@ -455,7 +466,8 @@ final class EventCardDecider {
      * EventCardTurnQuery#pendingRecursiveResolution} (Accelerated Progress paused mid-chain): his
      * turn isn't actually over yet. Equally a no-op while Fortified Position's Defend order
      * (BW11) is still open above the {@code Frame.RegroupingFrame}: {@code
-     * DefendDecider.decidePassDefendMoveUnits} runs this tail once it closes. Shared by {@code
+     * DefendDecider.decidePassDefendMoveUnits} runs this tail once it closes. And a no-op while he
+     * may execute one more card after stealing a Versatile Strategy. Shared by {@code
      * decidePlayEventCard} and {@code decideResolveDrawnEventCard} — whichever command's own resolution happens to be the one that
      * genuinely finishes a Step 8 turn needs this exact same tail.
      */
@@ -463,8 +475,11 @@ final class EventCardDecider {
         if (EventCardTurnQuery.pendingRecursiveResolution(current, player).isPresent() || defendOrderOpen(current)) {
             return List.of();
         }
-        List<Event> events = new ArrayList<>();
         List<EventCardId> remaining = EventCardTurnQuery.heldRevealedCards(current, player);
+        if (EventCardTurnQuery.mayExecuteOneMore(current, player) && !remaining.isEmpty()) {
+            return List.of();
+        }
+        List<Event> events = new ArrayList<>(extraExecutionUsed(current, player));
         GameState afterDiscard = current;
         if (!remaining.isEmpty()) {
             Event discarded = ScenarioQuery.isDesperateAlliance(current)
@@ -479,6 +494,13 @@ final class EventCardDecider {
             events.add(new Event.GameEnded(outcome.resolution(), outcome.winners()));
         }
         return events;
+    }
+
+    /** Closes {@code player}'s {@link EventCardTurnQuery#mayExecuteOneMore}, if it is open. */
+    private static List<Event> extraExecutionUsed(GameState state, PlayerId player) {
+        return EventCardTurnQuery.mayExecuteOneMore(state, player)
+                ? List.of(new Event.ExtraEventCardExecutionChanged(player, false))
+                : List.of();
     }
 
     /**
@@ -679,7 +701,8 @@ final class EventCardDecider {
      * a card currently sitting in some other player's own {@code EventCardLocation.InPlayArea} —
      * re-homed to {@code player} and immediately resolved via {@link #resolveCard}, which fully
      * overwrites its location; no separate "stolen" event is needed to record the ownership
-     * change.
+     * change. A stolen Versatile Strategy lets {@code player} execute a second Event card this same
+     * phase, unless one of his own already did.
      */
     private static Decider.DecideOutcome resolveStealsAndExecutesOpponentsEventCard(
             GameState state, Catalog catalog, PlayerId player, EventCardId card, EventCardResolution resolution,
@@ -692,7 +715,16 @@ final class EventCardDecider {
             return new Decider.DecideOutcome.Refused(new Rejection.IllegalEventCardResolution(card, RuleId.REGR_BG_140));
         }
         EventCardId targetCard = ((EventCardResolution.ChooseOpponentsEventCardChoice) resolution).card();
-        return resolveCard(state, catalog, player, targetCard, resolutions);
+        Decider.DecideOutcome stolen = resolveCard(state, catalog, player, targetCard, resolutions);
+        boolean raisesTheLimit = catalog.eventCards().get(targetCard).effects().stream()
+                .anyMatch(EventCardEffect.IncreasesEventCardsExecutedPerRegroupingPhase.class::isInstance);
+        if (raisesTheLimit && EventCardTurnQuery.eventCardExecutionLimit(state, catalog, player) == 1
+                && stolen instanceof Decider.DecideOutcome.Decided decided) {
+            List<Event> events = new ArrayList<>(decided.events());
+            events.add(new Event.ExtraEventCardExecutionChanged(player, true));
+            return new Decider.DecideOutcome.Decided(events);
+        }
+        return stolen;
     }
 
     /**
@@ -774,7 +806,8 @@ final class EventCardDecider {
      * player}'s own other currently-{@code Revealed} cards — recursed into via {@link
      * #resolveCard}. The named card must not be {@code card} itself and must still be
      * {@code Revealed(player)} right now — a card already resolved earlier in the very same {@code
-     * decidePlayEventCard} loop is no longer {@code Revealed}, so this can't retarget it.
+     * decidePlayEventCard} loop is no longer {@code Revealed}, so this can't retarget it. Of several
+     * of these cards played together only one gives its benefit, so the others carry no resolution.
      */
     private static Decider.DecideOutcome resolveEndDrawsNearChoice(
             GameState state, Catalog catalog, PlayerId player, EventCardId card,
@@ -790,6 +823,12 @@ final class EventCardDecider {
                 return new Decider.DecideOutcome.Refused(new Rejection.IllegalEventCardResolution(card, RuleId.REGR_BG_140));
             }
             return resolveCard(state, catalog, player, another, resolutions);
+        }
+        boolean anotherGivesTheBenefit = resolutions.keySet().stream().anyMatch(other -> !other.equals(card)
+                && state.eventCards().containsKey(other)
+                && catalog.eventCards().get(other).kind() == EventCardKind.END_DRAWS_NEAR);
+        if (resolution == null && anotherGivesTheBenefit) {
+            return new Decider.DecideOutcome.Decided(List.of());
         }
         return new Decider.DecideOutcome.Refused(new Rejection.IllegalEventCardResolution(card, RuleId.REGR_BG_140));
     }

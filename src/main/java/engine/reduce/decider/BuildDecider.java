@@ -36,6 +36,7 @@ import engine.query.SpecialOrderQuery;
 import engine.query.UnitDefQuery;
 import engine.query.UnitLocationQuery;
 import engine.query.UnitQuery;
+import engine.query.VariantQuery;
 import engine.rules.RuleId;
 import engine.state.BaseId;
 import engine.state.BuildStep;
@@ -162,7 +163,7 @@ final class BuildDecider {
         if (discountPrecondition.isPresent()) {
             return new Decider.DecideOutcome.Refused(discountPrecondition.get());
         }
-        if (!OrderPlacementQuery.hasFriendlyBase(state, build.player(), frame.planet())) {
+        if (!ConstructionQuery.mayBuildTransports(state, catalog, build.player(), frame.planet())) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.NoFriendlyBase(frame.planet(), RuleId.BLD_BG_040));
         }
@@ -243,7 +244,7 @@ final class BuildDecider {
         if (freePrecondition.isPresent()) {
             return new Decider.DecideOutcome.Refused(freePrecondition.get());
         }
-        if (!OrderPlacementQuery.hasFriendlyBase(state, build.player(), frame.planet())) {
+        if (!ConstructionQuery.mayBuildTransports(state, catalog, build.player(), frame.planet())) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.NoFriendlyBase(frame.planet(), RuleId.BLD_BG_040));
         }
@@ -464,6 +465,10 @@ final class BuildDecider {
                     new Rejection.AreaOccupiedByEnemy(frame.planet(), build.areaIndex(), RuleId.BLD_BG_140));
         }
         PlanetDef basePlanetDef = catalog.planets().get(new PlanetDefId(frame.planet().name()));
+        if (VariantQuery.teamWouldHoldEveryArea(state, build.player(), frame.planet(), basePlanetDef.areaCount())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.TeamWouldHoldEveryArea(frame.planet(), RuleId.VAR_BG_095));
+        }
         if (!AreaRestrictionQuery.permitsBaseOrInstallation(basePlanetDef.areas().get(build.areaIndex()))) {
             return new Decider.DecideOutcome.Refused(new Rejection.AreaRestrictsBaseOrInstallation(
                     frame.planet(), build.areaIndex(), RuleId.UNIT_BW_017));

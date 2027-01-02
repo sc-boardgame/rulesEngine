@@ -607,6 +607,26 @@ class WinQueryTest {
         assertFalse(WinQuery.meetsSpecialVictoryObjective(twoAreas, CATALOG, KERRIGAN));
     }
 
+    /** {@code RuleId.WIN_BG_040}, the official FAQ: with fewer such areas on the board, all of them are enough. */
+    @Test
+    void controllingEveryConquestPointAreaIsEnoughWhenThereAreFewerThanThree() {
+        PlanetId braken = new PlanetId(CatalogFixtures.BRAKEN.name());
+        GameStateBuilder board = new GameStateBuilder()
+                .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, RAYNOR)
+                .player(player(KERRIGAN, 0)).player(player(RAYNOR, 0))
+                .planet(GameStateFixtures.TARSONIS, 3).planet(braken, 3)
+                .base(new BaseId(KERRIGAN, 0), GameStateFixtures.TARSONIS, 0);
+        assertFalse(WinQuery.meetsSpecialVictoryObjective(board.build(), CATALOG, KERRIGAN));
+        GameState both = board.base(new BaseId(KERRIGAN, 1), braken, 0).build();
+        GameState noSuchArea = new GameStateBuilder()
+                .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, RAYNOR)
+                .player(player(KERRIGAN, 0)).player(player(RAYNOR, 0))
+                .build();
+
+        assertTrue(WinQuery.meetsSpecialVictoryObjective(both, CATALOG, KERRIGAN));
+        assertFalse(WinQuery.meetsSpecialVictoryObjective(noSuchArea, CATALOG, KERRIGAN));
+    }
+
     /**
      * {@code RuleId.WIN_BW_045}: the same board state that satisfies Kerrigan's printed objective
      * under the base game is no longer enough under Brood War unless she also chose her own

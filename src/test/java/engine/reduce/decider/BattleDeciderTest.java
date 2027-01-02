@@ -3368,7 +3368,7 @@ class BattleDeciderTest {
     /**
      * {@code RuleId.BTL_BG_210} (Scourge): a front-line Scourge that survives ordinary combat
      * destroys itself at the end of the Destroy Units step — and, since the opposing front line (a
-     * Wraith) is flying, destroys it too.
+     * Wraith) is flying, destroys it too. That never triggers splash damage ({@code RuleId.KEY_BG_150}).
      */
     @Test
     void scourgeSelfDestructsAndDestroysAFlyingOpposingFrontLineWhenItSurvivesCombat() {
@@ -3401,7 +3401,6 @@ class BattleDeciderTest {
                         new Event.SkirmishCardsRevealed(ORDER, 0, attackerRevealed, defenderRevealed),
                         new Event.UnitDestroyed(ATTACKER, SCOURGE_UNIT, cardEffect(ATTACKER, 12)),
                         new Event.UnitDestroyed(DEFENDER, WRAITH_UNIT, cardEffect(ATTACKER, 12)),
-                        new Event.SplashTriggerCredited(ORDER, 0, BattleSide.ATTACKER),
                         new Event.SkirmishResolved(ORDER, 0)),
                 decided.events());
     }
@@ -3575,7 +3574,6 @@ class BattleDeciderTest {
         assertEquals(
                 List.of(
                         new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT_2, cardEffect(ATTACKER, 9003)),
-                        new Event.SplashTriggerCredited(ORDER, 0, BattleSide.ATTACKER),
                         new Event.SkirmishResolved(ORDER, 0)),
                 decided.events());
     }
@@ -5184,7 +5182,7 @@ class BattleDeciderTest {
                         new Event.SplashTriggerCredited(ORDER, 0, BattleSide.ATTACKER),
                         new Event.SkirmishResolved(ORDER, 0, HashTreePSet.empty(),
                                 TreePVector.<TriggeredSplash>empty().plus(
-                                        new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, improvedFlyerAttack)))),
+                                        new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, improvedFlyerAttack, ATTACKER)))),
                 decided.events().subList(1, decided.events().size()),
                 "no Event.CollateralDamageTriggered despite a legal candidate (the defender's own base) "
                         + "and the Devourer's own survival: the ability's Guardian-only condition doesn't hold, "
@@ -5659,6 +5657,97 @@ class BattleDeciderTest {
         assertEquals(ATTACKER, placed.player(), "drawn from the original owner's deck, not the controller's");
         assertEquals(BattleSide.DEFENDER, placed.side());
         assertEquals(ZERG_STANDARD_1, placed.standardCard());
+    }
+
+    /** The attacker's Scourge, mind-controlled by the defender, whose hand is {@code defenderHand}. */
+    private static GameState mindControlledFrontLine(Player attacker, PSet<CardId> defenderHand) {
+        return cardPlacementState(
+                        Optional.of(BattleSide.DEFENDER), TreePVector.singleton(new Skirmish(ATTACKER_UNIT, SCOURGE_UNIT)),
+                        HashTreePSet.empty(), HashTreePSet.empty())
+                .player(attacker)
+                .player(player(DEFENDER, Faction.RAYNOR, defenderHand, List.of(TERRAN_STANDARD_1)))
+                .mindControlledUnit(SCOURGE_UNIT, PLANET, 0, DEFENDER)
+                .build();
+    }
+
+    private static List<Event> decided(GameState state, Command command) {
+        return assertInstanceOf(DecideOutcome.Decided.class, Decider.decide(state, CATALOG, command)).events();
+    }
+
+    /**
+     * {@code RuleId.KEY_BW_260}, the official FAQ: no standard card from the controller's hand, but a
+     * reinforcement card from it joins the card from the original owner's deck.
+     */
+    @Test
+    void aMindControlledUnitUsesItsOwnersStandardCardAndTheControllersReinforcement() {
+        GameState state = mindControlledFrontLine(
+                player(ATTACKER, Faction.OVERMIND, HashTreePSet.empty(), List.of(ZERG_STANDARD_1)),
+                HashTreePSet.from(List.of(TERRAN_STANDARD_1, TERRAN_REINFORCEMENT_1)));
+
+        assertEquals(new Rejection.MindControlledUnitUsesOwnersDeck(0, RuleId.KEY_BW_260),
+                refusal(state, new Command.PlaceStandardCard(DEFENDER, ORDER, 0, TERRAN_STANDARD_1)));
+        GameState placed = Applier.applyAll(state, decided(state, new Command.PlaceCombatCardFromDeck(DEFENDER, ORDER, 0)));
+        assertEquals(
+                List.of(new Event.ReinforcementCardPlaced(
+                        ORDER, DEFENDER, BattleSide.DEFENDER, 0, TERRAN_REINFORCEMENT_1, false)),
+                decided(placed, new Command.PlaceReinforcementCard(DEFENDER, ORDER, 0, TERRAN_REINFORCEMENT_1)));
+    }
+
+    /** {@code Ambiguous_rules_HQ_revised.pdf}: with no standard card in the owner's piles, a random one of his hand. */
+    @Test
+    void aMindControlledUnitUsesACardOfItsOwnersHandWhenHisPilesHaveNone() {
+        GameState state = mindControlledFrontLine(
+                player(ATTACKER, Faction.OVERMIND,
+                        HashTreePSet.from(List.of(ZERG_STANDARD_1, ZERG_REINFORCEMENT_2)), List.of(ZERG_REINFORCEMENT_1)),
+                HashTreePSet.singleton(TERRAN_STANDARD_1));
+
+        Event.CombatCardPlacedFromDeck placed = assertInstanceOf(Event.CombatCardPlacedFromDeck.class,
+                decided(state, new Command.PlaceCombatCardFromDeck(DEFENDER, ORDER, 0)).get(0));
+        assertEquals(ZERG_STANDARD_1, placed.standardCard());
+        assertTrue(placed.fromHand());
+        Player owner = Applier.apply(state, placed).players().get(ATTACKER);
+        assertEquals(HashTreePSet.singleton(ZERG_REINFORCEMENT_2), owner.hand());
+        assertEquals(List.of(ZERG_REINFORCEMENT_1), owner.combatCardDrawPile());
+    }
+
+    /** With no standard card of the owner's anywhere, the controller's own hand keeps the battle going. */
+    @Test
+    void aMindControlledUnitUsesTheControllersHandWhenItsOwnerHasNoStandardCard() {
+        GameState state = mindControlledFrontLine(
+                player(ATTACKER, Faction.OVERMIND, HashTreePSet.empty(), List.of(ZERG_REINFORCEMENT_1)),
+                HashTreePSet.singleton(TERRAN_STANDARD_1));
+
+        assertEquals(new Rejection.NoStandardCombatCardRemaining(RuleId.RCH_BG_080),
+                refusal(state, new Command.PlaceCombatCardFromDeck(DEFENDER, ORDER, 0)));
+        assertInstanceOf(Event.StandardCardPlaced.class,
+                decided(state, new Command.PlaceStandardCard(DEFENDER, ORDER, 0, TERRAN_STANDARD_1)).get(0));
+    }
+
+    /** {@code RuleId.KEY_BW_260}/{@code RuleId.KEY_BW_270}: the card goes back to its owner, and can't be recharged. */
+    @Test
+    void theCardOfAMindControlledUnitGoesToItsOwnersDiscardPile() {
+        Skirmish skirmish = new Skirmish(
+                ATTACKER_UNIT, SCOURGE_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(RECHARGE_ATTACKER_CARD), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(RECHARGE_DEFENDER_CARD), Optional.of(TERRAN_REINFORCEMENT_1), true));
+        GameState state = resolveSkirmishesState(TreePVector.singleton(skirmish), Optional.empty())
+                .player(playerWithPlayAreaTech(
+                        DEFENDER, Faction.RAYNOR, List.of(), HashTreePSet.singleton(GRANTS_RECHARGE_STANDARD_CARD)))
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .mindControlledUnit(SCOURGE_UNIT, PLANET, 0, DEFENDER)
+                .order(ORDER, PLANET)
+                .build();
+        Catalog testCatalog = withExtraCards(
+                GRANTS_RECHARGE_STANDARD_TECH, RECHARGE_ATTACKER_STANDARD, RECHARGE_DEFENDER_STANDARD);
+
+        List<Event> events = assertInstanceOf(DecideOutcome.Decided.class,
+                Decider.decide(state, testCatalog, new Command.ResolveSkirmish(ATTACKER, ORDER, 0))).events();
+
+        assertTrue(events.stream().noneMatch(Event.RechargeChoiceAwaited.class::isInstance), events::toString);
+        GameState resolved = Applier.applyAll(state, events);
+        assertEquals(HashTreePSet.from(List.of(RECHARGE_ATTACKER_CARD, RECHARGE_DEFENDER_CARD)),
+                resolved.players().get(ATTACKER).discardPile());
+        assertEquals(HashTreePSet.singleton(TERRAN_REINFORCEMENT_1), resolved.players().get(DEFENDER).discardPile());
     }
 
     /**
@@ -8123,7 +8212,7 @@ class BattleDeciderTest {
                 .build();
     }
 
-    /** Sanity anchor for {@link #cloakWithdrawalResolvedFirstDoesNotFinalizeAnOutstandingTargetChoice}. */
+    /** Sanity anchor for {@link #theAttackersWithdrawalWaitsForTheDefendersTargetChoice}. */
     @Test
     void aCloakWithdrawalAndATargetChoiceCanBothBeOutstandingOnOneSkirmish() {
         GameState state = cloakWithdrawalAndTargetChoiceBothOutstandingState();
@@ -8148,51 +8237,34 @@ class BattleDeciderTest {
     }
 
     /**
-     * {@code RuleId.GVF_BG_040}/{@code RuleId.KEY_BG_020} (gap-fix): with both a cloak withdrawal
-     * and a target choice outstanding, resolving the <em>cloak</em> one first must not finalize the
-     * skirmish. The barrier that used to guard this ({@code continueOrFinalize}) consulted only
-     * {@code awaitingCloakWithdrawal}, so the last cloak decision walked straight through
-     * end-of-Destroy-Units into {@code Event.SkirmishResolved} — whose fold blanket-clears {@code
-     * pending}, silently discarding the defender's still-owed {@code GVF-BG-040} choice and sparing
-     * a supporting unit that should have died. The reverse order was always safe, because {@code
-     * decideChooseSkirmishTarget} only handed on once its own {@code remaining} was empty; this is
-     * the asymmetry {@code SkirmishPipeline}'s ordered {@code AWAIT_TARGET_CHOICES} →
-     * {@code AWAIT_CLOAK_WITHDRAWALS} barrier pair removes by construction.
+     * {@code RuleId.KEY_BG_020}: the defender settles his side first, a target choice that may end
+     * in a withdrawal included, so the attacker's own withdrawal waits for it. Only once both are
+     * settled does the skirmish resolve.
      */
     @Test
-    void cloakWithdrawalResolvedFirstDoesNotFinalizeAnOutstandingTargetChoice() {
+    void theAttackersWithdrawalWaitsForTheDefendersTargetChoice() {
         GameState opened = cloakWithdrawalAndTargetChoiceBothOutstandingState();
         DecideOutcome.Decided resolve = assertInstanceOf(
                 DecideOutcome.Decided.class,
                 Decider.decide(opened, CATALOG, new Command.ResolveSkirmish(ATTACKER, ORDER, 0)));
         GameState awaitingBoth = Applier.applyAll(opened, resolve.events());
 
-        DecideOutcome outcome =
-                Decider.decide(awaitingBoth, CATALOG, new Command.DeclineCloakWithdrawal(ATTACKER, ORDER, 0));
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class,
+                Decider.decide(awaitingBoth, CATALOG, new Command.DeclineCloakWithdrawal(ATTACKER, ORDER, 0)));
+        assertEquals(new Rejection.NotYourTurn(DEFENDER, ATTACKER, RuleId.KEY_BG_020), refused.rejection());
+        assertTrue(new engine.EngineImpl(CATALOG).legalCommands(awaitingBoth, ATTACKER).stream().noneMatch(
+                command -> command instanceof Command.WithdrawCloakedUnit
+                        || command instanceof Command.DeclineCloakWithdrawal));
 
-        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
-        assertTrue(
-                decided.events().stream().noneMatch(Event.SkirmishResolved.class::isInstance),
-                "the defender still owes a GVF-BG-040 target choice — the skirmish must not resolve: "
-                        + decided.events());
-        GameState afterDecline = Applier.applyAll(awaitingBoth, decided.events());
-        Frame.BattleFrame frame = assertInstanceOf(Frame.BattleFrame.class, afterDecline.flow().stack().get(0));
-        assertEquals(
-                HashTreePSet.singleton(BattleSide.DEFENDER),
-                frame.resolvingSkirmish().orElseThrow().awaitingTargetChoice(),
-                "the target choice survives the cloak decision rather than being blanket-cleared");
+        DecideOutcome.Decided chosen = assertInstanceOf(DecideOutcome.Decided.class, Decider.decide(
+                awaitingBoth, CATALOG, new Command.ChooseSkirmishTarget(DEFENDER, ORDER, 0, DEFENDER_UNIT)));
+        assertTrue(chosen.events().stream().anyMatch(Event.UnitDestroyed.class::isInstance), chosen.events()::toString);
+        assertTrue(chosen.events().stream().noneMatch(Event.SkirmishResolved.class::isInstance), chosen.events()::toString);
 
-        // ...and the pipeline is parked, not deadlocked: the defender's own choice still lands, kills
-        // the Marine it was always owed against, and only then resolves the skirmish.
-        DecideOutcome.Decided chosen = assertInstanceOf(
-                DecideOutcome.Decided.class,
-                Decider.decide(afterDecline, CATALOG, new Command.ChooseSkirmishTarget(DEFENDER, ORDER, 0, DEFENDER_UNIT)));
-        assertTrue(
-                chosen.events().contains(new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT, hitInsteadOf(WRAITH_UNIT, new UnitId(ATTACKER, CatalogFixtures.ZERG_LURKER, 0), 8, 7))),
-                "the supporting Marine the one-sided barrier used to spare: " + chosen.events());
-        assertTrue(
-                chosen.events().stream().anyMatch(Event.SkirmishResolved.class::isInstance),
-                "with both obligations discharged the skirmish finally resolves: " + chosen.events());
+        GameState afterChoice = Applier.applyAll(awaitingBoth, chosen.events());
+        DecideOutcome.Decided declined = assertInstanceOf(DecideOutcome.Decided.class,
+                Decider.decide(afterChoice, CATALOG, new Command.DeclineCloakWithdrawal(ATTACKER, ORDER, 0)));
+        assertTrue(declined.events().stream().anyMatch(Event.SkirmishResolved.class::isInstance), declined.events()::toString);
     }
 
     /**
@@ -8482,8 +8554,8 @@ class BattleDeciderTest {
         Event.SkirmishCardsRevealed.SideResult defenderRevealed =
                 new Event.SkirmishCardsRevealed.SideResult(TERRAN_STANDARD_1, Optional.empty(), false, true, 6, 4);
         PVector<TriggeredSplash> expectedTriggered = TreePVector.<TriggeredSplash>empty()
-                .plus(new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, SPLASH_STANDARD_CARD))
-                .plus(new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, SPLASH_REINFORCEMENT_CARD));
+                .plus(new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, SPLASH_STANDARD_CARD, ATTACKER))
+                .plus(new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, SPLASH_REINFORCEMENT_CARD, ATTACKER));
         assertEquals(
                 List.of(
                         new Event.SkirmishCardsRevealed(ORDER, 0, attackerRevealed, defenderRevealed),
@@ -8619,7 +8691,7 @@ class BattleDeciderTest {
         DecideOutcome.Decided firstDecided = assertInstanceOf(DecideOutcome.Decided.class, first);
         assertEquals(
                 TreePVector.<TriggeredSplash>empty()
-                        .plus(new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, SPLASH_REINFORCEMENT_CARD)),
+                        .plus(new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, SPLASH_REINFORCEMENT_CARD, ATTACKER)),
                 onlySkirmishResolved(firstDecided.events()).triggeredSplash());
 
         GameState midBattle = Applier.applyAll(state, firstDecided.events());
@@ -8658,7 +8730,7 @@ class BattleDeciderTest {
         Event.SkirmishResolved resolved = onlySkirmishResolved(decided.events());
         assertEquals(
                 TreePVector.<TriggeredSplash>empty()
-                        .plus(new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, SPLASH_IF_OPPOSING_UNDETECTED_CARD)),
+                        .plus(new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, SPLASH_IF_OPPOSING_UNDETECTED_CARD, ATTACKER)),
                 resolved.triggeredSplash());
     }
 
@@ -8711,7 +8783,7 @@ class BattleDeciderTest {
         Event.SkirmishResolved resolved = onlySkirmishResolved(decided.events());
         assertEquals(
                 TreePVector.<TriggeredSplash>empty()
-                        .plus(new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, SPLASH_ALWAYS_TRIGGERS_CARD)),
+                        .plus(new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, SPLASH_ALWAYS_TRIGGERS_CARD, ATTACKER)),
                 resolved.triggeredSplash());
     }
 
@@ -8740,8 +8812,8 @@ class BattleDeciderTest {
         UnitId flyingVictim = new UnitId(DEFENDER, CatalogFixtures.TERRAN_WRAITH, 5);
         Catalog testCatalog = withExtraCards(SPLASH_GROUND_ONLY_STANDARD, SPLASH_UNRESTRICTED_STANDARD);
         PVector<TriggeredSplash> triggered = TreePVector.<TriggeredSplash>empty()
-                .plus(new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, SPLASH_UNRESTRICTED_CARD))
-                .plus(new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, SPLASH_GROUND_ONLY_CARD));
+                .plus(new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, SPLASH_UNRESTRICTED_CARD, ATTACKER))
+                .plus(new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, SPLASH_GROUND_ONLY_CARD, ATTACKER));
         GameState state = new GameStateBuilder()
                 .firstPlayer(ATTACKER)
                 .turnOrder(ATTACKER, DEFENDER)
@@ -8773,7 +8845,7 @@ class BattleDeciderTest {
                 List.of(
                         new Event.UnitDestroyed(DEFENDER, groundVictim, splash(ATTACKER, 9022)),
                         new Event.SplashCasualtyResolved(
-                                ORDER, new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, SPLASH_GROUND_ONLY_CARD), false)),
+                                ORDER, new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, SPLASH_GROUND_ONLY_CARD, ATTACKER), false)),
                 first.events());
 
         GameState afterFirst = Applier.applyAll(state, first.events());
@@ -8785,7 +8857,7 @@ class BattleDeciderTest {
                 List.of(
                         new Event.UnitDestroyed(DEFENDER, flyingVictim, splash(ATTACKER, 9023)),
                         new Event.SplashCasualtyResolved(
-                                ORDER, new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, SPLASH_UNRESTRICTED_CARD), false)),
+                                ORDER, new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, SPLASH_UNRESTRICTED_CARD, ATTACKER), false)),
                 second.events().subList(0, 2));
     }
 
@@ -8806,7 +8878,7 @@ class BattleDeciderTest {
         Catalog testCatalog = withExtraCards(returnsToDeckSplashCard);
         UnitId groundVictim = new UnitId(DEFENDER, CatalogFixtures.TERRAN_MARINE, 5);
         PVector<TriggeredSplash> triggered = TreePVector.<TriggeredSplash>empty()
-                .plus(new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, returnsToDeckSplashCardId));
+                .plus(new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, returnsToDeckSplashCardId, ATTACKER));
         GameState state = new GameStateBuilder()
                 .firstPlayer(ATTACKER)
                 .turnOrder(ATTACKER, DEFENDER)
@@ -8830,7 +8902,7 @@ class BattleDeciderTest {
                 List.of(
                         new Event.UnitDestroyed(DEFENDER, groundVictim, splash(ATTACKER, 9026)),
                         new Event.SplashCasualtyResolved(
-                                ORDER, new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, returnsToDeckSplashCardId), true)),
+                                ORDER, new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, returnsToDeckSplashCardId, ATTACKER), true)),
                 decided.events().subList(0, 2));
     }
 

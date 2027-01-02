@@ -343,29 +343,12 @@ public final class Decider {
      */
     private static List<Event> closeOrderTail(GameState state, Catalog catalog, PlayerId currentPlayer) {
         if (state.orders().isEmpty()) {
-            List<Event> events = new ArrayList<>();
-            events.add(new Event.RegroupingPhaseBegan(
+            return List.of(new Event.RegroupingPhaseBegan(
                     TreePVector.from(EventCardDecider.strategyChoiceRoster(state, catalog)),
                     TreePVector.from(LeadershipChoiceQuery.pendingResourceTokenChoiceRoster(state, catalog))));
-            events.addAll(overmindConquestPointGrant(state, catalog));
-            return events;
         }
         return List.of(new Event.ExecutionTurnAdvanced(
                 ExecutionTurnQuery.nextTurn(state, currentPlayer, Optional.empty())));
-    }
-
-    /**
-     * (The Overmind, cites no dedicated rule ID) whichever seated player's own Overmind
-     * installation is still on the board the instant a Regrouping Phase opens ({@code
-     * LeadershipChoiceQuery.overmindConquestPointGrantHolder}, read against {@code state} — the
-     * pre-Step-1 snapshot, so this round's own Step 1 destruction can never retroactively cancel a
-     * bonus already granted "at the start" of the same phase) gains 1 conquest point, alongside
-     * {@code Event.RegroupingPhaseBegan} itself.
-     */
-    private static List<Event> overmindConquestPointGrant(GameState state, Catalog catalog) {
-        return LeadershipChoiceQuery.overmindConquestPointGrantHolder(state, catalog)
-                .map(holder -> VariantDecider.conquestPoints(state, holder, 1))
-                .orElse(List.of());
     }
 
     /**
@@ -635,9 +618,6 @@ public final class Decider {
                             TreePVector.from(LeadershipChoiceQuery.pendingResourceTokenChoiceRoster(state, catalog)));
                     result.add(began);
                     state = Applier.apply(state, began);
-                    List<Event> overmind = overmindConquestPointGrant(state, catalog);
-                    result.addAll(overmind);
-                    state = Applier.applyAll(state, overmind);
                 } else {
                     Event.ExecutionTurnAdvanced advanced = new Event.ExecutionTurnAdvanced(
                             ExecutionTurnQuery.nextTurn(state, current, Optional.empty()));
