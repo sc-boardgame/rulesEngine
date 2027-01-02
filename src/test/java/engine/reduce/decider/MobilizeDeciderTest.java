@@ -26,6 +26,7 @@ import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.GameStateBuilder;
 import engine.state.GameStateFixtures;
+import engine.state.InstallationId;
 import engine.state.ModuleType;
 import engine.state.OrderId;
 import engine.state.OrderType;
@@ -600,10 +601,9 @@ class MobilizeDeciderTest {
     }
 
     /**
-     * {@code RuleId.MOB_BG_010}: an area holding only an enemy base, no enemy unit, is not an
-     * "enemy area" for battle-triggering purposes — moving into it is an ordinary move, checked
-     * against the plain {@code RuleId.UNIT_BG_010} limit rather than {@code MOB-BG-060}/{@code
-     * 090}'s enemy-area cap and limit-plus-two.
+     * {@code RuleId.MOB_BG_010}: an area holding only an enemy base, no enemy unit, starts no battle — the first
+     * move into one is checked against the plain {@code RuleId.UNIT_BG_010} limit rather than {@code
+     * MOB-BG-090}'s limit-plus-two. It does use up the order's one enemy area ({@code MOB-BG-060}).
      */
     @Test
     void moveUnitIntoAnAreaWithOnlyAnEnemyBaseIsAnOrdinaryMove() {
@@ -642,33 +642,110 @@ class MobilizeDeciderTest {
     }
 
     /**
-     * {@code RuleId.MOB_BG_060}: an area holding only an enemy base never counts as "the order's
-     * one enemy area" — moving one unit into it, then a second unit into a genuinely
-     * enemy-unit-occupied area, is legal for both, unlike {@link
-     * #moveUnitIntoASecondDifferentEnemyAreaIsRefused}, where the first area really did hold an
-     * enemy unit.
+     * {@code RuleId.MOB_BG_060}/{@code RuleId.CORE_BG_030}: an area holding only an enemy base is an
+     * enemy area, so it uses up the order's one enemy area even though it starts no battle.
      */
     @Test
-    void moveUnitIntoABaseOnlyAreaThenIntoARealEnemyAreaIsLegalForBoth() {
+    void afterEnteringABaseOnlyAreaASecondEnemyAreaIsRefused() {
+        OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
+        GameState state = afterMove(mobilizeFrameStateOn(TORUS, 4, order)
+                .unit(ZERGLING_0, TORUS, 0)
+                .unit(ZERGLING_1, TORUS, 0)
+                .unit(MARINE_0, TORUS, 3)
+                .base(new BaseId(RAYNOR, 0), TORUS, 2)
+                .build(), new Command.MoveUnit(KERRIGAN, order, ZERGLING_0, 2));
+
+        assertSecondEnemyArea(TORUS, 3, state, new Command.MoveUnit(KERRIGAN, order, ZERGLING_1, 3));
+        assertInstanceOf(DecideOutcome.Decided.class,
+                Decider.decide(state, CATALOG, new Command.MoveUnit(KERRIGAN, order, ZERGLING_1, 2)),
+                "more units may follow into the same enemy area");
+        assertInstanceOf(DecideOutcome.Decided.class,
+                Decider.decide(state, CATALOG, new Command.MoveUnit(KERRIGAN, order, ZERGLING_1, 1)),
+                "an empty area never counts");
+    }
+
+    /** {@code RuleId.MOB_BG_060}: the other way round, an attack first and an undefended base second. */
+    @Test
+    void afterAttackingUnitsABaseOnlyAreaIsRefused() {
+        OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
+        GameState state = afterMove(mobilizeFrameStateOn(TORUS, 4, order)
+                .unit(ZERGLING_0, TORUS, 0)
+                .unit(ZERGLING_1, TORUS, 0)
+                .unit(MARINE_0, TORUS, 3)
+                .base(new BaseId(RAYNOR, 0), TORUS, 2)
+                .build(), new Command.MoveUnit(KERRIGAN, order, ZERGLING_0, 3));
+
+        assertSecondEnemyArea(TORUS, 2, state, new Command.MoveUnit(KERRIGAN, order, ZERGLING_1, 2));
+    }
+
+    /**
+     * {@code RuleId.MOB_BG_060}/{@code RuleId.INST_BW_030}: the reported game. A base and a Warp Gate,
+     * no units in either area, are two enemy areas, whichever comes first.
+     */
+    @Test
+    void anUndefendedBaseAndAnUndefendedWarpGateAreTwoEnemyAreas() {
+        OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
+        GameState start = mobilizeFrameStateOn(TORUS, 4, order)
+                .broodWar(true)
+                .unit(ZERGLING_0, TORUS, 0)
+                .unit(ZERGLING_1, TORUS, 0)
+                .base(new BaseId(RAYNOR, 0), TORUS, 2)
+                .installation(new InstallationId(RAYNOR, CatalogFixtures.WARP_GATE_TOKEN, 0), TORUS, 3)
+                .build();
+
+        assertSecondEnemyArea(TORUS, 3, afterMove(start, new Command.MoveUnit(KERRIGAN, order, ZERGLING_0, 2)),
+                new Command.MoveUnit(KERRIGAN, order, ZERGLING_1, 3));
+        assertSecondEnemyArea(TORUS, 2, afterMove(start, new Command.MoveUnit(KERRIGAN, order, ZERGLING_0, 3)),
+                new Command.MoveUnit(KERRIGAN, order, ZERGLING_1, 2));
+    }
+
+    /**
+     * {@code RuleId.MOB_BG_060} is per order: a unit an earlier order left beside an enemy base does
+     * not use up this order's one enemy area.
+     */
+    @Test
+    void unitsLeftBesideAnEnemyBaseByAnEarlierOrderDoNotCount() {
         OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
         GameState state = mobilizeFrameStateOn(TORUS, 4, order)
-                .unit(ZERGLING_0, TORUS, 0)
+                .unit(ZERGLING_0, TORUS, 2)
                 .unit(ZERGLING_1, TORUS, 0)
                 .unit(MARINE_0, TORUS, 3)
                 .base(new BaseId(RAYNOR, 0), TORUS, 2)
                 .build();
 
-        DecideOutcome firstOutcome =
-                Decider.decide(state, CATALOG, new Command.MoveUnit(KERRIGAN, order, ZERGLING_0, 2));
-        DecideOutcome.Decided firstDecided = assertInstanceOf(DecideOutcome.Decided.class, firstOutcome);
-        assertEquals(List.of(new Event.UnitMoved(ZERGLING_0, TORUS, 2)), firstDecided.events());
-        GameState afterFirst = Applier.applyAll(state, firstDecided.events());
+        assertInstanceOf(DecideOutcome.Decided.class,
+                Decider.decide(state, CATALOG, new Command.MoveUnit(KERRIGAN, order, ZERGLING_1, 3)));
+    }
 
-        DecideOutcome secondOutcome =
-                Decider.decide(afterFirst, CATALOG, new Command.MoveUnit(KERRIGAN, order, ZERGLING_1, 3));
+    /** {@code RuleId.MOB_BG_060}: Recall moves a unit as part of the order, so the cap holds for it too. */
+    @Test
+    void useRecallIntoASecondEnemyAreaIsRefused() {
+        OrderId order = new OrderId(TASSADAR, OrderType.MOBILIZE, false, 0);
+        UnitId zealot1 = new UnitId(TASSADAR, CatalogFixtures.PROTOSS_ZEALOT, 1);
+        GameState start = mobilizeFrameStateForTassadar(order, HashTreePSet.singleton(RECALL_CARD))
+                .unit(ARBITER_0, ABADDON, 1)
+                .unit(zealot1, ABADDON, 1)
+                .unit(ZEALOT_0, TARSONIS, 0)
+                .unit(MARINE_0, ABADDON, 0)
+                .base(new BaseId(RAYNOR, 0), ABADDON, 1)
+                .build();
+        Command recall = new Command.UseRecall(TASSADAR, order, ZEALOT_0, 1);
 
-        DecideOutcome.Decided secondDecided = assertInstanceOf(DecideOutcome.Decided.class, secondOutcome);
-        assertEquals(List.of(new Event.UnitMoved(ZERGLING_1, TORUS, 3)), secondDecided.events());
+        assertInstanceOf(DecideOutcome.Decided.class, Decider.decide(start, CATALOG, recall));
+        assertSecondEnemyArea(
+                ABADDON, 1, afterMove(start, new Command.MoveUnit(TASSADAR, order, zealot1, 0)), recall);
+    }
+
+    private static GameState afterMove(GameState state, Command move) {
+        DecideOutcome.Decided decided =
+                assertInstanceOf(DecideOutcome.Decided.class, Decider.decide(state, CATALOG, move));
+        return Applier.applyAll(state, decided.events());
+    }
+
+    private static void assertSecondEnemyArea(PlanetId planet, int areaIndex, GameState state, Command command) {
+        DecideOutcome.Refused refused =
+                assertInstanceOf(DecideOutcome.Refused.class, Decider.decide(state, CATALOG, command));
+        assertEquals(new Rejection.SecondEnemyAreaThisOrder(planet, areaIndex, RuleId.MOB_BG_060), refused.rejection());
     }
 
     /**

@@ -191,25 +191,20 @@ final class MobilizeDecider {
      * {@code unit} must not have already been relocated once this order ({@link
      * #alreadyMovedRejection}, below). Then {@code destAreaIndex} must be a valid area of {@code
      * frame.planet()} ({@code Rejection.AreaIndexOutOfRange}, cited with whichever {@code rule}
-     * names the calling command's own move-legality rule). A destination with no enemy unit
+     * names the calling command's own move-legality rule). An enemy area — units, a base or an
+     * installation — is refused if {@code player} already entered a <em>different</em> one this
+     * order ({@code RuleId.MOB_BG_060}, {@code ConstructionQuery.isSecondEnemyArea}; {@code
+     * Rejection.SecondEnemyAreaThisOrder}). A destination with no enemy unit
      * present — friendly, empty, or occupied only by an enemy base ({@code RuleId.MOB_BG_010}: a
      * base alone never triggers a battle, {@code ConstructionQuery.hasEnemyUnitInArea}) — is
      * checked against the ordinary {@code RuleId.UNIT_BG_010} per-area limit. A destination with an
-     * enemy unit present is legal instead of refused, subject to two further checks: {@code
-     * RuleId.MOB_BG_060} — {@code player} may not already be engaged in a <em>different</em> area
-     * of this planet this order ({@code ConstructionQuery.enemyEngagementArea} — derived, not
-     * stored; {@code Rejection.SecondEnemyAreaThisOrder}) — and {@code RuleId.MOB_BG_090} — {@code
+     * enemy unit present is an attack, subject to {@code RuleId.MOB_BG_090} — {@code
      * player}'s own unit count already there, plus this move, must stay within the area's printed
      * limit <em>plus {@code ConstructionQuery.attackerUnitLimitBonus}</em> (printed +2, or +3 with
      * BW9.13's Pneumatic Carapace; controller-filtered {@code
      * ConstructionQuery.effectiveOwnUnitCountInAreaExcluding}, so a unit already occupying its own
      * destination isn't double-counted and the defender's own units present don't count against
      * the attacker).
-     *
-     * <p>F8 audit (BW4.3): an enemy installation, like an enemy base, never triggers a battle or
-     * counts against {@code MOB-BG-060}'s one-enemy-area cap either — {@code
-     * ConstructionQuery.hasEnemyUnitInArea} stays deliberately units-only (see its own Javadoc),
-     * so this method needed no change at all.
      *
      * <p>F6 (BW6): parameterized over {@code planet}/{@code movedThisOrder} directly rather than a
      * concrete {@code Frame.MobilizeFrame}, so {@code DefendDecider}'s own narrower Move Units
@@ -273,15 +268,14 @@ final class MobilizeDecider {
         if (blocked.isPresent()) {
             return new Decider.DecideOutcome.Refused(blocked.get());
         }
+        if (ConstructionQuery.isSecondEnemyArea(state, player, planet, movedThisOrder, destAreaIndex)) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.SecondEnemyAreaThisOrder(planet, destAreaIndex, RuleId.MOB_BG_060));
+        }
         int limit = planetDef.unitLimitPerArea().get(destAreaIndex);
         RuleId limitRule = RuleId.UNIT_BG_010;
         boolean attacking = false;
         if (ConstructionQuery.hasEnemyUnitInArea(state, player, planet, destAreaIndex)) {
-            Optional<Integer> engaged = ConstructionQuery.enemyEngagementArea(state, player, planet);
-            if (engaged.isPresent() && engaged.get().intValue() != destAreaIndex) {
-                return new Decider.DecideOutcome.Refused(
-                        new Rejection.SecondEnemyAreaThisOrder(planet, destAreaIndex, RuleId.MOB_BG_060));
-            }
             limit += ConstructionQuery.attackerUnitLimitBonus(state, catalog, player);
             limitRule = RuleId.MOB_BG_090;
             attacking = true;
@@ -403,7 +397,9 @@ final class MobilizeDecider {
      * exception the way {@code MOB-BG-090}'s enemy-area allowance is). Emits {@code
      * Event.UnitMoved} (reused verbatim) then {@code Event.RecallUsed}. Also refused if {@code
      * use.unit()} already relocated once this order ({@code alreadyMovedRejection}) — the same
-     * once-per-unit-per-order rule {@code Command.MoveUnit}/{@code TransportUnit} obey.
+     * once-per-unit-per-order rule {@code Command.MoveUnit}/{@code TransportUnit} obey — and if the
+     * area would be this order's second enemy area ({@code RuleId.MOB_BG_060}): the card waives
+     * adjacency and transports, not that cap.
      */
     static Decider.DecideOutcome decideUseRecall(GameState state, Catalog catalog, Command.UseRecall use) {
         MobilizeFrameCheck check = currentMobilizeFrame(state, use.player(), use.order());
@@ -446,6 +442,11 @@ final class MobilizeDecider {
                 state, use.player(), frame.planet(), use.destAreaIndex(), recall.get().destinationRequiresUnit())) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.NoFriendlyArbiterInArea(frame.planet(), use.destAreaIndex(), RuleId.KEY_BG_130));
+        }
+        if (ConstructionQuery.isSecondEnemyArea(
+                state, use.player(), frame.planet(), frame.movedThisOrder(), use.destAreaIndex())) {
+            return new Decider.DecideOutcome.Refused(new Rejection.SecondEnemyAreaThisOrder(
+                    frame.planet(), use.destAreaIndex(), RuleId.MOB_BG_060));
         }
         int limit = planetDef.unitLimitPerArea().get(use.destAreaIndex());
         int projected = ConstructionQuery.effectiveOwnUnitCountInAreaExcluding(

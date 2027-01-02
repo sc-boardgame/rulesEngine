@@ -713,8 +713,8 @@ final class LeadershipDecider {
      * command.areaIndex()} of the frame's active planet. The card moves them "as if they were on the
      * planet", so the destination follows ordinary Move Units rules ({@link
      * #covertOperationsDestinationRejection}): {@code UNIT-BW-015}'s area restriction, a Maelstrom
-     * block, and — for an area holding an enemy unit — {@code MOB-BG-060}'s one-attacked-area cap
-     * and {@code MOB-BG-090}'s attacker limit; otherwise the ordinary area unit limit.
+     * block, {@code MOB-BG-060}'s one-enemy-area cap, and — for an area holding an enemy unit —
+     * {@code MOB-BG-090}'s attacker limit; otherwise the ordinary area unit limit.
      */
     static Decider.DecideOutcome decideMoveUnitsFromLeadershipCard(
             GameState state, Catalog catalog, Command.MoveUnitsFromLeadershipCard command) {
@@ -735,7 +735,8 @@ final class LeadershipDecider {
             return new Decider.DecideOutcome.Refused(new Rejection.UnitNotHeldOnLeadershipCard(RuleId.MOB_BG_030));
         }
         Optional<Rejection> destinationRejection = covertOperationsDestinationRejection(
-                state, catalog, command.player(), frame.planet(), command.areaIndex(), command.units());
+                state, catalog, command.player(), frame.planet(), frame.movedThisOrder(), command.areaIndex(),
+                command.units());
         if (destinationRejection.isPresent()) {
             return new Decider.DecideOutcome.Refused(destinationRejection.get());
         }
@@ -1386,14 +1387,15 @@ final class LeadershipDecider {
      * The destination legality {@link #decideMoveUnitsFromLeadershipCard} shares with {@code
      * MobilizeDecider.decideDestination}, applied to the whole held set at once: every unit must be
      * permitted by the area's {@code UNIT-BW-015} restriction and the area must not be Maelstrom
-     * blocked. An area holding an enemy unit is an attack, legal only if {@code player} is not
-     * already engaged in a different area of this planet ({@code MOB-BG-060}) and his own units
+     * blocked. An enemy area is legal only if {@code player} has not entered a different one this
+     * order ({@code MOB-BG-060}). One holding an enemy unit is an attack, legal only if his own units
      * there plus the arrivals stay within the printed limit plus {@code
      * ConstructionQuery.attackerUnitLimitBonus} ({@code MOB-BG-090}); any other area takes the
      * ordinary per-area limit.
      */
     private static Optional<Rejection> covertOperationsDestinationRejection(
-            GameState state, Catalog catalog, PlayerId player, PlanetId planet, int areaIndex, Set<UnitId> units) {
+            GameState state, Catalog catalog, PlayerId player, PlanetId planet, PSet<UnitId> movedThisOrder,
+            int areaIndex, Set<UnitId> units) {
         PlanetDef planetDef = catalog.planets().get(new PlanetDefId(planet.name()));
         if (areaIndex < 0 || areaIndex >= planetDef.areaCount()) {
             return Optional.of(new Rejection.AreaIndexOutOfRange(planet, areaIndex, RuleId.MOB_BG_030));
@@ -1412,12 +1414,11 @@ final class LeadershipDecider {
         if (blocked.isPresent()) {
             return blocked;
         }
+        if (ConstructionQuery.isSecondEnemyArea(state, player, planet, movedThisOrder, areaIndex)) {
+            return Optional.of(new Rejection.SecondEnemyAreaThisOrder(planet, areaIndex, RuleId.MOB_BG_060));
+        }
         if (!ConstructionQuery.hasEnemyUnitInArea(state, player, planet, areaIndex)) {
             return areaUnitLimitRejection(state, catalog, player, planet, areaIndex, units.size());
-        }
-        Optional<Integer> engaged = ConstructionQuery.enemyEngagementArea(state, player, planet);
-        if (engaged.isPresent() && engaged.get().intValue() != areaIndex) {
-            return Optional.of(new Rejection.SecondEnemyAreaThisOrder(planet, areaIndex, RuleId.MOB_BG_060));
         }
         int limit = planetDef.unitLimitPerArea().get(areaIndex)
                 + ConstructionQuery.attackerUnitLimitBonus(state, catalog, player);
