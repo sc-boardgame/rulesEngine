@@ -338,7 +338,7 @@ public final class GameStateFixtures {
         OrderId kerriganBuild = new OrderId(KERRIGAN, OrderType.BUILD, false, 0);
         return baseTwoPlayerSetup()
                 .stack(
-                        new Frame.BuildFrame(BuildStep.BASE, kerriganBuild, PRIDEWATER, 0, false, false, false, false, HashTreePSet.empty()),
+                        new Frame.BuildFrame(BuildStep.BASE, kerriganBuild, PRIDEWATER, 0, true, false, false, false, HashTreePSet.empty()),
                         new Frame.ExecutionFrame(KERRIGAN, Optional.of(kerriganBuild)))
                 .order(kerriganBuild, PRIDEWATER)
                 .build();

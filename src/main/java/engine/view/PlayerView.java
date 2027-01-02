@@ -4,6 +4,7 @@ import engine.catalog.Catalog;
 import engine.catalog.EventCardDef;
 import engine.catalog.Stage;
 import engine.query.OrderSupplyQuery;
+import engine.query.OrderUseQuery;
 import engine.query.UndoQuery;
 import engine.state.CardId;
 import engine.state.EventCard;
@@ -56,6 +57,9 @@ import org.pcollections.TreePVector;
  *
  * <p>{@code undoableMoves} is how many of {@code player}'s last moves {@code Command.Undo} still takes
  * back ({@code VAR-BG-150}). {@code state.undoPoints()} itself is always empty here: it is full state.
+ *
+ * <p>{@code endingOrderDrawsEventCard}: {@code player} has a Build or Mobilize order open that has done
+ * nothing yet, so ending it now draws an Event card ({@code EXEC-BG-055}).
  */
 public record PlayerView(
         PlayerId player,
@@ -69,7 +73,8 @@ public record PlayerView(
         Stage eventDeckTopStage,
         PMap<OrderType, Integer> unusedOrders,
         PMap<OrderType, Integer> unusedSpecialOrders,
-        int undoableMoves
+        int undoableMoves,
+        boolean endingOrderDrawsEventCard
 ) {
 
     private static final Rng BLANKED_RNG = Rng.seeded(0);
@@ -93,7 +98,8 @@ public record PlayerView(
                 eventDeckTopStage(state, catalog),
                 OrderSupplyQuery.unusedByType(state, catalog, player, false),
                 OrderSupplyQuery.unusedByType(state, catalog, player, true),
-                UndoQuery.undoableMoves(state, player));
+                UndoQuery.undoableMoves(state, player),
+                OrderUseQuery.endingDrawsEventCard(state, player));
     }
 
     /**

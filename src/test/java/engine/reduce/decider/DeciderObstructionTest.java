@@ -72,11 +72,12 @@ class DeciderObstructionTest {
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(
+                        new Event.EventCardDrawn(GameStateFixtures.KERRIGAN, new EventCardId(10)),
                         new Event.OrderReturned(kerriganSecondBuild, PRIDEWATER),
                         new Event.ExecutionTurnAdvanced(GameStateFixtures.RAYNOR),
-                        new Event.EventCardDrawn(GameStateFixtures.RAYNOR, new EventCardId(10)),
+                        new Event.EventCardDrawn(GameStateFixtures.RAYNOR, new EventCardId(11)),
                         new Event.ExecutionTurnAdvanced(GameStateFixtures.TASSADAR),
-                        new Event.EventCardDrawn(GameStateFixtures.TASSADAR, new EventCardId(11)),
+                        new Event.EventCardDrawn(GameStateFixtures.TASSADAR, new EventCardId(12)),
                         new Event.ExecutionTurnAdvanced(GameStateFixtures.KERRIGAN)),
                 decided.events(),
                 "the cascade must terminate within turnOrder.size() (3) synthesized steps");
@@ -99,9 +100,10 @@ class DeciderObstructionTest {
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(
+                        new Event.EventCardDrawn(GameStateFixtures.KERRIGAN, new EventCardId(10)),
                         new Event.OrderReturned(kerriganSecondBuild, TARSONIS),
                         new Event.ExecutionTurnAdvanced(GameStateFixtures.TASSADAR),
-                        new Event.EventCardDrawn(GameStateFixtures.TASSADAR, new EventCardId(10)),
+                        new Event.EventCardDrawn(GameStateFixtures.TASSADAR, new EventCardId(11)),
                         new Event.ExecutionTurnAdvanced(GameStateFixtures.KERRIGAN)),
                 decided.events(),
                 "Raynor (finished) must not appear anywhere in the event list");

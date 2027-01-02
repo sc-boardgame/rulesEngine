@@ -39,8 +39,9 @@ import org.pcollections.TreePVector;
  * {@code engine.query.WinQuery} (which {@code WinQueryTest} exercises directly). Every fixture
  * closes out Kerrigan's one remaining order (a BUILD order on PRIDEWATER whose {@code
  * Frame.BuildFrame} is already open at {@link BuildStep#BASE} — the fixed order's last step, so
- * {@code Command.PassBuildStep} closes it unconditionally regardless of board state, mirroring
- * {@code RegroupingDeciderTest}'s own fix once Research got real content at M10.2) via {@code
+ * {@code Command.PassBuildStep} closes it regardless of board state; one unit was built, so {@code
+ * RuleId.EXEC_BG_055} draws nothing), mirroring
+ * {@code RegroupingDeciderTest}'s own fix once Research got real content at M10.2, via {@code
  * Command.PassBuildStep}, then asserts the cascade tail from {@code
  * RegroupingStep.GAIN_CONQUEST_POINTS} onward.
  */
@@ -58,7 +59,7 @@ class RegroupingDeciderStepsFiveThroughSevenTest {
                 .firstPlayer(turnOrder.get(0))
                 .turnOrder(turnOrder.toArray(new PlayerId[0]))
                 .stack(
-                        new Frame.BuildFrame(BuildStep.BASE, KERRIGAN_BUILD, PRIDEWATER, 0, false, false, false, false, HashTreePSet.empty()),
+                        new Frame.BuildFrame(BuildStep.BASE, KERRIGAN_BUILD, PRIDEWATER, 1, false, false, false, false, HashTreePSet.empty()),
                         new Frame.ExecutionFrame(KERRIGAN, Optional.of(KERRIGAN_BUILD)))
                 .order(KERRIGAN_BUILD, PRIDEWATER);
         for (Player player : players) {

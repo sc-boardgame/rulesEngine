@@ -73,10 +73,9 @@ final class ResearchDecider {
     }
 
     /**
-     * {@code RuleId.RCH_BG_020}: {@code pass.player()} declines whichever sub-step the open {@code
-     * Frame.ResearchFrame} currently sits at. Declining {@link ResearchStep#COMBAT_CARDS} advances
-     * to {@link ResearchStep#TECHNOLOGY}; declining {@code TECHNOLOGY} — the order's own last
-     * sub-step — closes it, mirroring {@code BuildDecider.decidePassBuildStep}'s own last-step shape.
+     * {@code RuleId.RCH_BG_020}: {@code pass.player()} declines the technology purchase of the open {@code
+     * Frame.ResearchFrame}. The Combat cards can't be declined ({@code RuleId.RCH_BG_040}). Declining
+     * {@link ResearchStep#TECHNOLOGY} — an ordinary order's last sub-step — closes it, mirroring {@code BuildDecider.decidePassBuildStep}'s own last-step shape.
      */
     static Decider.DecideOutcome decidePassResearchStep(GameState state, Catalog catalog, Command.PassResearchStep pass) {
         ResearchFrameCheck check = currentResearchFrame(state, pass.player(), pass.order());
@@ -85,8 +84,8 @@ final class ResearchDecider {
         }
         Frame.ResearchFrame frame = ((ResearchFrameCheck.Ok) check).frame();
         return switch (frame.step()) {
-            case COMBAT_CARDS -> new Decider.DecideOutcome.Decided(
-                    List.of(new Event.ResearchStepAdvanced(pass.order(), ResearchStep.TECHNOLOGY)));
+            case COMBAT_CARDS -> new Decider.DecideOutcome.Refused(
+                    new Rejection.WrongResearchStep(frame.step(), RuleId.RCH_BG_040));
             case TECHNOLOGY -> new Decider.DecideOutcome.Decided(List.of(
                     SpecialOrderQuery.executesAsSpecial(state, catalog, frame.order(), frame.planet())
                     ? new Event.ResearchStepAdvanced(pass.order(), ResearchStep.SPECIAL_CAPABILITY)

@@ -15,6 +15,7 @@ import engine.event.Event;
 import engine.query.AreaRestrictionQuery;
 import engine.query.BattleQuery;
 import engine.query.ConstructionQuery;
+import engine.query.OrderUseQuery;
 import engine.query.ScenarioQuery;
 import engine.query.SpecialOrderQuery;
 import engine.query.UnitLocationQuery;
@@ -522,7 +523,8 @@ final class MobilizeDecider {
      * started isn't over; {@code Decider}'s own auto-transition loop closes the order out once the
      * battle itself concludes ({@code BattleDecider.autoTransition}). Otherwise (no engagement)
      * this emits a bare {@code Event.OrderReturned}, exactly like ordinary order resolution does —
-     * {@code Decider.closeOrderTail} supplies the turn-advance-or-phase-end tail.
+     * {@code Decider.closeOrderTail} supplies the turn-advance-or-phase-end tail. An order that moved
+     * no unit ends with the Event-card option instead ({@code RuleId.EXEC_BG_055}).
      *
      * <p>{@code RuleId.MOD_BW_140}/{@code RuleId.MOB_BW_135} (BW7.3): whichever transports the Offensive
      * module spent this order ({@code frame.offensiveModuleTransportsUsedThisOrder()}) are
@@ -548,6 +550,10 @@ final class MobilizeDecider {
         List<Event> battleInit = BattleDecider.battleInitEvents(state, catalog, pass.order(), pass.player(), frame.planet());
         if (!battleInit.isEmpty()) {
             events.addAll(battleInit);
+            return new Decider.DecideOutcome.Decided(events);
+        }
+        if (OrderUseQuery.endingDrawsEventCard(state, pass.player())) {
+            events.addAll(ExecutionDecider.closeUnusedOrder(state, pass.order(), frame.planet()));
             return new Decider.DecideOutcome.Decided(events);
         }
         events.add(new Event.OrderReturned(pass.order(), frame.planet(),

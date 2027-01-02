@@ -2666,7 +2666,8 @@ class EngineTest {
                 HashTreePMap.<ModuleType, Integer>empty().plus(ModuleType.RESEARCH_AND_DEVELOPMENT, 2),
                 TreePVector.from(List.of(
                         new CardId(91001), new CardId(91002), new CardId(91003),
-                        new CardId(91004), new CardId(91005))),
+                        new CardId(91004), new CardId(91005), new CardId(91006),
+                        new CardId(91007))),
                 HashTreePSet.singleton(zergStandard), HashTreePSet.empty(),
                 HashTreePSet.<CardId>empty().plusAll(chitinousPlating).plusAll(consume),
                 HashTreePSet.empty(), false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePMap.empty());
@@ -2799,12 +2800,12 @@ class EngineTest {
         state = reduced(engine.reduce(state, new Command.ExecuteOrder(raynor, raynorMobilizeOrdinary)));
         state = reduced(engine.reduce(state, new Command.PassMobilizeStep(raynor, raynorMobilizeOrdinary)));
 
-        // Turn 5 (Kerrigan): the special Research order — a mandatory Event draw, declining the
+        // Turn 5 (Kerrigan): the special Research order — a mandatory Event draw, the
         // Combat-card draw, a TechnologyDestination.PLAY_AREA purchase ("Consume"), and SPO-BG-100's
         // DRAW_EVENT_CARD capability choice.
         state = reduced(engine.reduce(state, new Command.RevealOrder(kerrigan, pridewater)));
         state = reduced(engine.reduce(state, new Command.ExecuteOrder(kerrigan, kerriganResearchSpecial)));
-        state = reduced(engine.reduce(state, new Command.PassResearchStep(kerrigan, kerriganResearchSpecial)));
+        state = reduced(engine.reduce(state, new Command.DrawResearchCombatCards(kerrigan, kerriganResearchSpecial)));
         ReduceResult.Reduced afterConsume = assertInstanceOf(ReduceResult.Reduced.class, engine.reduce(state,
                 new Command.PurchaseTechnology(
                         kerrigan, kerriganResearchSpecial, "Consume", new Payment(Map.of(kerriganGas, 1)))));
@@ -2823,7 +2824,7 @@ class EngineTest {
         state = reduced(engine.reduce(state, new Command.PassBuildStep(raynor, raynorBuild1)));
 
         // Turn 7 (Kerrigan): the ordinary Research order — both draws (RCH-BG-030's mandatory Event
-        // draw, RCH-BG-040's optional Combat-card draw of three), then a
+        // draw, RCH-BG-040's Combat-card draw of three), then a
         // TechnologyDestination.COMBAT_DECK purchase ("Chitinous Plating", both copies).
         state = reduced(engine.reduce(state, new Command.RevealOrder(kerrigan, pridewater)));
         state = reduced(engine.reduce(state, new Command.ExecuteOrder(kerrigan, kerriganResearchOrdinary)));
@@ -2831,9 +2832,9 @@ class EngineTest {
                 state, new Command.DrawResearchCombatCards(kerrigan, kerriganResearchOrdinary)));
         Event.CombatCardsDrawn kerriganDraw =
                 assertInstanceOf(Event.CombatCardsDrawn.class, afterDraw.events().get(0));
-        assertEquals(5, kerriganDraw.hand().size(),
-                "RuleId.RCH_BG_040: three newly drawn, on top of the two unused Combat cards already in "
-                        + "hand from the Turn 2 battle's own defender and Zerg-healing draws");
+        assertEquals(8, kerriganDraw.hand().size(),
+                "RuleId.RCH_BG_040: three newly drawn, on top of the three from Turn 5 and the two unused Combat "
+                        + "cards already in hand from the Turn 2 battle's own defender and Zerg-healing draws");
         state = afterDraw.state();
         ReduceResult.Reduced afterChitinous = assertInstanceOf(ReduceResult.Reduced.class, engine.reduce(state,
                 new Command.PurchaseTechnology(kerrigan, kerriganResearchOrdinary, "Chitinous Plating", new Payment(Map.of(kerriganMineral, 1, kerriganGas, 1)))));
@@ -3432,8 +3433,8 @@ class EngineTest {
         ReduceResult.Reduced reduced = assertInstanceOf(ReduceResult.Reduced.class,
                 engine.reduce(state, new Command.ExecuteOrder(kerrigan, kerriganSecondBuild)));
 
-        assertEquals(6, reduced.events().size(),
-                "OrderReturned + 2x(EventCardDrawn, ExecutionTurnAdvanced) + the command's own ExecutionTurnAdvanced");
+        assertEquals(7, reduced.events().size(), "EventCardDrawn for the order that could do nothing + OrderReturned"
+                + " + 2x(EventCardDrawn, ExecutionTurnAdvanced) + the command's own ExecutionTurnAdvanced");
         GameState next = reduced.state();
         Frame.ExecutionFrame executionFrame = assertInstanceOf(Frame.ExecutionFrame.class, next.flow().stack().get(0));
         assertEquals(kerrigan, executionFrame.current(), "the cascade lands back on the only non-obstructed player");
