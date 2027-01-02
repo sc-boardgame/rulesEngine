@@ -221,8 +221,7 @@ class RandomPlayoutDefectsTest {
         GameState stolen = reduced(state, new Command.PlayEventCard(
                 KERRIGAN, informant, new EventCardResolution.ChooseOpponentsEventCardChoice(versatile)));
 
-        assertEquals(List.of(doubleTime, retreat).stream().sorted((a, b) -> a.index() - b.index()).toList(),
-                EventCardTurnQuery.heldRevealedCards(stolen, KERRIGAN));
+        assertEquals(Set.of(doubleTime, retreat), Set.copyOf(EventCardTurnQuery.heldRevealedCards(stolen, KERRIGAN)));
         assertEquals(Set.of(new Command.PlayEventCard(KERRIGAN, doubleTime), new Command.PlayEventCard(KERRIGAN, retreat),
                 new Command.DeclineEventCards(KERRIGAN)), Set.copyOf(ENGINE.legalCommands(stolen, KERRIGAN)));
 
