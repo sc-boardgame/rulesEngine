@@ -391,7 +391,7 @@ final class LeadershipDecider {
             // permanent resources (ResourcePaymentQuery, WinQuery) derives them from that fact
             // directly via engine.query.LeadershipChoiceQuery#grantedPermanentResources.
             case LeadershipCardEffect.GrantsPermanentResources ignored -> List.of();
-            // BW3.9 (Forward Planning, Glimpse Of The Future): also no trailing event — both are
+            // BW3.9 (Forward Planning, Glimpse The Future): also no trailing event — both are
             // standing modifiers to later Setup galaxy-placement steps, read directly off
             // Player.chosenLeadershipCards at those steps' own call sites
             // (LeadershipChoiceQuery.grantsSecondBasePerPlanet/zAxisRouteController), never

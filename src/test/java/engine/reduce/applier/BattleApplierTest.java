@@ -1132,7 +1132,7 @@ class BattleApplierTest {
         GameState state = replaceBattleFrameSkirmishes(base, TreePVector.singleton(skirmish));
         OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 3);
         PVector<TriggeredSplash> triggered = TreePVector.<TriggeredSplash>empty()
-                .plus(new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, attackerTriggered, GameStateFixtures.KERRIGAN));
+                .plus(new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, attackerTriggered, GameStateFixtures.KERRIGAN, 0));
 
         GameState next = Applier.apply(
                 state, new Event.SkirmishResolved(order, 0, HashTreePSet.empty(), triggered));
@@ -1351,8 +1351,8 @@ class BattleApplierTest {
     void splashCasualtyResolvedRemovesTheEntryAndDiscardsOrReturnsTheCardPerDecidesClassification() {
         CardId ordinaryCard = new CardId(9505);
         CardId returningCard = new CardId(9506);
-        TriggeredSplash ordinary = new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, ordinaryCard, GameStateFixtures.KERRIGAN);
-        TriggeredSplash returning = new TriggeredSplash.CardTriggered(BattleSide.DEFENDER, returningCard, GameStateFixtures.RAYNOR);
+        TriggeredSplash ordinary = new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, ordinaryCard, GameStateFixtures.KERRIGAN, 0);
+        TriggeredSplash returning = new TriggeredSplash.CardTriggered(BattleSide.DEFENDER, returningCard, GameStateFixtures.RAYNOR, 0);
         TriggeredSplash extra = new TriggeredSplash.ExtraCasualty(BattleSide.ATTACKER);
         PVector<TriggeredSplash> triggered =
                 TreePVector.<TriggeredSplash>empty().plus(ordinary).plus(returning).plus(extra);
@@ -1374,7 +1374,7 @@ class BattleApplierTest {
 
         // KEY-BW-260: a card a mind-controlled unit used on the attacker's side goes back to its own owner.
         TriggeredSplash borrowed =
-                new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, ordinaryCard, GameStateFixtures.RAYNOR);
+                new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, ordinaryCard, GameStateFixtures.RAYNOR, 0);
         GameState afterBorrowed = Applier.apply(
                 withBattleFrame(base, frame.withTriggeredSplash(TreePVector.singleton(borrowed))),
                 new Event.SplashCasualtyResolved(order, borrowed, false));

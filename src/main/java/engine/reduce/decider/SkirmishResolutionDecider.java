@@ -181,7 +181,7 @@ final class SkirmishResolutionDecider {
 
         CombatValueRules.CapabilityOverrides overrides = capabilityOverridesFor(state, catalog, frame, skirmish);
         CombatValueRules.TargetOutcome outcome = CombatValueRules.targetOutcome(
-                catalog, attackingFrontLine, pendingFrontLine, pendingSupport, overrides);
+                catalog, state.ruleset().broodWar(), attackingFrontLine, pendingFrontLine, pendingSupport, overrides);
         if (!(outcome instanceof CombatValueRules.TargetOutcome.ChooseAmongSupportingUnits choice)
                 || !choice.candidates().contains(choose.target())) {
             return new Decider.DecideOutcome.Refused(
@@ -335,8 +335,7 @@ final class SkirmishResolutionDecider {
         BattleSide opposingSide = attacker ? BattleSide.DEFENDER : BattleSide.ATTACKER;
         PlayerId ownController = attacker ? frame.attacker() : frame.defender();
         UnitId opposingFrontLine = attacker ? skirmish.defenderUnit() : skirmish.attackerUnit();
-        // canTarget only reads what broodWarUnitOverlays() never changes (SET-BW-008).
-        UnitDef own = catalog.units().get(ownFrontLine.type());
+        UnitDef own = UnitDefQuery.of(catalog, state.ruleset().broodWar(), ownFrontLine.type());
         Predicate<UnitId> attackable = unit -> CombatValueRules.canTarget(own, catalog.units().get(unit.type()).type());
         Set<UnitId> targets = attackable.test(opposingFrontLine)
                 ? Set.of(opposingFrontLine)
@@ -630,13 +629,17 @@ final class SkirmishResolutionDecider {
         if (!player.equals(expected)) {
             return new Decider.DecideOutcome.Refused(new Rejection.NotYourTurn(expected, player, RuleId.KEY_BW_270));
         }
+        if (frame.step() == BattleStep.RESOLVE_SPLASH_DAMAGE) {
+            return new Decider.DecideOutcome.Decided(
+                    BattleDecider.settleSplashCardRecharge(state, catalog, frame, skirmishIndex, side, accept));
+        }
 
         Skirmish skirmish = frame.skirmishes().get(skirmishIndex);
         SkirmishPipeline.Ctx ctx = contextFor(state, catalog, frame, order, skirmishIndex, skirmish, new ArrayList<>());
         ctx.events.add(new Event.RechargeChoiceResolved(order, skirmishIndex, side));
         if (accept) {
             SkirmishPipeline.RechargeCandidate candidate =
-                    SkirmishPipeline.rechargeCandidateFor(state, catalog, frame, skirmish, side).orElseThrow();
+                    SkirmishPipeline.rechargeCandidateFor(ctx, side).orElseThrow();
             ctx.events.add(new Event.CardRecharged(
                     order, skirmishIndex, side, candidate.slot(), candidate.card(), candidate.grantingTechnology()));
         }

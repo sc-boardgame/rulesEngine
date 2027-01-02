@@ -47,7 +47,7 @@ class UnitDefCombatStatsTest {
             e(CatalogFixtures.ZERG_ULTRALISK, UnitType.GROUND, true, false, false, 2),
             e(CatalogFixtures.ZERG_QUEEN, UnitType.FLYING, false, false, true, 0),
             e(CatalogFixtures.ZERG_DEFILER, UnitType.GROUND, false, false, true, 0),
-            e(CatalogFixtures.ZERG_SCOURGE, UnitType.FLYING, false, true, false, 0),
+            e(CatalogFixtures.ZERG_SCOURGE, UnitType.FLYING, false, false, false, 0),
             e(CatalogFixtures.ZERG_MUTALISK, UnitType.FLYING, true, true, false, 1),
             e(CatalogFixtures.ZERG_GUARDIAN, UnitType.FLYING, true, false, false, 2),
             e(CatalogFixtures.TERRAN_MARINE, UnitType.GROUND, true, true, false, 1),

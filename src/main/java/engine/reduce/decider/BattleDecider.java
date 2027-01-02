@@ -10,6 +10,7 @@ import engine.query.BattleQuery;
 import engine.query.CombatCardQuery;
 import engine.query.ConstructionQuery;
 import engine.query.EventCardTurnQuery;
+import engine.query.ExecutionTurnQuery;
 import engine.query.ScenarioQuery;
 import engine.query.UnitLocationQuery;
 import engine.query.UnitQuery;
@@ -19,6 +20,7 @@ import engine.rules.RuleId;
 import engine.state.BattleSide;
 import engine.state.BattleStep;
 import engine.state.CardId;
+import engine.state.CombatCardSlot;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.OrderId;
@@ -229,9 +231,12 @@ final class BattleDecider {
      * Otherwise, if the affected player has no eligible surviving unit to destroy, resolves the
      * entry automatically with no destruction ({@code KEY-BG-200}'s own "as many as possible" —
      * nothing left for this one); if he does, returns no events at all — a real decision is owed,
-     * {@code Command.ChooseSplashCasualty}.
+     * {@code Command.ChooseSplashCasualty}. Nor does it while a Recharge choice is owed.
      */
     static List<Event> autoTransitionSplash(GameState state, Catalog catalog, Frame.BattleFrame frame) {
+        if (frame.pending().isPresent()) {
+            return List.of();
+        }
         Optional<TriggeredSplash> next = BattleQuery.nextSplashEntry(catalog, frame);
         if (next.isEmpty()) {
             return BattleOutcomeDecider.concludeBattleOutcome(state, catalog, frame);
@@ -240,19 +245,17 @@ final class BattleDecider {
         if (!candidates.isEmpty()) {
             return List.of();
         }
-        return resolveSplashEntry(catalog, frame, next.get(), Optional.empty());
+        return resolveSplashEntry(state, catalog, frame, next.get(), Optional.empty());
     }
 
     /**
      * {@code RuleId.KEY_BG_190}/{@code RuleId.KEY_BG_210} (Step 8): the event(s) resolving
      * {@code entry} — a preceding {@link Event.UnitDestroyed} when {@code target} is present,
-     * always followed by {@link Event.SplashCasualtyResolved} (removing {@code entry} from the open
-     * {@code Frame.BattleFrame.triggeredSplash} and, for a {@code TriggeredSplash.CardTriggered}
-     * entry, routing its own card to discard or the Technology deck per {@code KEY-BG-210}/{@code
-     * KEY-BG-120}).
+     * followed by {@link #splashEntryResolved}, or by the choice to take the card back first if
+     * its side may ({@link #splashCardRecharge}).
      */
     private static List<Event> resolveSplashEntry(
-            Catalog catalog, Frame.BattleFrame frame, TriggeredSplash entry, Optional<UnitId> target) {
+            GameState state, Catalog catalog, Frame.BattleFrame frame, TriggeredSplash entry, Optional<UnitId> target) {
         List<Event> events = new ArrayList<>();
         target.ifPresent(unit -> events.add(new Event.UnitDestroyed(
                 BattleQuery.affectedPlayer(frame, entry), unit,
@@ -260,9 +263,57 @@ final class BattleDecider {
                         entry.side() == BattleSide.ATTACKER ? frame.attacker() : frame.defender(),
                         entry instanceof TriggeredSplash.CardTriggered triggered
                                 ? Optional.of(triggered.card()) : Optional.empty()))));
+        Optional<Event.CardRecharged> recharge = splashCardRecharge(state, catalog, frame, entry);
+        events.add(recharge.isPresent()
+                ? new Event.RechargeChoiceAwaited(
+                        frame.order(), recharge.get().skirmishIndex(), entry.side(), recharge.get().slot(),
+                        recharge.get().card(), recharge.get().grantingTechnology())
+                : splashEntryResolved(catalog, frame, entry));
+        return events;
+    }
+
+    /**
+     * Removes {@code entry} from the open {@code Frame.BattleFrame.triggeredSplash} and, for a
+     * {@code TriggeredSplash.CardTriggered} entry, routes its own card to discard or the Technology
+     * deck per {@code KEY-BG-210}/{@code KEY-BG-120}.
+     */
+    private static Event splashEntryResolved(Catalog catalog, Frame.BattleFrame frame, TriggeredSplash entry) {
         boolean returnsToTechDeck = entry instanceof TriggeredSplash.CardTriggered cardTriggered
                 && BattleQuery.hasReturnsToTechnologyDeck(catalog, cardTriggered.card());
-        events.add(new Event.SplashCasualtyResolved(frame.order(), entry, returnsToTechDeck));
+        return new Event.SplashCasualtyResolved(frame.order(), entry, returnsToTechDeck);
+    }
+
+    /**
+     * {@code RuleId.KEY_BW_270}/{@code RuleId.KEY_BG_210}: a triggered splash card is discarded only
+     * once its damage is resolved, so that is when Recharge may take it back. Empty if {@code
+     * entry}'s side has no Recharge for it, or if the card is not his own.
+     */
+    private static Optional<Event.CardRecharged> splashCardRecharge(
+            GameState state, Catalog catalog, Frame.BattleFrame frame, TriggeredSplash entry) {
+        PlayerId controller = entry.side() == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
+        if (!(entry instanceof TriggeredSplash.CardTriggered triggered) || !triggered.owner().equals(controller)) {
+            return Optional.empty();
+        }
+        CombatCardSlot slot = CombatCardQuery.asReinforcement(catalog, triggered.card()).isPresent()
+                ? CombatCardSlot.REINFORCEMENT : CombatCardSlot.STANDARD;
+        return BattleQuery.activeRechargeGrant(
+                        state, catalog, controller, slot,
+                        ExecutionTurnQuery.currentExecutionFrame(state).rechargeDepletedThisPhase())
+                .map(grant -> new Event.CardRecharged(
+                        frame.order(), triggered.skirmishIndex(), entry.side(), slot, triggered.card(), grant));
+    }
+
+    /** {@code RuleId.KEY_BW_270}: {@code side}'s answer to the choice {@link #resolveSplashEntry} opened. */
+    static List<Event> settleSplashCardRecharge(
+            GameState state, Catalog catalog, Frame.BattleFrame frame, int skirmishIndex, BattleSide side,
+            boolean accept) {
+        TriggeredSplash entry = BattleQuery.nextSplashEntry(catalog, frame).orElseThrow();
+        List<Event> events = new ArrayList<>();
+        events.add(new Event.RechargeChoiceResolved(frame.order(), skirmishIndex, side));
+        if (accept) {
+            events.add(splashCardRecharge(state, catalog, frame, entry).orElseThrow());
+        }
+        events.add(splashEntryResolved(catalog, frame, entry));
         return events;
     }
 
@@ -282,6 +333,10 @@ final class BattleDecider {
         if (frame.step() != BattleStep.RESOLVE_SPLASH_DAMAGE) {
             return new Decider.DecideOutcome.Refused(new Rejection.WrongBattleStep(frame.step(), RuleId.KEY_BG_190));
         }
+        if (frame.resolvingSkirmish().isPresent()) {
+            return new Decider.DecideOutcome.Refused(new Rejection.SkirmishResolutionPending(
+                    frame.resolvingSkirmish().get().skirmishIndex(), RuleId.KEY_BW_270));
+        }
         Optional<TriggeredSplash> next = BattleQuery.nextSplashEntry(catalog, frame);
         if (next.isEmpty()) {
             return new Decider.DecideOutcome.Refused(new Rejection.NoSplashCasualtyPending(RuleId.KEY_BG_190));
@@ -297,7 +352,7 @@ final class BattleDecider {
                     new Rejection.UnitNotAValidTarget(choose.target(), RuleId.KEY_BG_190));
         }
         return new Decider.DecideOutcome.Decided(
-                resolveSplashEntry(catalog, frame, next.get(), Optional.of(choose.target())));
+                resolveSplashEntry(state, catalog, frame, next.get(), Optional.of(choose.target())));
     }
 
     /** Rule evaluation's result for locating the open battle frame: the frame itself, or why there isn't one. */

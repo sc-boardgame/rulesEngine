@@ -24,8 +24,9 @@ public sealed interface TriggeredSplash extends Serializable {
      * "goes to its owner's discard pile" (or, if it also carries {@code Ability.
      * ReturnsToTechnologyDeck}, his Technology deck instead). {@code owner} is who it goes back to,
      * not {@code side}'s player for a card a mind-controlled unit used ({@code RuleId.KEY_BW_260}).
+     * {@code skirmishIndex} is the skirmish it was played in.
      */
-    record CardTriggered(BattleSide side, CardId card, PlayerId owner) implements TriggeredSplash {
+    record CardTriggered(BattleSide side, CardId card, PlayerId owner, int skirmishIndex) implements TriggeredSplash {
     }
 
     /**

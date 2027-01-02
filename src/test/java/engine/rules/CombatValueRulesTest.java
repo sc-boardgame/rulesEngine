@@ -269,7 +269,7 @@ class CombatValueRulesTest {
 
     @Test
     void destroysTheFrontLineWhenCapabilityMatches() {
-        CombatValueRules.TargetOutcome outcome = CombatValueRules.targetOutcome(CATALOG, ZERGLING, MARINE, Set.of());
+        CombatValueRules.TargetOutcome outcome = CombatValueRules.targetOutcome(CATALOG, false, ZERGLING, MARINE, Set.of());
 
         assertInstanceOf(CombatValueRules.TargetOutcome.DestroyFrontLine.class, outcome);
     }
@@ -277,7 +277,7 @@ class CombatValueRulesTest {
     @Test
     void choosesAmongSupportingUnitsWhenTheFrontLineCannotBeTargetedButASupportingUnitCan() {
         CombatValueRules.TargetOutcome outcome =
-                CombatValueRules.targetOutcome(CATALOG, GUARDIAN, WRAITH, Set.of(MARINE));
+                CombatValueRules.targetOutcome(CATALOG, false, GUARDIAN, WRAITH, Set.of(MARINE));
 
         CombatValueRules.TargetOutcome.ChooseAmongSupportingUnits choice =
                 assertInstanceOf(CombatValueRules.TargetOutcome.ChooseAmongSupportingUnits.class, outcome);
@@ -286,9 +286,20 @@ class CombatValueRulesTest {
 
     @Test
     void noDestructionWhenTheFrontLineCannotTargetAnything() {
-        CombatValueRules.TargetOutcome outcome = CombatValueRules.targetOutcome(CATALOG, QUEEN, MARINE, Set.of());
+        CombatValueRules.TargetOutcome outcome = CombatValueRules.targetOutcome(CATALOG, false, QUEEN, MARINE, Set.of());
 
         assertInstanceOf(CombatValueRules.TargetOutcome.NoDestruction.class, outcome);
+    }
+
+    /** {@code SET-BW-008}: only the Brood War Faction Sheets print an attack for the Scourge. */
+    @Test
+    void aScourgeAttacksFlyersOnlyInBroodWar() {
+        UnitId scourge = new UnitId(PLAYER, CatalogFixtures.ZERG_SCOURGE, 0);
+
+        assertInstanceOf(CombatValueRules.TargetOutcome.NoDestruction.class,
+                CombatValueRules.targetOutcome(CATALOG, false, scourge, WRAITH, Set.of()));
+        assertInstanceOf(CombatValueRules.TargetOutcome.DestroyFrontLine.class,
+                CombatValueRules.targetOutcome(CATALOG, true, scourge, WRAITH, Set.of()));
     }
 
     @Test
@@ -296,7 +307,7 @@ class CombatValueRulesTest {
         UnitId scienceVessel = new UnitId(PLAYER, CatalogFixtures.TERRAN_SCIENCE_VESSEL, 0);
 
         CombatValueRules.TargetOutcome outcome =
-                CombatValueRules.targetOutcome(CATALOG, GUARDIAN, WRAITH, Set.of(scienceVessel));
+                CombatValueRules.targetOutcome(CATALOG, false, GUARDIAN, WRAITH, Set.of(scienceVessel));
 
         assertInstanceOf(CombatValueRules.TargetOutcome.NoDestruction.class, outcome,
                 "the Guardian can target ground, but the only supporting unit present is flying");

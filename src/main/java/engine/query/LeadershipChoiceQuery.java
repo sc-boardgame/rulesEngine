@@ -219,7 +219,7 @@ public final class LeadershipChoiceQuery {
     }
 
     /**
-     * (Glimpse Of The Future) the one seated player, if any, whose chosen Leadership card grants
+     * (Glimpse The Future) the one seated player, if any, whose chosen Leadership card grants
      * {@code LeadershipCardEffect.ControlsZAxisRoutePlacementForAllPlayersAndGrantsTransportPerRoute}
      * — overrides {@code GAL-BG-100}'s ordinary "each player places his own z-axis route" for the
      * whole game, letting this player submit {@code Command.PlaceZAxisRoute} in place of whoever's

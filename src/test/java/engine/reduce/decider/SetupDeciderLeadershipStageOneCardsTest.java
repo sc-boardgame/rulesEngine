@@ -40,7 +40,7 @@ import org.pcollections.TreePVector;
 
 /**
  * BW3.9's three Setup-flow Stage I cards (docs/brood-war-plan.md §6): Forward Planning ({@code
- * LeadershipCardEffect.GrantsSecondStartingBaseOnePerPlanet}), Glimpse Of The Future ({@code
+ * LeadershipCardEffect.GrantsSecondStartingBaseOnePerPlanet}), Glimpse The Future ({@code
  * ControlsZAxisRoutePlacementForAllPlayersAndGrantsTransportPerRoute}), and Emperor Arcturus I
  * ({@code SelectsOwnStartingPlanetsAndMayReassignFirstPlayer}, F15).
  */
@@ -112,7 +112,7 @@ class SetupDeciderLeadershipStageOneCardsTest {
                 new Rejection.ForwardPlanningBaseIsMandatory(RuleId.GAL_BG_080), refused.rejection());
     }
 
-    // -- Glimpse Of The Future: ControlsZAxisRoutePlacementForAllPlayersAndGrantsTransportPerRoute --
+    // -- Glimpse The Future: ControlsZAxisRoutePlacementForAllPlayersAndGrantsTransportPerRoute --
 
     @Test
     void glimpseOfTheFutureHolderMayPlaceAnotherPlayersZAxisRouteOnHisBehalf() {

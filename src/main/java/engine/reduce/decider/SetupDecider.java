@@ -785,7 +785,7 @@ final class SetupDecider {
      * RuleId.GAL_BG_110}), each side currently open ({@code GalaxyPlacementQuery.openSides}). Both
      * sides are given directly in each planet's own printed frame — no position/orientation
      * derivation is involved at all, unlike {@code Command.PlacePlanet}. {@code command.player()}
-     * must be {@code expected} himself, or — with Glimpse Of The Future in play ({@code
+     * must be {@code expected} himself, or — with Glimpse The Future in play ({@code
      * LeadershipChoiceQuery.zAxisRouteController}) — its own holder choosing on {@code expected}'s
      * behalf; either way {@code Event.ZAxisRouteCreated}'s own owner field is always {@code
      * expected}, never the command's submitter, since the route itself still belongs to whoever's
@@ -842,7 +842,7 @@ final class SetupDecider {
      * faction's starting-unit roster onto areas of the planet holding his base, one entry per
      * {@code command.unitAreaIndexes()} index-aligned with {@code
      * Catalog.startingUnits().get(player.faction())}, plus his one starting transport on {@code
-     * command.transportRoute()} — except Glimpse Of The Future's own holder ({@code
+     * command.transportRoute()} — except Glimpse The Future's own holder ({@code
      * LeadershipChoiceQuery.zAxisRouteController}), who ignores {@code command.transportRoute()}
      * entirely and instead receives one transport on every navigation route already connected to
      * his base planet (his own printed text overriding, not adding to, the ordinary single grant).

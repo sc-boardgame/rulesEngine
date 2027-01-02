@@ -5182,7 +5182,7 @@ class BattleDeciderTest {
                         new Event.SplashTriggerCredited(ORDER, 0, BattleSide.ATTACKER),
                         new Event.SkirmishResolved(ORDER, 0, HashTreePSet.empty(),
                                 TreePVector.<TriggeredSplash>empty().plus(
-                                        new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, improvedFlyerAttack, ATTACKER)))),
+                                        new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, improvedFlyerAttack, ATTACKER, 0)))),
                 decided.events().subList(1, decided.events().size()),
                 "no Event.CollateralDamageTriggered despite a legal candidate (the defender's own base) "
                         + "and the Devourer's own survival: the ability's Guardian-only condition doesn't hold, "
@@ -8554,8 +8554,8 @@ class BattleDeciderTest {
         Event.SkirmishCardsRevealed.SideResult defenderRevealed =
                 new Event.SkirmishCardsRevealed.SideResult(TERRAN_STANDARD_1, Optional.empty(), false, true, 6, 4);
         PVector<TriggeredSplash> expectedTriggered = TreePVector.<TriggeredSplash>empty()
-                .plus(new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, SPLASH_STANDARD_CARD, ATTACKER))
-                .plus(new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, SPLASH_REINFORCEMENT_CARD, ATTACKER));
+                .plus(new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, SPLASH_STANDARD_CARD, ATTACKER, 0))
+                .plus(new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, SPLASH_REINFORCEMENT_CARD, ATTACKER, 0));
         assertEquals(
                 List.of(
                         new Event.SkirmishCardsRevealed(ORDER, 0, attackerRevealed, defenderRevealed),
@@ -8564,6 +8564,107 @@ class BattleDeciderTest {
                         new Event.SkirmishResolved(ORDER, 0, HashTreePSet.empty(), expectedTriggered),
                         new Event.BattleStepAdvanced(BattleStep.RESOLVE_SPLASH_DAMAGE)),
                 decided.events());
+    }
+
+    /**
+     * The attacker's splash reinforcement card has just triggered and he holds a Recharge for
+     * reinforcement cards; the defender still has to choose the casualty.
+     */
+    private static GameState splashTriggeredWithRecharge(Catalog testCatalog) {
+        Skirmish skirmish = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(SPLASH_STANDARD_CARD), Optional.of(SPLASH_REINFORCEMENT_CARD), false),
+                new Skirmish.CardPlacement(Optional.of(RECHARGE_DEFENDER_CARD), Optional.empty(), false));
+        Player attacker = playerWithPlayAreaTech(
+                ATTACKER, Faction.OVERMIND, List.of(), HashTreePSet.singleton(GRANTS_RECHARGE_REINFORCEMENT_CARD));
+        GameState state = resolveSkirmishesStateWithAttacker(attacker, TreePVector.singleton(skirmish), Optional.empty())
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT_2, PLANET, 0)
+                .unit(new UnitId(DEFENDER, DEFENDER_UNIT_2.type(), 7), PLANET, 0)
+                .base(new BaseId(DEFENDER, 0), PLANET, 1)
+                .order(ORDER, PLANET)
+                .build();
+        List<Event> events = assertInstanceOf(DecideOutcome.Decided.class,
+                Decider.decide(state, testCatalog, new Command.ResolveSkirmish(ATTACKER, ORDER, 0))).events();
+        assertTrue(events.stream().noneMatch(Event.RechargeChoiceAwaited.class::isInstance),
+                "a triggered splash card isn't discarded yet");
+        GameState triggered = Applier.applyAll(state, events);
+        assertEquals(2, battleFrame(triggered).triggeredSplash().size());
+        // The standard card's splash damage is dealt first, and there is no Recharge for it.
+        return Applier.applyAll(triggered, assertInstanceOf(DecideOutcome.Decided.class, Decider.decide(
+                triggered, testCatalog, new Command.ChooseSplashCasualty(DEFENDER, ORDER, DEFENDER_UNIT_2))).events());
+    }
+
+    private static Frame.BattleFrame battleFrame(GameState state) {
+        return (Frame.BattleFrame) state.flow().stack().get(0);
+    }
+
+    private static Catalog splashRechargeCatalog() {
+        return withExtraCards(
+                SPLASH_STANDARD, SPLASH_REINFORCEMENT, RECHARGE_DEFENDER_STANDARD, GRANTS_RECHARGE_REINFORCEMENT_TECH);
+    }
+
+    /**
+     * {@code RuleId.KEY_BW_270}/{@code RuleId.BTL_BG_230}/{@code RuleId.KEY_BG_210}: a triggered
+     * splash card stays by the battle until its damage is resolved. Only then is it discarded, so
+     * only then may Recharge take it back, and the damage is dealt either way.
+     */
+    @Test
+    void aTriggeredSplashCardIsRechargedOnceItsDamageIsResolved() {
+        Catalog testCatalog = splashRechargeCatalog();
+        GameState state = splashTriggeredWithRecharge(testCatalog);
+        UnitId last = new UnitId(DEFENDER, DEFENDER_UNIT_2.type(), 7);
+
+        List<Event> dealt = assertInstanceOf(DecideOutcome.Decided.class, Decider.decide(
+                state, testCatalog, new Command.ChooseSplashCasualty(DEFENDER, ORDER, last))).events();
+        assertEquals(last, assertInstanceOf(Event.UnitDestroyed.class, dealt.get(0)).unit());
+        assertEquals(
+                List.of(new Event.RechargeChoiceAwaited(
+                        ORDER, 0, BattleSide.ATTACKER, CombatCardSlot.REINFORCEMENT, SPLASH_REINFORCEMENT_CARD,
+                        GRANTS_RECHARGE_REINFORCEMENT_CARD)),
+                dealt.subList(1, dealt.size()));
+        GameState offered = Applier.applyAll(state, dealt);
+        assertEquals(
+                new Rejection.NotYourTurn(ATTACKER, DEFENDER, RuleId.KEY_BW_270),
+                assertInstanceOf(DecideOutcome.Refused.class, Decider.decide(
+                        offered, testCatalog, new Command.UseRecharge(DEFENDER, ORDER, 0))).rejection());
+
+        Player recharged = afterSplashCard(offered, testCatalog, new Command.UseRecharge(ATTACKER, ORDER, 0));
+        assertEquals(HashTreePSet.singleton(SPLASH_REINFORCEMENT_CARD), recharged.hand());
+        assertEquals(HashTreePSet.singleton(SPLASH_STANDARD_CARD), recharged.discardPile());
+
+        Player declined = afterSplashCard(offered, testCatalog, new Command.DeclineRecharge(ATTACKER, ORDER, 0));
+        assertEquals(HashTreePSet.empty(), declined.hand());
+        assertEquals(
+                HashTreePSet.from(List.of(SPLASH_STANDARD_CARD, SPLASH_REINFORCEMENT_CARD)), declined.discardPile());
+    }
+
+    /** The attacker once {@code answer} has settled the splash card, before the end of the battle draws cards. */
+    private static Player afterSplashCard(GameState state, Catalog testCatalog, Command answer) {
+        List<Event> events =
+                assertInstanceOf(DecideOutcome.Decided.class, Decider.decide(state, testCatalog, answer)).events();
+        int settled = events.stream().map(Event::getClass).toList().indexOf(Event.SplashCasualtyResolved.class);
+        GameState after = Applier.applyAll(state, events.subList(0, settled + 1));
+        assertEquals(Optional.empty(), battleFrame(after).pending());
+        assertEquals(TreePVector.empty(), battleFrame(after).triggeredSplash());
+        return after.players().get(ATTACKER);
+    }
+
+    /** {@code RuleId.KEY_BW_270}: while the choice is open, the next splash casualty has to wait. */
+    @Test
+    void noSplashCasualtyIsChosenWhileARechargeChoiceIsOwed() {
+        Catalog testCatalog = splashRechargeCatalog();
+        GameState state = splashTriggeredWithRecharge(testCatalog);
+        UnitId last = new UnitId(DEFENDER, DEFENDER_UNIT_2.type(), 7);
+        GameState offered = Applier.apply(state, new Event.RechargeChoiceAwaited(
+                ORDER, 0, BattleSide.ATTACKER, CombatCardSlot.REINFORCEMENT, SPLASH_REINFORCEMENT_CARD,
+                GRANTS_RECHARGE_REINFORCEMENT_CARD));
+
+        assertEquals(
+                new Rejection.SkirmishResolutionPending(0, RuleId.KEY_BW_270),
+                assertInstanceOf(DecideOutcome.Refused.class, Decider.decide(
+                        offered, testCatalog, new Command.ChooseSplashCasualty(DEFENDER, ORDER, last))).rejection());
     }
 
     /** {@code RuleId.KEY_BG_150}: no opposing unit destroyed at all means no trigger, ordinary Splash. */
@@ -8691,7 +8792,7 @@ class BattleDeciderTest {
         DecideOutcome.Decided firstDecided = assertInstanceOf(DecideOutcome.Decided.class, first);
         assertEquals(
                 TreePVector.<TriggeredSplash>empty()
-                        .plus(new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, SPLASH_REINFORCEMENT_CARD, ATTACKER)),
+                        .plus(new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, SPLASH_REINFORCEMENT_CARD, ATTACKER, 0)),
                 onlySkirmishResolved(firstDecided.events()).triggeredSplash());
 
         GameState midBattle = Applier.applyAll(state, firstDecided.events());
@@ -8730,7 +8831,7 @@ class BattleDeciderTest {
         Event.SkirmishResolved resolved = onlySkirmishResolved(decided.events());
         assertEquals(
                 TreePVector.<TriggeredSplash>empty()
-                        .plus(new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, SPLASH_IF_OPPOSING_UNDETECTED_CARD, ATTACKER)),
+                        .plus(new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, SPLASH_IF_OPPOSING_UNDETECTED_CARD, ATTACKER, 0)),
                 resolved.triggeredSplash());
     }
 
@@ -8783,7 +8884,7 @@ class BattleDeciderTest {
         Event.SkirmishResolved resolved = onlySkirmishResolved(decided.events());
         assertEquals(
                 TreePVector.<TriggeredSplash>empty()
-                        .plus(new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, SPLASH_ALWAYS_TRIGGERS_CARD, ATTACKER)),
+                        .plus(new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, SPLASH_ALWAYS_TRIGGERS_CARD, ATTACKER, 0)),
                 resolved.triggeredSplash());
     }
 
@@ -8812,8 +8913,8 @@ class BattleDeciderTest {
         UnitId flyingVictim = new UnitId(DEFENDER, CatalogFixtures.TERRAN_WRAITH, 5);
         Catalog testCatalog = withExtraCards(SPLASH_GROUND_ONLY_STANDARD, SPLASH_UNRESTRICTED_STANDARD);
         PVector<TriggeredSplash> triggered = TreePVector.<TriggeredSplash>empty()
-                .plus(new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, SPLASH_UNRESTRICTED_CARD, ATTACKER))
-                .plus(new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, SPLASH_GROUND_ONLY_CARD, ATTACKER));
+                .plus(new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, SPLASH_UNRESTRICTED_CARD, ATTACKER, 0))
+                .plus(new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, SPLASH_GROUND_ONLY_CARD, ATTACKER, 0));
         GameState state = new GameStateBuilder()
                 .firstPlayer(ATTACKER)
                 .turnOrder(ATTACKER, DEFENDER)
@@ -8845,7 +8946,7 @@ class BattleDeciderTest {
                 List.of(
                         new Event.UnitDestroyed(DEFENDER, groundVictim, splash(ATTACKER, 9022)),
                         new Event.SplashCasualtyResolved(
-                                ORDER, new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, SPLASH_GROUND_ONLY_CARD, ATTACKER), false)),
+                                ORDER, new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, SPLASH_GROUND_ONLY_CARD, ATTACKER, 0), false)),
                 first.events());
 
         GameState afterFirst = Applier.applyAll(state, first.events());
@@ -8857,7 +8958,7 @@ class BattleDeciderTest {
                 List.of(
                         new Event.UnitDestroyed(DEFENDER, flyingVictim, splash(ATTACKER, 9023)),
                         new Event.SplashCasualtyResolved(
-                                ORDER, new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, SPLASH_UNRESTRICTED_CARD, ATTACKER), false)),
+                                ORDER, new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, SPLASH_UNRESTRICTED_CARD, ATTACKER, 0), false)),
                 second.events().subList(0, 2));
     }
 
@@ -8878,7 +8979,7 @@ class BattleDeciderTest {
         Catalog testCatalog = withExtraCards(returnsToDeckSplashCard);
         UnitId groundVictim = new UnitId(DEFENDER, CatalogFixtures.TERRAN_MARINE, 5);
         PVector<TriggeredSplash> triggered = TreePVector.<TriggeredSplash>empty()
-                .plus(new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, returnsToDeckSplashCardId, ATTACKER));
+                .plus(new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, returnsToDeckSplashCardId, ATTACKER, 0));
         GameState state = new GameStateBuilder()
                 .firstPlayer(ATTACKER)
                 .turnOrder(ATTACKER, DEFENDER)
@@ -8902,7 +9003,7 @@ class BattleDeciderTest {
                 List.of(
                         new Event.UnitDestroyed(DEFENDER, groundVictim, splash(ATTACKER, 9026)),
                         new Event.SplashCasualtyResolved(
-                                ORDER, new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, returnsToDeckSplashCardId, ATTACKER), true)),
+                                ORDER, new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, returnsToDeckSplashCardId, ATTACKER, 0), true)),
                 decided.events().subList(0, 2));
     }
 

@@ -129,7 +129,7 @@ final class LeadershipCardFixtures {
     /**
      * Each faction's three Stage I cards, in {@code bw_leadership_cards.ods}'s own printed order.
      * 15 of these 18 are BW3-scoped (all six Special Victory cards, plus Endless Hunger/Forward
-     * Planning/Glimpse Of The Future/Covert Operations/Storage Facilities/Emperor Arcturus
+     * Planning/Glimpse The Future/Covert Operations/Storage Facilities/Emperor Arcturus
      * I/Conclave Fleet/Riches Of Aiur/Orbital Platform); The Overmind and Warp Gate (BW4,
      * installations), and The Sons Of Korhal (BW5.3, the Star order) are now authored too — every
      * Stage I card carries a non-empty {@code effects} (or the {@code specialVictoryTrait} flag).
@@ -162,7 +162,7 @@ final class LeadershipCardFixtures {
                                     + "them on each planet that you place (instead of 1 base on a single "
                                     + "planet).",
                             false, false, new LeadershipCardEffect.GrantsSecondStartingBaseOnePerPlanet()),
-                    stageICard(faction, "Glimpse Of The Future", roster(n(INFESTED_TERRAN, 1), n(ZERGLING, 4)), 9, 1,
+                    stageICard(faction, "Glimpse The Future", roster(n(INFESTED_TERRAN, 1), n(ZERGLING, 4)), 9, 1,
                             "During setup, you choose where each player must place his z-axis navigation "
                                     + "routes (obeying the normal rules of placement). When placing starting "
                                     + "units, place 1 transport on each navigation route of the planet with "

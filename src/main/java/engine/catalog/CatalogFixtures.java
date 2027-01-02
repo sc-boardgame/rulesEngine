@@ -240,8 +240,8 @@ public final class CatalogFixtures {
                         UnitType.FLYING, false, false, true, 0)),
                 Map.entry(ZERG_DEFILER, new UnitDef(ZERG_DEFILER, Race.ZERG, "Defiler", new Cost(0, 2), 3,
                         UnitType.GROUND, false, false, true, 0)),
-                Map.entry(ZERG_SCOURGE, new UnitDef(ZERG_SCOURGE, Race.ZERG, "Scourge", new Cost(0, 2), 3,
-                        UnitType.FLYING, false, true, false, 0)),
+                Map.entry(ZERG_SCOURGE, new UnitDef(ZERG_SCOURGE, Race.ZERG, "Scourge", new Cost(0, 1), 3,
+                        UnitType.FLYING, false, false, false, 0)),
                 Map.entry(ZERG_MUTALISK, new UnitDef(ZERG_MUTALISK, Race.ZERG, "Mutalisk", new Cost(2, 1), 3,
                         UnitType.FLYING, true, true, false, 1)),
                 Map.entry(ZERG_GUARDIAN, new UnitDef(ZERG_GUARDIAN, Race.ZERG, "Guardian", new Cost(0, 1), 3,
@@ -319,10 +319,9 @@ public final class CatalogFixtures {
      * {@code SET-BW-008}/Decision D2b: the small number of existing base-game unit types Brood War
      * re-stats wholesale ({@code docs/data/bw_replaced_units.csv}) — a Brood War stat overlay on top
      * of {@link #units()}, resolved by {@code engine.query.UnitDefQuery#of} (BW8.2's own narrow
-     * rollout — see that class's own Javadoc for why only one call site reads it so far). Zerg
-     * Scourge's only printed delta is gaining the Sacrifice keyword ({@code KEY-BW-280}) — every
-     * other stat column {@code bw_replaced_units.csv} prints for Scourge is identical to its
-     * base-game {@link #units()} entry, so {@code abilities} is the only field this overlay changes.
+     * rollout — see that class's own Javadoc for why only one call site reads it so far). The
+     * base-game Zerg Faction Sheets print the Scourge at 1 gas and without any attack; the Brood War
+     * ones at 2 gas, with a flying attack and the Sacrifice keyword ({@code KEY-BW-280}).
      */
     private static Map<UnitDefId, UnitDef> broodWarUnitOverlays() {
         return Map.of(
