@@ -720,8 +720,8 @@ public final class LeadershipChoiceQuery {
      * whether {@code player} has at least one legal area to place a figure of {@code figure} in
      * right now: a friendly area ({@code CORE-BG-030}) obeying {@code UNIT-BW-015}'s ground/flying
      * restriction where {@link #heroGainFit} finds the figure fits: room under {@code UNIT-BG-010}'s
-     * area unit limit and a figure to place, either of them supplied if need be by {@code
-     * HERO-BW-050}'s destroyed unit of the hero's type. Judged live, at the
+     * area unit limit and a figure to place, an unbuilt one or the one {@code HERO-BW-050}'s
+     * destroyed unit of the hero's type frees. Judged live, at the
      * instant the granting card resolves ({@code LeadershipDecider#resolveEffect}), and again by
      * {@code RegroupingDecider} while the placement stays open, since other Regrouping choices can
      * move units in the meantime — {@code decide}'s own job, never re-derived by {@code Applier}.
@@ -812,30 +812,25 @@ public final class LeadershipChoiceQuery {
     }
 
     /**
-     * ({@code HERO-BW-050}) a hero takes one figure and one place in its area, and the player may
-     * destroy one of his own units of the hero's type to supply either: with no unbuilt figure left,
-     * one anywhere; with the area full, one in that area. No other unit may be destroyed for a hero,
-     * and none where neither need calls for it.
+     * ({@code HERO-BW-050}) a player with no unbuilt figure of the hero's type may destroy one of his
+     * own units of that type to free one. Nothing may be destroyed for a hero otherwise, so not to
+     * make room in a full area either.
      */
     public static HeroGainFit heroGainFit(GameState state, Catalog catalog, PlayerId player, UnitDefId figure,
                                          PlanetId planet, int areaIndex, Optional<UnitId> destroyed) {
         boolean hasUnbuilt = ComponentLimitQuery.unitsInPlay(state, player, figure)
                 < ComponentLimitQuery.unitComponentLimit(state, catalog, player, figure);
         int limit = catalog.planets().get(new PlanetDefId(planet.name())).unitLimitPerArea().get(areaIndex);
-        boolean roomAlready =
-                ConstructionQuery.effectiveUnitCountInArea(state, catalog, player, planet, areaIndex) + 1 <= limit;
         if (destroyed.isEmpty()) {
             if (!hasUnbuilt) {
                 return HeroGainFit.NO_UNBUILT_FIGURE;
             }
-            return roomAlready ? HeroGainFit.FITS : HeroGainFit.AREA_FULL;
+            int count = ConstructionQuery.effectiveUnitCountInArea(state, catalog, player, planet, areaIndex);
+            return count + 1 <= limit ? HeroGainFit.FITS : HeroGainFit.AREA_FULL;
         }
         Unit unit = state.units().get(destroyed.get());
-        if (unit == null || !UnitQuery.isReplaceable(unit, player) || !unit.id().type().equals(figure)) {
-            return HeroGainFit.ILLEGAL_DESTROY;
-        }
-        boolean inTarget = UnitLocationQuery.isInArea(unit, planet, areaIndex);
-        if (hasUnbuilt && (roomAlready || !inTarget)) {
+        if (hasUnbuilt || unit == null || !UnitQuery.isReplaceable(unit, player)
+                || !unit.id().type().equals(figure)) {
             return HeroGainFit.ILLEGAL_DESTROY;
         }
         int afterDestroy = ConstructionQuery.effectiveUnitCountInAreaWithout(

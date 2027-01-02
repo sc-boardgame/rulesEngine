@@ -1603,7 +1603,7 @@ public sealed interface Event {
      * areaIndex} of {@code planet}. {@code decide} mints {@code unit}'s id ({@code
      * BuildDecider#nextUnitIndex}) and sets its {@code Unit#heroFrom} to {@code card}. {@code
      * destroyedForFigure}, when present, names the player's own unit destroyed to free the figure
-     * or its place in a full area ({@code HERO-BW-050}) —
+     * ({@code HERO-BW-050}) —
      * {@code Applier} removes it (if present) before minting the hero, the same "one rule, two
      * co-produced facts" bundling {@link UnitBuilt}'s own payment fields already use, rather than a
      * separate {@link UnitDestroyed}: nothing else ever consumes the destruction independent of the

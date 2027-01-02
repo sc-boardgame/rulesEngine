@@ -413,9 +413,9 @@ class LeadershipDeciderHeroTest {
                 new Rejection.IllegalLeadershipCardResolution(TORRASQUE, RuleId.HERO_BW_050), refused.rejection());
     }
 
-    /** {@code RuleId.HERO_BW_050}: in a full area the hero may take the place of a unit of its own type there. */
+    /** {@code RuleId.HERO_BW_050}: with an unbuilt figure left, not even a unit of the hero's type makes room in a full area. */
     @Test
-    void replacingAUnitOfTheHerosTypeInAFullAreaIsAccepted() {
+    void replacingAUnitOfTheHerosTypeWithAnUnbuiltFigureLeftIsRefused() {
         UnitId ultralisk = new UnitId(OVERMIND_PLAYER, CatalogFixtures.ZERG_ULTRALISK, 0);
         GameState state = openPlacement()
                 .unit(new UnitId(OVERMIND_PLAYER, CatalogFixtures.ZERG_ZERGLING, 0), ABADDON, 0)
@@ -426,13 +426,9 @@ class LeadershipDeciderHeroTest {
         DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.PlaceHero(
                 OVERMIND_PLAYER, TORRASQUE, ABADDON, 0, Optional.of(ultralisk)));
 
-        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
-        UnitId heroId = new UnitId(OVERMIND_PLAYER, CatalogFixtures.ZERG_ULTRALISK, 1);
-        assertTrue(decided.events().contains(new Event.HeroPlaced(
-                OVERMIND_PLAYER, heroId, TORRASQUE, ABADDON, 0, Optional.of(ultralisk))));
-        GameState next = Applier.applyAll(state, decided.events());
-        assertTrue(next.units().get(ultralisk) == null);
-        assertEquals(Optional.of(TORRASQUE), next.units().get(heroId).heroFrom());
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(
+                new Rejection.IllegalLeadershipCardResolution(TORRASQUE, RuleId.HERO_BW_050), refused.rejection());
     }
 
     /** {@code RuleId.HERO_BW_020}: only a unit in the full area itself makes room there. */

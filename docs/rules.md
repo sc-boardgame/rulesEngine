@@ -1381,8 +1381,8 @@ _Base game (`BG`):_
   example a ground hero when he controls only flying unit-limit areas), he cannot gain the hero.
 - **[HERO-BW-050]** If a player does not have an unbuilt figure of the required type, he may
   destroy a friendly unit of that type in order to gain the hero.
-  > **Adopted interpretation:** he may also replace a unit of that type in an area that is full. He
-  > may not destroy any other unit to make room for the hero.
+  > He may not destroy a unit to make room for the hero while he still has an unbuilt figure of that
+  > type, not even one of that type.
 - **[HERO-BW-060]** Heroes are immune to splash damage: a non-hero unit must always be chosen to
   be destroyed by splash damage when possible, and if no other eligible unit exists the splash
   damage is ignored (see `KEY-BG-190`).

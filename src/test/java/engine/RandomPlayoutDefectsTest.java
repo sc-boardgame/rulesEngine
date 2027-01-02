@@ -285,25 +285,25 @@ class RandomPlayoutDefectsTest {
     private static final LeadershipCardId TORRASQUE = new LeadershipCardId(Faction.OVERMIND, Stage.II, 1);
 
     @Test
-    void aHeroWhoseOnlyFriendlyAreaIsFullReplacesAUnitOfHisOwnTypeThere() {
-        UnitId ultralisk = new UnitId(OVERMIND_PLAYER, CatalogFixtures.ZERG_ULTRALISK, 0);
-        GameState state = new GameStateBuilder()
+    void aHeroWithNoUnbuiltFigureTakesThePlaceOfOneInTheOnlyFriendlyAreaThoughItIsFull() {
+        List<UnitId> ultralisks = java.util.stream.IntStream.range(0, 3)
+                .mapToObj(i -> new UnitId(OVERMIND_PLAYER, CatalogFixtures.ZERG_ULTRALISK, i)).toList();
+        GameStateBuilder builder = new GameStateBuilder()
                 .broodWar(true)
                 .firstPlayer(OVERMIND_PLAYER)
                 .turnOrder(OVERMIND_PLAYER)
                 .player(withChosenCard(PlaytestFixtures.minimalPlayer(OVERMIND_PLAYER, Faction.OVERMIND), TORRASQUE))
                 .planet(ABADDON, 2)
-                // Abaddon area 0 holds 3 units at most.
-                .unit(ultralisk, ABADDON, 0)
-                .unit(new UnitId(OVERMIND_PLAYER, CatalogFixtures.ZERG_ZERGLING, 1), ABADDON, 0)
-                .unit(new UnitId(OVERMIND_PLAYER, CatalogFixtures.ZERG_ZERGLING, 2), ABADDON, 0)
                 .stack(new Frame.RegroupingFrame(RegroupingStep.DISCARD_COMBAT_CARDS).withPendingHeroPlacements(
-                        HashTreePSet.singleton(OVERMIND_PLAYER)))
-                .build();
-        Command place = new Command.PlaceHero(OVERMIND_PLAYER, TORRASQUE, ABADDON, 0, Optional.of(ultralisk));
+                        HashTreePSet.singleton(OVERMIND_PLAYER)));
+        // Abaddon area 0 holds 3 units at most, and there are 3 Ultralisk figures.
+        ultralisks.forEach(ultralisk -> builder.unit(ultralisk, ABADDON, 0));
+        GameState state = builder.build();
+        List<Command> places = ultralisks.stream().<Command>map(ultralisk -> new Command.PlaceHero(
+                OVERMIND_PLAYER, TORRASQUE, ABADDON, 0, Optional.of(ultralisk))).toList();
 
-        assertEquals(List.of(place), ENGINE.legalCommands(state, OVERMIND_PLAYER), RuleId.HERO_BW_050::toString);
-        assertInstanceOf(ReduceResult.Reduced.class, ENGINE.reduce(state, place));
+        assertEquals(places, ENGINE.legalCommands(state, OVERMIND_PLAYER), RuleId.HERO_BW_050::toString);
+        assertInstanceOf(ReduceResult.Reduced.class, ENGINE.reduce(state, places.get(0)));
     }
 
     // -- A battle whose attacker lost his last unit before skirmishes were established (CBT-BG-030/070) --
