@@ -12,6 +12,7 @@ import engine.catalog.Catalog;
 import engine.catalog.CatalogFixtures;
 import engine.command.Command;
 import engine.command.Payment;
+import engine.command.Rejection;
 import engine.event.Event;
 import engine.reduce.applier.Applier;
 import engine.rules.RuleId;
@@ -118,13 +119,21 @@ class UnusedOrderTest {
                 reduced(moved, new Command.PassMobilizeStep(RAYNOR, MOBILIZE)).events());
     }
 
-    /** {@link RuleId#MOB_BG_130}: a base is no unit. */
+    /** {@link RuleId#MOB_BG_130}: an order that has moved no unit is not executed, so its base stays. */
     @Test
-    void liftingABaseAloneIsNotEnough() {
+    void aBaseIsLiftedOnlyOnceAUnitHasMoved() {
         GameState moving = reduced(state(MOBILIZE), new Command.ExecuteOrder(RAYNOR, MOBILIZE)).state();
-        GameState lifted = reduced(moving, new Command.LiftBase(RAYNOR, MOBILIZE, BASE, 1)).state();
+        Command lift = new Command.LiftBase(RAYNOR, MOBILIZE, BASE, 1);
+        assertEquals(
+                new ReduceResult.Refused(new Rejection.NoUnitMovedYet(MOBILIZE, RuleId.MOB_BG_130)),
+                ENGINE.reduce(moving, lift));
+        assertFalse(ENGINE.legalCommands(moving, RAYNOR).contains(lift));
 
-        assertTrue(reduced(lifted, new Command.PassMobilizeStep(RAYNOR, MOBILIZE)).events().contains(DRAWN));
+        GameState moved = reduced(moving, new Command.MoveUnit(RAYNOR, MOBILIZE, MARINE, 2)).state();
+        Command liftAfterUnit = new Command.LiftBase(RAYNOR, MOBILIZE, BASE, 2);
+        assertTrue(ENGINE.legalCommands(moved, RAYNOR).contains(liftAfterUnit));
+        GameState lifted = reduced(moved, liftAfterUnit).state();
+        assertFalse(reduced(lifted, new Command.PassMobilizeStep(RAYNOR, MOBILIZE)).events().contains(DRAWN));
     }
 
     /** {@link RuleId#SET_BG_070}: nothing is drawn from an empty Event deck, and the order still ends. */

@@ -338,7 +338,9 @@ final class MobilizeDecider {
      * {@code lift.destAreaIndex()} must be a valid area of that planet ({@code
      * Rejection.AreaIndexOutOfRange}) that is genuinely friendly ({@code
      * ConstructionQuery.isFriendlyArea}, {@code RuleId.CORE_BG_030}) — an empty area is refused
-     * ({@code Rejection.AreaNotFriendly}), unlike {@code Command.MoveUnit}'s destination.
+     * ({@code Rejection.AreaNotFriendly}), unlike {@code Command.MoveUnit}'s destination. Before all
+     * that a unit must have moved in this order ({@code Rejection.NoUnitMovedYet}): without one the
+     * order is not executed at all ({@code RuleId.EXEC_BG_055}).
      */
     static Decider.DecideOutcome decideLiftBase(GameState state, Catalog catalog, Command.LiftBase lift) {
         MobilizeFrameCheck check = currentMobilizeFrame(state, lift.player(), lift.order());
@@ -361,6 +363,9 @@ final class MobilizeDecider {
         if (!base.planet().equals(frame.planet())) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.BaseNotOnActivePlanet(lift.base(), frame.planet(), RuleId.MOB_BG_130));
+        }
+        if (frame.movedThisOrder().isEmpty()) {
+            return new Decider.DecideOutcome.Refused(new Rejection.NoUnitMovedYet(lift.order(), RuleId.MOB_BG_130));
         }
 
         PlanetDef planetDef = catalog.planets().get(new PlanetDefId(frame.planet().name()));

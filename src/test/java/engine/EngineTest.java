@@ -1050,7 +1050,8 @@ class EngineTest {
                 .base(raynorBase, GameStateFixtures.PRIDEWATER, 0)
                 .unit(marine, GameStateFixtures.PRIDEWATER, 1)
                 .stack(
-                        new Frame.MobilizeFrame(order, GameStateFixtures.PRIDEWATER),
+                        new Frame.MobilizeFrame(order, GameStateFixtures.PRIDEWATER)
+                                .withMovedThisOrder(HashTreePSet.singleton(marine)),
                         new Frame.ExecutionFrame(GameStateFixtures.RAYNOR, Optional.of(order)))
                 .order(order, GameStateFixtures.PRIDEWATER)
                 .build();

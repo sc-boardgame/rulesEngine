@@ -175,7 +175,7 @@ class MobilizeDeciderTest {
     /**
      * Same shape as {@link #mobilizeFrameState}, but with the open {@code Frame.ExecutionFrame}'s
      * turn belonging to Raynor (Terran) instead of Kerrigan — {@code Command.LiftBase}'s tests need
-     * a Terran actor, unlike every other Mobilize command's fixtures above.
+     * a Terran actor, unlike every other Mobilize command's fixtures above, and a unit that has moved.
      */
     private static GameStateBuilder mobilizeFrameStateForRaynor(OrderId order) {
         return new GameStateBuilder()
@@ -186,7 +186,7 @@ class MobilizeDeciderTest {
                 .planet(ABADDON, 2)
                 .planet(TARSONIS, 3)
                 .stack(
-                        new Frame.MobilizeFrame(order, ABADDON),
+                        new Frame.MobilizeFrame(order, ABADDON).withMovedThisOrder(HashTreePSet.singleton(MARINE_0)),
                         new Frame.ExecutionFrame(RAYNOR, Optional.of(order)))
                 .order(order, ABADDON);
     }
@@ -1706,7 +1706,7 @@ class MobilizeDeciderTest {
                 .planet(avernus, 3)
                 .base(raynorBase, avernus, 0)
                 .stack(
-                        new Frame.MobilizeFrame(order, avernus),
+                        new Frame.MobilizeFrame(order, avernus).withMovedThisOrder(HashTreePSet.singleton(MARINE_0)),
                         new Frame.ExecutionFrame(RAYNOR, Optional.of(order)))
                 .order(order, avernus)
                 .build();

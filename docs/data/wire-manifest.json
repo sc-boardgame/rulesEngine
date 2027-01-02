@@ -488,6 +488,7 @@
     { "name": "NoStrategyChoiceOwed", "fields": ["rule"] },
     { "name": "NoTechnologyPurchasedThisOrder", "fields": ["rule"] },
     { "name": "NoUndepleteChoicePending", "fields": ["player", "rule"] },
+    { "name": "NoUnitMovedYet", "fields": ["order", "rule"] },
     { "name": "NoWarpGateRelocationChoicePending", "fields": ["player", "rule"] },
     { "name": "NoWorkersAvailable", "fields": ["rule"] },
     { "name": "NotABattleParticipant", "fields": ["player", "rule"] },
