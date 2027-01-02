@@ -306,9 +306,9 @@ public sealed interface Command {
      * a figure of {@code card}'s own {@code LeadershipCardEffect.GrantsHero#figure} in {@code
      * areaIndex} of {@code planet}, any friendly area, obeying {@code UNIT-BW-015}'s ground/flying
      * restriction and the ordinary area unit limit. {@code destroyedForFigure} names one of his
-     * own units to destroy so the hero can be placed: one of that type, anywhere, when he has no
-     * unbuilt figure of it left ({@code HERO-BW-050}), or one in that area when it is full, to make
-     * room (Timo's ruling of 2026-10-03; {@code LeadershipChoiceQuery#heroGainFit}).
+     * own units of that type to destroy so the hero can be placed ({@code HERO-BW-050}): one
+     * anywhere when he has no unbuilt figure of it left, or one in that area when it is full
+     * ({@code LeadershipChoiceQuery#heroGainFit}).
      */
     record PlaceHero(
             PlayerId player, LeadershipCardId card, PlanetId planet, int areaIndex,
@@ -781,10 +781,8 @@ public sealed interface Command {
 
     /**
      * {@code player} voluntarily destroys his own {@code unit} ({@code RuleId.UNIT_BG_070}) —
-     * legal any time {@code player} is {@code Frame.ExecutionFrame.current}, independent of
-     * whether a {@code Frame.BuildFrame} also happens to be open for him (e.g. to make room under
-     * an area's unit limit before a later {@code Command.BuildUnit} in the same Build order — see
-     * the {@code UNIT-BG-070} example in {@code docs/rules.md}) — refused outright, though, while
+     * legal while {@code player} is executing an order (e.g. to make room under an area's unit
+     * limit — see the {@code UNIT-BG-070} example in {@code docs/rules.md}), and refused while
      * any {@code Frame.BattleFrame} sits on the stack at all ({@code UNIT-BG-070}'s own "except
      * during a battle" clause).
      */

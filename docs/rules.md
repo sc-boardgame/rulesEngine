@@ -663,10 +663,17 @@ new subsystems.
 - **[UNIT-BG-070]** During the active player's turn, except during a battle, he may voluntarily
   destroy his own units, bases, and transports (e.g. to make room for new ones under unit or
   component limits).
+  > **Adopted interpretation:** a player is the active player while he executes an order, so not before
+  > he executes a revealed order, and not in the Regrouping Phase.
 - **[UNIT-BG-080]** Zerg factions have no Supply modules; instead a Zerg player's unit build
   limit equals twice the number of distinct building **types** on his Faction Sheet (multiple
   levels of the same type do not count). Zerg start with one building → build limit 2; with all
   three building types built → build limit 6.
+
+- **[UNIT-BG-090]** _(house rule, not in the rulebook)_ **Units from Event cards:** a player who has
+  too few unbuilt figures for the units an Event card gives him, or too little room in the area he
+  chooses, may destroy his own units of the same types to make up for it. He destroys no more than it
+  takes, and places all of the units in that one area.
 
 > _Example:_ A Zerg player Mobilizing two Hydralisks into an area that already holds four of his
 > Zerglings (unit limit 4) may voluntarily destroy two Zerglings so the Hydralisks can enter.
@@ -1360,6 +1367,8 @@ _Base game (`BG`):_
   example a ground hero when he controls only flying unit-limit areas), he cannot gain the hero.
 - **[HERO-BW-050]** If a player does not have an unbuilt figure of the required type, he may
   destroy a friendly unit of that type in order to gain the hero.
+  > **Adopted interpretation:** he may also replace a unit of that type in an area that is full. He
+  > may not destroy any other unit to make room for the hero.
 - **[HERO-BW-060]** Heroes are immune to splash damage: a non-hero unit must always be chosen to
   be destroyed by splash damage when possible, and if no other eligible unit exists the splash
   damage is ignored (see `KEY-BG-190`).

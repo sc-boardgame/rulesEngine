@@ -29,6 +29,7 @@ import engine.query.LeadershipChoiceQuery;
 import engine.query.ResourcePaymentQuery.CardPayment;
 import engine.query.RoundQuery;
 import engine.query.ScenarioQuery;
+import engine.query.UnitGiftQuery;
 import engine.query.UnitQuery;
 import engine.query.VictoryOutcome;
 import engine.query.WinQuery;
@@ -1228,7 +1229,7 @@ final class EventCardDecider {
                 || choice.optionIndex() < 0 || choice.optionIndex() >= options.size()) {
             return new Decider.DecideOutcome.Refused(new Rejection.IllegalEventCardResolution(card, RuleId.REGR_BG_140));
         }
-        return grantUnits(state, catalog, player, card, options.get(choice.optionIndex()), choice.planet(), choice.areaIndex());
+        return grantUnits(state, catalog, player, card, options.get(choice.optionIndex()), choice);
     }
 
     /**
@@ -1244,7 +1245,7 @@ final class EventCardDecider {
                 return new Decider.DecideOutcome.Refused(new Rejection.IllegalEventCardResolution(card, RuleId.REGR_BG_140));
             }
             return grantUnits(state, catalog, player, card,
-                    effect.unitOptions().get(choice.optionIndex()), choice.planet(), choice.areaIndex());
+                    effect.unitOptions().get(choice.optionIndex()), choice);
         }
         if (resolution instanceof EventCardResolution.GainTransportsChoice transportsChoice) {
             return grantTransports(state, catalog, player, card, effect.transportRouteCount(), transportsChoice.routes());
@@ -1261,11 +1262,14 @@ final class EventCardDecider {
      * ({@code Rejection.WrongRaceUpgrade}, reused verbatim here). Then, {@code RuleId.UNIT_BG_010}:
      * {@code planet}/{@code areaIndex} must be friendly-or-empty and have room for every unit
      * {@code option} grants — the same area-limit check {@code BuildDecider.decideBuildUnit} runs
-     * for an ordinary construction, since a gifted unit is not exempt from it.
+     * for an ordinary construction, since a gifted unit is not exempt from it. Where room or figures
+     * are short, {@code choice.destroyed()} supplies them ({@code RuleId.UNIT_BG_090}).
      */
     private static Decider.DecideOutcome grantUnits(
             GameState state, Catalog catalog, PlayerId player, EventCardId card, UnitGiftOption option,
-            PlanetId planet, int areaIndex) {
+            EventCardResolution.GainUnitsChoice choice) {
+        PlanetId planet = choice.planet();
+        int areaIndex = choice.areaIndex();
         Race playerRace = state.players().get(player).faction().race();
         // race/type never differ under broodWarUnitOverlays() (SET-BW-008) — base entries are correct
         // throughout this method.
@@ -1279,7 +1283,6 @@ final class EventCardDecider {
         if (!ConstructionQuery.isFriendlyOrEmptyArea(state, player, planet, areaIndex)) {
             return new Decider.DecideOutcome.Refused(new Rejection.AreaOccupiedByEnemy(planet, areaIndex, RuleId.UNIT_BG_010));
         }
-        int granted = option.units().stream().mapToInt(UnitGift::count).sum();
         PlanetDef planetDef = catalog.planets().get(new PlanetDefId(planet.name()));
         AreaDef area = planetDef.areas().get(areaIndex);
         for (UnitGift gift : option.units()) {
@@ -1289,26 +1292,25 @@ final class EventCardDecider {
                         new Rejection.AreaRestrictsUnitType(planet, areaIndex, RuleId.UNIT_BW_015));
             }
         }
-        int areaLimit = planetDef.unitLimitPerArea().get(areaIndex);
-        int projected = ConstructionQuery.effectiveUnitCountInArea(state, catalog, player, planet, areaIndex) + granted;
-        if (projected > areaLimit) {
-            return new Decider.DecideOutcome.Refused(
-                    new Rejection.AreaUnitLimitExceeded(planet, areaIndex, areaLimit, RuleId.UNIT_BG_010));
+        PSet<UnitId> destroyed = choice.destroyed();
+        if (!UnitGiftQuery.hasRoom(state, catalog, player, option, planet, areaIndex, destroyed)) {
+            return new Decider.DecideOutcome.Refused(new Rejection.AreaUnitLimitExceeded(
+                    planet, areaIndex, planetDef.unitLimitPerArea().get(areaIndex), RuleId.UNIT_BG_010));
         }
-        Map<UnitDefId, Integer> grantedByType = new HashMap<>();
-        for (UnitGift gift : option.units()) {
-            grantedByType.merge(gift.unit(), gift.count(), Integer::sum);
+        Optional<UnitDefId> lacking = UnitGiftQuery.typeWithoutFigures(state, catalog, player, option, destroyed);
+        if (lacking.isPresent()) {
+            return new Decider.DecideOutcome.Refused(new Rejection.UnitComponentLimitExceeded(lacking.get(),
+                    ComponentLimitQuery.unitComponentLimit(state, catalog, player, lacking.get()), RuleId.UNIT_BG_050));
         }
-        for (Map.Entry<UnitDefId, Integer> entry : grantedByType.entrySet()) {
-            int limit = ComponentLimitQuery.unitComponentLimit(state, catalog, player, entry.getKey());
-            if (ComponentLimitQuery.unitsInPlay(state, player, entry.getKey()) + entry.getValue() > limit) {
-                return new Decider.DecideOutcome.Refused(
-                        new Rejection.UnitComponentLimitExceeded(entry.getKey(), limit, RuleId.UNIT_BG_050));
-            }
+        if (!UnitGiftQuery.mayDestroy(state, catalog, player, option, planet, areaIndex, destroyed)) {
+            return new Decider.DecideOutcome.Refused(new Rejection.IllegalEventCardResolution(card, RuleId.UNIT_BG_090));
         }
-        PSet<UnitId> minted = HashTreePSet.from(mintUnitIds(state, player, option));
-        return new Decider.DecideOutcome.Decided(
-                List.of(new Event.UnitsGrantedByEventCard(player, card, minted, planet, areaIndex)));
+        List<Event> events = new ArrayList<>();
+        destroyed.stream().sorted(Comparator.comparing((UnitId id) -> id.type().key()).thenComparingInt(UnitId::index))
+                .forEach(id -> events.add(new Event.UnitDestroyed(player, id)));
+        events.add(new Event.UnitsGrantedByEventCard(
+                player, card, HashTreePSet.from(mintUnitIds(state, player, option)), planet, areaIndex));
+        return new Decider.DecideOutcome.Decided(events);
     }
 
     /** The next unused per-owner-and-type index for each freshly-minted unit {@code option} grants

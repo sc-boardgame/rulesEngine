@@ -376,46 +376,62 @@ class LeadershipDeciderHeroTest {
         assertEquals(Optional.of(TORRASQUE), hero.heroFrom());
     }
 
-    // -- Making room: a full area takes the hero once one of the player's own units there goes --
+    // -- A full area: only a unit of the hero's own type there may make way --
 
-    /** Abaddon area 0 (limit 3) full with the player's own zerglings, an unbuilt Ultralisk left. */
-    private static GameState pendingHeroPlacementIntoAFullArea() {
+    private static GameStateBuilder openPlacement() {
         return new GameStateBuilder()
                 .broodWar(true)
                 .firstPlayer(OVERMIND_PLAYER)
                 .turnOrder(OVERMIND_PLAYER)
                 .player(withChosenCard(PlaytestFixtures.minimalPlayer(OVERMIND_PLAYER, Faction.OVERMIND), TORRASQUE))
                 .planet(ABADDON, 2)
+                .stack(new Frame.RegroupingFrame(
+                        RegroupingStep.DISCARD_COMBAT_CARDS, HashTreePSet.empty(), HashTreePSet.empty(),
+                        Optional.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                        HashTreePSet.singleton(OVERMIND_PLAYER)));
+    }
+
+    /** Abaddon area 0 (limit 3) full with the player's own zerglings, an unbuilt Ultralisk left. */
+    private static GameState pendingHeroPlacementIntoAFullArea() {
+        return openPlacement()
                 .unit(new UnitId(OVERMIND_PLAYER, CatalogFixtures.ZERG_ZERGLING, 0), ABADDON, 0)
                 .unit(new UnitId(OVERMIND_PLAYER, CatalogFixtures.ZERG_ZERGLING, 1), ABADDON, 0)
                 .unit(new UnitId(OVERMIND_PLAYER, CatalogFixtures.ZERG_ZERGLING, 2), ABADDON, 0)
                 .unit(new UnitId(OVERMIND_PLAYER, CatalogFixtures.ZERG_ZERGLING, 3), ABADDON, 1)
-                .stack(new Frame.RegroupingFrame(
-                        RegroupingStep.DISCARD_COMBAT_CARDS, HashTreePSet.empty(), HashTreePSet.empty(),
-                        Optional.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                        HashTreePSet.singleton(OVERMIND_PLAYER)))
                 .build();
     }
 
-    /**
-     * {@code RuleId.HERO_BW_020} (Timo's ruling of 2026-10-03): a player may always destroy one of
-     * his own units to place his hero, so a full friendly area takes the hero once one of his
-     * units there is destroyed for it.
-     */
+    /** {@code RuleId.HERO_BW_050}: only a unit of the hero's own type may be destroyed for it, never another to make room. */
     @Test
-    void placingInAFullAreaByDestroyingAnOwnUnitThereIsAccepted() {
-        GameState state = pendingHeroPlacementIntoAFullArea();
-        UnitId zergling = new UnitId(OVERMIND_PLAYER, CatalogFixtures.ZERG_ZERGLING, 1);
+    void makingRoomByDestroyingAUnitOfAnotherTypeIsRefused() {
+        DecideOutcome outcome = Decider.decide(pendingHeroPlacementIntoAFullArea(), CATALOG, new Command.PlaceHero(
+                OVERMIND_PLAYER, TORRASQUE, ABADDON, 0,
+                Optional.of(new UnitId(OVERMIND_PLAYER, CatalogFixtures.ZERG_ZERGLING, 1))));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(
+                new Rejection.IllegalLeadershipCardResolution(TORRASQUE, RuleId.HERO_BW_050), refused.rejection());
+    }
+
+    /** {@code RuleId.HERO_BW_050}: in a full area the hero may take the place of a unit of its own type there. */
+    @Test
+    void replacingAUnitOfTheHerosTypeInAFullAreaIsAccepted() {
+        UnitId ultralisk = new UnitId(OVERMIND_PLAYER, CatalogFixtures.ZERG_ULTRALISK, 0);
+        GameState state = openPlacement()
+                .unit(new UnitId(OVERMIND_PLAYER, CatalogFixtures.ZERG_ZERGLING, 0), ABADDON, 0)
+                .unit(new UnitId(OVERMIND_PLAYER, CatalogFixtures.ZERG_ZERGLING, 1), ABADDON, 0)
+                .unit(ultralisk, ABADDON, 0)
+                .build();
 
         DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.PlaceHero(
-                OVERMIND_PLAYER, TORRASQUE, ABADDON, 0, Optional.of(zergling)));
+                OVERMIND_PLAYER, TORRASQUE, ABADDON, 0, Optional.of(ultralisk)));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
-        UnitId heroId = new UnitId(OVERMIND_PLAYER, CatalogFixtures.ZERG_ULTRALISK, 0);
+        UnitId heroId = new UnitId(OVERMIND_PLAYER, CatalogFixtures.ZERG_ULTRALISK, 1);
         assertTrue(decided.events().contains(new Event.HeroPlaced(
-                OVERMIND_PLAYER, heroId, TORRASQUE, ABADDON, 0, Optional.of(zergling))));
+                OVERMIND_PLAYER, heroId, TORRASQUE, ABADDON, 0, Optional.of(ultralisk))));
         GameState next = Applier.applyAll(state, decided.events());
-        assertTrue(next.units().get(zergling) == null);
+        assertTrue(next.units().get(ultralisk) == null);
         assertEquals(Optional.of(TORRASQUE), next.units().get(heroId).heroFrom());
     }
 

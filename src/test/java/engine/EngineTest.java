@@ -1559,7 +1559,7 @@ class EngineTest {
      * M11.3: {@code legalCommands} offers a {@code Command.PlayEventCard} naming a legal {@code
      * GainUnitsChoice} destination for Scouting Party's own gift, and never one whose area is
      * already at {@code RuleId.UNIT_BG_010}'s printed limit (Pridewater area 0's printed limit is
-     * 4, already met here).
+     * 4, already met here), unless it names the Zerglings destroyed for the gift ({@code RuleId.UNIT_BG_090}).
      */
     @Test
     void legalCommandsOffersAGainUnitsChoiceForAFriendlyOrEmptyAreaAndNeverAnOverLimitOne() {
@@ -1597,7 +1597,8 @@ class EngineTest {
                                 && played.resolutions().values().stream().anyMatch(resolution ->
                                         resolution instanceof EventCardResolution.GainUnitsChoice choice
                                                 && choice.planet().equals(GameStateFixtures.PRIDEWATER)
-                                                && choice.areaIndex() == 0)),
+                                                && choice.areaIndex() == 0
+                                                && choice.destroyed().isEmpty())),
                 "area 0 is already at its printed unit limit: " + offered);
     }
 
@@ -2489,8 +2490,7 @@ class EngineTest {
 
     /**
      * {@code RuleId.EXEC_BG_030}: before anything is revealed, {@code RevealOrder} is the only
-     * order-level command offered — {@code RuleId.UNIT_BG_070}'s voluntary destruction is still
-     * offered alongside it, though, since destruction never depends on anything being revealed.
+     * command offered; {@code RuleId.UNIT_BG_070}'s voluntary destruction needs an order under execution.
      */
     @Test
     void legalCommandsOffersOnlyRevealWhenNothingRevealedYet() {
@@ -2499,9 +2499,7 @@ class EngineTest {
         List<Command> offered = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
 
         assertEquals(
-                List.of(new Command.RevealOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER),
-                        new Command.DestroyUnit(GameStateFixtures.KERRIGAN, new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0)),
-                        new Command.DestroyBase(GameStateFixtures.KERRIGAN, new BaseId(GameStateFixtures.KERRIGAN, 0))),
+                List.of(new Command.RevealOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER)),
                 offered);
     }
 
@@ -2510,8 +2508,7 @@ class EngineTest {
      * variant during the Execution Phase, so a player with a revealed order is offered no true
      * no-op. {@code RuleId.EXEC_BG_050}'s Event-card option is a legitimate alternative to
      * executing, so both shapes are offered for the same revealed order, and {@code RevealOrder}
-     * is not (something is already revealed). {@code RuleId.UNIT_BG_070}'s voluntary destruction
-     * is offered too, independent of what's revealed.
+     * is not (something is already revealed), nor {@code RuleId.UNIT_BG_070}'s voluntary destruction.
      */
     @Test
     void legalCommandsOffersBothExecutingAndTheEventCardOptionForAnExecutableOrder() {
@@ -2522,9 +2519,7 @@ class EngineTest {
 
         assertEquals(
                 List.of(new Command.ExecuteOrder(GameStateFixtures.KERRIGAN, order),
-                        new Command.TakeEventCardOption(GameStateFixtures.KERRIGAN, order),
-                        new Command.DestroyUnit(GameStateFixtures.KERRIGAN, new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0)),
-                        new Command.DestroyBase(GameStateFixtures.KERRIGAN, new BaseId(GameStateFixtures.KERRIGAN, 0))),
+                        new Command.TakeEventCardOption(GameStateFixtures.KERRIGAN, order)),
                 offered);
     }
 
@@ -2962,7 +2957,8 @@ class EngineTest {
                 .base(kerriganBase, GameStateFixtures.PRIDEWATER, 0)
                 .base(new BaseId(raynor, 0), GameStateFixtures.TARSONIS, 0)
                 .unit(new UnitId(raynor, CatalogFixtures.TERRAN_MARINE, 0), GameStateFixtures.TARSONIS, 0)
-                .stack(new Frame.ExecutionFrame(kerrigan, Optional.empty()))
+                .stack(new Frame.MobilizeFrame(kerriganOrder, GameStateFixtures.PRIDEWATER),
+                        new Frame.ExecutionFrame(kerrigan, Optional.of(kerriganOrder)))
                 .order(kerriganOrder, GameStateFixtures.PRIDEWATER)
                 .order(raynorOrder, GameStateFixtures.TARSONIS)
                 .build();

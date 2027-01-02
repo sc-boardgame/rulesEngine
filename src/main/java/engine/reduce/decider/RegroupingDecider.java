@@ -264,7 +264,7 @@ final class RegroupingDecider {
 
         // HERO-BW-040: a hero placement opened at reveal stays open while other Regrouping choices
         // (Warp Gate relocation, Event cards) move units, and one of them can leave the player no
-        // friendly area the hero fits in even by destroying his own units. He then cannot gain the
+        // friendly area the hero fits in. He then cannot gain the
         // hero, exactly as if that had been so at reveal; an open placement nobody can answer
         // would hold Step 10 forever.
         List<Event> lapsed = new ArrayList<>();

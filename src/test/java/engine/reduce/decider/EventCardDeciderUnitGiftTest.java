@@ -3,12 +3,14 @@ package engine.reduce.decider;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
+import engine.EngineImpl;
 import engine.catalog.CatalogFixtures;
 import engine.catalog.Side;
 import engine.command.Command;
 import engine.command.EventCardResolution;
 import engine.command.Rejection;
 import engine.event.Event;
+import engine.query.ConstructionQuery;
 import engine.reduce.applier.Applier;
 import engine.reduce.decider.Decider.DecideOutcome;
 import engine.rules.RuleId;
@@ -31,6 +33,8 @@ import engine.state.Unit;
 import engine.state.UnitId;
 import engine.state.WorkerPool;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.pcollections.HashTreePMap;
 import org.pcollections.HashTreePSet;
@@ -333,6 +337,113 @@ class EventCardDeciderUnitGiftTest {
                                         new UnitId(KERRIGAN, CatalogFixtures.ZERG_ULTRALISK, 0))),
                                 GameStateFixtures.PRIDEWATER, 0)),
                 decided.events());
+    }
+
+    // -- UNIT-BG-090: own units of the granted types may be destroyed so that the whole gift fits --
+
+    private static UnitId zergling(int index) {
+        return new UnitId(KERRIGAN, CatalogFixtures.ZERG_ZERGLING, index);
+    }
+
+    private static DecideOutcome play(GameState state, EventCardId card, int areaIndex, UnitId... destroyed) {
+        return EventCardDecider.decidePlayEventCard(state, CatalogFixtures.m1Stub(),
+                new Command.PlayEventCard(KERRIGAN, card, new EventCardResolution.GainUnitsChoice(
+                        1, GameStateFixtures.PRIDEWATER, areaIndex, HashTreePSet.from(List.of(destroyed)))));
+    }
+
+    private static void assertDestructionRefused(EventCardId card, DecideOutcome outcome) {
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.IllegalEventCardResolution(card, RuleId.UNIT_BG_090), refused.rejection());
+    }
+
+    private static GameState eightZerglingsInAreas0And1() {
+        GameStateBuilder builder = baseState(SCOUTING_PARTY);
+        for (int i = 0; i < 8; i++) {
+            builder.unit(zergling(i), GameStateFixtures.PRIDEWATER, i / 4);
+        }
+        return builder.build();
+    }
+
+    @Test
+    void oneZerglingLeftInTheReserveAndOneDestroyedElsewherePlacesBoth() {
+        GameState state = eightZerglingsInAreas0And1();
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class,
+                play(state, SCOUTING_PARTY, 2, zergling(5)));
+
+        assertEquals(
+                List.of(
+                        new Event.EventCardExecuted(KERRIGAN, SCOUTING_PARTY, new EventCardLocation.Discarded()),
+                        new Event.UnitDestroyed(KERRIGAN, zergling(5)),
+                        new Event.UnitsGrantedByEventCard(KERRIGAN, SCOUTING_PARTY,
+                                HashTreePSet.from(List.of(zergling(8), zergling(9))), GameStateFixtures.PRIDEWATER, 2)),
+                decided.events());
+        assertEquals(ZERGLING_COMPONENT_LIMIT, Applier.applyAll(state, decided.events()).units().size());
+    }
+
+    @Test
+    void destroyingMoreThanTheGiftNeedsIsRefused() {
+        assertDestructionRefused(SCOUTING_PARTY,
+                play(eightZerglingsInAreas0And1(), SCOUTING_PARTY, 2, zergling(5), zergling(6)));
+        assertDestructionRefused(SCOUTING_PARTY, play(
+                baseState(SCOUTING_PARTY).unit(zergling(0), GameStateFixtures.PRIDEWATER, 0).build(),
+                SCOUTING_PARTY, 0, zergling(0)));
+    }
+
+    /** Pridewater area 0 holds 4: two Hydralisks and a Zergling leave room for one of the two Zerglings granted. */
+    @Test
+    void inAnAreaWithoutRoomOnlyAUnitOfTheGrantedTypeMakesWay() {
+        UnitId hydralisk = new UnitId(KERRIGAN, CatalogFixtures.ZERG_HYDRALISK, 0);
+        GameState state = baseState(SCOUTING_PARTY)
+                .unit(hydralisk, GameStateFixtures.PRIDEWATER, 0)
+                .unit(new UnitId(KERRIGAN, CatalogFixtures.ZERG_HYDRALISK, 1), GameStateFixtures.PRIDEWATER, 0)
+                .unit(zergling(0), GameStateFixtures.PRIDEWATER, 0)
+                .unit(zergling(1), GameStateFixtures.PRIDEWATER, 1)
+                .build();
+
+        assertDestructionRefused(SCOUTING_PARTY, play(state, SCOUTING_PARTY, 0, hydralisk));
+        DecideOutcome.Refused elsewhere = assertInstanceOf(DecideOutcome.Refused.class,
+                play(state, SCOUTING_PARTY, 0, zergling(1)));
+        assertEquals(new Rejection.AreaUnitLimitExceeded(GameStateFixtures.PRIDEWATER, 0, 4, RuleId.UNIT_BG_010),
+                elsewhere.rejection());
+        GameState next = Applier.applyAll(state, assertInstanceOf(DecideOutcome.Decided.class,
+                play(state, SCOUTING_PARTY, 0, zergling(0))).events());
+        assertEquals(4, ConstructionQuery.unitCountInArea(next, GameStateFixtures.PRIDEWATER, 0));
+    }
+
+    /** {@code legalCommands} offers the gift with each way to make it fit, and nothing that destroys without need. */
+    @Test
+    void legalCommandsOffersEachWayToMakeTheGiftFit() {
+        GameState state = eightZerglingsInAreas0And1();
+
+        Set<List<Object>> offered = new EngineImpl(CatalogFixtures.m1Stub()).legalCommands(state, KERRIGAN).stream()
+                .filter(Command.PlayEventCard.class::isInstance).map(Command.PlayEventCard.class::cast)
+                .map(play -> assertInstanceOf(EventCardResolution.GainUnitsChoice.class, play.resolutions().get(SCOUTING_PARTY)))
+                .map(choice -> List.<Object>of(choice.areaIndex(), choice.destroyed()))
+                .collect(Collectors.toSet());
+
+        assertEquals(Set.of(
+                List.of(0, HashTreePSet.from(List.of(zergling(0), zergling(1)))),
+                List.of(1, HashTreePSet.from(List.of(zergling(4), zergling(5)))),
+                List.of(2, HashTreePSet.singleton(zergling(0))),
+                List.of(2, HashTreePSet.singleton(zergling(4)))), offered);
+    }
+
+    /** A mixed gift: a unit of either granted type makes way, both together would be one too many. */
+    @Test
+    void aMixedGiftTakesEitherOfItsTypes() {
+        UnitId hydralisk = new UnitId(KERRIGAN, CatalogFixtures.ZERG_HYDRALISK, 0);
+        UnitId ultralisk = new UnitId(KERRIGAN, CatalogFixtures.ZERG_ULTRALISK, 0);
+        GameState state = baseState(REINFORCEMENTS)
+                .unit(hydralisk, GameStateFixtures.PRIDEWATER, 0)
+                .unit(ultralisk, GameStateFixtures.PRIDEWATER, 0)
+                .unit(zergling(0), GameStateFixtures.PRIDEWATER, 0)
+                .build();
+
+        assertInstanceOf(DecideOutcome.Decided.class, play(state, REINFORCEMENTS, 0, hydralisk));
+        assertInstanceOf(DecideOutcome.Decided.class, play(state, REINFORCEMENTS, 0, ultralisk));
+        assertDestructionRefused(REINFORCEMENTS, play(state, REINFORCEMENTS, 0, zergling(0)));
+        assertDestructionRefused(REINFORCEMENTS, play(state, REINFORCEMENTS, 0, hydralisk, ultralisk));
     }
 
     // -- Invasion Preparation (GainUnitsOrTransports: unit branch and transport branch) --

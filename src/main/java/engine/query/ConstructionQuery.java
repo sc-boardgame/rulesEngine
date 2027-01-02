@@ -26,7 +26,9 @@ import engine.state.Unit;
 import engine.state.UnitId;
 import engine.state.UnitLocation;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Pure reads over {@link GameState} for {@code BLD-BG-080}…{@code 150}'s construction legality —
@@ -167,7 +169,17 @@ public final class ConstructionQuery {
      * except for the discount).
      */
     public static int effectiveUnitCountInArea(GameState state, Catalog catalog, PlayerId player, PlanetId planet, int areaIndex) {
-        return Math.max(0, unitCountInArea(state, planet, areaIndex) - assistModuleDiscount(state, catalog, player, planet, areaIndex));
+        return effectiveUnitCountInAreaWithout(state, catalog, player, planet, areaIndex, Set.of());
+    }
+
+    /** {@link #effectiveUnitCountInArea} as it is once {@code gone} are destroyed. */
+    public static int effectiveUnitCountInAreaWithout(
+            GameState state, Catalog catalog, PlayerId player, PlanetId planet, int areaIndex, Set<UnitId> gone) {
+        List<Unit> left = state.units().values().stream()
+                .filter(unit -> UnitLocationQuery.isInArea(unit, planet, areaIndex) && !gone.contains(unit.id())).toList();
+        boolean discount = assistModuleOwned(state.players().get(player)) && left.stream().anyMatch(unit ->
+                UnitQuery.controllerOf(unit).equals(player) && BattleQuery.hasAssist(catalog, unit.id()));
+        return Math.max(0, left.size() - (discount ? 1 : 0));
     }
 
     /**

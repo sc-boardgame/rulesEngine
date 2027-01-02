@@ -62,11 +62,20 @@ class DeciderEliminationTest {
                 eliminated, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePMap.empty());
     }
 
+    private static OrderId mobilize(PlayerId player) {
+        return new OrderId(player, OrderType.MOBILIZE, false, 0);
+    }
+
+    /** {@code player} is executing an order, so he may destroy his own base ({@code RuleId.UNIT_BG_070}). */
+    private static Frame[] executing(PlayerId player) {
+        OrderId order = mobilize(player);
+        return new Frame[] {new Frame.MobilizeFrame(order, PRIDEWATER), new Frame.ExecutionFrame(player, Optional.of(order))};
+    }
+
     /**
      * {@code RuleId.WIN_BG_090}: destroying a player's last base (with no units anywhere) flags him
      * eliminated within the same {@code decide} call — no command needed beyond the voluntary
-     * destruction itself (M4.6). Kerrigan has zero orders remaining, so {@code RuleId.WIN_BG_100}'s
-     * turn-skip machinery has nothing to do here; see the next test for that half. A third player,
+     * destruction itself (M4.6), and the order being executed ends with him. A third player,
      * Tassadar, sits in the game throughout with no board presence of his own at all (never
      * eliminated by the transition-based {@code WinQuery.isEliminated} check — he never *had*
      * anything to lose) purely so this fixture's roster stays above {@code RuleId.WIN_BG_080}'s
@@ -83,7 +92,8 @@ class DeciderEliminationTest {
                 .base(kerriganBase, PRIDEWATER, 0)
                 .base(new BaseId(RAYNOR, 0), TARSONIS, 0)
                 .unit(new UnitId(RAYNOR, CatalogFixtures.TERRAN_MARINE, 0), TARSONIS, 0)
-                .stack(new Frame.ExecutionFrame(KERRIGAN, Optional.empty()))
+                .stack(executing(KERRIGAN))
+                .order(mobilize(KERRIGAN), PRIDEWATER).order(mobilize(RAYNOR), TARSONIS)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
@@ -93,7 +103,9 @@ class DeciderEliminationTest {
         assertEquals(
                 List.of(
                         new Event.BaseDestroyed(KERRIGAN, kerriganBase),
-                        new Event.PlayerEliminated(KERRIGAN)),
+                        new Event.PlayerEliminated(KERRIGAN),
+                        new Event.OrderReturned(mobilize(KERRIGAN), PRIDEWATER),
+                        new Event.ExecutionTurnAdvanced(RAYNOR)),
                 decided.events());
     }
 
@@ -118,7 +130,8 @@ class DeciderEliminationTest {
                 .base(aldarisBase, PRIDEWATER, 0)
                 .base(new BaseId(RAYNOR, 0), TARSONIS, 0)
                 .unit(new UnitId(RAYNOR, CatalogFixtures.TERRAN_MARINE, 0), TARSONIS, 0)
-                .stack(new Frame.ExecutionFrame(aldaris, Optional.empty()))
+                .stack(executing(aldaris))
+                .order(mobilize(aldaris), PRIDEWATER).order(mobilize(RAYNOR), TARSONIS)
                 .build(), new Event.UnitsMintedOnLeadershipCard(
                         aldaris, conclaveFleet, HashTreePSet.singleton(dragoon)));
 
@@ -132,7 +145,9 @@ class DeciderEliminationTest {
                         new Event.PlayerEliminated(aldaris),
                         new Event.EliminatedPlayerPiecesRemoved(aldaris, HashTreePSet.singleton(dragoon),
                                 HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                                HashTreePSet.empty())),
+                                HashTreePSet.empty()),
+                        new Event.OrderReturned(mobilize(aldaris), PRIDEWATER),
+                        new Event.ExecutionTurnAdvanced(RAYNOR)),
                 decided.events());
         assertFalse(Applier.applyAll(state, decided.events()).units().containsKey(dragoon));
     }
@@ -156,7 +171,7 @@ class DeciderEliminationTest {
                 .base(kerriganBase, PRIDEWATER, 0)
                 .base(new BaseId(RAYNOR, 0), TARSONIS, 0)
                 .unit(new UnitId(RAYNOR, CatalogFixtures.TERRAN_MARINE, 0), TARSONIS, 0)
-                .stack(new Frame.ExecutionFrame(KERRIGAN, Optional.empty()))
+                .stack(executing(KERRIGAN))
                 .order(kerriganOrder, PRIDEWATER)
                 .order(raynorOrder, TARSONIS)
                 .build();
@@ -192,7 +207,8 @@ class DeciderEliminationTest {
                 .base(raynorBase, PRIDEWATER, 0)
                 .base(new BaseId(TASSADAR, 0), TARSONIS, 0)
                 .unit(new UnitId(TASSADAR, CatalogFixtures.PROTOSS_ZEALOT, 0), TARSONIS, 0)
-                .stack(new Frame.ExecutionFrame(RAYNOR, Optional.empty()))
+                .stack(executing(RAYNOR))
+                .order(mobilize(RAYNOR), PRIDEWATER)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
@@ -230,7 +246,7 @@ class DeciderEliminationTest {
                 .base(kerriganBase, PRIDEWATER, 0)
                 .base(new BaseId(RAYNOR, 0), TARSONIS, 0)
                 .unit(new UnitId(RAYNOR, CatalogFixtures.TERRAN_MARINE, 0), TARSONIS, 0)
-                .stack(new Frame.ExecutionFrame(KERRIGAN, Optional.empty()))
+                .stack(executing(KERRIGAN))
                 .order(kerriganOrder, PRIDEWATER)
                 .build();
 

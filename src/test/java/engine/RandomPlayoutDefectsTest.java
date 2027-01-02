@@ -285,8 +285,8 @@ class RandomPlayoutDefectsTest {
     private static final LeadershipCardId TORRASQUE = new LeadershipCardId(Faction.OVERMIND, Stage.II, 1);
 
     @Test
-    void aHeroWhoseOnlyFriendlyAreaIsFullIsPlacedByDestroyingAnOwnUnitThere() {
-        UnitId zergling = new UnitId(OVERMIND_PLAYER, CatalogFixtures.ZERG_ZERGLING, 0);
+    void aHeroWhoseOnlyFriendlyAreaIsFullReplacesAUnitOfHisOwnTypeThere() {
+        UnitId ultralisk = new UnitId(OVERMIND_PLAYER, CatalogFixtures.ZERG_ULTRALISK, 0);
         GameState state = new GameStateBuilder()
                 .broodWar(true)
                 .firstPlayer(OVERMIND_PLAYER)
@@ -294,17 +294,15 @@ class RandomPlayoutDefectsTest {
                 .player(withChosenCard(PlaytestFixtures.minimalPlayer(OVERMIND_PLAYER, Faction.OVERMIND), TORRASQUE))
                 .planet(ABADDON, 2)
                 // Abaddon area 0 holds 3 units at most.
-                .unit(zergling, ABADDON, 0)
+                .unit(ultralisk, ABADDON, 0)
                 .unit(new UnitId(OVERMIND_PLAYER, CatalogFixtures.ZERG_ZERGLING, 1), ABADDON, 0)
                 .unit(new UnitId(OVERMIND_PLAYER, CatalogFixtures.ZERG_ZERGLING, 2), ABADDON, 0)
                 .stack(new Frame.RegroupingFrame(RegroupingStep.DISCARD_COMBAT_CARDS).withPendingHeroPlacements(
                         HashTreePSet.singleton(OVERMIND_PLAYER)))
                 .build();
-        Command place = new Command.PlaceHero(OVERMIND_PLAYER, TORRASQUE, ABADDON, 0, Optional.of(zergling));
+        Command place = new Command.PlaceHero(OVERMIND_PLAYER, TORRASQUE, ABADDON, 0, Optional.of(ultralisk));
 
-        List<Command> offered = ENGINE.legalCommands(state, OVERMIND_PLAYER);
-
-        assertTrue(offered.contains(place), () -> RuleId.HERO_BW_020 + ": " + offered);
+        assertEquals(List.of(place), ENGINE.legalCommands(state, OVERMIND_PLAYER), RuleId.HERO_BW_050::toString);
         assertInstanceOf(ReduceResult.Reduced.class, ENGINE.reduce(state, place));
     }
 

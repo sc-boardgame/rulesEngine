@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import engine.catalog.Catalog;
 import engine.catalog.CatalogFixtures;
+import engine.catalog.Faction;
 import engine.command.Command;
 import engine.state.BattleStep;
 import engine.state.Frame;
@@ -13,6 +14,7 @@ import engine.state.OrderId;
 import engine.state.OrderType;
 import engine.state.PlanetId;
 import engine.state.PlayerId;
+import engine.state.PlaytestFixtures;
 import engine.state.UnitId;
 import java.util.List;
 import java.util.Optional;
@@ -60,11 +62,15 @@ class MindControlLegalCommandsTest {
 
     @Test
     void legalCommandsOffersVoluntarilyDestroyingAMindControlledUnit() {
+        OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
         GameState state = new GameStateBuilder()
                 .firstPlayer(KERRIGAN)
                 .turnOrder(KERRIGAN, RAYNOR)
+                .player(PlaytestFixtures.minimalPlayer(KERRIGAN, Faction.KERRIGAN))
+                .player(PlaytestFixtures.minimalPlayer(RAYNOR, Faction.RAYNOR))
                 .planet(PRIDEWATER, 1)
-                .stack(new Frame.ExecutionFrame(KERRIGAN, Optional.empty()))
+                .order(order, PRIDEWATER)
+                .stack(new Frame.MobilizeFrame(order, PRIDEWATER), new Frame.ExecutionFrame(KERRIGAN, Optional.of(order)))
                 .mindControlledUnit(STOLEN_MARINE, PRIDEWATER, 0, KERRIGAN)
                 .build();
 

@@ -3217,10 +3217,12 @@ class DeciderTest {
                 refused.rejection());
     }
 
+    private static final OrderId KERRIGAN_MOBILIZE = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 3);
+
     /** {@code RuleId.UNIT_BG_070}: the active player may voluntarily destroy his own unit. */
     @Test
     void destroyUnitByItsControllerIsAccepted() {
-        GameState state = GameStateFixtures.twoPlayerExecutionPhase(); // current: KERRIGAN
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansMobilizeFrameOpen();
         UnitId zergling = new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0);
 
         DecideOutcome outcome = Decider.decide(
@@ -3242,7 +3244,8 @@ class DeciderTest {
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
-                .stack(new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.empty()))
+                .stack(new Frame.MobilizeFrame(KERRIGAN_MOBILIZE, GameStateFixtures.PRIDEWATER),
+                        new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(KERRIGAN_MOBILIZE)))
                 .planet(GameStateFixtures.PRIDEWATER, 1)
                 .mindControlledUnit(stolenMarine, GameStateFixtures.PRIDEWATER, 0, GameStateFixtures.KERRIGAN)
                 .build();
@@ -3257,7 +3260,7 @@ class DeciderTest {
     /** {@code RuleId.UNIT_BG_070}: the active player may voluntarily destroy his own base. */
     @Test
     void destroyBaseByItsOwnerIsAccepted() {
-        GameState state = GameStateFixtures.twoPlayerExecutionPhase(); // current: KERRIGAN
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansMobilizeFrameOpen();
         BaseId kerriganBase = new BaseId(GameStateFixtures.KERRIGAN, 0);
 
         DecideOutcome outcome = Decider.decide(
@@ -3275,7 +3278,8 @@ class DeciderTest {
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
-                .stack(new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.empty()))
+                .stack(new Frame.MobilizeFrame(KERRIGAN_MOBILIZE, GameStateFixtures.PRIDEWATER),
+                        new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(KERRIGAN_MOBILIZE)))
                 .transport(transportId, route)
                 .build();
 
@@ -3287,12 +3291,7 @@ class DeciderTest {
                 List.of(new Event.TransportDestroyed(GameStateFixtures.KERRIGAN, transportId)), decided.events());
     }
 
-    /**
-     * {@code RuleId.UNIT_BG_070}: destruction is legal any time the acting player is {@code
-     * Frame.ExecutionFrame.current} — independent of whether a {@code Frame.BuildFrame} also
-     * happens to be open above it, and even though the destroyed unit has nothing to do with the
-     * order that BuildFrame belongs to.
-     */
+    /** {@code RuleId.UNIT_BG_070}: any order of his under execution will do, here a Build order. */
     @Test
     void destroyUnitIsLegalWhileAnUnrelatedBuildFrameIsOpen() {
         GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansBuildFrameOpen(BuildStep.UNITS);
@@ -3303,6 +3302,23 @@ class DeciderTest {
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(List.of(new Event.UnitDestroyed(GameStateFixtures.KERRIGAN, zergling)), decided.events());
+    }
+
+    /** {@code RuleId.UNIT_BG_070}: it is his turn, but he is not executing an order: none is revealed, or it only is. */
+    @Test
+    void destroyingOwnPiecesWithoutExecutingAnOrderIsRefused() {
+        UnitId zergling = new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0);
+        BaseId base = new BaseId(GameStateFixtures.KERRIGAN, 0);
+
+        for (GameState state : List.of(GameStateFixtures.twoPlayerExecutionPhase(),
+                GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansOrderRevealed())) {
+            for (Command destroy : List.of(new Command.DestroyUnit(GameStateFixtures.KERRIGAN, zergling),
+                    new Command.DestroyBase(GameStateFixtures.KERRIGAN, base))) {
+                DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class,
+                        Decider.decide(state, CatalogFixtures.m1Stub(), destroy));
+                assertEquals(new Rejection.WrongPhase(RuleId.UNIT_BG_070), refused.rejection());
+            }
+        }
     }
 
     /**
@@ -3327,7 +3343,7 @@ class DeciderTest {
     /** {@code RuleId.UNIT_BG_070}: destroying a unit controlled by someone else is refused. */
     @Test
     void destroyUnitNotControlledByThePlayerIsRefused() {
-        GameState state = GameStateFixtures.twoPlayerExecutionPhase(); // current: KERRIGAN
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansMobilizeFrameOpen();
         UnitId marine = new UnitId(GameStateFixtures.RAYNOR, CatalogFixtures.TERRAN_MARINE, 0); // Raynor's
 
         DecideOutcome outcome = Decider.decide(
@@ -3340,7 +3356,7 @@ class DeciderTest {
     /** {@code RuleId.UNIT_BG_070}: naming a unit id that doesn't exist at all is refused the same way. */
     @Test
     void destroyUnitThatDoesNotExistIsRefused() {
-        GameState state = GameStateFixtures.twoPlayerExecutionPhase(); // current: KERRIGAN
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansMobilizeFrameOpen();
         UnitId phantom = new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 99);
 
         DecideOutcome outcome = Decider.decide(
@@ -3353,7 +3369,7 @@ class DeciderTest {
     /** {@code RuleId.UNIT_BG_070}: destroying a base owned by someone else is refused. */
     @Test
     void destroyBaseNotOwnedByThePlayerIsRefused() {
-        GameState state = GameStateFixtures.twoPlayerExecutionPhase(); // current: KERRIGAN
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansMobilizeFrameOpen();
         BaseId raynorBase = new BaseId(GameStateFixtures.RAYNOR, 0);
 
         DecideOutcome outcome = Decider.decide(
@@ -3371,7 +3387,8 @@ class DeciderTest {
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
-                .stack(new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.empty()))
+                .stack(new Frame.MobilizeFrame(KERRIGAN_MOBILIZE, GameStateFixtures.PRIDEWATER),
+                        new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(KERRIGAN_MOBILIZE)))
                 .transport(raynorTransport, route)
                 .build();
 

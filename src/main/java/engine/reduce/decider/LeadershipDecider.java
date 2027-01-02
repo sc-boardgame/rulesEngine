@@ -1364,7 +1364,7 @@ final class LeadershipDecider {
 
 
     /**
-     * ({@code HERO-BW-020}/{@code 050}, Timo's ruling of 2026-10-03) the supply-and-room half of
+     * ({@code HERO-BW-020}/{@code 050}) the supply-and-room half of
      * gaining a hero, shared by {@link #decidePlaceHero} and {@link #decideRespawnHero}: {@code
      * LeadershipChoiceQuery#heroGainFit}'s verdict, as the rejection each failure has always had.
      */
