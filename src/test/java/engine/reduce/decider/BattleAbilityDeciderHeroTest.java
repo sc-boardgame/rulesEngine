@@ -1,5 +1,6 @@
 package engine.reduce.decider;
 
+import static engine.UnitLossFixtures.unitEffect;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -169,7 +170,7 @@ class BattleAbilityDeciderHeroTest {
                 state, CATALOG, new Command.ChooseStartOfBattleForcedDestroyTarget(ATTACKER, ORDER, attackerMarine));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
-        assertTrue(decided.events().contains(new Event.UnitDestroyed(ATTACKER, attackerMarine)));
+        assertTrue(decided.events().contains(new Event.UnitDestroyed(ATTACKER, attackerMarine, unitEffect(DEFENDER, new UnitId(DEFENDER, CatalogFixtures.PROTOSS_DARK_TEMPLAR, 0)))));
         assertTrue(decided.events().contains(new Event.StartOfBattleForcedDestroyResolved(ORDER)));
     }
 
@@ -202,7 +203,7 @@ class BattleAbilityDeciderHeroTest {
                 state, CATALOG, new Command.ChooseStartOfBattleForcedDestroyTarget(DEFENDER, ORDER, defenderMarine));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
-        assertTrue(decided.events().contains(new Event.UnitDestroyed(DEFENDER, defenderMarine)));
+        assertTrue(decided.events().contains(new Event.UnitDestroyed(DEFENDER, defenderMarine, unitEffect(ATTACKER, new UnitId(ATTACKER, CatalogFixtures.PROTOSS_DARK_TEMPLAR, 0)))));
     }
 
     // -- Applier fold tests (docs/architecture.md §3.1: independent of whether decide would ever

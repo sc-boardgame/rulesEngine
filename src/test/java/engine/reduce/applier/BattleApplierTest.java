@@ -1,5 +1,6 @@
 package engine.reduce.applier;
 
+import static engine.UnitLossFixtures.hit;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -1229,7 +1230,7 @@ class BattleApplierTest {
      * command can still read them after the front line is gone.
      */
     @Test
-    void skirmishCardsRevealedStoresBothSidesFinalHealth() {
+    void skirmishCardsRevealedStoresBothSidesFinalValues() {
         GameState base = GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen();
         GameState state = replaceBattleFrameSkirmishes(base, TreePVector.singleton(new Skirmish(ATTACKER_UNIT, DEFENDER_UNIT)));
         OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 3);
@@ -1245,6 +1246,22 @@ class BattleApplierTest {
         assertEquals(
                 HashTreePMap.<BattleSide, Integer>empty().plus(BattleSide.ATTACKER, 8).plus(BattleSide.DEFENDER, 5),
                 frame.skirmishes().get(0).revealedFinalHealth());
+        assertEquals(
+                HashTreePMap.<BattleSide, Integer>empty().plus(BattleSide.ATTACKER, 4).plus(BattleSide.DEFENDER, 6),
+                frame.skirmishes().get(0).revealedFinalAttack());
+    }
+
+    /** A unit destroyed during a battle leaves its reason on the frame, whose skirmish still names the unit. */
+    @Test
+    void unitDestroyedFilesItsCauseWithTheOpenBattle() {
+        GameState base = GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen();
+        GameState state = replaceBattleFrameSkirmishes(base, TreePVector.singleton(new Skirmish(ATTACKER_UNIT, DEFENDER_UNIT)));
+
+        GameState next = Applier.apply(
+                state, new Event.UnitDestroyed(DEFENDER_UNIT.owner(), DEFENDER_UNIT, hit(ATTACKER_UNIT, 6, 5)));
+
+        Frame.BattleFrame frame = assertInstanceOf(Frame.BattleFrame.class, next.flow().stack().get(0));
+        assertEquals(HashTreePMap.singleton(DEFENDER_UNIT, hit(ATTACKER_UNIT, 6, 5)), frame.losses());
     }
 
     /**

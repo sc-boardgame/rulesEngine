@@ -73,7 +73,7 @@ public final class EventRedactor {
                     moved.player().equals(viewer) ? moved.hand() : HashTreePSet.empty(),
                     moved.combatCardDrawPile().size());
             case Event.UnitDestroyed destroyed -> new RedactedEvent.UnitDestroyed(
-                    destroyed.player(), destroyed.unit());
+                    destroyed.player(), destroyed.unit(), destroyed.cause());
             case Event.BaseDestroyed destroyed -> new RedactedEvent.BaseDestroyed(
                     destroyed.player(), destroyed.base());
             case Event.InstallationDestroyed destroyed -> new RedactedEvent.InstallationDestroyed(

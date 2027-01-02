@@ -35,6 +35,7 @@ import engine.state.PlayerId;
 import engine.state.Rng;
 import engine.state.RouteId;
 import engine.state.UnitId;
+import engine.state.UnitLossCause;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -105,7 +106,8 @@ final class BattleOutcomeDecider {
                 return events;
             }
             for (UnitId unit : retreatingSurvivors) {
-                events.add(new Event.UnitDestroyed(retreatingPlayer, unit));
+                events.add(new Event.UnitDestroyed(retreatingPlayer, unit,
+                        new UnitLossCause.CouldNotLeave(UnitLossCause.Obstacle.NO_AREA)));
             }
             if (retreatingSide == BattleSide.DEFENDER) {
                 openAttackerExcessRetreat(Applier.applyAll(state, events), catalog, frame, events);
@@ -167,9 +169,15 @@ final class BattleOutcomeDecider {
             return true;
         }
         for (UnitId unit : attackers.subList(0, excess)) {
-            events.add(new Event.UnitDestroyed(frame.attacker(), unit));
+            events.add(new Event.UnitDestroyed(frame.attacker(), unit, new UnitLossCause.OverUnitLimit()));
         }
         return false;
+    }
+
+    /** {@code RuleId.BTL_BG_310}: why a unit of {@code type} that had to go to {@code destination} was lost instead. */
+    static UnitLossCause couldNotEnter(AreaDef destination, UnitType type) {
+        return new UnitLossCause.CouldNotLeave(AreaRestrictionQuery.permitsUnit(destination, type)
+                ? UnitLossCause.Obstacle.AREA_FULL : UnitLossCause.Obstacle.AREA_RESTRICTED);
     }
 
     /** Whether {@code units} differ in nothing but their figure number: same owner and type, and no hero or mind-controlled unit apart from the rest. */
@@ -215,7 +223,7 @@ final class BattleOutcomeDecider {
                 return new Decider.DecideOutcome.Refused(new Rejection.UnitNotInContestedArea(
                         unit, frame.planet(), frame.areaIndex(), RuleId.BTL_BG_260));
             }
-            events.add(new Event.UnitDestroyed(destroy.player(), unit));
+            events.add(new Event.UnitDestroyed(destroy.player(), unit, new UnitLossCause.OverUnitLimit()));
         }
         GameState after = Applier.applyAll(state, events);
         if (attackerExcess(after, catalog, frame) > 0) {
@@ -480,7 +488,7 @@ final class BattleOutcomeDecider {
                 placed++;
                 events.add(new Event.UnitMoved(unit, destinationPlanet, retreat.destAreaIndex()));
             } else {
-                events.add(new Event.UnitDestroyed(retreat.player(), unit));
+                events.add(new Event.UnitDestroyed(retreat.player(), unit, couldNotEnter(destArea, type)));
             }
         }
         GameState after = Applier.applyAll(state, events);
@@ -619,7 +627,8 @@ final class BattleOutcomeDecider {
         Frame.BattleFrame frame = ok.frame();
 
         List<Event> events = new ArrayList<>();
-        events.add(new Event.UnitDestroyed(decline.player(), ok.unit()));
+        events.add(new Event.UnitDestroyed(decline.player(), ok.unit(), SkirmishPipeline.hitOn(
+                frame.skirmishes().get(decline.skirmishIndex()), decline.skirmishIndex(), ok.side(), ok.unit())));
         events.add(new Event.CloakWithdrawalResolved(decline.order(), decline.skirmishIndex(), ok.side()));
         events = SkirmishResolutionDecider.resumeAfterCloakWithdrawal(
                 state, catalog, frame, decline.order(), decline.skirmishIndex(), ok.side(), events);

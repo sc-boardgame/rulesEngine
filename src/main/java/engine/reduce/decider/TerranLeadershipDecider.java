@@ -26,6 +26,7 @@ import engine.state.Player;
 import engine.state.PlayerId;
 import engine.state.RouteId;
 import engine.state.UnitId;
+import engine.state.UnitLossCause;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -246,7 +247,8 @@ final class TerranLeadershipDecider {
                 events.add(new Event.UnitMoved(unit, destination.get(), command.destAreaIndex()));
             } else {
                 // RuleId.BTL_BG_310: a unit that cannot retreat is destroyed.
-                events.add(new Event.UnitDestroyed(command.player(), unit));
+                events.add(new Event.UnitDestroyed(command.player(), unit,
+                        BattleOutcomeDecider.couldNotEnter(destArea, type)));
             }
         }
         events.add(new Event.PsiDisruptorRetreatResolved(command.player()));
@@ -301,7 +303,8 @@ final class TerranLeadershipDecider {
                     return events;
                 }
                 for (UnitId unit : units) {
-                    step.add(new Event.UnitDestroyed(head, unit));
+                    step.add(new Event.UnitDestroyed(
+                            head, unit, new UnitLossCause.CouldNotLeave(UnitLossCause.Obstacle.NO_AREA)));
                 }
             }
             step.add(new Event.PsiDisruptorRetreatResolved(head));

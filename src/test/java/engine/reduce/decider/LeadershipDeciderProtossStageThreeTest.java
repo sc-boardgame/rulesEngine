@@ -1,5 +1,6 @@
 package engine.reduce.decider;
 
+import static engine.UnitLossFixtures.otherEffect;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -469,12 +470,13 @@ class LeadershipDeciderProtossStageThreeTest {
 
         assertEquals(
                 List.of(
-                        new Event.UnitDestroyed(TASSADAR, zealot()),
+                        new Event.UnitDestroyed(TASSADAR, zealot(), otherEffect(TASSADAR)),
                         new Event.UltimateSacrificeResolved(TASSADAR, ULTIMATE_SACRIFICE, zealot(), ABADDON, 1),
-                        new Event.UnitDestroyed(RAYNOR, marine()),
-                        new Event.UnitDestroyed(TASSADAR, dragoon())),
+                        new Event.UnitDestroyed(RAYNOR, marine(), otherEffect(TASSADAR)),
+                        new Event.UnitDestroyed(TASSADAR, dragoon(), otherEffect(TASSADAR))),
                 decided.events().subList(0, 4));
-        assertFalse(decided.events().contains(new Event.UnitDestroyed(RAYNOR, heroVulture())));
+        assertFalse(decided.events().stream().anyMatch(
+                event -> event instanceof Event.UnitDestroyed lost && lost.unit().equals(heroVulture())));
         GameState next = Applier.applyAll(state, decided.events().subList(0, 4));
         assertEquals(Set.of(heroVulture()), next.units().keySet());
         assertTrue(((Frame.RegroupingFrame) next.flow().stack().get(0)).pendingLeadershipCardResolutions().isEmpty());
@@ -489,7 +491,7 @@ class LeadershipDeciderProtossStageThreeTest {
 
         DecideOutcome.Decided decided = decided(state, new Command.UseUltimateSacrifice(TASSADAR, carrier, 1));
 
-        assertEquals(new Event.UnitDestroyed(TASSADAR, carrier), decided.events().get(0));
+        assertEquals(new Event.UnitDestroyed(TASSADAR, carrier, otherEffect(TASSADAR)), decided.events().get(0));
     }
 
     @Test

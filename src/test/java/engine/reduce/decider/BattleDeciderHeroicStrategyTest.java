@@ -1,5 +1,6 @@
 package engine.reduce.decider;
 
+import static engine.UnitLossFixtures.hit;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -217,7 +218,7 @@ class BattleDeciderHeroicStrategyTest {
         Event.SkirmishCardsRevealed revealed = assertInstanceOf(Event.SkirmishCardsRevealed.class, decided.events().get(0));
         assertEquals(8, revealed.attacker().finalHealth());
         assertEquals(5, revealed.defender().finalHealth());
-        assertTrue(decided.events().contains(new Event.UnitDestroyed(DEFENDER, MARINE)), decided.events().toString());
+        assertTrue(decided.events().contains(new Event.UnitDestroyed(DEFENDER, MARINE, hit(ULTRALISK, 7, 5))), decided.events().toString());
         assertTrue(decided.events().contains(TRIGGERED_IN_SKIRMISH_0), "RuleId.KEY_BW_240: " + decided.events());
         assertTrue(decided.events().stream().anyMatch(Event.SkirmishResolved.class::isInstance), decided.events().toString());
     }

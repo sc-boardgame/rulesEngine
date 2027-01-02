@@ -46,6 +46,7 @@ import engine.state.TransportId;
 import engine.state.Unit;
 import engine.state.UnitId;
 import engine.state.UnitLocation;
+import engine.state.UnitLossCause;
 import engine.state.Variant;
 import engine.state.VictoryResolution;
 import java.util.ArrayList;
@@ -396,7 +397,9 @@ final class ScenarioDecider {
                 .filter(unit -> area.isPresent() && UnitLocationQuery.isInArea(unit, planet, area.get()))
                 .filter(unit -> !UnitQuery.controllerOf(unit).equals(ScenarioQuery.UNPLAYED_OVERMIND))
                 .sorted(Comparator.comparing(unit -> unit.id().toString()))
-                .map(unit -> (Event) new Event.UnitDestroyed(UnitQuery.controllerOf(unit), unit.id()))
+                .map(unit -> (Event) new Event.UnitDestroyed(UnitQuery.controllerOf(unit), unit.id(),
+                        new UnitLossCause.CardEffect(
+                                ScenarioQuery.UNPLAYED_OVERMIND, Optional.empty(), Optional.empty())))
                 .toList();
     }
 

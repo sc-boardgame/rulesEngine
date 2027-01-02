@@ -30,6 +30,7 @@ import engine.state.Rng;
 import engine.state.TriggeredCollateralDamage;
 import engine.state.TriggeredSplash;
 import engine.state.UnitId;
+import engine.state.UnitLossCause;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -253,7 +254,12 @@ final class BattleDecider {
     private static List<Event> resolveSplashEntry(
             Catalog catalog, Frame.BattleFrame frame, TriggeredSplash entry, Optional<UnitId> target) {
         List<Event> events = new ArrayList<>();
-        target.ifPresent(unit -> events.add(new Event.UnitDestroyed(BattleQuery.affectedPlayer(frame, entry), unit)));
+        target.ifPresent(unit -> events.add(new Event.UnitDestroyed(
+                BattleQuery.affectedPlayer(frame, entry), unit,
+                new UnitLossCause.SplashDamage(
+                        entry.side() == BattleSide.ATTACKER ? frame.attacker() : frame.defender(),
+                        entry instanceof TriggeredSplash.CardTriggered triggered
+                                ? Optional.of(triggered.card()) : Optional.empty()))));
         boolean returnsToTechDeck = entry instanceof TriggeredSplash.CardTriggered cardTriggered
                 && BattleQuery.hasReturnsToTechnologyDeck(catalog, cardTriggered.card());
         events.add(new Event.SplashCasualtyResolved(frame.order(), entry, returnsToTechDeck));

@@ -774,7 +774,8 @@ final class SkirmishResolutionDecider {
 
         SkirmishPipeline.Ctx ctx = contextFor(
                 state, catalog, frame, choose.order(), choose.skirmishIndex(), skirmish, new ArrayList<>());
-        ctx.events.add(new Event.UnitDestroyed(expected, choose.target()));
+        ctx.events.add(new Event.UnitDestroyed(
+                expected, choose.target(), SkirmishPipeline.cardEffect(ctx, abilityOwner, ability)));
         ctx.events.add(new Event.SplashTriggerCredited(choose.order(), choose.skirmishIndex(), abilityOwner));
         return new Decider.DecideOutcome.Decided(SkirmishPipeline.resolveFrom(ctx, SkirmishPipeline.Cursor.afterAbility(
                 SkirmishPipeline.Stage.END_OF_DESTROY_UNITS, abilityOwner, pause.abilityIndex())));
@@ -1016,7 +1017,9 @@ final class SkirmishResolutionDecider {
         }
 
         List<Event> events = new ArrayList<>();
-        events.add(new Event.UnitDestroyed(expected, choose.target()));
+        events.add(new Event.UnitDestroyed(expected, choose.target(), SkirmishPipeline.cardEffect(
+                contextFor(state, catalog, frame, choose.order(), choose.skirmishIndex(), skirmish, events),
+                abilityOwner, ability)));
         GameState resumeState = preValue ? Applier.applyAll(state, events) : state;
         SkirmishPipeline.Stage stage = preValue
                 ? SkirmishPipeline.Stage.PRE_VALUE_FORCED_DESTROY

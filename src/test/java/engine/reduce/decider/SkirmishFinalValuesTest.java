@@ -1,5 +1,6 @@
 package engine.reduce.decider;
 
+import static engine.UnitLossFixtures.hit;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -196,9 +197,10 @@ class SkirmishFinalValuesTest {
         assertEquals(9, revealed(events).defender().finalAttack());
         assertEquals(9, revealed(events).defender().finalHealth());
         assertTrue(events.contains(new Event.UnitDestroyed(
-                DEFENDER, new UnitId(DEFENDER, CatalogFixtures.ZERG_INFESTED_TERRAN, 0))), events.toString());
-        assertFalse(events.contains(new Event.UnitDestroyed(
-                        ATTACKER, new UnitId(ATTACKER, CatalogFixtures.TERRAN_BATTLECRUISER, 0))),
+                DEFENDER, new UnitId(DEFENDER, CatalogFixtures.ZERG_INFESTED_TERRAN, 0), hit(new UnitId(ATTACKER, CatalogFixtures.TERRAN_BATTLECRUISER, 0), 9, 9))), events.toString());
+        assertFalse(events.stream().anyMatch(
+                        event -> event instanceof Event.UnitDestroyed lost
+                                && lost.unit().equals(new UnitId(ATTACKER, CatalogFixtures.TERRAN_BATTLECRUISER, 0))),
                 RuleId.GVF_BG_050 + ": " + events);
     }
 
@@ -265,9 +267,10 @@ class SkirmishFinalValuesTest {
         assertEquals(8, revealed(events).attacker().finalHealth(), RuleId.HERO_BW_030.toString());
         assertEquals(6, revealed(events).defender().finalAttack());
         assertTrue(events.contains(new Event.UnitDestroyed(
-                DEFENDER, new UnitId(DEFENDER, CatalogFixtures.ZERG_ZERGLING, 0))), events.toString());
-        assertFalse(events.contains(new Event.UnitDestroyed(
-                ATTACKER, new UnitId(ATTACKER, CatalogFixtures.TERRAN_VULTURE, 0))), events.toString());
+                DEFENDER, new UnitId(DEFENDER, CatalogFixtures.ZERG_ZERGLING, 0), hit(new UnitId(ATTACKER, CatalogFixtures.TERRAN_VULTURE, 0), 7, 3))), events.toString());
+        assertFalse(events.stream().anyMatch(
+                        event -> event instanceof Event.UnitDestroyed lost
+                                && lost.unit().equals(new UnitId(ATTACKER, CatalogFixtures.TERRAN_VULTURE, 0))), events.toString());
     }
 
     private static Fighter zergling(CardId standard) {
