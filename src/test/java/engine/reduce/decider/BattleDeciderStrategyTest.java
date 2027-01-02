@@ -20,6 +20,7 @@ import engine.state.BattleSide;
 import engine.state.BattleStep;
 import engine.state.BuildingType;
 import engine.state.CardId;
+import engine.state.CombatCardSlot;
 import engine.state.EventCardId;
 import engine.state.EventCardLocation;
 import engine.state.Frame;
@@ -181,7 +182,7 @@ class BattleDeciderStrategyTest {
 
         DecideOutcome outcome = Decider.decide(
                 state, CATALOG,
-                new Command.UnplaceCombatCard(ATTACKER, ORDER, 0, engine.state.CombatCardSlot.STANDARD));
+                new Command.UnplaceCombatCard(ATTACKER, ORDER, 0, CombatCardSlot.STANDARD));
 
         assertEquals(
                 new Rejection.CannotUnplaceCardPlayedFromDeck(0, engine.rules.RuleId.BTL_BG_080),
@@ -229,6 +230,27 @@ class BattleDeciderStrategyTest {
         assertEquals(Optional.empty(), frameAfterChoice.pendingAdaptiveDraw());
         assertEquals(Optional.of(ZERG_STANDARD_1), frameAfterChoice.skirmishes().get(0).attackerCards().standard());
         assertTrue(afterChoice.players().get(ATTACKER).discardPile().contains(ZERG_STANDARD_2));
+    }
+
+    /** {@code RuleId.BTL_BG_080}: nor can a reinforcement card left behind join a card picked from the deck. */
+    @Test
+    void adaptiveStrategyReturnsAReinforcementLeftBehindToTheHand() {
+        GameState state = cardPlacementState(List.of())
+                .player(player(ATTACKER, Faction.OVERMIND,
+                        List.of(ZERG_STANDARD_1, ZERG_STANDARD_2), Set.of(ZERG_STANDARD_4, ZERG_REINFORCEMENT_1)))
+                .build();
+        Engine engine = new EngineImpl(CATALOG);
+        for (Command command : List.of(
+                new Command.PlaceStandardCard(ATTACKER, ORDER, 0, ZERG_STANDARD_4),
+                new Command.PlaceReinforcementCard(ATTACKER, ORDER, 0, ZERG_REINFORCEMENT_1),
+                new Command.UnplaceCombatCard(ATTACKER, ORDER, 0, CombatCardSlot.STANDARD),
+                new Command.UseAdaptiveStrategy(ATTACKER, ORDER, 0, ADAPTIVE_STRATEGY))) {
+            state = reduced(engine, state, command);
+        }
+
+        assertEquals(Optional.empty(), ((Frame.BattleFrame) state.flow().stack().get(0))
+                .skirmishes().get(0).attackerCards().reinforcement());
+        assertTrue(state.players().get(ATTACKER).hand().contains(ZERG_REINFORCEMENT_1));
     }
 
     /**

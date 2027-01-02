@@ -878,7 +878,8 @@ new subsystems.
   be a standard card and the other a reinforcement card.
 - **[BTL-BG-080]** A player may play a Combat card directly from the top of his Combat deck to a
   skirmish (face-down, unseen) instead of from his hand, but may play only **one** card this way
-  per skirmish and may not add a reinforcement card from hand to a card played from the deck.
+  per skirmish and may not add a reinforcement card from hand to a card played from the deck. (A
+  reinforcement card left behind when its standard card was taken back returns to the hand.)
 - **[BTL-BG-090]** Reinforcement eligibility: when a reinforcement card is revealed alongside its
   standard card, if none of the reinforcement's unit icons matches the skirmish's front-line unit,
   the reinforcement is discarded without effect.
