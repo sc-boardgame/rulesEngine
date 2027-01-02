@@ -2261,6 +2261,34 @@ class BattleDeciderTest {
         assertEquals(placed, decideAndApply(takenBack, fromDeck));
     }
 
+    /**
+     * {@code RuleId.BTL_BG_080}: a reinforcement card whose standard card was taken back can't join
+     * a card from the deck. Before, it stayed in the skirmish and counted in the battle.
+     */
+    @Test
+    void playingFromTheDeckReturnsAReinforcementLeftBehindToTheHand() {
+        GameState state = cardPlacementState(
+                        Optional.of(BattleSide.ATTACKER), TreePVector.singleton(new Skirmish(ATTACKER_UNIT, DEFENDER_UNIT)),
+                        HashTreePSet.empty(), HashTreePSet.empty())
+                .player(player(ATTACKER, Faction.OVERMIND,
+                        HashTreePSet.<CardId>empty().plus(ZERG_STANDARD_1).plus(ZERG_REINFORCEMENT_1),
+                        List.of(ZERG_STANDARD_2)))
+                .build();
+        for (Command command : List.of(
+                new Command.PlaceStandardCard(ATTACKER, ORDER, 0, ZERG_STANDARD_1),
+                new Command.PlaceReinforcementCard(ATTACKER, ORDER, 0, ZERG_REINFORCEMENT_1),
+                new Command.UnplaceCombatCard(ATTACKER, ORDER, 0, CombatCardSlot.STANDARD),
+                new Command.PlaceCombatCardFromDeck(ATTACKER, ORDER, 0))) {
+            state = decideAndApply(state, command);
+        }
+
+        Skirmish skirmish = ((Frame.BattleFrame) state.flow().stack().get(0)).skirmishes().get(0);
+        assertEquals(Optional.of(ZERG_STANDARD_2), skirmish.attackerCards().standard());
+        assertEquals(Optional.empty(), skirmish.attackerCards().reinforcement());
+        assertEquals(HashTreePSet.<CardId>empty().plus(ZERG_STANDARD_1).plus(ZERG_REINFORCEMENT_1),
+                state.players().get(ATTACKER).hand());
+    }
+
     private static GameState decideAndApply(GameState state, Command command) {
         DecideOutcome.Decided decided =
                 assertInstanceOf(DecideOutcome.Decided.class, Decider.decide(state, CATALOG, command));
@@ -5691,6 +5719,12 @@ class BattleDeciderTest {
                 List.of(new Event.ReinforcementCardPlaced(
                         ORDER, DEFENDER, BattleSide.DEFENDER, 0, TERRAN_REINFORCEMENT_1, false)),
                 decided(placed, new Command.PlaceReinforcementCard(DEFENDER, ORDER, 0, TERRAN_REINFORCEMENT_1)));
+
+        GameState both = decideAndApply(
+                placed, new Command.PlaceReinforcementCard(DEFENDER, ORDER, 0, TERRAN_REINFORCEMENT_1));
+        GameState standardTakenBack = decideAndApply(
+                both, new Command.UnplaceCombatCard(DEFENDER, ORDER, 0, CombatCardSlot.STANDARD));
+        assertEquals(both, decideAndApply(standardTakenBack, new Command.PlaceCombatCardFromDeck(DEFENDER, ORDER, 0)));
     }
 
     /** {@code Ambiguous_rules_HQ_revised.pdf}: with no standard card in the owner's piles, a random one of his hand. */

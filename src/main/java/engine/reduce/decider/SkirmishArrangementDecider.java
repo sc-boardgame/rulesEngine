@@ -26,6 +26,7 @@ import engine.state.EventCardId;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.ModuleType;
+import engine.state.OrderId;
 import engine.state.Player;
 import engine.state.PlayerId;
 import engine.state.Rng;
@@ -472,6 +473,10 @@ final class SkirmishArrangementDecider {
      * carries the deck owner, the one player whose {@code combatCardDrawPile}/{@code discardPile}
      * this event's own {@code Applier} fold actually updates. With no standard card left in either of
      * his piles, a random one of his hand is used ({@code Ambiguous_rules_HQ_revised.pdf}).
+     *
+     * <p>A reinforcement card still lying in the skirmish goes back to hand first ({@link
+     * #withReinforcementTakenBack}), except in the replacement case, where it was played and
+     * revealed with the canceled card.
      */
     static Decider.DecideOutcome decidePlaceCombatCardFromDeck(
             GameState state, Catalog catalog, Command.PlaceCombatCardFromDeck place) {
@@ -529,11 +534,31 @@ final class SkirmishArrangementDecider {
                 TreePVector.from(drawPile), HashTreePSet.from(discardPile), rng,
                 mustPlayFaceUp(state, catalog, frame, targetSkirmish, side), fromHand);
         if (!replacement) {
-            return new Decider.DecideOutcome.Decided(List.of(placed));
+            return new Decider.DecideOutcome.Decided(withReinforcementTakenBack(
+                    state, place.order(), place.player(), side, place.skirmishIndex(), targetSkirmish, placed));
         }
         Skirmish effective = SkirmishResolutionDecider.withStandardCard(targetSkirmish, side, standard, true, placed.faceUp());
         return new Decider.DecideOutcome.Decided(SkirmishResolutionDecider.fulfillCancelReplacement(
                 state, catalog, frame, place.order(), place.skirmishIndex(), side, placed, effective));
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_080}: a card played from the deck can't have a reinforcement card from
+     * hand. One left behind when its own standard card was taken back therefore returns to hand
+     * before {@code fromDeck}, unless the front-line unit is mind-controlled ({@code
+     * RuleId.KEY_BW_260}).
+     */
+    private static List<Event> withReinforcementTakenBack(
+            GameState state, OrderId order, PlayerId player, BattleSide side, int skirmishIndex,
+            Skirmish skirmish, Event fromDeck) {
+        Optional<CardId> reinforcement = skirmish.cardsOf(side).reinforcement();
+        if (reinforcement.isEmpty() || isMindControlled(state, skirmish, side)) {
+            return List.of(fromDeck);
+        }
+        return List.of(
+                new Event.CombatCardUnplaced(
+                        order, player, side, skirmishIndex, CombatCardSlot.REINFORCEMENT, reinforcement.get()),
+                fromDeck);
     }
 
     /**
@@ -654,7 +679,9 @@ final class SkirmishArrangementDecider {
         Event.AdaptiveStrategyCardsDrawn drawn = new Event.AdaptiveStrategyCardsDrawn(
                 use.order(), use.player(), side, use.skirmishIndex(), use.card(), candidates[0], candidates[1],
                 TreePVector.from(drawPile), HashTreePSet.from(discardPile), rng);
-        return new Decider.DecideOutcome.Decided(List.of(drawn));
+        return new Decider.DecideOutcome.Decided(withReinforcementTakenBack(
+                state, use.order(), use.player(), side, use.skirmishIndex(),
+                frame.skirmishes().get(use.skirmishIndex()), drawn));
     }
 
     /**

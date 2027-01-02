@@ -1210,7 +1210,9 @@ public sealed interface Command {
      * card — rejected if that skirmish already holds a standard card of his. A card revealed as a
      * reinforcement is discarded and another drawn in its place automatically ({@code
      * BTL-BG-120}'s singleton cascade), with no further player input, until a standard card is
-     * drawn; at most one card is ever played this way per skirmish.
+     * drawn; at most one card is ever played this way per skirmish. A reinforcement card of his
+     * that still lies there returns to his hand, unless his front-line unit is mind-controlled
+     * ({@code RuleId.KEY_BW_260}).
      */
     record PlaceCombatCardFromDeck(PlayerId player, OrderId order, int skirmishIndex) implements Command {
     }
