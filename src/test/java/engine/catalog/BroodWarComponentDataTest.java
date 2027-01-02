@@ -161,8 +161,8 @@ class BroodWarComponentDataTest {
     /**
      * {@code SET-BW-008}/Decision D2b's own two-unit stat overlay: Protoss Archon is restatted
      * (support 2 → 1, cost 0/1 → 0/2 gas); Zerg Scourge's own overlay (BW8.2, {@code KEY-BW-280})
-     * changes only {@code abilities} — every other stat column is identical to its base entry, so
-     * this test asserts that identity rather than restating the shared fields. Not cited as a
+     * costs 2 gas instead of 1, attacks flying units and has Sacrifice, none of which the base
+     * Faction Sheets print. Not cited as a
      * covered {@code RuleId} here — {@code SET-BW-008} isn't fully honored until Leadership (BW3)
      * supplies real Brood War starting units/workers/transports too.
      */
@@ -180,10 +180,12 @@ class BroodWarComponentDataTest {
         assertEquals(new Ability.Sacrifice(), scourgeOverlay.abilities().get(0));
         assertEquals(1, scourgeOverlay.abilities().size());
         assertTrue(scourgeBase.abilities().isEmpty());
-        assertEquals(scourgeBase.cost(), scourgeOverlay.cost());
+        assertEquals(new Cost(0, 1), scourgeBase.cost());
+        assertEquals(new Cost(0, 2), scourgeOverlay.cost());
         assertEquals(scourgeBase.type(), scourgeOverlay.type());
         assertEquals(scourgeBase.canTargetGround(), scourgeOverlay.canTargetGround());
-        assertEquals(scourgeBase.canTargetFlying(), scourgeOverlay.canTargetFlying());
+        assertFalse(scourgeBase.canTargetFlying());
+        assertTrue(scourgeOverlay.canTargetFlying());
         assertEquals(scourgeBase.supportValue(), scourgeOverlay.supportValue());
     }
 

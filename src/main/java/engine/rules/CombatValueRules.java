@@ -241,23 +241,23 @@ public final class CombatValueRules {
      * attack ≥ opponent's final health).
      */
     public static TargetOutcome targetOutcome(
-            Catalog catalog, UnitId ownFrontLine, UnitId opposingFrontLine, Set<UnitId> opposingSupportingUnits) {
-        return targetOutcome(catalog, ownFrontLine, opposingFrontLine, opposingSupportingUnits, CapabilityOverrides.NONE);
+            Catalog catalog, boolean broodWar, UnitId ownFrontLine, UnitId opposingFrontLine,
+            Set<UnitId> opposingSupportingUnits) {
+        return targetOutcome(
+                catalog, broodWar, ownFrontLine, opposingFrontLine, opposingSupportingUnits, CapabilityOverrides.NONE);
     }
 
     /**
      * {@code RuleId.GVF_BG_020}/{@code RuleId.GVF_BG_030}/{@code RuleId.GVF_BG_040}/{@code
-     * RuleId.GVF_BG_050}: as {@link #targetOutcome(Catalog, UnitId, UnitId, Set)}, but
+     * RuleId.GVF_BG_050}: as {@link #targetOutcome(Catalog, boolean, UnitId, UnitId, Set)}, but
      * {@code ownFrontLine}'s own capability is checked against {@code overrides} too
-     * (Lockdown/Dark Swarm may have stripped it mid-skirmish). {@code canTarget} only reads
-     * canTargetGround/canTargetFlying/type, none of which differ under {@code
-     * broodWarUnitOverlays()} ({@code SET-BW-008}), so this method needs no {@code broodWar}
-     * parameter of its own.
+     * (Lockdown/Dark Swarm may have stripped it mid-skirmish). {@code broodWar} matters
+     * because a Scourge can attack only on its Brood War Faction Sheet ({@code SET-BW-008}).
      */
     public static TargetOutcome targetOutcome(
-            Catalog catalog, UnitId ownFrontLine, UnitId opposingFrontLine, Set<UnitId> opposingSupportingUnits,
-            CapabilityOverrides overrides) {
-        UnitDef ownDef = catalog.units().get(ownFrontLine.type());
+            Catalog catalog, boolean broodWar, UnitId ownFrontLine, UnitId opposingFrontLine,
+            Set<UnitId> opposingSupportingUnits, CapabilityOverrides overrides) {
+        UnitDef ownDef = unitDef(catalog, broodWar, ownFrontLine.type());
         UnitDef opposingFrontLineDef = catalog.units().get(opposingFrontLine.type());
         if (canTarget(ownDef, ownFrontLine, opposingFrontLineDef.type(), overrides)) {
             return new TargetOutcome.DestroyFrontLine();

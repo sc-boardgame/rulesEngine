@@ -1477,7 +1477,7 @@ class GameStateSerializationTest {
                 attackerUnit, defenderUnit, HashTreePSet.empty(), Skirmish.CardPlacement.empty(),
                 Skirmish.CardPlacement.empty(), HashTreePSet.singleton(BattleSide.ATTACKER));
         PVector<TriggeredSplash> triggeredSplash = TreePVector.<TriggeredSplash>empty()
-                .plus(new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, new CardId(401), GameStateFixtures.KERRIGAN))
+                .plus(new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, new CardId(401), GameStateFixtures.KERRIGAN, 0))
                 .plus(new TriggeredSplash.ExtraCasualty(BattleSide.DEFENDER));
         GameState original = new GameStateBuilder()
                 .firstPlayer(attacker)

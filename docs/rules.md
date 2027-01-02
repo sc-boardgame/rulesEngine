@@ -1285,6 +1285,8 @@ _Base game (`BG`):_
   its owner may instead return it to his hand. Most Recharge abilities may be used only once per
   Action (Execution) Phase; mark a used card with a depletion token and remove that token at the
   end of the Action Phase.
+  _Clarification (`BTL-BG-230`, `KEY-BG-210`): a triggered splash damage card is discarded only once its
+  splash damage is resolved, so it can be returned to the hand only then, and the damage is still dealt._
 - **[KEY-BW-280]** _(Brood War)_ **Sacrifice:** a front-line unit that lists Sacrifice on its
   Faction Sheet is automatically destroyed during the Resolve Skirmishes step regardless of
   whether the opponent has sufficient strength to destroy it. This ability is ignored if the

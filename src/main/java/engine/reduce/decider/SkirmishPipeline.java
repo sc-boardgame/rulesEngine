@@ -643,7 +643,8 @@ final class SkirmishPipeline {
             Set<UnitId> defenderSupport =
                     SkirmishResolutionDecider.ownSupportingUnits(ctx.state, ctx.frame, ctx.skirmish, ctx.frame.defender());
             CombatValueRules.TargetOutcome outcome = CombatValueRules.targetOutcome(
-                    ctx.catalog, ctx.skirmish.attackerUnit(), ctx.skirmish.defenderUnit(), defenderSupport, overrides);
+                    ctx.catalog, ctx.state.ruleset().broodWar(), ctx.skirmish.attackerUnit(),
+                    ctx.skirmish.defenderUnit(), defenderSupport, overrides);
             if (outcome instanceof CombatValueRules.TargetOutcome.DestroyFrontLine) {
                 destroyOrCloak(ctx, BattleSide.DEFENDER, ctx.skirmish.defenderUnit());
             } else if (outcome instanceof CombatValueRules.TargetOutcome.ChooseAmongSupportingUnits) {
@@ -654,7 +655,8 @@ final class SkirmishPipeline {
             Set<UnitId> attackerSupport =
                     SkirmishResolutionDecider.ownSupportingUnits(ctx.state, ctx.frame, ctx.skirmish, ctx.frame.attacker());
             CombatValueRules.TargetOutcome outcome = CombatValueRules.targetOutcome(
-                    ctx.catalog, ctx.skirmish.defenderUnit(), ctx.skirmish.attackerUnit(), attackerSupport, overrides);
+                    ctx.catalog, ctx.state.ruleset().broodWar(), ctx.skirmish.defenderUnit(),
+                    ctx.skirmish.attackerUnit(), attackerSupport, overrides);
             if (outcome instanceof CombatValueRules.TargetOutcome.DestroyFrontLine) {
                 destroyOrCloak(ctx, BattleSide.ATTACKER, ctx.skirmish.attackerUnit());
             } else if (outcome instanceof CombatValueRules.TargetOutcome.ChooseAmongSupportingUnits) {
@@ -952,7 +954,9 @@ final class SkirmishPipeline {
      * found. The printed "may" is a genuine choice (this Action Phase's one use might be worth more
      * on a card discarded later) rather than an automatic effect, so it cannot simply be applied.
      * {@code Command.UseRecharge}/{@code DeclineRecharge} re-enter at {@link Cursor#after}, so a
-     * decline is never re-offered the same card.
+     * decline is never re-offered the same card. A triggered splash card isn't discarded yet
+     * ({@code RuleId.BTL_BG_230}), so it is offered once its damage is resolved, see {@code
+     * BattleDecider}.
      */
     private static StageResult offerRecharge(Ctx ctx, BattleSide side) {
         StageResult result = offerRechargeTo(ctx, side);
@@ -963,7 +967,7 @@ final class SkirmishPipeline {
     }
 
     private static StageResult offerRechargeTo(Ctx ctx, BattleSide side) {
-        Optional<RechargeCandidate> candidate = rechargeCandidateFor(ctx.state, ctx.catalog, ctx.frame, ctx.skirmish, side);
+        Optional<RechargeCandidate> candidate = rechargeCandidateFor(ctx, side);
         if (candidate.isEmpty()) {
             return StageResult.CONTINUE;
         }
@@ -977,18 +981,24 @@ final class SkirmishPipeline {
     record RechargeCandidate(CombatCardSlot slot, CardId card, CardId grantingTechnology) {
     }
 
-    static Optional<RechargeCandidate> rechargeCandidateFor(
-            GameState state, Catalog catalog, Frame.BattleFrame frame, Skirmish skirmish, BattleSide side) {
-        PlayerId owner = side == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
-        Skirmish.CardPlacement placement = side == BattleSide.ATTACKER ? skirmish.attackerCards() : skirmish.defenderCards();
-        PSet<CardId> depleted = ExecutionTurnQuery.currentExecutionFrame(state).rechargeDepletedThisPhase();
+    static Optional<RechargeCandidate> rechargeCandidateFor(Ctx ctx, BattleSide side) {
+        PlayerId owner = ctx.controllerOf(side);
+        Skirmish.CardPlacement placement = ctx.skirmish.cardsOf(side);
+        PSet<CardId> depleted = ExecutionTurnQuery.currentExecutionFrame(ctx.state).rechargeDepletedThisPhase();
+        Set<CardId> keptForSplash = new HashSet<>();
+        for (TriggeredSplash splash : triggeredSplash(ctx)) {
+            if (splash instanceof TriggeredSplash.CardTriggered triggered) {
+                keptForSplash.add(triggered.card());
+            }
+        }
         for (CombatCardSlot slot : CombatCardSlot.values()) {
             Optional<CardId> card = slot == CombatCardSlot.STANDARD ? placement.standard() : placement.reinforcement();
             // Only a card of his own goes back to his hand, not the one a mind-controlled unit used.
-            if (card.isEmpty() || !skirmish.cardOwner(side, slot, owner).equals(owner)) {
+            if (card.isEmpty() || keptForSplash.contains(card.get())
+                    || !ctx.skirmish.cardOwner(side, slot, owner).equals(owner)) {
                 continue;
             }
-            Optional<CardId> grant = BattleQuery.activeRechargeGrant(state, catalog, owner, slot, depleted);
+            Optional<CardId> grant = BattleQuery.activeRechargeGrant(ctx.state, ctx.catalog, owner, slot, depleted);
             if (grant.isPresent()) {
                 return Optional.of(new RechargeCandidate(slot, card.get(), grant.get()));
             }
@@ -1014,12 +1024,9 @@ final class SkirmishPipeline {
      * never gets one folded back in).
      */
     private static StageResult discardCardsAndCreditSplash(Ctx ctx) {
-        PSet<BattleSide> splashTriggeredBy =
-                ctx.skirmish.splashTriggeredBy().plusAll(splashCreditedThisCall(ctx.events, ctx.skirmishIndex));
-        PVector<TriggeredSplash> triggered = evaluateSplashTriggers(ctx, splashTriggeredBy);
         ctx.events.add(new Event.SkirmishResolved(
                 ctx.order, ctx.skirmishIndex,
-                SkirmishResolutionDecider.cardsReturningToTechnologyDeck(ctx.catalog, ctx.skirmish), triggered));
+                SkirmishResolutionDecider.cardsReturningToTechnologyDeck(ctx.catalog, ctx.skirmish), triggeredSplash(ctx)));
         return StageResult.CONTINUE;
     }
 
@@ -1039,7 +1046,9 @@ final class SkirmishPipeline {
      * {@code engine.state.TriggeredSplash.CardTriggered} entry this skirmish triggers, both sides in
      * turn.
      */
-    private static PVector<TriggeredSplash> evaluateSplashTriggers(Ctx ctx, PSet<BattleSide> splashTriggeredBy) {
+    private static PVector<TriggeredSplash> triggeredSplash(Ctx ctx) {
+        PSet<BattleSide> splashTriggeredBy =
+                ctx.skirmish.splashTriggeredBy().plusAll(splashCreditedThisCall(ctx.events, ctx.skirmishIndex));
         List<TriggeredSplash> triggered = new ArrayList<>();
         triggered.addAll(splashTriggersFor(ctx, BattleSide.ATTACKER, splashTriggeredBy));
         triggered.addAll(splashTriggersFor(ctx, BattleSide.DEFENDER, splashTriggeredBy));
@@ -1087,7 +1096,8 @@ final class SkirmishPipeline {
                 continue;
             }
             triggered.add(new TriggeredSplash.CardTriggered(
-                    side, candidate.card(), ctx.skirmish.cardOwner(side, candidate.slot(), controller)));
+                    side, candidate.card(), ctx.skirmish.cardOwner(side, candidate.slot(), controller),
+                    ctx.skirmishIndex));
         }
         return triggered;
     }

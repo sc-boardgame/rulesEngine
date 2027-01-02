@@ -11911,12 +11911,12 @@
       "printedName": "Scourge",
       "cost": {
         "mineral": 0,
-        "gas": 2
+        "gas": 1
       },
       "componentCount": 3,
       "type": "FLYING",
       "canTargetGround": false,
-      "canTargetFlying": true,
+      "canTargetFlying": false,
       "assist": false,
       "supportValue": 0,
       "abilities": [],
@@ -16636,7 +16636,7 @@
       },
       "faction": "KERRIGAN",
       "stage": "I",
-      "printedName": "Glimpse Of The Future",
+      "printedName": "Glimpse The Future",
       "startingUnits": [
         "zerg_infested_terran",
         "zerg_zergling",

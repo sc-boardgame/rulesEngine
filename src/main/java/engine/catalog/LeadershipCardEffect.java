@@ -39,7 +39,7 @@ public sealed interface LeadershipCardEffect extends Serializable {
     }
 
     /**
-     * (Glimpse Of The Future) "During setup, you choose where each player must place his z-axis
+     * (Glimpse The Future) "During setup, you choose where each player must place his z-axis
      * navigation routes (obeying the normal rules of placement). When placing starting units,
      * place 1 transport on each navigation route of the planet with your base" — this card's
      * owner, not each route's own placer, chooses every {@code Command.PlaceZAxisRoute} this

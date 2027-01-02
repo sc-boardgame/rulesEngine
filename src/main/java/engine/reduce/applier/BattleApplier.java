@@ -386,10 +386,7 @@ final class BattleApplier {
 
     /**
      * Moves placed cards to discard pile or Technology deck per {@code RuleId.KEY_BG_120}.
-     * Triggered splash cards are skipped; their fate is resolved later. A card that recharged
-     * ({@code RuleId.KEY_BW_270}, BW8.5) is skipped too — it already left this {@code
-     * Skirmish.CardPlacement} via {@code Event.CardRecharged}'s own earlier fold, so it is never in
-     * {@code placement} by the time this event fires at all.
+     * Triggered splash cards are skipped; their fate is resolved later.
      */
     private static GameState discardSkirmishCards(
             GameState state, PlayerId controller, Skirmish skirmish, BattleSide side,
@@ -406,10 +403,16 @@ final class BattleApplier {
         return result;
     }
 
-    /** Puts a used card on {@code owner}'s discard pile, or back into his Technology deck. */
+    /**
+     * Puts a used card on {@code owner}'s discard pile, or back into his Technology deck. A card
+     * that recharged ({@code RuleId.KEY_BW_270}) is already back in his hand and stays there.
+     */
     private static GameState withUsedCardPutAway(
             GameState state, PlayerId owner, CardId card, boolean returnedToTechnologyDeck) {
         Player player = state.players().get(owner);
+        if (player.hand().contains(card)) {
+            return state;
+        }
         Player updated = returnedToTechnologyDeck
                 ? Applier.withDiscardPileAndTechnologyDeck(
                         player, player.discardPile(), player.technologyDeck().plus(card))
@@ -444,26 +447,18 @@ final class BattleApplier {
     }
 
     /**
-     * {@code RuleId.KEY_BW_270} (BW8.5): {@code event.card()} leaves the skirmish's own {@code
-     * Skirmish.CardPlacement} for {@code event.side()} entirely — mirrors {@code
-     * applyCombatCardCanceled}'s own early-removal precedent — so {@code Event.SkirmishResolved}'s
-     * later discard fold never sees it. Moves the card to its owner's hand and marks {@code
-     * event.grantingTechnology()}'s own depletion token on {@code Frame.ExecutionFrame
+     * {@code RuleId.KEY_BW_270} (BW8.5): puts the card into its owner's hand, where the later
+     * discard fold leaves it ({@link #withUsedCardPutAway}). It stays in its skirmish's {@code
+     * Skirmish.CardPlacement} until that is cleared, because its abilities hold until the end of the
+     * skirmish ({@code RuleId.BTL_BG_190}). Marks {@code event.grantingTechnology()}'s own depletion token on {@code Frame.ExecutionFrame
      * .rechargeDepletedThisPhase} for the rest of this Action Phase.
      */
     static GameState applyCardRecharged(GameState state, Event.CardRecharged event) {
         Frame.BattleFrame frame = (Frame.BattleFrame) state.flow().stack().get(0);
         PlayerId owner = event.side() == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
-        GameState withSlotCleared = updateCardPlacement(state, event.side(), event.skirmishIndex(), placement ->
-                switch (event.slot()) {
-                    case STANDARD -> new Skirmish.CardPlacement(
-                            Optional.empty(), placement.reinforcement(), false, placement.faceUp());
-                    case REINFORCEMENT -> new Skirmish.CardPlacement(
-                            placement.standard(), Optional.empty(), placement.standardFromDeck(), placement.faceUp());
-                });
-        Player player = withSlotCleared.players().get(owner);
+        Player player = state.players().get(owner);
         Player updated = Applier.withHand(player, player.hand().plus(event.card()));
-        GameState withHand = Applier.withPlayers(withSlotCleared, withSlotCleared.players().plus(owner, updated));
+        GameState withHand = Applier.withPlayers(state, state.players().plus(owner, updated));
         return withRechargeDepleted(withHand, Set.of(event.grantingTechnology()));
     }
 
@@ -862,7 +857,7 @@ final class BattleApplier {
                     state, cardTriggered.owner(), cardTriggered.card(), event.returnedToTechnologyDeck());
         }
         return replaceBattleFrame(withCard, current ->
-                current.withTriggeredSplash(current.triggeredSplash().minus(event.resolved())));
+                current.withTriggeredSplash(current.triggeredSplash().minus(event.resolved())).withPending(Optional.empty()));
     }
 
     /** Shared tail for card-placement events: removes a card from a player's hand. */

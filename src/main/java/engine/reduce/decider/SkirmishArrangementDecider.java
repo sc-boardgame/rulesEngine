@@ -12,6 +12,7 @@ import engine.event.Event;
 import engine.query.BattleQuery;
 import engine.query.CombatCardQuery;
 import engine.query.EventCardTurnQuery;
+import engine.query.UnitDefQuery;
 import engine.query.UnitLocationQuery;
 import engine.query.UnitQuery;
 import engine.rules.CombatValueRules;
@@ -307,10 +308,10 @@ final class SkirmishArrangementDecider {
                     new Rejection.DefensiveModuleUnitsMustDifferSkirmishes(RuleId.MOD_BW_120));
         }
 
-        // canTarget below only reads canTargetGround/canTargetFlying/type, none of which differ
-        // under broodWarUnitOverlays() (SET-BW-008) — the base entries are correct throughout.
+        boolean broodWar = state.ruleset().broodWar();
         if (posB.frontLine()) {
-            UnitDef attackerDef = catalog.units().get(frame.skirmishes().get(posB.skirmishIndex()).attackerUnit().type());
+            UnitDef attackerDef = UnitDefQuery.of(
+                    catalog, broodWar, frame.skirmishes().get(posB.skirmishIndex()).attackerUnit().type());
             UnitDef movedDef = catalog.units().get(use.unitA().type());
             if (!CombatValueRules.canTarget(attackerDef, movedDef.type())) {
                 return new Decider.DecideOutcome.Refused(
@@ -318,7 +319,8 @@ final class SkirmishArrangementDecider {
             }
         }
         if (posA.frontLine()) {
-            UnitDef attackerDef = catalog.units().get(frame.skirmishes().get(posA.skirmishIndex()).attackerUnit().type());
+            UnitDef attackerDef = UnitDefQuery.of(
+                    catalog, broodWar, frame.skirmishes().get(posA.skirmishIndex()).attackerUnit().type());
             UnitDef movedDef = catalog.units().get(use.unitB().type());
             if (!CombatValueRules.canTarget(attackerDef, movedDef.type())) {
                 return new Decider.DecideOutcome.Refused(

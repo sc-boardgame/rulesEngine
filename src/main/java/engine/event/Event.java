@@ -2116,7 +2116,7 @@ public sealed interface Event {
      * route it lands on, mirroring {@code Event.TransportsGrantedByEventCard}'s own shape), and
      * grants {@code workersGranted} workers into his Worker Pool ({@code GAL-BG-150}, {@code
      * Catalog.startingWorkers()}). {@code transports} holds exactly one entry for an ordinary
-     * player ({@code GAL-BW-145}'s single starting transport); Glimpse Of The Future's own holder
+     * player ({@code GAL-BW-145}'s single starting transport); Glimpse The Future's own holder
      * gets one per navigation route already connected to his base planet instead (its own printed
      * text overriding the ordinary single-transport grant, never additive to it) — the one reason
      * this field is a map rather than a single pair. {@code planet}
@@ -2886,10 +2886,8 @@ public sealed interface Event {
      * appended to the open {@code Frame.BattleFrame.triggeredSplash} accumulator.
      *
      * <p>{@code RuleId.KEY_BW_270} Recharge (BW8.5) is deliberately <em>not</em> a field here: a
-     * recharged card leaves its skirmish's own {@code Skirmish.CardPlacement} earlier, via {@code
-     * Event.CardRecharged}'s own fold, before this event ever fires — so by the time {@code
-     * Applier} folds this event, that card is no longer among the cards it discards at all. See
-     * {@code Event.RechargeChoiceAwaited}/{@code RechargeChoiceResolved}/{@code CardRecharged}.
+     * recharged card is already back in its owner's hand via {@code Event.CardRecharged}'s own
+     * fold, and the discard fold leaves it there. See {@code Event.RechargeChoiceAwaited}/{@code RechargeChoiceResolved}/{@code CardRecharged}.
      */
     record SkirmishResolved(
             OrderId order, int skirmishIndex, PSet<CardId> returnedToTechnologyDeck,
@@ -2908,7 +2906,8 @@ public sealed interface Event {
     }
 
     /**
-     * {@code RuleId.KEY_BW_270} (Recharge, BW8.5, Step 7): {@code side}'s own {@code card} (in
+     * {@code RuleId.KEY_BW_270} (Recharge, BW8.5, Step 7, or Step 8 for a triggered splash card once
+     * its damage is resolved, {@code RuleId.KEY_BG_210}): {@code side}'s own {@code card} (in
      * {@code slot}) would otherwise be discarded, and {@code grantingTechnology} — one of {@code
      * side}'s own controller's play-area Technologies — has an active, not-yet-depleted {@code
      * Ability.GrantsRecharge} matching {@code slot}; his controller now owes {@code
@@ -2926,7 +2925,7 @@ public sealed interface Event {
     /**
      * {@code RuleId.KEY_BW_270}: {@code side}'s own Recharge choice ({@code Event
      * .RechargeChoiceAwaited}) is settled — a bare event means declined (the card simply discards
-     * normally once {@code Event.SkirmishResolved} folds); an accepted choice also emits {@code
+     * normally once {@code Event.SkirmishResolved} or {@code Event.SplashCasualtyResolved} folds); an accepted choice also emits {@code
      * Event.CardRecharged}. Declining has no state effect of its own to carry.
      */
     record RechargeChoiceResolved(OrderId order, int skirmishIndex, BattleSide side) implements Event {
@@ -2934,9 +2933,8 @@ public sealed interface Event {
 
     /**
      * {@code RuleId.KEY_BW_270}: {@code card} (in {@code slot}, {@code side}'s own placement)
-     * returns to its owner's hand instead of his discard pile — {@code Applier} removes it from the
-     * skirmish's own {@code Skirmish.CardPlacement} (so {@code Event.SkirmishResolved}'s later
-     * discard fold never sees it), adds it to the owner's hand, and marks {@code
+     * returns to its owner's hand instead of his discard pile — {@code Applier} adds it to the
+     * owner's hand, where the later discard fold leaves it, and marks {@code
      * grantingTechnology}'s own depletion token on {@code Frame.ExecutionFrame
      * .rechargeDepletedThisPhase} for the rest of this Action Phase.
      */

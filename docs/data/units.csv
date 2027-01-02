@@ -4,7 +4,7 @@ zerg_hydralisk,Hydralisk,ground,TRUE,TRUE,1,FALSE,FALSE
 zerg_ultralisk,Ultralisk,ground,TRUE,FALSE,2,FALSE,FALSE
 zerg_queen,Queen,flying,FALSE,FALSE,0,TRUE,FALSE
 zerg_defiler,Defiler,ground,FALSE,FALSE,0,TRUE,FALSE
-zerg_scourge,Scourge,flying,FALSE,TRUE,0,FALSE,FALSE
+zerg_scourge,Scourge,flying,FALSE,FALSE,0,FALSE,FALSE
 zerg_mutalisk,Mutalisk,flying,TRUE,TRUE,1,FALSE,FALSE
 zerg_guardian,Guardian,flying,TRUE,FALSE,2,FALSE,FALSE
 terran_marine,Marine,ground,TRUE,TRUE,1,FALSE,FALSE
