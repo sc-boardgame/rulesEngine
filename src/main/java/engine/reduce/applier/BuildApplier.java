@@ -61,7 +61,8 @@ final class BuildApplier {
         PVector<Frame> newStack = stack.with(0, new Frame.BuildFrame(
                 event.step(), frame.order(), frame.planet(),
                 frame.unitsBuilt(), frame.baseBuilt(), frame.buildingPurchased(), frame.modulePurchased(),
-                frame.specialDiscountUsed(), frame.builtThisOrder(), frame.freeBuildUsed()));
+                frame.specialDiscountUsed(), frame.builtThisOrder(), frame.freeBuildUsed(),
+                frame.workersAndTransportsBuilt()));
         Flow flow = state.flow();
         return Applier.withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
     }
@@ -82,7 +83,7 @@ final class BuildApplier {
         WorkerPool updatedPool = new WorkerPool(pool.available(), pool.unavailable() + event.count(), pool.working());
         GameState afterWorkers = Applier.withPlayers(
                 afterPayment, afterPayment.players().plus(owner, Applier.withWorkerPool(player, updatedPool)));
-        return markDiscountUsed(afterWorkers, event.discountUsed());
+        return countWorkersAndTransports(afterWorkers, event.count(), event.discountUsed());
     }
 
     /**
@@ -94,7 +95,7 @@ final class BuildApplier {
         PMap<TransportId, Transport> transports =
                 afterPayment.transports().plus(event.transport(), new Transport(event.transport(), event.route()));
         GameState afterTransport = Applier.withTransports(afterPayment, transports);
-        return markDiscountUsed(afterTransport, event.discountUsed());
+        return countWorkersAndTransports(afterTransport, 1, event.discountUsed());
     }
 
     /**
@@ -108,7 +109,8 @@ final class BuildApplier {
         PVector<Frame> newStack = stack.with(0, new Frame.BuildFrame(
                 frame.step(), frame.order(), frame.planet(),
                 frame.unitsBuilt(), frame.baseBuilt(), frame.buildingPurchased(), frame.modulePurchased(),
-                frame.specialDiscountUsed(), frame.builtThisOrder(), true));
+                frame.specialDiscountUsed(), frame.builtThisOrder(), true,
+                frame.workersAndTransportsBuilt()));
         Flow flow = state.flow();
         return Applier.withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
     }
@@ -128,7 +130,8 @@ final class BuildApplier {
                 frame.step(), frame.order(), frame.planet(),
                 event.unitsBuiltThisOrder(), frame.baseBuilt(), frame.buildingPurchased(), frame.modulePurchased(),
                 frame.specialDiscountUsed() || event.discountUsed(), frame.builtThisOrder().plus(event.unit()),
-                frame.freeBuildUsed()));
+                frame.freeBuildUsed(),
+                frame.workersAndTransportsBuilt()));
         Flow flow = afterUnit.flow();
         return Applier.withFlow(afterUnit, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
     }
@@ -149,7 +152,8 @@ final class BuildApplier {
         PVector<Frame> newStack = stack.with(0, new Frame.BuildFrame(
                 frame.step(), frame.order(), frame.planet(),
                 frame.unitsBuilt(), true, frame.buildingPurchased(), frame.modulePurchased(),
-                frame.specialDiscountUsed() || event.discountUsed(), frame.builtThisOrder(), frame.freeBuildUsed()));
+                frame.specialDiscountUsed() || event.discountUsed(), frame.builtThisOrder(), frame.freeBuildUsed(),
+                frame.workersAndTransportsBuilt()));
         Flow flow = afterBase.flow();
         return Applier.withFlow(afterBase, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
     }
@@ -171,7 +175,8 @@ final class BuildApplier {
         PVector<Frame> newStack = stack.with(0, new Frame.BuildFrame(
                 frame.step(), frame.order(), frame.planet(),
                 frame.unitsBuilt(), frame.baseBuilt(), true, frame.modulePurchased(),
-                frame.specialDiscountUsed() || event.discountUsed(), frame.builtThisOrder(), frame.freeBuildUsed()));
+                frame.specialDiscountUsed() || event.discountUsed(), frame.builtThisOrder(), frame.freeBuildUsed(),
+                frame.workersAndTransportsBuilt()));
         Flow flow = afterPurchase.flow();
         return Applier.withFlow(afterPurchase, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
     }
@@ -196,23 +201,23 @@ final class BuildApplier {
         PVector<Frame> newStack = stack.with(0, new Frame.BuildFrame(
                 frame.step(), frame.order(), frame.planet(),
                 frame.unitsBuilt(), frame.baseBuilt(), frame.buildingPurchased(), true,
-                frame.specialDiscountUsed() || event.discountUsed(), frame.builtThisOrder(), frame.freeBuildUsed()));
+                frame.specialDiscountUsed() || event.discountUsed(), frame.builtThisOrder(), frame.freeBuildUsed(),
+                frame.workersAndTransportsBuilt()));
         Flow flow = afterPurchase.flow();
         return Applier.withFlow(afterPurchase, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
     }
 
     /**
-     * {@code RuleId.SPO_BG_060}: marks the special discount as used if claimed.
+     * {@code RuleId.EXEC_BG_055}: adds {@code count} workers or transports to the open {@code
+     * Frame.BuildFrame}, and {@code RuleId.SPO_BG_060} marks the special discount as used if claimed.
      */
-    private static GameState markDiscountUsed(GameState state, boolean discountUsed) {
-        if (!discountUsed) {
-            return state;
-        }
+    private static GameState countWorkersAndTransports(GameState state, int count, boolean discountUsed) {
         PVector<Frame> stack = state.flow().stack();
         Frame.BuildFrame frame = (Frame.BuildFrame) stack.get(0);
         Frame.BuildFrame updated = new Frame.BuildFrame(
                 frame.step(), frame.order(), frame.planet(), frame.unitsBuilt(), frame.baseBuilt(),
-                frame.buildingPurchased(), frame.modulePurchased(), true, frame.builtThisOrder(), frame.freeBuildUsed());
+                frame.buildingPurchased(), frame.modulePurchased(), frame.specialDiscountUsed() || discountUsed,
+                frame.builtThisOrder(), frame.freeBuildUsed(), frame.workersAndTransportsBuilt() + count);
         PVector<Frame> newStack = stack.with(0, updated);
         Flow flow = state.flow();
         return Applier.withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));

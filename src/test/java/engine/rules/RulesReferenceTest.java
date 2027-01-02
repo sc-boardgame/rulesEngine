@@ -21,12 +21,12 @@ class RulesReferenceTest {
     private final Path path = RulesReference.defaultPath();
 
     @Test
-    void parsesExactly386UniqueRuleIds() {
+    void parsesExactly387UniqueRuleIds() {
         List<RulesReference.ParsedRule> rules = RulesReference.parse(path);
-        assertEquals(386, rules.size());
+        assertEquals(387, rules.size());
 
         long uniqueIds = rules.stream().map(RulesReference.ParsedRule::id).distinct().count();
-        assertEquals(386, uniqueIds);
+        assertEquals(387, uniqueIds);
     }
 
     @Test
@@ -36,10 +36,10 @@ class RulesReferenceTest {
         long bg = rules.stream().filter(r -> r.source() == RuleSource.BG).count();
         long bw = rules.stream().filter(r -> r.source() == RuleSource.BW).count();
 
-        // Measured directly against docs/rules.md (273 + 113 = 386 total unique IDs).
-        assertEquals(273, bg);
+        // Measured directly against docs/rules.md (274 + 113 = 387 total unique IDs).
+        assertEquals(274, bg);
         assertEquals(113, bw);
-        assertEquals(386, bg + bw);
+        assertEquals(387, bg + bw);
     }
 
     @Test

@@ -743,6 +743,18 @@ class ScenarioRulesTest {
         assertEquals(99, ConstructionQuery.unitBuildLimit(TRUMP, CATALOG, TRUMP.players().get(ZERG), false));
     }
 
+    /** {@code RuleId.SCEN_BW_570}: the Overmind has no Event cards, so an unused order draws none ({@code RuleId.EXEC_BG_055}). */
+    @Test
+    void theOvermindDrawsNoEventCardForAnUnusedOrder() {
+        GameState state = TRUMP;
+        while (ENGINE.actingAs(state, player(TRUMP, Faction.RAYNOR)).equals(ZERG)) {
+            List<Command> legal = ENGINE.legalCommands(state, ZERG);
+            state = reduced(state, legal.stream().filter(Command.PassBuildStep.class::isInstance).findFirst()
+                    .orElse(legal.get(0)));
+        }
+        assertEquals(TRUMP.eventDeck(), state.eventDeck());
+    }
+
     /**
      * {@code RuleId.SCEN_BW_570}: with the Psi Emitter on Dylar IV one Mobilize order comes first, on
      * either planet, and whoever is in the area the Zerg enter is destroyed without a battle.

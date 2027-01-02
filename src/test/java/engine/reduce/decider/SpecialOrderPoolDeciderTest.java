@@ -12,6 +12,7 @@ import engine.reduce.decider.Decider.DecideOutcome;
 import engine.rules.RuleId;
 import engine.state.BaseId;
 import engine.state.BuildStep;
+import engine.state.EventCardId;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.GameStateBuilder;
@@ -166,36 +167,37 @@ class SpecialOrderPoolDeciderTest {
     }
 
     /**
-     * {@code RuleId.EXEC_BW_055}: capacity 1, pool empty — legal to execute. Kerrigan has neither
-     * base nor unit on {@code PRIDEWATER} ({@code BLD-BG-070}), so this is the immediate-return
-     * case, and a second order elsewhere keeps this from being the Execution Phase's last order —
-     * the plain {@code Event.OrderReturned(id, planet, true)} is the entire outcome.
-     * {@code RuleId.SPO_BG_040}: even a no-op Build resolution still counts as "executed" for pool
-     * purposes.
+     * {@code RuleId.SPO_BW_035}: capacity 1, pool empty. A gold Build order that built something goes to
+     * the pool; one that built nothing was not executed ({@code RuleId.EXEC_BG_055}), so it draws an
+     * Event card and the token goes back to the unused orders.
      */
     @Test
-    void executingAGoldOrderWithinPoolCapacitySucceedsAndPoolsTheTokenOnReturn() {
+    void onlyAGoldOrderThatDidSomethingGoesToThePool() {
         OrderId id = new OrderId(KERRIGAN, OrderType.BUILD, true, 0);
-        OrderId raynorOther = new OrderId(RAYNOR, OrderType.BUILD, false, 0);
-        Player kerrigan = withModulesAndPool(KERRIGAN, 1, HashTreePMap.empty());
+        assertEquals(List.of(new Event.OrderReturned(id, PRIDEWATER, true), new Event.ExecutionTurnAdvanced(RAYNOR)),
+                passedLastBuildStep(id, 1));
+        assertEquals(List.of(new Event.EventCardDrawn(KERRIGAN, new EventCardId(7)),
+                new Event.OrderReturned(id, PRIDEWATER, false), new Event.ExecutionTurnAdvanced(RAYNOR)),
+                passedLastBuildStep(id, 0));
+    }
+
+    private static List<Event> passedLastBuildStep(OrderId id, int unitsBuilt) {
         GameState state = new GameStateBuilder()
                 .broodWar(true)
                 .firstPlayer(KERRIGAN)
                 .turnOrder(KERRIGAN, RAYNOR)
                 .planet(PRIDEWATER, 3)
-                .player(kerrigan)
+                .player(withModulesAndPool(KERRIGAN, 1, HashTreePMap.empty()))
                 .player(minimalBroodWarPlayer(RAYNOR))
-                .stack(new Frame.ExecutionFrame(KERRIGAN, Optional.of(id)))
-                .order(raynorOther, GameStateFixtures.TARSONIS)
+                .stack(new Frame.BuildFrame(BuildStep.BASE, id, PRIDEWATER, unitsBuilt, false, false, false, false,
+                                HashTreePSet.empty()),
+                        new Frame.ExecutionFrame(KERRIGAN, Optional.of(id)))
+                .order(new OrderId(RAYNOR, OrderType.BUILD, false, 0), GameStateFixtures.TARSONIS)
                 .order(id, PRIDEWATER)
+                .eventDeck(new EventCardId(7))
                 .build();
-
-        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ExecuteOrder(KERRIGAN, id));
-
-        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
-        assertEquals(List.of(
-                new Event.OrderReturned(id, PRIDEWATER, true),
-                new Event.ExecutionTurnAdvanced(RAYNOR)), decided.events());
+        return assertInstanceOf(DecideOutcome.Decided.class,
+                Decider.decide(state, CATALOG, new Command.PassBuildStep(KERRIGAN, id))).events();
     }
 
     /**

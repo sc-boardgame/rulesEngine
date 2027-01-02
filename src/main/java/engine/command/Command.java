@@ -223,7 +223,8 @@ public sealed interface Command {
      * sub-step is still reachable ({@code engine.query.BuildOrderQuery}), the frame's {@code step}
      * moves to it; otherwise this is the order's last sub-step, and the token returns to {@code
      * player}'s play area exactly like {@code ExecuteOrder}'s non-Build no-op path, popping the
-     * frame and advancing the Execution Phase's turn cursor.
+     * frame and advancing the Execution Phase's turn cursor. If the order built nothing at all, {@code
+     * player} draws an Event card ({@code EXEC-BG-055}).
      */
     record PassBuildStep(PlayerId player, OrderId order) implements Command {
     }
@@ -530,8 +531,8 @@ public sealed interface Command {
     /**
      * {@code RuleId.MOB_BG_020}: {@code player} closes out the Move Units step of his open
      * {@code Frame.MobilizeFrame} for {@code order} — the explicit act of moving on, whether or not
-     * any {@code Command.MoveUnit} was ever issued this order ({@code MOB-BG-010}'s move being
-     * optional, mirroring {@code Command.PassBuildStep}'s own do-nothing case). Move Units is a
+     * any {@code Command.MoveUnit} was ever issued this order; an order that moved no unit draws an
+     * Event card ({@code EXEC-BG-055}), like {@code Command.PassBuildStep}'s own do-nothing case. Move Units is a
      * Mobilize order's only interactive sub-step (unlike Build's fixed three), so this always
      * closes the order out: if Move Units left this player's units coexisting with an enemy's in
      * some area of the planet, this pushes {@code Frame.BattleFrame} and drives it through the
@@ -750,19 +751,16 @@ public sealed interface Command {
      * same shared helper Battle's own Step 3 draw uses), while the open {@code
      * Frame.ResearchFrame} for {@code order} sits at {@link engine.state.ResearchStep#COMBAT_CARDS}
      * — a single, all-or-nothing action: the frame advances to {@link
-     * engine.state.ResearchStep#TECHNOLOGY} the moment this resolves, whether {@code player} draws
-     * or instead declines via {@link Command.PassResearchStep}.
+     * engine.state.ResearchStep#TECHNOLOGY} the moment this resolves. The draw is mandatory.
      */
     record DrawResearchCombatCards(PlayerId player, OrderId order) implements Command {
     }
 
     /**
-     * {@code RuleId.RCH_BG_020}: {@code player} declines whichever of the open {@code
-     * Frame.ResearchFrame}'s two remaining sub-steps it currently sits at — mirrors {@code
-     * Command.PassBuildStep}'s role exactly. Declining {@link engine.state.ResearchStep#COMBAT_CARDS}
-     * advances to {@link engine.state.ResearchStep#TECHNOLOGY}; declining {@code TECHNOLOGY} (the
-     * order's own last sub-step) closes the order, the same shape {@code PassBuildStep} takes at its
-     * own last reachable step.
+     * {@code RuleId.RCH_BG_020}: {@code player} declines the technology purchase while the open
+     * {@code Frame.ResearchFrame} sits at {@link engine.state.ResearchStep#TECHNOLOGY}, which closes an
+     * ordinary order. Refused at every other step: the Combat cards ({@code RuleId.RCH_BG_040}) and a
+     * special order's capability ({@code RuleId.SPO_BG_090}) are mandatory.
      */
     record PassResearchStep(PlayerId player, OrderId order) implements Command {
     }

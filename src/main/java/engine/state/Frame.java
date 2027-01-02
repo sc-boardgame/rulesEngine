@@ -542,6 +542,9 @@ public sealed interface Frame extends Serializable {
      * this order's one free worker or transport has already been claimed ({@code
      * Event.FreeBuildClaimed}) — legal at most once per Build order. Always {@code false} for a
      * player without the card in his play area.
+     *
+     * <p>{@code workersAndTransportsBuilt} ({@code EXEC-BG-055}): how many workers and transports this
+     * order built, which no other tally here records.
      */
     record BuildFrame(
             BuildStep step,
@@ -553,8 +556,18 @@ public sealed interface Frame extends Serializable {
             boolean modulePurchased,
             boolean specialDiscountUsed,
             PSet<UnitId> builtThisOrder,
-            boolean freeBuildUsed
+            boolean freeBuildUsed,
+            int workersAndTransportsBuilt
     ) implements Frame {
+
+        /** {@code workersAndTransportsBuilt} starts at 0. */
+        public BuildFrame(
+                BuildStep step, OrderId order, PlanetId planet, int unitsBuilt, boolean baseBuilt,
+                boolean buildingPurchased, boolean modulePurchased, boolean specialDiscountUsed,
+                PSet<UnitId> builtThisOrder, boolean freeBuildUsed) {
+            this(step, order, planet, unitsBuilt, baseBuilt, buildingPurchased, modulePurchased,
+                    specialDiscountUsed, builtThisOrder, freeBuildUsed, 0);
+        }
 
         /** {@code freeBuildUsed} starts {@code false} — legacy constructor from before BW10.11. */
         public BuildFrame(
@@ -563,6 +576,11 @@ public sealed interface Frame extends Serializable {
                 PSet<UnitId> builtThisOrder) {
             this(step, order, planet, unitsBuilt, baseBuilt, buildingPurchased, modulePurchased,
                     specialDiscountUsed, builtThisOrder, false);
+        }
+
+        /** {@code RuleId.EXEC_BG_055}: whether this order has built at least one thing. */
+        public boolean builtAnything() {
+            return unitsBuilt > 0 || workersAndTransportsBuilt > 0 || baseBuilt || buildingPurchased || modulePurchased;
         }
     }
 

@@ -699,7 +699,8 @@ class DeciderTest {
      * {@code RuleId.BLD_BG_030}: from {@code UPGRADES}, with {@code BASE} unreachable ({@code
      * RuleId.BLD_BG_060} requires a friendly unit and no base already present — Kerrigan already
      * has a base on PRIDEWATER), {@code PassBuildStep} closes the order out exactly like a non-Build
-     * {@code ExecuteOrder} would — {@code OrderReturned}/{@code ExecutionTurnAdvanced}.
+     * {@code ExecuteOrder} would — {@code OrderReturned}/{@code ExecutionTurnAdvanced}, after the
+     * Event card for an order that built nothing ({@code RuleId.EXEC_BG_055}).
      */
     @Test
     void passBuildStepClosesTheOrderWhenNoFurtherStepIsReachable() {
@@ -712,6 +713,7 @@ class DeciderTest {
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(
+                        new Event.EventCardDrawn(GameStateFixtures.KERRIGAN, new EventCardId(0)),
                         new Event.OrderReturned(id, GameStateFixtures.PRIDEWATER),
                         new Event.ExecutionTurnAdvanced(GameStateFixtures.RAYNOR)),
                 decided.events());

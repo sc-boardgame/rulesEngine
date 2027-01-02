@@ -99,11 +99,12 @@ class DeciderRegroupingTransitionTest {
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         List<Event> expected = new ArrayList<>(List.of(
+                new Event.EventCardDrawn(GameStateFixtures.KERRIGAN, new EventCardId(10)),
                 new Event.OrderReturned(KERRIGAN_BUILD, GameStateFixtures.TARSONIS),
                 new Event.RegroupingPhaseBegan()));
         expected.addAll(REGROUPING_CASCADE);
         expected.add(new Event.EventCardsRevealedToOwner(
-                GameStateFixtures.KERRIGAN, HashTreePSet.singleton(new EventCardId(2))));
+                GameStateFixtures.KERRIGAN, HashTreePSet.from(List.of(new EventCardId(2), new EventCardId(10)))));
         assertEquals(expected, decided.events());
     }
 

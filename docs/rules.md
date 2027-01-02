@@ -384,6 +384,15 @@ new subsystems.
 - **[EXEC-BG-050]** Instead of executing a revealed order's ability, the active player may
   choose to draw one Event card from the Event deck (the Event-card option). The order token is
   then returned to his play area without its ability being used.
+- **[EXEC-BG-055]** To execute an order, a player must do at least one thing with it: a Build order
+  must build at least one thing (worker, transport, unit, base, building or module), a Mobilize
+  order must move at least one unit between areas. If he cannot or does not, he takes the
+  Event-card option (`EXEC-BG-050`) instead and draws one Event card. _(designer's clarification,
+  "Ambiguous rules HQ", p. 5; the rulebook does not say it)_
+
+  > _Adopted interpretation:_ the card is drawn when the order ends, and a special order's token goes
+  > back to the unused orders. Lifting a base (`MOB-BG-130`) moves no unit, so it does not count. A
+  > Build order granted by a Leadership card is no order token and draws nothing.
 - **[EXEC-BW-055]** _(Brood War)_ When a revealed order is a **special (gold) order**, the
   active player must either execute it (subject to the Special Order Pool limit) or take the
   Event-card option; the pool governs how many special orders he may execute per round (see
@@ -613,7 +622,8 @@ new subsystems.
   unit or a friendly base on the active planet.
 - **[BLD-BG-060]** Building a base requires at least one friendly unit on the active planet.
 - **[BLD-BG-070]** If the active player has no base on the active planet, skip sub-step 1. If he
-  has neither a base nor a friendly unit on the active planet, the Build order has no effect.
+  has neither a base nor a friendly unit on the active planet, the Build order has no effect, and
+  he draws an Event card (`EXEC-BG-055`).
 - **[BLD-BG-080]** Building workers: pay their resource cost and place the new workers in the
   unavailable-workers area of the Faction Sheet; any number may be built.
 - **[BLD-BG-090]** Building transports: pay the resource cost and place the transport directly on
@@ -743,13 +753,14 @@ new subsystems.
   > engine refuses `ExecuteOrder` outright, leaving `EXEC-BG-050`'s Event-card option as the only
   > legal way to resolve that revealed order.
 - **[RCH-BG-020]** A Research order is executed in this fixed sequence: (1) draw an Event card
-  (required), (2) draw three Combat cards (optional), (3) purchase one technology (optional),
+  (required), (2) draw three Combat cards (required), (3) purchase one technology (optional),
   (4) shuffle the Combat deck (only if a technology was purchased).
 - **[RCH-BG-030]** Step 1: the active player must draw one Event card from the top of the Event
   deck and place it face-down without looking; it may not be read until the Play Event Cards step
   of the Regrouping Phase.
-- **[RCH-BG-040]** Step 2: the active player may draw three Combat cards from the top of his
-  Combat deck into his hand.
+- **[RCH-BG-040]** Step 2: the active player must draw three Combat cards from the top of his
+  Combat deck into his hand. _(The rulebook says "may"; the designer's clarification in "Ambiguous
+  rules HQ", p. 5, requires the draw.)_
 - **[RCH-BG-050]** Step 3: the active player may purchase one technology by paying its resource
   cost; he then gains **all** Technology cards of that same name from his Technology deck (paying
   the cost only once).
