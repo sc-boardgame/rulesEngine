@@ -1495,6 +1495,9 @@ _Base game (`BG`):_
   > **Adopted interpretation:** a player takes the resource tokens owed to him during the Regrouping
   > Phase in which he earned them. The rest of his pieces leave the board with his last base. If the
   > last players left lose their last bases at the same moment, they share the victory.
+- **[VAR-BW-205]** _(Brood War, FAQ)_ **Faster Survival:** to shorten a Survival game
+  (`VAR-BW-200`), all but three bases of each faction go back to the box at the start, so a player
+  builds no more than three bases in the entire game. His starting base is one of the three.
 - **[VAR-BW-210]** _(Brood War)_ The **game modes** (Survival `VAR-BW-200` and Scenario
   `SCEN-BW-*`) may not be used together with the optional rules (`VAR-BW-150`…`VAR-BW-190`), and
   at most one game mode may be used in a given game.

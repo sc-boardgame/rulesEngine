@@ -95,6 +95,11 @@ public final class VariantQuery {
         return has(state, Variant.SURVIVAL);
     }
 
+    /** {@code RuleId.VAR_BW_205}: every faction has only three bases for the entire game. */
+    public static boolean fasterSurvival(GameState state) {
+        return has(state, Variant.FASTER_SURVIVAL);
+    }
+
     /**
      * {@code RuleId.VAR_BG_050}: whether the players are divided into teams, in a Galactic Conquest
      * game too ({@code RuleId.VAR_BG_040}). Teammates change who may be attacked and who wins, and

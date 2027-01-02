@@ -16,6 +16,7 @@ import engine.catalog.EventCardKind;
 import engine.catalog.Faction;
 import engine.catalog.Stage;
 import engine.command.Command;
+import engine.command.Payment;
 import engine.command.Rejection;
 import engine.event.Event;
 import engine.query.ComponentLimitQuery;
@@ -29,6 +30,7 @@ import engine.query.WinQuery;
 import engine.reduce.applier.Applier;
 import engine.rules.RuleId;
 import engine.state.BaseId;
+import engine.state.BuildStep;
 import engine.state.EventCardId;
 import engine.state.EventCardLocation;
 import engine.state.Frame;
@@ -373,6 +375,43 @@ class VariantRulesTest {
 
         assertEquals(baseLimit(state) - 1, baseLimit(Applier.apply(state, destroyed)));
         assertEquals(baseLimit(normal), baseLimit(Applier.apply(normal, destroyed)));
+    }
+
+    /** {@code RuleId.VAR_BW_205}: three bases for the entire game, so a lost one still counts as built. */
+    @Test
+    void fasterSurvivalAllowsThreeBasesInTheEntireGame() {
+        OrderId order = new OrderId(P1, OrderType.BUILD, false, 0);
+        PlanetId second = new PlanetId("second");
+        PlanetId third = new PlanetId("third");
+        GameStateBuilder builder = game(true, Variant.SURVIVAL, Variant.FASTER_SURVIVAL)
+                .turnOrder(P1, P2)
+                .player(player(P1, Faction.OVERMIND, 0)).player(player(P2, Faction.RAYNOR, 0))
+                .planet(PRIDEWATER, 3).planet(TARSONIS, 3).planet(second, 1).planet(third, 1)
+                .base(new BaseId(P2, 0), TARSONIS, 0)
+                .base(new BaseId(P1, 0), TARSONIS, 1).base(new BaseId(P1, 1), second, 0)
+                .unit(zergling(P1), PRIDEWATER, 0)
+                .stack(new Frame.BuildFrame(BuildStep.BASE, order, PRIDEWATER, 0, false, false, false, false,
+                        HashTreePSet.empty()), new Frame.ExecutionFrame(P1, Optional.of(order)))
+                .order(order, PRIDEWATER);
+        GameState twoBases = builder.build();
+        GameState threeBases = builder.base(new BaseId(P1, 2), third, 0).build();
+        Command build = new Command.BuildBase(P1, order, 0, new Payment(Map.of(), Map.of()), false);
+
+        assertEquals(3, baseLimit(twoBases));
+        assertFalse(refusal(twoBases, build) instanceof Rejection.BaseComponentLimitExceeded, "the third is allowed");
+        assertEquals(new Rejection.BaseComponentLimitExceeded(3, RuleId.UNIT_BG_050), refusal(threeBases, build));
+        GameState oneLost = Applier.apply(threeBases, new Event.BaseDestroyed(P1, new BaseId(P1, 2)));
+        assertEquals(new Rejection.BaseComponentLimitExceeded(2, RuleId.UNIT_BG_050), refusal(oneLost, build));
+    }
+
+    /** {@code RuleId.VAR_BW_205}: it shortens Survival and nothing else. */
+    @Test
+    void fasterSurvivalNeedsSurvival() {
+        assertEquals(RuleId.VAR_BW_205, violation(true, 3, Variant.FASTER_SURVIVAL));
+        assertEquals(RuleId.VAR_BW_205, violation(true, 3, Variant.FASTER_SURVIVAL, Variant.GALACTIC_CONQUEST));
+        assertEquals(RuleId.SCEN_BW_090, violation(true, 3, Variant.TRUMP_CARD, Variant.FASTER_SURVIVAL));
+        assertEquals(Optional.empty(), new Ruleset(true, HashTreePSet.from(List.of(
+                Variant.SURVIVAL, Variant.FASTER_SURVIVAL, Variant.TEAM_PLAY, Variant.UNDO))).violation(4));
     }
 
     /** {@code RuleId.VAR_BW_200}: conquest points become resource tokens, which hold up the end of the round. */

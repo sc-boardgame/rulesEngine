@@ -363,6 +363,7 @@ public enum RuleId {
     VAR_BW_185,
     VAR_BW_190,
     VAR_BW_200,
+    VAR_BW_205,
     VAR_BW_210,
     SCEN_BW_010,
     SCEN_BW_020,

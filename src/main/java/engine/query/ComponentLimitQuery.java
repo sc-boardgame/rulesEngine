@@ -21,6 +21,9 @@ import java.util.Optional;
  */
 public final class ComponentLimitQuery {
 
+    /** {@code RuleId.VAR_BW_205}: "return all but 3 bases of each faction to the game box". */
+    private static final int FASTER_SURVIVAL_BASES = 3;
+
     private ComponentLimitQuery() {
     }
 
@@ -42,11 +45,13 @@ public final class ComponentLimitQuery {
 
     /**
      * The printed physical base-token count for {@code player}'s race. In Survival, less the bases he
-     * has lost, which are never built again ({@code RuleId.VAR_BW_200}).
+     * has lost, which are never built again ({@code RuleId.VAR_BW_200}), and in Faster Survival out of
+     * three ({@code RuleId.VAR_BW_205}).
      */
     public static int baseComponentLimit(GameState state, Catalog catalog, Player player) {
-        int printed = catalog.bases().get(player.faction().race()).componentCount();
-        return VariantQuery.survival(state) ? printed - player.lostComponents().bases() : printed;
+        int supply = VariantQuery.fasterSurvival(state)
+                ? FASTER_SURVIVAL_BASES : catalog.bases().get(player.faction().race()).componentCount();
+        return VariantQuery.survival(state) ? supply - player.lostComponents().bases() : supply;
     }
 
     /** {@code owner}'s live count of one specific installation type ({@code INST-BW-040}) — a pure
