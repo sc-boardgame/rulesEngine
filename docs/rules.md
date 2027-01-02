@@ -391,7 +391,7 @@ new subsystems.
   "Ambiguous rules HQ", p. 5; the rulebook does not say it)_
 
   > _Adopted interpretation:_ the card is drawn when the order ends, and a special order's token goes
-  > back to the unused orders. Lifting a base (`MOB-BG-130`) moves no unit, so it does not count. A
+  > back to the unused orders. A base can only be lifted once a unit has moved (`MOB-BG-130`). A
   > Build order granted by a Leadership card is no order token and draws nothing.
 - **[EXEC-BW-055]** _(Brood War)_ When a revealed order is a **special (gold) order**, the
   active player must either execute it (subject to the Special Order Pool limit) or take the
@@ -733,7 +733,12 @@ new subsystems.
   `MOD-BG-060` for that player).
 - **[MOB-BG-130]** Racial ability — **Liftoff** (Terran): as part of a Mobilize order's Move
   Units step (`MOB-BG-030`), a Terran player who has a base on the active planet may relocate it
-  to any other friendly area of that planet (`CORE-BG-030`).
+  to any other friendly area of that planet (`CORE-BG-030`). _(faction sheet: "When executing a
+  Mobilize order if you have a base on the active planet, you may move it to any friendly area on
+  the planet.")_
+
+  > _Adopted interpretation:_ a Mobilize order is executed only once it has moved a unit
+  > (`EXEC-BG-055`), so the base may move only after that. An order that moves no unit moves no base.
 
 > _Note:_ Flipping a z-axis route's minor end to its "warning" side (when a transport occupies
 > the major end) is only a visual reminder and has no rules effect.

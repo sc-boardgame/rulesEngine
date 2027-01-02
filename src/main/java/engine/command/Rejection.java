@@ -977,6 +977,13 @@ public sealed interface Rejection {
     }
 
     /**
+     * {@code Command.LiftBase} was submitted before {@code order} had moved a unit ({@code
+     * RuleId.MOB_BG_130}): only then is the Mobilize order being executed ({@code RuleId.EXEC_BG_055}).
+     */
+    record NoUnitMovedYet(OrderId order, RuleId rule) implements Rejection {
+    }
+
+    /**
      * {@code Command.LiftBase} named a {@code destAreaIndex} that is neither empty of enemies nor
      * already friendly ({@code RuleId.CORE_BG_030}: contains no unit or base of {@code player}'s
      * own) — {@code RuleId.MOB_BG_130}'s Liftoff destination must be genuinely friendly, unlike
