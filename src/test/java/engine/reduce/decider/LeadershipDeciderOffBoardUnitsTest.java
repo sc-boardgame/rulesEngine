@@ -251,6 +251,41 @@ class LeadershipDeciderOffBoardUnitsTest {
         assertEquals(new Rejection.SecondEnemyAreaThisOrder(TARSONIS, 2, RuleId.MOB_BG_060), refused.rejection());
     }
 
+    /** {@code MOB-BG-060}: an undefended enemy base is an enemy area too, entered first or second. */
+    @Test
+    void heldGhostsAndAnUndefendedBaseShareTheOneEnemyArea() {
+        OrderId order = new OrderId(RAYNOR, OrderType.MOBILIZE, false, 0);
+        UnitId marine = new UnitId(RAYNOR, new engine.catalog.UnitDefId("terran_marine"), 0);
+        UnitId ghost0 = new UnitId(RAYNOR, GHOST, 0);
+        GameState start = Applier.apply(new GameStateBuilder()
+                .broodWar(true)
+                .firstPlayer(RAYNOR)
+                .turnOrder(RAYNOR, KERRIGAN)
+                .player(withChosenCard(PlaytestFixtures.minimalPlayer(RAYNOR, Faction.RAYNOR), COVERT_OPERATIONS))
+                .player(PlaytestFixtures.minimalPlayer(KERRIGAN, Faction.KERRIGAN))
+                .planet(TARSONIS, 3)
+                .unit(marine, TARSONIS, 0)
+                .base(new BaseId(KERRIGAN, 0), TARSONIS, 1)
+                .base(new BaseId(KERRIGAN, 1), TARSONIS, 2)
+                .stack(new Frame.MobilizeFrame(order, TARSONIS), new Frame.ExecutionFrame(RAYNOR, Optional.of(order)))
+                .order(order, TARSONIS)
+                .build(), new Event.UnitsMintedOnLeadershipCard(RAYNOR, COVERT_OPERATIONS, HashTreePSet.singleton(ghost0)));
+        Command moveMarine = new Command.MoveUnit(RAYNOR, order, marine, 1);
+        Command moveGhost = new Command.MoveUnitsFromLeadershipCard(RAYNOR, order, HashTreePSet.singleton(ghost0), 2);
+
+        DecideOutcome.Decided marineFirst =
+                assertInstanceOf(DecideOutcome.Decided.class, Decider.decide(start, CATALOG, moveMarine));
+        assertEquals(new Rejection.SecondEnemyAreaThisOrder(TARSONIS, 2, RuleId.MOB_BG_060),
+                assertInstanceOf(DecideOutcome.Refused.class,
+                        Decider.decide(Applier.applyAll(start, marineFirst.events()), CATALOG, moveGhost)).rejection());
+
+        DecideOutcome.Decided ghostFirst =
+                assertInstanceOf(DecideOutcome.Decided.class, Decider.decide(start, CATALOG, moveGhost));
+        assertEquals(new Rejection.SecondEnemyAreaThisOrder(TARSONIS, 1, RuleId.MOB_BG_060),
+                assertInstanceOf(DecideOutcome.Refused.class,
+                        Decider.decide(Applier.applyAll(start, ghostFirst.events()), CATALOG, moveMarine)).rejection());
+    }
+
     /** {@code MOB-BG-090}: joining the one attacked area uses the attacker's own count against the expanded limit. */
     @Test
     void movingHeldGhostsIntoTheAttackedAreaIsAccepted() {

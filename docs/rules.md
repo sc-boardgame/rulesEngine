@@ -695,7 +695,10 @@ new subsystems.
 - **[MOB-BG-050]** All units moved during a Mobilize order must end their movement on the active
   planet; a player may not transport units **from** the active planet to another planet.
 - **[MOB-BG-060]** A player may move/transport units into any number of empty or friendly areas,
-  but into only **one** enemy area — so a Mobilize order can start at most one battle.
+  but into only **one** enemy area — so a Mobilize order can start at most one battle. An area with
+  only an enemy base or installation is an enemy area too (`CORE-BG-030`, `INST-BW-030`), although
+  entering it starts no battle (`MOB-BG-010`) _(base rulebook pp. 6 and 24, Brood War rulebook
+  p. 9)_.
 - **[MOB-BG-070]** Transporting requires a friendly transport on the navigation route connecting
   the adjacent planet to the active planet; a single such transport allows any number of units to
   be transported across it.

@@ -942,10 +942,10 @@ public sealed interface Rejection {
     }
 
     /**
-     * {@code Command.MoveUnit}/{@code Command.TransportUnit} named an enemy {@code
-     * areaIndex} of {@code planet} that is not the one enemy area {@code player} has already
-     * entered this Mobilize order ({@code RuleId.MOB_BG_060}: a Mobilize order may start at most
-     * one battle). The first enemy area entered this order is always legal (subject to {@code
+     * {@code Command.MoveUnit}/{@code TransportUnit}/{@code UseRecall}/{@code
+     * MoveUnitsFromLeadershipCard} named an enemy {@code areaIndex} of {@code planet} (one holding
+     * another player's units, base or installation) that is not the one enemy area {@code player}
+     * has already entered this Mobilize order ({@code RuleId.MOB_BG_060}). The first enemy area entered this order is always legal (subject to {@code
      * RuleId.MOB_BG_090}'s own limit); only a second, different one is refused.
      */
     record SecondEnemyAreaThisOrder(PlanetId planet, int areaIndex, RuleId rule) implements Rejection {

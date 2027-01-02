@@ -27,8 +27,10 @@ import engine.state.UnitId;
 import engine.state.UnitLocation;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import org.pcollections.PSet;
 
 /**
  * Pure reads over {@link GameState} for {@code BLD-BG-080}…{@code 150}'s construction legality —
@@ -213,10 +215,10 @@ public final class ConstructionQuery {
     /**
      * {@code RuleId.MOB_BG_010}: whether {@code planet}'s area {@code areaIndex} contains a unit
      * belonging to a player other than {@code player} — deliberately narrower than {@link
-     * #isEnemyArea}, since a battle (and {@code MOB-BG-060}'s "one enemy area" cap, which exists
-     * only so a Mobilize order can start at most one battle) is triggered by enemy <em>units</em>
-     * sharing the area, never by an enemy base alone (an unguarded enemy base is destroyed later,
-     * in Regrouping's {@code RuleId.REGR_BG_020}, not fought over here). Mirrors {@code
+     * #isEnemyArea}, since a battle is triggered by enemy <em>units</em> sharing the area, never by
+     * an enemy base alone (an unguarded enemy base is destroyed later, in Regrouping's {@code
+     * RuleId.REGR_BG_020}, not fought over here). {@code MOB-BG-060}'s "one enemy area" cap does
+     * count a base: see {@link #isSecondEnemyArea}. Mirrors {@code
      * RegroupingQuery.hasEnemyUnitInArea}'s identical logic for that same distinction.
      *
      * <p>F8 audit (BW4.3): deliberately <em>not</em> widened to installations the way {@link
@@ -230,9 +232,9 @@ public final class ConstructionQuery {
     }
 
     /**
-     * {@code RuleId.MOB_BG_060}: the area index on {@code planet} where {@code player}'s own units
-     * currently coexist with some other player's units, if any — derived, not stored. An enemy
-     * <em>base</em> alone does not count, {@code MOB-BG-010};
+     * {@code RuleId.MOB_BG_010}: the area index on {@code planet} where {@code player}'s own units
+     * currently coexist with some other player's units, if any — the battle this order starts,
+     * derived, not stored. An enemy <em>base</em> alone does not count;
      * see {@link #hasEnemyUnitInArea}. Outside an in-progress Mobilize order an area never holds
      * two different controllers' units at once ({@code RuleId.CORE_BG_030}; a battle always resolves
      * before play continues), so this is exactly "has {@code player} already entered an
@@ -250,6 +252,30 @@ public final class ConstructionQuery {
             }
         }
         return Optional.empty();
+    }
+
+    /**
+     * {@code RuleId.MOB_BG_060}: whether {@code areaIndex} is an enemy area ({@link #isEnemyArea} —
+     * units, a base, or an installation, {@code RuleId.CORE_BG_030}/{@code RuleId.INST_BW_030}) while
+     * {@code player} has already entered a different one this order. Entered means one of {@code
+     * movedThisOrder} stands there, or a battle is waiting there ({@link #enemyEngagementArea}).
+     * Units left beside an enemy base by an earlier order do not count: this order did not move them.
+     */
+    public static boolean isSecondEnemyArea(
+            GameState state, PlayerId player, PlanetId planet, PSet<UnitId> movedThisOrder, int areaIndex) {
+        if (!isEnemyArea(state, player, planet, areaIndex)) {
+            return false;
+        }
+        Optional<Integer> engaged = enemyEngagementArea(state, player, planet);
+        if (engaged.isPresent() && engaged.get() != areaIndex) {
+            return true;
+        }
+        return movedThisOrder.stream()
+                .map(state.units()::get)
+                .filter(Objects::nonNull)
+                .flatMap(unit -> unit.inArea().stream())
+                .anyMatch(area -> area.planet().equals(planet) && area.areaIndex() != areaIndex
+                        && isEnemyArea(state, player, planet, area.areaIndex()));
     }
 
     /**
