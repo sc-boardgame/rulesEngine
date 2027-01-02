@@ -43,7 +43,7 @@ public record Ruleset(boolean broodWar, PSet<Variant> variants) implements Seria
      * flag without Brood War ({@code RuleId.VAR_BW_150}), a second game mode or a game mode next to
      * an optional rule ({@code RuleId.VAR_BW_210}), Team Play without four or six players ({@code
      * RuleId.VAR_BG_050}), teams that choose their factions without teams or where factions are dealt
-     * ({@code RuleId.VAR_BG_170}), or a scenario next to anything else or with the wrong number of players
+     * ({@code RuleId.VAR_BG_170}), Faster Survival without Survival ({@code RuleId.VAR_BW_205}), or a scenario next to anything else or with the wrong number of players
      * ({@code RuleId.SCEN_BW_090}, {@code RuleId.SCEN_BW_010}). The other house rules go with everything
      * ({@code RuleId.VAR_BG_150}, {@code RuleId.VAR_BG_160}). Whoever offers a ruleset asks this
      * first; {@link GameState#newGame} refuses to start a game that fails it.
@@ -65,6 +65,9 @@ public record Ruleset(boolean broodWar, PSet<Variant> variants) implements Seria
                             RuleId.VAR_BW_210, "SURVIVAL cannot be combined with " + optional));
                 }
             }
+        }
+        if (variants.contains(Variant.FASTER_SURVIVAL) && !variants.contains(Variant.SURVIVAL)) {
+            return Optional.of(new Violation(RuleId.VAR_BW_205, "FASTER_SURVIVAL needs SURVIVAL"));
         }
         if (variants.contains(Variant.TEAM_PLAY) && playerCount != 4 && playerCount != 6) {
             return Optional.of(new Violation(

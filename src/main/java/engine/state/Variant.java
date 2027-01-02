@@ -19,5 +19,7 @@ public enum Variant {
     // The house rules (VAR-BG-150, VAR-BG-160), which go with every other flag.
     UNDO, AI_FACTIONS_LAST,
     // The house rule VAR-BG-170, which changes TEAM_PLAY and needs it.
-    TEAMS_CHOOSE_FACTIONS
+    TEAMS_CHOOSE_FACTIONS,
+    // The FAQ's VAR-BW-205, which changes SURVIVAL and needs it.
+    FASTER_SURVIVAL
 }

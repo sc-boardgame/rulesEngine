@@ -45,7 +45,8 @@ class VariantPlayoutTest {
                     Variant.LARGER_GALAXY, Variant.NO_LEADERSHIP_CARDS, Variant.TEAM_PLAY), 2),
             new Config(2, true, Set.of(Variant.SURVIVAL), 12),
             new Config(4, true, Set.of(Variant.SURVIVAL), 5),
-            new Config(4, true, Set.of(Variant.SURVIVAL, Variant.TEAM_PLAY), 3));
+            new Config(4, true, Set.of(Variant.SURVIVAL, Variant.TEAM_PLAY), 3),
+            new Config(3, true, Set.of(Variant.SURVIVAL, Variant.FASTER_SURVIVAL), 6));
 
     @TestFactory
     Stream<DynamicTest> everyOptionPlaysWithoutAnEngineDefect() {
