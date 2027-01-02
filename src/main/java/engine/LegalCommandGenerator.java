@@ -44,6 +44,7 @@ import engine.query.SetupQuery;
 import engine.query.SpecialOrderQuery;
 import engine.query.TerranLeadershipQuery;
 import engine.query.UnitDefQuery;
+import engine.query.UnitGiftQuery;
 import engine.query.UnitLocationQuery;
 import engine.query.UnitQuery;
 import engine.reduce.applier.Applier;
@@ -105,6 +106,7 @@ import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.stream.IntStream;
 import org.pcollections.HashTreePSet;
+import org.pcollections.PSet;
 import org.pcollections.PVector;
 import org.pcollections.TreePVector;
 
@@ -3438,7 +3440,10 @@ final class LegalCommandGenerator {
         return subsets;
     }
 
-    /** Every printed option of {@code options}, crossed with every friendly-or-empty area of the galaxy. */
+    /**
+     * Every printed option of {@code options}, crossed with every friendly-or-empty area of the galaxy
+     * and every way to destroy own units for it where it does not fit otherwise ({@code UNIT-BG-090}).
+     */
     private List<EventCardResolution> gainUnitsChoices(GameState state, PlayerId player, PVector<UnitGiftOption> options) {
         List<EventCardResolution> candidates = new ArrayList<>();
         List<PlanetId> planets = state.planets().keySet().stream()
@@ -3449,7 +3454,10 @@ final class LegalCommandGenerator {
                 PlanetDef planetDef = catalog.planets().get(new PlanetDefId(planet.name()));
                 for (int area = 0; area < planetDef.unitLimitPerArea().size(); area++) {
                     if (ConstructionQuery.isFriendlyOrEmptyArea(state, player, planet, area)) {
-                        candidates.add(new EventCardResolution.GainUnitsChoice(optionIndex, planet, area));
+                        for (PSet<UnitId> destroyed : UnitGiftQuery.waysToFit(
+                                state, catalog, player, options.get(optionIndex), planet, area)) {
+                            candidates.add(new EventCardResolution.GainUnitsChoice(optionIndex, planet, area, destroyed));
+                        }
                     }
                 }
             }
@@ -3730,8 +3738,7 @@ final class LegalCommandGenerator {
      * (BW10.1, {@code HERO-BW-020}/{@code 040}/{@code 050}) for {@code player} still on the open
      * {@code Frame.RegroupingFrame.pendingHeroPlacements} roster, tries placing his own granted
      * figure in every area of every placed planet, with each unit {@code
-     * LeadershipChoiceQuery#heroDestroyCandidates} names to destroy for a figure ({@code
-     * HERO-BW-050}) or for room — one canonical candidate per legal (area, destroyed) combination.
+     * LeadershipChoiceQuery#heroDestroyCandidates} names to destroy ({@code HERO-BW-050}) — one canonical candidate per legal (area, destroyed) combination.
      */
     private List<Command> legalPlaceHero(GameState state, PlayerId player) {
         PVector<Frame> stack = state.flow().stack();
@@ -3749,7 +3756,7 @@ final class LegalCommandGenerator {
         for (PlanetId planet : GalaxyPlacementQuery.placedPlanets(state)) {
             PlanetDef def = catalog.planets().get(new PlanetDefId(planet.name()));
             for (int area = 0; area < def.areaCount(); area++) {
-                for (Optional<UnitId> destroy : LeadershipChoiceQuery.heroDestroyCandidates(state, player, figure, planet, area)) {
+                for (Optional<UnitId> destroy : LeadershipChoiceQuery.heroDestroyCandidates(state, player, figure)) {
                     Command candidate = new Command.PlaceHero(player, card, planet, area, destroy);
                     if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
                         legal.add(candidate);
@@ -3783,7 +3790,7 @@ final class LegalCommandGenerator {
         for (PlanetId planet : GalaxyPlacementQuery.placedPlanets(state)) {
             PlanetDef def = catalog.planets().get(new PlanetDefId(planet.name()));
             for (int area = 0; area < def.areaCount(); area++) {
-                for (Optional<UnitId> destroy : LeadershipChoiceQuery.heroDestroyCandidates(state, player, figure, planet, area)) {
+                for (Optional<UnitId> destroy : LeadershipChoiceQuery.heroDestroyCandidates(state, player, figure)) {
                     Command candidate = new Command.RespawnHero(player, planet, area, destroy);
                     if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
                         legal.add(candidate);

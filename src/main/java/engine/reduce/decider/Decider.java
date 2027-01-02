@@ -769,8 +769,7 @@ public final class Decider {
 
     /**
      * {@code RuleId.UNIT_BG_070}: {@code player} voluntarily destroys his own {@code unit} — legal
-     * any time he is {@code Frame.ExecutionFrame.current}, whether or not a {@code
-     * Frame.BuildFrame} also happens to be open for him.
+     * while he is executing an order, whichever order that is.
      */
     private static DecideOutcome decideDestroyUnit(GameState state, Command.DestroyUnit destroy) {
         Optional<Rejection> precondition = destroyPrecondition(state, destroy.player());
@@ -827,10 +826,8 @@ public final class Decider {
      * Frame.ExecutionFrame.current} (else {@code Rejection.NotYourTurn}, {@code
      * RuleId.EXEC_BG_010}), and no {@code Frame.BattleFrame} may sit anywhere on the stack ({@code
      * Rejection.CannotDestroyDuringBattle} — {@code UNIT-BG-070}'s own "except during a battle"
-     * clause; see {@code Command.DestroyUnit}'s Javadoc). Unlike every other Execution-Phase
-     * command, this does not require the {@code ExecutionFrame} to sit directly on top of the
-     * stack — {@link #currentExecutionFrame} looks past an open {@code Frame.BuildFrame} to find
-     * it, since destruction is legal independent of whether one is open.
+     * clause; see {@code Command.DestroyUnit}'s Javadoc), and one of his orders must be under
+     * execution: a revealed order not yet executed does not count.
      */
     private static Optional<Rejection> destroyPrecondition(GameState state, PlayerId player) {
         Optional<Frame.ExecutionFrame> executionFrame = currentExecutionFrame(state);
@@ -846,7 +843,9 @@ public final class Decider {
                 return Optional.of(new Rejection.CannotDestroyDuringBattle(RuleId.UNIT_BG_070));
             }
         }
-        return Optional.empty();
+        boolean executing = state.flow().stack().stream().anyMatch(frame -> frame instanceof Frame.BuildFrame
+                || frame instanceof Frame.MobilizeFrame || frame instanceof Frame.ResearchFrame);
+        return executing ? Optional.empty() : Optional.of(new Rejection.WrongPhase(RuleId.UNIT_BG_070));
     }
 
     /**

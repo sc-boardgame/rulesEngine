@@ -55,7 +55,7 @@ class UndoPlayoutTest {
     }
 
     private static final List<Config> GATED = List.of(
-            new Config(2, false, Set.of(), 4),
+            new Config(2, false, Set.of(), 8),
             new Config(2, true, Set.of(), 8),
             new Config(3, true, Set.of(), 4),
             new Config(4, true, Set.of(Variant.TEAM_PLAY, Variant.RANDOMIZED_FACTIONS), 2),

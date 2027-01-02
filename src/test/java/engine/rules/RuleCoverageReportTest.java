@@ -382,7 +382,7 @@ class RuleCoverageReportTest {
             "GAL-BG-030", "GAL-BG-040", "GAL-BG-050", "GAL-BG-060", "GAL-BG-070", "GAL-BG-080", "GAL-BG-130",
             "GAL-BG-090", "GAL-BG-100", "GAL-BG-110", "GAL-BG-120",
             "GAL-BG-140", "GAL-BG-150", "GAL-BG-160", "UNIT-BG-010", "UNIT-BG-020",
-            "SET-BG-090", "SET-BG-100", "UNIT-BG-040", "UNIT-BG-080", "BLG-BG-050",
+            "SET-BG-090", "SET-BG-100", "UNIT-BG-040", "UNIT-BG-080", "UNIT-BG-090", "BLG-BG-050",
             "CORE-BG-040", "MOB-BG-010", "MOB-BG-020", "MOB-BG-030",
             "MOB-BG-040", "MOB-BG-050", "MOB-BG-060", "MOB-BG-070", "MOB-BG-080", "MOB-BG-090",
             "MOB-BG-100", "MOB-BG-110", "MOB-BG-120", "MOB-BG-130",
@@ -612,10 +612,10 @@ class RuleCoverageReportTest {
     void m3ThroughM104AreImplementedAndTestedAndNothingElseIsYet() {
         RuleCoverageReport.Coverage coverage = RuleCoverageReport.compute();
 
-        assertEquals(385, coverage.total());
+        assertEquals(386, coverage.total());
         assertEquals(IMPLEMENTED_RULES, coverage.implementedIds());
         assertEquals(IMPLEMENTED_RULES, coverage.testedIds());
-        assertEquals(385 - IMPLEMENTED_RULES.size(), coverage.unimplementedCount());
+        assertEquals(386 - IMPLEMENTED_RULES.size(), coverage.unimplementedCount());
     }
 
     @Test

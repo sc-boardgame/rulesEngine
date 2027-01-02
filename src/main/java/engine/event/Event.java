@@ -522,7 +522,8 @@ public sealed interface Event {
     }
 
     /**
-     * {@code player} voluntarily destroyed his own {@code unit} ({@code RuleId.UNIT_BG_070}) — not
+     * {@code player} voluntarily destroyed his own {@code unit} ({@code RuleId.UNIT_BG_070}, or
+     * {@code UNIT_BG_090} for units an Event card grants) — not
      * tied to any order, unlike every construction event, so this carries {@code player}
      * directly rather than deriving it from an {@code order.owner()}, the same bare-fact shape
      * {@link EventCardDrawn} uses. {@code Applier} removes {@code unit} from {@code
@@ -1605,7 +1606,7 @@ public sealed interface Event {
      * areaIndex} of {@code planet}. {@code decide} mints {@code unit}'s id ({@code
      * BuildDecider#nextUnitIndex}) and sets its {@code Unit#heroFrom} to {@code card}. {@code
      * destroyedForFigure}, when present, names the player's own unit destroyed to free the figure
-     * ({@code HERO-BW-050}) or to make room in a full area —
+     * or its place in a full area ({@code HERO-BW-050}) —
      * {@code Applier} removes it (if present) before minting the hero, the same "one rule, two
      * co-produced facts" bundling {@link UnitBuilt}'s own payment fields already use, rather than a
      * separate {@link UnitDestroyed}: nothing else ever consumes the destruction independent of the

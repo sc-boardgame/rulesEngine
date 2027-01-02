@@ -36,4 +36,12 @@ public final class UnitQuery {
     public static boolean isHero(Unit unit) {
         return unit.heroFrom().isPresent();
     }
+
+    /**
+     * Whether {@code player} may destroy {@code unit} to put another of its type on the board
+     * ({@code HERO-BW-050}, {@code UNIT-BG-090}): it is his figure, under his control and in an area.
+     */
+    public static boolean isReplaceable(Unit unit, PlayerId player) {
+        return unit.id().owner().equals(player) && controllerOf(unit).equals(player) && unit.inArea().isPresent();
+    }
 }

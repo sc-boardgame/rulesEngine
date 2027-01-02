@@ -167,6 +167,7 @@ public enum RuleId {
     UNIT_BG_060,
     UNIT_BG_070,
     UNIT_BG_080,
+    UNIT_BG_090,
     MOB_BG_010,
     MOB_BG_020,
     MOB_BG_030,

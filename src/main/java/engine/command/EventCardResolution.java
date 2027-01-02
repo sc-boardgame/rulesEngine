@@ -11,6 +11,7 @@ import engine.state.UnitId;
 import java.io.Serializable;
 import java.util.Map;
 import java.util.Optional;
+import org.pcollections.HashTreePSet;
 import org.pcollections.PSet;
 import org.pcollections.PVector;
 
@@ -25,9 +26,16 @@ public sealed interface EventCardResolution extends Serializable {
 
     /**
      * Unit-gift choice: chooses the {@code optionIndex}'th printed OR-branch, landing every unit
-     * it grants in {@code areaIndex} of {@code planet}.
+     * it grants in {@code areaIndex} of {@code planet}. {@code destroyed} names the player's own
+     * units of the granted types destroyed first, where figures or room are short ({@code UNIT-BG-090}).
      */
-    record GainUnitsChoice(int optionIndex, PlanetId planet, int areaIndex) implements EventCardResolution {
+    record GainUnitsChoice(int optionIndex, PlanetId planet, int areaIndex, PSet<UnitId> destroyed)
+            implements EventCardResolution {
+
+        /** Nothing has to be destroyed. */
+        public GainUnitsChoice(int optionIndex, PlanetId planet, int areaIndex) {
+            this(optionIndex, planet, areaIndex, HashTreePSet.empty());
+        }
     }
 
     /**

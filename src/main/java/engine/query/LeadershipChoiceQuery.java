@@ -35,6 +35,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Predicate;
 import org.pcollections.HashTreePMap;
 import org.pcollections.HashTreePSet;
@@ -719,8 +720,8 @@ public final class LeadershipChoiceQuery {
      * whether {@code player} has at least one legal area to place a figure of {@code figure} in
      * right now: a friendly area ({@code CORE-BG-030}) obeying {@code UNIT-BW-015}'s ground/flying
      * restriction where {@link #heroGainFit} finds the figure fits: room under {@code UNIT-BG-010}'s
-     * area unit limit, made if need be by destroying one of his own units there, and a figure to
-     * place, unbuilt or {@code HERO-BW-050}'s destroy-a-friendly fallback. Judged live, at the
+     * area unit limit and a figure to place, either of them supplied if need be by {@code
+     * HERO-BW-050}'s destroyed unit of the hero's type. Judged live, at the
      * instant the granting card resolves ({@code LeadershipDecider#resolveEffect}), and again by
      * {@code RegroupingDecider} while the placement stays open, since other Regrouping choices can
      * move units in the meantime — {@code decide}'s own job, never re-derived by {@code Applier}.
@@ -783,7 +784,7 @@ public final class LeadershipChoiceQuery {
                 if (!eligible.test(planet, area) || !AreaRestrictionQuery.permitsUnit(def.areas().get(area), type)) {
                     continue;
                 }
-                for (Optional<UnitId> destroyed : heroDestroyCandidates(state, player, figure, planet, area)) {
+                for (Optional<UnitId> destroyed : heroDestroyCandidates(state, player, figure)) {
                     if (heroGainFit(state, catalog, player, figure, planet, area, destroyed) == HeroGainFit.FITS) {
                         return true;
                     }
@@ -811,12 +812,10 @@ public final class LeadershipChoiceQuery {
     }
 
     /**
-     * ({@code HERO-BW-020}/{@code 050}, and Timo's ruling of 2026-10-03) a hero always takes one
-     * figure and one place in its area, and the player may destroy one of his own units to supply
-     * either: with no unbuilt figure left, a unit of the figure's own type anywhere ({@code
-     * HERO-BW-050}); with the area full, any of his own units in that area, to make room. One unit
-     * can do both when it is of the figure's type and in the area. Destroying a unit neither need
-     * calls for is refused, so a gain never destroys more than it must.
+     * ({@code HERO-BW-050}) a hero takes one figure and one place in its area, and the player may
+     * destroy one of his own units of the hero's type to supply either: with no unbuilt figure left,
+     * one anywhere; with the area full, one in that area. No other unit may be destroyed for a hero,
+     * and none where neither need calls for it.
      */
     public static HeroGainFit heroGainFit(GameState state, Catalog catalog, PlayerId player, UnitDefId figure,
                                          PlanetId planet, int areaIndex, Optional<UnitId> destroyed) {
@@ -832,36 +831,26 @@ public final class LeadershipChoiceQuery {
             return roomAlready ? HeroGainFit.FITS : HeroGainFit.AREA_FULL;
         }
         Unit unit = state.units().get(destroyed.get());
-        if (unit == null || !unit.id().owner().equals(player) || unit.inArea().isEmpty()) {
+        if (unit == null || !UnitQuery.isReplaceable(unit, player) || !unit.id().type().equals(figure)) {
             return HeroGainFit.ILLEGAL_DESTROY;
         }
         boolean inTarget = UnitLocationQuery.isInArea(unit, planet, areaIndex);
-        if (!hasUnbuilt && !unit.id().type().equals(figure)) {
-            return HeroGainFit.ILLEGAL_DESTROY;
-        }
         if (hasUnbuilt && (roomAlready || !inTarget)) {
             return HeroGainFit.ILLEGAL_DESTROY;
         }
-        int afterDestroy = Math.max(0, ConstructionQuery.unitCountInArea(state, planet, areaIndex) - (inTarget ? 1 : 0)
-                - ConstructionQuery.assistModuleDiscount(state, catalog, player, planet, areaIndex));
+        int afterDestroy = ConstructionQuery.effectiveUnitCountInAreaWithout(
+                state, catalog, player, planet, areaIndex, Set.of(destroyed.get()));
         return afterDestroy + 1 <= limit ? HeroGainFit.FITS : HeroGainFit.AREA_FULL;
     }
 
-    /**
-     * Every unit {@link #heroGainFit} could accept as {@code destroyed} for this area, plus "none":
-     * with an unbuilt figure left, his own units in the area (room); without one, his own figures
-     * of the type anywhere (supply). One canonical list, so {@code legalCommands} offers each real
-     * choice once.
-     */
-    public static List<Optional<UnitId>> heroDestroyCandidates(
-            GameState state, PlayerId player, UnitDefId figure, PlanetId planet, int areaIndex) {
+    /** "None", then every unit {@link #heroGainFit} could accept as {@code destroyed}: his own of the hero's type. */
+    public static List<Optional<UnitId>> heroDestroyCandidates(GameState state, PlayerId player, UnitDefId figure) {
         List<Optional<UnitId>> candidates = new ArrayList<>();
         candidates.add(Optional.empty());
         state.units().values().stream()
-                .filter(unit -> unit.id().owner().equals(player) && unit.inArea().isPresent())
-                .filter(unit -> unit.id().type().equals(figure) || UnitLocationQuery.isInArea(unit, planet, areaIndex))
+                .filter(unit -> UnitQuery.isReplaceable(unit, player) && unit.id().type().equals(figure))
                 .map(Unit::id)
-                .sorted(Comparator.comparing((UnitId id) -> id.type().key()).thenComparingInt(UnitId::index))
+                .sorted(Comparator.comparingInt(UnitId::index))
                 .forEach(id -> candidates.add(Optional.of(id)));
         return candidates;
     }
