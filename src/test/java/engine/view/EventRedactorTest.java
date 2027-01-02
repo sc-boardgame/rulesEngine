@@ -1,5 +1,6 @@
 package engine.view;
 
+import static engine.UnitLossFixtures.givenUp;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import engine.catalog.Ability;
@@ -770,13 +771,13 @@ class EventRedactorTest {
     @Test
     void unitDestroyedIsFullyVisibleToEveryViewer() {
         Event.UnitDestroyed destroyed =
-                new Event.UnitDestroyed(GameStateFixtures.KERRIGAN, new UnitId(GameStateFixtures.KERRIGAN, new UnitDefId("zerg_zergling"), 0));
+                new Event.UnitDestroyed(GameStateFixtures.KERRIGAN, new UnitId(GameStateFixtures.KERRIGAN, new UnitDefId("zerg_zergling"), 0), givenUp(false));
 
         RedactedEvent forNonOwner = EventRedactor.redact(destroyed, GameStateFixtures.RAYNOR);
         RedactedEvent forOwner = EventRedactor.redact(destroyed, GameStateFixtures.KERRIGAN);
 
         RedactedEvent.UnitDestroyed expected = new RedactedEvent.UnitDestroyed(
-                GameStateFixtures.KERRIGAN, new UnitId(GameStateFixtures.KERRIGAN, new UnitDefId("zerg_zergling"), 0));
+                GameStateFixtures.KERRIGAN, new UnitId(GameStateFixtures.KERRIGAN, new UnitDefId("zerg_zergling"), 0), givenUp(false));
         assertEquals(expected, forNonOwner);
         assertEquals(expected, forOwner);
     }

@@ -1207,6 +1207,10 @@ public sealed interface Frame extends Serializable {
      * the last one has: per {@code docs/reference/Ambiguous_rules_HQ_revised.pdf}, Collateral
      * Damage is checked for and triggered after <em>all</em> skirmishes are resolved, so no owner
      * chooses a target while any skirmish of the battle is still unresolved.
+     *
+     * <p>{@code losses}: every unit destroyed so far this battle with the reason, as {@code
+     * Event.UnitDestroyed.cause} gave it. {@code skirmishes} goes on naming a destroyed unit, and
+     * this is what tells a client that joins later why it is gone. Public, and read by no rule.
      */
     record BattleFrame(
             BattleStep step,
@@ -1226,11 +1230,12 @@ public sealed interface Frame extends Serializable {
             Optional<BattleSide> mustPlayCardsFirstFaceUp,
             Optional<AdaptiveStrategyDraw> pendingAdaptiveDraw,
             boolean defensiveModuleUsed,
-            PVector<TriggeredCollateralDamage> triggeredCollateralDamage
+            PVector<TriggeredCollateralDamage> triggeredCollateralDamage,
+            PMap<UnitId, UnitLossCause> losses
     ) implements Frame {
 
         /**
-         * {@code triggeredCollateralDamage} empty — every field list predating the Collateral
+         * {@code triggeredCollateralDamage} and {@code losses} empty — every field list predating the Collateral
          * Damage timing fix ({@code KEY-BW-240}), kept so existing fixtures need not spell it out.
          */
         public BattleFrame(
@@ -1246,7 +1251,7 @@ public sealed interface Frame extends Serializable {
             this(step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pending,
                     battleWideDetector, triggeredSplash, battleWideBonus, guardTokenHealthBonus,
                     heroBattleWideBonus, mustPlayCardsFirstFaceUp, pendingAdaptiveDraw, defensiveModuleUsed,
-                    TreePVector.empty());
+                    TreePVector.empty(), HashTreePMap.empty());
         }
 
         /**
@@ -1270,7 +1275,7 @@ public sealed interface Frame extends Serializable {
                     step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pending,
                     battleWideDetector, triggeredSplash, battleWideBonus, guardTokenHealthBonus,
                     heroBattleWideBonus, mustPlayCardsFirstFaceUp, pendingAdaptiveDraw, defensiveModuleUsed,
-                    triggeredCollateralDamage);
+                    triggeredCollateralDamage, losses);
         }
 
         /** {@code this} with {@code awaiting} replaced — every other field carried over verbatim. */
@@ -1279,7 +1284,7 @@ public sealed interface Frame extends Serializable {
                     step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pending,
                     battleWideDetector, triggeredSplash, battleWideBonus, guardTokenHealthBonus,
                     heroBattleWideBonus, mustPlayCardsFirstFaceUp, pendingAdaptiveDraw, defensiveModuleUsed,
-                    triggeredCollateralDamage);
+                    triggeredCollateralDamage, losses);
         }
 
         /** {@code this} with {@code skirmishes} replaced — every other field carried over verbatim. */
@@ -1288,7 +1293,7 @@ public sealed interface Frame extends Serializable {
                     step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pending,
                     battleWideDetector, triggeredSplash, battleWideBonus, guardTokenHealthBonus,
                     heroBattleWideBonus, mustPlayCardsFirstFaceUp, pendingAdaptiveDraw, defensiveModuleUsed,
-                    triggeredCollateralDamage);
+                    triggeredCollateralDamage, losses);
         }
 
         /** {@code this} with {@code pending} replaced — every other field carried over verbatim. */
@@ -1297,7 +1302,7 @@ public sealed interface Frame extends Serializable {
                     step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pending,
                     battleWideDetector, triggeredSplash, battleWideBonus, guardTokenHealthBonus,
                     heroBattleWideBonus, mustPlayCardsFirstFaceUp, pendingAdaptiveDraw, defensiveModuleUsed,
-                    triggeredCollateralDamage);
+                    triggeredCollateralDamage, losses);
         }
 
         /** {@code this} with {@code battleWideDetector} replaced — every other field carried over verbatim. */
@@ -1306,7 +1311,7 @@ public sealed interface Frame extends Serializable {
                     step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pending,
                     battleWideDetector, triggeredSplash, battleWideBonus, guardTokenHealthBonus,
                     heroBattleWideBonus, mustPlayCardsFirstFaceUp, pendingAdaptiveDraw, defensiveModuleUsed,
-                    triggeredCollateralDamage);
+                    triggeredCollateralDamage, losses);
         }
 
         /** {@code this} with {@code triggeredSplash} replaced — every other field carried over verbatim. */
@@ -1315,7 +1320,7 @@ public sealed interface Frame extends Serializable {
                     step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pending,
                     battleWideDetector, triggeredSplash, battleWideBonus, guardTokenHealthBonus,
                     heroBattleWideBonus, mustPlayCardsFirstFaceUp, pendingAdaptiveDraw, defensiveModuleUsed,
-                    triggeredCollateralDamage);
+                    triggeredCollateralDamage, losses);
         }
 
         /**
@@ -1327,7 +1332,7 @@ public sealed interface Frame extends Serializable {
                     step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pending,
                     battleWideDetector, triggeredSplash, battleWideBonus, guardTokenHealthBonus,
                     heroBattleWideBonus, mustPlayCardsFirstFaceUp, pendingAdaptiveDraw, defensiveModuleUsed,
-                    triggeredCollateralDamage);
+                    triggeredCollateralDamage, losses);
         }
 
         /**
@@ -1339,7 +1344,7 @@ public sealed interface Frame extends Serializable {
                     step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pending,
                     battleWideDetector, triggeredSplash, battleWideBonus, guardTokenHealthBonus,
                     heroBattleWideBonus, mustPlayCardsFirstFaceUp, pendingAdaptiveDraw, defensiveModuleUsed,
-                    triggeredCollateralDamage);
+                    triggeredCollateralDamage, losses);
         }
 
         /**
@@ -1351,7 +1356,7 @@ public sealed interface Frame extends Serializable {
                     step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pending,
                     battleWideDetector, triggeredSplash, battleWideBonus, guardTokenHealthBonus,
                     heroBattleWideBonus, mustPlayCardsFirstFaceUp, pendingAdaptiveDraw, defensiveModuleUsed,
-                    triggeredCollateralDamage);
+                    triggeredCollateralDamage, losses);
         }
 
         /**
@@ -1363,7 +1368,7 @@ public sealed interface Frame extends Serializable {
                     step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pending,
                     battleWideDetector, triggeredSplash, battleWideBonus, guardTokenHealthBonus,
                     heroBattleWideBonus, mustPlayCardsFirstFaceUp, pendingAdaptiveDraw, defensiveModuleUsed,
-                    triggeredCollateralDamage);
+                    triggeredCollateralDamage, losses);
         }
 
         /**
@@ -1375,7 +1380,7 @@ public sealed interface Frame extends Serializable {
                     step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pending,
                     battleWideDetector, triggeredSplash, battleWideBonus, guardTokenHealthBonus,
                     heroBattleWideBonus, mustPlayCardsFirstFaceUp, pendingAdaptiveDraw, defensiveModuleUsed,
-                    triggeredCollateralDamage);
+                    triggeredCollateralDamage, losses);
         }
 
         /**
@@ -1387,7 +1392,7 @@ public sealed interface Frame extends Serializable {
                     step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pending,
                     battleWideDetector, triggeredSplash, battleWideBonus, guardTokenHealthBonus,
                     heroBattleWideBonus, mustPlayCardsFirstFaceUp, pendingAdaptiveDraw, defensiveModuleUsed,
-                    triggeredCollateralDamage);
+                    triggeredCollateralDamage, losses);
         }
 
         /**
@@ -1399,7 +1404,16 @@ public sealed interface Frame extends Serializable {
                     step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pending,
                     battleWideDetector, triggeredSplash, battleWideBonus, guardTokenHealthBonus,
                     heroBattleWideBonus, mustPlayCardsFirstFaceUp, pendingAdaptiveDraw, defensiveModuleUsed,
-                    triggeredCollateralDamage);
+                    triggeredCollateralDamage, losses);
+        }
+
+        /** {@code this} with {@code losses} replaced — every other field carried over verbatim. */
+        public BattleFrame withLosses(PMap<UnitId, UnitLossCause> losses) {
+            return new BattleFrame(
+                    step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pending,
+                    battleWideDetector, triggeredSplash, battleWideBonus, guardTokenHealthBonus,
+                    heroBattleWideBonus, mustPlayCardsFirstFaceUp, pendingAdaptiveDraw, defensiveModuleUsed,
+                    triggeredCollateralDamage, losses);
         }
 
         /**
@@ -1455,7 +1469,7 @@ public sealed interface Frame extends Serializable {
                     step, awaiting.orElse(null), order, planet, areaIndex, attacker, defender, skirmishes,
                     pending.orElse(null), battleWideDetector, triggeredSplash, battleWideBonus,
                     guardTokenHealthBonus, heroBattleWideBonus, mustPlayCardsFirstFaceUp.orElse(null),
-                    pendingAdaptiveDraw.orElse(null), defensiveModuleUsed, triggeredCollateralDamage);
+                    pendingAdaptiveDraw.orElse(null), defensiveModuleUsed, triggeredCollateralDamage, losses);
         }
 
         private record SerialProxy(
@@ -1467,7 +1481,8 @@ public sealed interface Frame extends Serializable {
                 PSet<BattleSide> guardTokenHealthBonus,
                 PMap<BattleSide, Ability.GrantsBattleWideBonus> heroBattleWideBonus,
                 BattleSide mustPlayCardsFirstFaceUp, AdaptiveStrategyDraw pendingAdaptiveDraw,
-                boolean defensiveModuleUsed, PVector<TriggeredCollateralDamage> triggeredCollateralDamage)
+                boolean defensiveModuleUsed, PVector<TriggeredCollateralDamage> triggeredCollateralDamage,
+                PMap<UnitId, UnitLossCause> losses)
                 implements Serializable {
             private Object readResolve() {
                 return new BattleFrame(
@@ -1475,7 +1490,7 @@ public sealed interface Frame extends Serializable {
                         skirmishes, Optional.ofNullable(pending), battleWideDetector, triggeredSplash,
                         battleWideBonus, guardTokenHealthBonus, heroBattleWideBonus,
                         Optional.ofNullable(mustPlayCardsFirstFaceUp), Optional.ofNullable(pendingAdaptiveDraw),
-                        defensiveModuleUsed, triggeredCollateralDamage);
+                        defensiveModuleUsed, triggeredCollateralDamage, losses);
             }
         }
     }

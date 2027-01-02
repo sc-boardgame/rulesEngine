@@ -145,6 +145,28 @@ public final class BattleQuery {
     }
 
     /**
+     * Which card gives {@code player} {@code ability}: one of {@code placed}, his cards in the
+     * skirmish at hand, else one of his play-area Technologies. Empty when no card does, such as for
+     * a trait printed on a unit. Names the source for {@code UnitLossCause.CardEffect}; no rule reads it.
+     */
+    public static Optional<CardId> cardGranting(
+            GameState state, Catalog catalog, PlayerId player, List<CardId> placed, Ability ability) {
+        for (CardId card : placed) {
+            if (abilitiesOf(catalog, card).contains(ability)) {
+                return Optional.of(card);
+            }
+        }
+        for (CardId card : state.players().get(player).playAreaTechnologies()) {
+            if (catalog.cards().get(card) instanceof CardDef.TechnologyCard tech
+                    && tech.outcome() instanceof TechnologyOutcome.PermanentPlayAreaEffect effect
+                    && effect.abilities().contains(ability)) {
+                return Optional.of(card);
+            }
+        }
+        return Optional.empty();
+    }
+
+    /**
      * {@code KEY-BG-130}: {@code player}'s own currently-owned {@code
      * TechnologyOutcome.PermanentPlayAreaEffect} abilities (Defense Matrix, Cloaking Field,
      * Metabolic Boost, Parasite) — unlike a Combat card's, these apply for as long as the technology

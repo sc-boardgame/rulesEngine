@@ -55,7 +55,9 @@ import org.pcollections.PSet;
  * command, by which point a destroyed front line is gone from {@code GameState.units} and its
  * value can no longer be recomputed. Read by {@code GainCondition.ExceedsOpposingHealthBy} at the
  * end-of-Destroy-Units Collateral Damage check. Final health is public once cards are revealed,
- * so {@code engine.view.PlayerView} carries it untouched.
+ * so {@code engine.view.PlayerView} carries it untouched. {@code revealedFinalAttack} ({@code
+ * RuleId.BTL_BG_160}) is its counterpart, kept so that a unit destroyed in a later command still
+ * names the values that decided it ({@link UnitLossCause.SkirmishHit}).
  */
 public record Skirmish(
         UnitId attackerUnit,
@@ -65,15 +67,16 @@ public record Skirmish(
         CardPlacement defenderCards,
         PSet<BattleSide> splashTriggeredBy,
         boolean cardsRevealed,
-        PMap<BattleSide, Integer> revealedFinalHealth
+        PMap<BattleSide, Integer> revealedFinalHealth,
+        PMap<BattleSide, Integer> revealedFinalAttack
 ) implements Serializable {
 
-    /** {@code revealedFinalHealth} empty — every shape built before {@code Event.SkirmishCardsRevealed} folds. */
+    /** Both revealed values empty — every shape built before {@code Event.SkirmishCardsRevealed} folds. */
     public Skirmish(
             UnitId attackerUnit, UnitId defenderUnit, PSet<UnitId> supportingUnits, CardPlacement attackerCards,
             CardPlacement defenderCards, PSet<BattleSide> splashTriggeredBy, boolean cardsRevealed) {
         this(attackerUnit, defenderUnit, supportingUnits, attackerCards, defenderCards, splashTriggeredBy,
-                cardsRevealed, HashTreePMap.empty());
+                cardsRevealed, HashTreePMap.empty(), HashTreePMap.empty());
     }
 
     /** {@code supportingUnits} empty, both sides' card placement empty, {@code splashTriggeredBy} empty — the shape every freshly-paired {@code Skirmish} starts in. */
@@ -119,14 +122,15 @@ public record Skirmish(
     public Skirmish withCardsRevealed(boolean cardsRevealed) {
         return new Skirmish(
                 attackerUnit, defenderUnit, supportingUnits, attackerCards, defenderCards, splashTriggeredBy,
-                cardsRevealed, revealedFinalHealth);
+                cardsRevealed, revealedFinalHealth, revealedFinalAttack);
     }
 
-    /** {@code this} with {@code revealedFinalHealth} replaced — every other field carried over verbatim. */
-    public Skirmish withRevealedFinalHealth(PMap<BattleSide, Integer> revealedFinalHealth) {
+    /** {@code this} with both sides' revealed final values replaced — every other field carried over verbatim. */
+    public Skirmish withRevealedValues(
+            PMap<BattleSide, Integer> revealedFinalHealth, PMap<BattleSide, Integer> revealedFinalAttack) {
         return new Skirmish(
                 attackerUnit, defenderUnit, supportingUnits, attackerCards, defenderCards, splashTriggeredBy,
-                cardsRevealed, revealedFinalHealth);
+                cardsRevealed, revealedFinalHealth, revealedFinalAttack);
     }
 
     /**

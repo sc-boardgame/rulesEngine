@@ -17,6 +17,7 @@ import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.pcollections.HashTreePMap;
 import org.pcollections.HashTreePSet;
@@ -1231,9 +1232,9 @@ class GameStateSerializationTest {
         assertTrue(frame.skirmishes().get(0).cardsRevealed());
     }
 
-    /** (BW11, Heroic Strategy) {@code Skirmish.revealedFinalHealth} survives serialization once set. */
+    /** {@code Skirmish}'s revealed final values and every kind of reason in {@code BattleFrame.losses} survive serialization. */
     @Test
-    void skirmishWithRevealedFinalHealthRoundTripsThroughSerialization() {
+    void skirmishWithRevealedValuesAndLossesRoundTripsThroughSerialization() {
         PlayerId attacker = new PlayerId("attacker");
         PlayerId defender = new PlayerId("defender");
         UnitId attackerUnit = new UnitId(attacker, new UnitDefId("zerg_ultralisk"), 0);
@@ -1241,14 +1242,31 @@ class GameStateSerializationTest {
         OrderId order = new OrderId(attacker, OrderType.MOBILIZE, false, 0);
         Skirmish skirmish = new Skirmish(attackerUnit, defenderUnit)
                 .withCardsRevealed(true)
-                .withRevealedFinalHealth(org.pcollections.HashTreePMap.<BattleSide, Integer>empty()
-                        .plus(BattleSide.ATTACKER, 8).plus(BattleSide.DEFENDER, 5));
+                .withRevealedValues(
+                        org.pcollections.HashTreePMap.<BattleSide, Integer>empty()
+                                .plus(BattleSide.ATTACKER, 8).plus(BattleSide.DEFENDER, 5),
+                        org.pcollections.HashTreePMap.<BattleSide, Integer>empty()
+                                .plus(BattleSide.ATTACKER, 7).plus(BattleSide.DEFENDER, 6));
+        List<UnitLossCause> causes = List.of(
+                new UnitLossCause.SkirmishHit(0, attackerUnit, 7, 5, Optional.empty()),
+                new UnitLossCause.SkirmishHit(0, attackerUnit, 7, 5, Optional.of(defenderUnit)),
+                new UnitLossCause.SplashDamage(attacker, Optional.of(new CardId(3))),
+                new UnitLossCause.SplashDamage(attacker, Optional.empty()),
+                new UnitLossCause.CardEffect(attacker, Optional.of(new CardId(3)), Optional.empty()),
+                new UnitLossCause.CardEffect(attacker, Optional.empty(), Optional.of(attackerUnit)),
+                new UnitLossCause.CouldNotLeave(UnitLossCause.Obstacle.AREA_FULL),
+                new UnitLossCause.OverUnitLimit(),
+                new UnitLossCause.GivenUp(true));
+        org.pcollections.PMap<UnitId, UnitLossCause> losses = org.pcollections.HashTreePMap.empty();
+        for (int i = 0; i < causes.size(); i++) {
+            losses = losses.plus(new UnitId(defender, new UnitDefId("terran_marine"), i), causes.get(i));
+        }
         GameState original = new GameStateBuilder()
                 .firstPlayer(attacker)
                 .turnOrder(attacker, defender)
                 .planet(new PlanetId("abaddon"), 2)
                 .stack(new Frame.BattleFrame(BattleStep.RESOLVE_SKIRMISHES, order, new PlanetId("abaddon"), 0, attacker, defender)
-                        .withSkirmishes(TreePVector.singleton(skirmish)))
+                        .withSkirmishes(TreePVector.singleton(skirmish)).withLosses(losses))
                 .build();
 
         GameState restored = roundTrip(original);
@@ -1256,6 +1274,8 @@ class GameStateSerializationTest {
         assertEquals(original, restored);
         Frame.BattleFrame frame = (Frame.BattleFrame) restored.flow().stack().get(0);
         assertEquals(8, frame.skirmishes().get(0).revealedFinalHealth().get(BattleSide.ATTACKER));
+        assertEquals(7, frame.skirmishes().get(0).revealedFinalAttack().get(BattleSide.ATTACKER));
+        assertEquals(losses, frame.losses());
     }
 
     /**

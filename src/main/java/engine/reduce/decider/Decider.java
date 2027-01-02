@@ -26,6 +26,7 @@ import engine.state.RegroupingStep;
 import engine.state.SetupStep;
 import engine.state.Transport;
 import engine.state.Unit;
+import engine.state.UnitLossCause;
 import engine.state.VictoryKind;
 import engine.state.VictoryResolution;
 import java.util.ArrayList;
@@ -781,7 +782,8 @@ public final class Decider {
             return new DecideOutcome.Refused(
                     new Rejection.UnitNotOwnedByPlayer(destroy.unit(), RuleId.UNIT_BG_070));
         }
-        return new DecideOutcome.Decided(List.of(new Event.UnitDestroyed(destroy.player(), destroy.unit())));
+        return new DecideOutcome.Decided(List.of(new Event.UnitDestroyed(
+                destroy.player(), destroy.unit(), new UnitLossCause.GivenUp(false))));
     }
 
     /** {@code RuleId.UNIT_BG_070}: {@code player} voluntarily destroys his own {@code base}; see {@link #decideDestroyUnit}. */

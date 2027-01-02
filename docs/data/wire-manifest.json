@@ -334,7 +334,7 @@
     { "name": "UnexpectedActionUsed", "fields": ["player", "card", "planet"] },
     { "name": "UnitBuilt", "fields": ["owner", "unit", "planet", "areaIndex", "unitsBuiltThisOrder", "payments", "tokensSpent"] },
     { "name": "UnitBuiltOntoLeadershipCard", "fields": ["owner", "unit", "card", "unitsBuiltThisOrder", "payments", "tokensSpent"] },
-    { "name": "UnitDestroyed", "fields": ["player", "unit"] },
+    { "name": "UnitDestroyed", "fields": ["player", "unit", "cause"] },
     { "name": "UnitMindControlled", "fields": ["unit", "newController"] },
     { "name": "UnitMoved", "fields": ["unit", "planet", "areaIndex", "usedAssistModuleForAttack", "offensiveModuleTransportUsed"] },
     { "name": "UnitsGrantedByEventCard", "fields": ["player", "card", "units", "planet", "areaIndex"] },

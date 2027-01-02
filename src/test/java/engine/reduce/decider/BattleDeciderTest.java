@@ -1,5 +1,13 @@
 package engine.reduce.decider;
 
+import static engine.UnitLossFixtures.cardEffect;
+import static engine.UnitLossFixtures.couldNotLeave;
+import static engine.UnitLossFixtures.hit;
+import static engine.UnitLossFixtures.hitInsteadOf;
+import static engine.UnitLossFixtures.overUnitLimit;
+import static engine.UnitLossFixtures.splash;
+import static engine.UnitLossFixtures.unitEffect;
+import static engine.UnitLossFixtures.withRevealedValues;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -68,6 +76,7 @@ import engine.state.WorkerPool;
 import engine.catalog.Side;
 import engine.catalog.PlanetDefId;
 import engine.state.UnitLocation;
+import engine.state.UnitLossCause;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -818,7 +827,7 @@ class BattleDeciderTest {
         assertEquals(
                 List.of(
                         new Event.SkirmishCardsRevealed(ORDER, 0, attackerRevealed, defenderRevealed),
-                        new Event.UnitDestroyed(DEFENDER, WRAITH_UNIT),
+                        new Event.UnitDestroyed(DEFENDER, WRAITH_UNIT, hit(HYDRALISK_UNIT, 6, 5)),
                         new Event.SplashTriggerCredited(ORDER, 0, BattleSide.ATTACKER),
                         new Event.SkirmishResolved(ORDER, 0)),
                 decided.events());
@@ -2575,9 +2584,9 @@ class BattleDeciderTest {
         assertEquals(
                 List.of(
                         new Event.SkirmishCardsRevealed(ORDER, 0, attackerRevealed, defenderRevealed),
-                        new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT),
+                        new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT, hit(ATTACKER_UNIT, 4, 4)),
                         new Event.SplashTriggerCredited(ORDER, 0, BattleSide.ATTACKER),
-                        new Event.UnitDestroyed(ATTACKER, ATTACKER_UNIT),
+                        new Event.UnitDestroyed(ATTACKER, ATTACKER_UNIT, hit(DEFENDER_UNIT, 6, 5)),
                         new Event.SplashTriggerCredited(ORDER, 0, BattleSide.DEFENDER),
                         new Event.SkirmishResolved(ORDER, 0),
                         new Event.BattleStepAdvanced(BattleStep.RESOLVE_SPLASH_DAMAGE),
@@ -2641,7 +2650,7 @@ class BattleDeciderTest {
         assertEquals(
                 List.of(
                         new Event.SkirmishCardsRevealed(ORDER, 0, attackerRevealed, defenderRevealed),
-                        new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT),
+                        new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT, hit(ATTACKER_UNIT, 4, 4)),
                         new Event.SplashTriggerCredited(ORDER, 0, BattleSide.ATTACKER),
                         new Event.SkirmishResolved(ORDER, 0),
                         new Event.BattleStepAdvanced(BattleStep.RESOLVE_SPLASH_DAMAGE),
@@ -2694,7 +2703,7 @@ class BattleDeciderTest {
         assertEquals(
                 List.of(
                         new Event.SkirmishCardsRevealed(ORDER, 0, attackerRevealed, defenderRevealed),
-                        new Event.UnitDestroyed(ATTACKER, ATTACKER_UNIT),
+                        new Event.UnitDestroyed(ATTACKER, ATTACKER_UNIT, hit(DEFENDER_UNIT, 5, 5)),
                         new Event.SplashTriggerCredited(ORDER, 0, BattleSide.DEFENDER),
                         new Event.SkirmishResolved(ORDER, 0),
                         new Event.BattleStepAdvanced(BattleStep.RESOLVE_SPLASH_DAMAGE),
@@ -3199,7 +3208,7 @@ class BattleDeciderTest {
                         new Event.StandardCardPlaced(ORDER, DEFENDER, BattleSide.DEFENDER, 0, TERRAN_STANDARD_3, false),
                         new Event.CancelReplacementFulfilled(ORDER, 0, BattleSide.DEFENDER),
                         new Event.SkirmishCardsRevealed(ORDER, 0, attackerRevealed, defenderRevealed),
-                        new Event.UnitDestroyed(ATTACKER, ATTACKER_UNIT),
+                        new Event.UnitDestroyed(ATTACKER, ATTACKER_UNIT, hit(DEFENDER_UNIT, 5, 5)),
                         new Event.SplashTriggerCredited(ORDER, 0, BattleSide.DEFENDER),
                         new Event.SkirmishResolved(ORDER, 0)),
                 decided.events());
@@ -3390,8 +3399,8 @@ class BattleDeciderTest {
         assertEquals(
                 List.of(
                         new Event.SkirmishCardsRevealed(ORDER, 0, attackerRevealed, defenderRevealed),
-                        new Event.UnitDestroyed(ATTACKER, SCOURGE_UNIT),
-                        new Event.UnitDestroyed(DEFENDER, WRAITH_UNIT),
+                        new Event.UnitDestroyed(ATTACKER, SCOURGE_UNIT, cardEffect(ATTACKER, 12)),
+                        new Event.UnitDestroyed(DEFENDER, WRAITH_UNIT, cardEffect(ATTACKER, 12)),
                         new Event.SplashTriggerCredited(ORDER, 0, BattleSide.ATTACKER),
                         new Event.SkirmishResolved(ORDER, 0)),
                 decided.events());
@@ -3474,9 +3483,9 @@ class BattleDeciderTest {
         Event.SkirmishCardsRevealed revealed = assertInstanceOf(Event.SkirmishCardsRevealed.class, decided.events().get(0));
         assertEquals(
                 List.of(
-                        new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT),
+                        new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT, hit(ATTACKER_UNIT, 4, 4)),
                         new Event.SplashTriggerCredited(ORDER, 0, BattleSide.ATTACKER),
-                        new Event.UnitDestroyed(ATTACKER, ATTACKER_UNIT),
+                        new Event.UnitDestroyed(ATTACKER, ATTACKER_UNIT, hit(DEFENDER_UNIT, 7, 5)),
                         new Event.SplashTriggerCredited(ORDER, 0, BattleSide.DEFENDER),
                         new Event.EndOfDestroyUnitsCasualtyAwaited(ORDER, 0, BattleSide.ATTACKER, 0)),
                 decided.events().subList(1, decided.events().size()));
@@ -3565,7 +3574,7 @@ class BattleDeciderTest {
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(
-                        new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT_2),
+                        new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT_2, cardEffect(ATTACKER, 9003)),
                         new Event.SplashTriggerCredited(ORDER, 0, BattleSide.ATTACKER),
                         new Event.SkirmishResolved(ORDER, 0)),
                 decided.events());
@@ -3615,10 +3624,10 @@ class BattleDeciderTest {
      * straight through to the next Planning Phase, which the accept-path test below isn't about.
      */
     private static GameState pendingTargetChoiceState() {
-        Skirmish skirmish = new Skirmish(
+        Skirmish skirmish = withRevealedValues(new Skirmish(
                 GUARDIAN_UNIT, WRAITH_UNIT, HashTreePSet.singleton(DEFENDER_UNIT),
                 new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_GUARDIAN), Optional.empty(), false),
-                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false)), 10, 6, 3, 5);
         OrderId defenderOrder = new OrderId(DEFENDER, OrderType.MOBILIZE, false, 0);
         return resolveSkirmishesState(
                         TreePVector.singleton(skirmish),
@@ -3659,7 +3668,7 @@ class BattleDeciderTest {
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(
-                        new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT),
+                        new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT, hitInsteadOf(WRAITH_UNIT, GUARDIAN_UNIT, 10, 5)),
                         new Event.SplashTriggerCredited(ORDER, 0, BattleSide.ATTACKER),
                         new Event.SkirmishResolved(ORDER, 0),
                         new Event.BattleStepAdvanced(BattleStep.RESOLVE_SPLASH_DAMAGE),
@@ -3882,7 +3891,7 @@ class BattleDeciderTest {
                 state, CATALOG, new Command.Retreat(ATTACKER, ORDER, List.of(ATTACKER_UNIT), Optional.empty(), 1));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
-        assertEquals(new Event.UnitDestroyed(ATTACKER, ATTACKER_UNIT), decided.events().get(0));
+        assertEquals(new Event.UnitDestroyed(ATTACKER, ATTACKER_UNIT, couldNotLeave(UnitLossCause.Obstacle.AREA_RESTRICTED)), decided.events().get(0));
     }
 
     /**
@@ -3914,7 +3923,7 @@ class BattleDeciderTest {
                 state, CATALOG, new Command.Retreat(ATTACKER, ORDER, List.of(queen, zergling), Optional.empty(), 0));
         DecideOutcome.Decided ground = assertInstanceOf(DecideOutcome.Decided.class, toGround);
         assertEquals(
-                List.of(new Event.UnitDestroyed(ATTACKER, queen), new Event.UnitMoved(zergling, avernus, 0)),
+                List.of(new Event.UnitDestroyed(ATTACKER, queen, couldNotLeave(UnitLossCause.Obstacle.AREA_RESTRICTED)), new Event.UnitMoved(zergling, avernus, 0)),
                 ground.events().subList(0, 2));
 
         // Area 1 is FLYING_ONLY: the Queen lands, the Zergling is destroyed.
@@ -3922,7 +3931,7 @@ class BattleDeciderTest {
                 state, CATALOG, new Command.Retreat(ATTACKER, ORDER, List.of(queen, zergling), Optional.empty(), 1));
         DecideOutcome.Decided flying = assertInstanceOf(DecideOutcome.Decided.class, toFlying);
         assertEquals(
-                List.of(new Event.UnitMoved(queen, avernus, 1), new Event.UnitDestroyed(ATTACKER, zergling)),
+                List.of(new Event.UnitMoved(queen, avernus, 1), new Event.UnitDestroyed(ATTACKER, zergling, couldNotLeave(UnitLossCause.Obstacle.AREA_RESTRICTED))),
                 flying.events().subList(0, 2));
     }
 
@@ -3979,7 +3988,7 @@ class BattleDeciderTest {
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(new Event.UnitMoved(DEFENDER_QUEEN, PLANET, 1), decided.events().get(0));
-        assertEquals(new Event.UnitDestroyed(ATTACKER, ATTACKER_UNIT), decided.events().get(1));
+        assertEquals(new Event.UnitDestroyed(ATTACKER, ATTACKER_UNIT, overUnitLimit()), decided.events().get(1));
         assertTrue(decided.events().stream().noneMatch(Event.RetreatPending.class::isInstance));
         assertTrue(decided.events().contains(new Event.BattleConcluded(ORDER, PLANET, 0, ATTACKER, DEFENDER)));
     }
@@ -4120,7 +4129,7 @@ class BattleDeciderTest {
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(new Event.UnitMoved(ATTACKER_UNIT, PLANET, 2), decided.events().get(0));
-        assertEquals(new Event.UnitDestroyed(ATTACKER, ATTACKER_UNIT_2), decided.events().get(1));
+        assertEquals(new Event.UnitDestroyed(ATTACKER, ATTACKER_UNIT_2, couldNotLeave(UnitLossCause.Obstacle.AREA_FULL)), decided.events().get(1));
     }
 
     /**
@@ -4581,7 +4590,7 @@ class BattleDeciderTest {
         assertEquals(
                 List.of(
                         new Event.SkirmishCardsRevealed(ORDER, 0, attackerRevealed, defenderRevealed),
-                        new Event.UnitDestroyed(ATTACKER, infestedTerran),
+                        new Event.UnitDestroyed(ATTACKER, infestedTerran, unitEffect(ATTACKER, new UnitId(ATTACKER, CatalogFixtures.ZERG_INFESTED_TERRAN, 0))),
                         new Event.SkirmishResolved(ORDER, 0)),
                 decided.events());
     }
@@ -4664,7 +4673,7 @@ class BattleDeciderTest {
         assertEquals(
                 List.of(
                         new Event.SkirmishCardsRevealed(ORDER, 0, attackerRevealed, defenderRevealed),
-                        new Event.UnitDestroyed(ATTACKER, SCOURGE_UNIT),
+                        new Event.UnitDestroyed(ATTACKER, SCOURGE_UNIT, unitEffect(ATTACKER, SCOURGE_UNIT)),
                         new Event.SkirmishResolved(ORDER, 0)),
                 decided.events());
     }
@@ -4870,7 +4879,7 @@ class BattleDeciderTest {
                         new Command.ChooseForcedDestroyTarget(ATTACKER, ORDER, 1, ATTACKER_UNIT)));
 
         assertInOrder(decided.events(),
-                new Event.UnitDestroyed(ATTACKER, ATTACKER_UNIT),
+                new Event.UnitDestroyed(ATTACKER, ATTACKER_UNIT, cardEffect(DEFENDER, 9048)),
                 new Event.SkirmishResolved(ORDER, 1),
                 new Event.CollateralDamageResolved(ORDER, new TriggeredCollateralDamage(0, BattleSide.ATTACKER)),
                 new Event.BattleStepAdvanced(BattleStep.RESOLVE_SPLASH_DAMAGE));
@@ -5048,9 +5057,9 @@ class BattleDeciderTest {
         assertInstanceOf(Event.SkirmishCardsRevealed.class, decided.events().get(0));
         assertEquals(
                 List.of(
-                        new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT),
+                        new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT, hit(ATTACKER_UNIT, 4, 4)),
                         new Event.SplashTriggerCredited(ORDER, 0, BattleSide.ATTACKER),
-                        new Event.UnitDestroyed(ATTACKER, ATTACKER_UNIT),
+                        new Event.UnitDestroyed(ATTACKER, ATTACKER_UNIT, hit(DEFENDER_UNIT, 6, 5)),
                         new Event.SplashTriggerCredited(ORDER, 0, BattleSide.DEFENDER),
                         new Event.SkirmishResolved(ORDER, 0)),
                 decided.events().subList(1, decided.events().size()),
@@ -5091,7 +5100,7 @@ class BattleDeciderTest {
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertInstanceOf(Event.SkirmishCardsRevealed.class, decided.events().get(0));
         assertInOrder(decided.events(),
-                new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT),
+                new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT, hit(new UnitId(ATTACKER, CatalogFixtures.TERRAN_SIEGE_TANK, 0), 8, 4)),
                 new Event.SplashTriggerCredited(ORDER, 0, BattleSide.ATTACKER),
                 ATTACKER_TRIGGERED_IN_0);
         assertInstanceOf(Event.SkirmishResolved.class, decided.events().get(decided.events().size() - 1),
@@ -5131,7 +5140,7 @@ class BattleDeciderTest {
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertInstanceOf(Event.SkirmishCardsRevealed.class, decided.events().get(0));
         assertInOrder(decided.events(),
-                new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT),
+                new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT, hit(GUARDIAN_UNIT, 10, 4)),
                 new Event.SplashTriggerCredited(ORDER, 0, BattleSide.ATTACKER),
                 ATTACKER_TRIGGERED_IN_0);
     }
@@ -5171,7 +5180,7 @@ class BattleDeciderTest {
         assertInstanceOf(Event.SkirmishCardsRevealed.class, decided.events().get(0));
         assertEquals(
                 List.of(
-                        new Event.UnitDestroyed(DEFENDER, WRAITH_UNIT),
+                        new Event.UnitDestroyed(DEFENDER, WRAITH_UNIT, hit(DEVOURER_UNIT, 9, 5)),
                         new Event.SplashTriggerCredited(ORDER, 0, BattleSide.ATTACKER),
                         new Event.SkirmishResolved(ORDER, 0, HashTreePSet.empty(),
                                 TreePVector.<TriggeredSplash>empty().plus(
@@ -5241,7 +5250,7 @@ class BattleDeciderTest {
                 decided.events().contains(new Event.ForcedDestroyChoiceAwaited(ORDER, 0, BattleSide.ATTACKER, 0)),
                 "the standard's forced destroy pauses first: " + decided.events());
         assertTrue(
-                decided.events().contains(new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT)),
+                decided.events().contains(new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT, hit(GUARDIAN_UNIT, 9, 4))),
                 "the Guardian destroys the front-line Marine, leaving the supporting one as Spawn "
                         + "Broodling's own candidate: " + decided.events());
         assertTrue(
@@ -5287,7 +5296,7 @@ class BattleDeciderTest {
                 Decider.decide(awaitingCasualty, TWO_PAUSES_CATALOG,
                         new Command.ChooseEndOfDestroyUnitsCasualty(DEFENDER, ORDER, 0, DEFENDER_UNIT_2)));
         assertTrue(
-                chosen.events().contains(new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT_2)),
+                chosen.events().contains(new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT_2, cardEffect(ATTACKER, 39))),
                 "the supporting Marine the side-granular resume used to spare: " + chosen.events());
         assertTrue(
                 chosen.events().stream().anyMatch(Event.SkirmishResolved.class::isInstance),
@@ -5577,9 +5586,9 @@ class BattleDeciderTest {
         assertInstanceOf(Event.SkirmishCardsRevealed.class, decided.events().get(0));
         assertEquals(
                 List.of(
-                        new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT),
+                        new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT, hit(ATTACKER_UNIT, 4, 4)),
                         new Event.SplashTriggerCredited(ORDER, 0, BattleSide.ATTACKER),
-                        new Event.UnitDestroyed(ATTACKER, ATTACKER_UNIT),
+                        new Event.UnitDestroyed(ATTACKER, ATTACKER_UNIT, hit(DEFENDER_UNIT, 6, 5)),
                         new Event.SplashTriggerCredited(ORDER, 0, BattleSide.DEFENDER),
                         new Event.SkirmishResolved(ORDER, 0)),
                 decided.events().subList(1, decided.events().size()),
@@ -5971,7 +5980,7 @@ class BattleDeciderTest {
         assertEquals(
                 List.of(
                         new Event.SkirmishCardsRevealed(ORDER, 0, attackerRevealed, defenderRevealed),
-                        new Event.UnitDestroyed(DEFENDER, WRAITH_UNIT),
+                        new Event.UnitDestroyed(DEFENDER, WRAITH_UNIT, hit(HYDRALISK_UNIT, 5, 5)),
                         new Event.SplashTriggerCredited(ORDER, 0, BattleSide.ATTACKER),
                         new Event.SkirmishResolved(ORDER, 0)),
                 decided.events());
@@ -6016,7 +6025,7 @@ class BattleDeciderTest {
         assertEquals(
                 List.of(
                         new Event.SkirmishCardsRevealed(ORDER, 0, attackerRevealed, defenderRevealed),
-                        new Event.UnitDestroyed(DEFENDER, WRAITH_UNIT),
+                        new Event.UnitDestroyed(DEFENDER, WRAITH_UNIT, hit(HYDRALISK_UNIT, 5, 5)),
                         new Event.SplashTriggerCredited(ORDER, 0, BattleSide.ATTACKER),
                         new Event.SkirmishResolved(ORDER, 0)),
                 decided.events());
@@ -6136,9 +6145,9 @@ class BattleDeciderTest {
                 "the Hydralisk's own support value must not count once the defender's Ensnare nullifies it");
         assertEquals(
                 List.of(
-                        new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT),
+                        new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT, hit(ATTACKER_UNIT, 4, 4)),
                         new Event.SplashTriggerCredited(ORDER, 0, BattleSide.ATTACKER),
-                        new Event.UnitDestroyed(ATTACKER, ATTACKER_UNIT),
+                        new Event.UnitDestroyed(ATTACKER, ATTACKER_UNIT, hit(DEFENDER_UNIT, 6, 5)),
                         new Event.SplashTriggerCredited(ORDER, 0, BattleSide.DEFENDER),
                         new Event.SkirmishResolved(ORDER, 0)),
                 decided.events().subList(1, decided.events().size()));
@@ -6219,7 +6228,7 @@ class BattleDeciderTest {
         DecideOutcome outcome = Decider.decide(state, testCatalog, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
-        assertTrue(decided.events().contains(new Event.UnitDestroyed(DEFENDER, WRAITH_UNIT)),
+        assertTrue(decided.events().contains(new Event.UnitDestroyed(DEFENDER, WRAITH_UNIT, hit(HYDRALISK_UNIT, 5, 5))),
                 "no legal withdrawal destination anywhere: KEY-BG-030 destroys the cloaked unit outright: " + decided.events());
         assertTrue(decided.events().contains(
                 new Event.CloakWithdrawalImpossible(ORDER, 0, BattleSide.DEFENDER, WRAITH_UNIT)));
@@ -6258,7 +6267,7 @@ class BattleDeciderTest {
                 .base(new BaseId(DEFENDER, 0), PLANET, 1)
                 .stack(
                         new Frame.BattleFrame(BattleStep.RESOLVE_SKIRMISHES, ORDER, PLANET, 0, ATTACKER, DEFENDER)
-                                .withSkirmishes(TreePVector.singleton(cloakPendingSkirmish()))
+                                .withSkirmishes(TreePVector.singleton(withRevealedValues(cloakPendingSkirmish(), 5, 5, 6, 5)))
                                 .withPending(Optional.of(PendingBattleDecision.SkirmishResolution.beginning(0)
                                         .withAwaitingCloakWithdrawal(
                                                 HashTreePMap.singleton(BattleSide.DEFENDER, WRAITH_UNIT)))),
@@ -6290,7 +6299,7 @@ class BattleDeciderTest {
                 new Command.DeclineCloakWithdrawal(DEFENDER, ORDER, 0));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
-        assertEquals(new Event.UnitDestroyed(DEFENDER, WRAITH_UNIT), decided.events().get(0));
+        assertEquals(new Event.UnitDestroyed(DEFENDER, WRAITH_UNIT, hit(HYDRALISK_UNIT, 5, 5)), decided.events().get(0));
         assertEquals(new Event.CloakWithdrawalResolved(ORDER, 0, BattleSide.DEFENDER), decided.events().get(1));
         assertEquals(new Event.SkirmishResolved(ORDER, 0), decided.events().get(2));
         assertTrue(decided.events().stream().noneMatch(event -> event instanceof Event.UnitMoved),
@@ -6346,7 +6355,7 @@ class BattleDeciderTest {
         int reason = decided.events().indexOf(
                 new Event.CloakWithdrawalImpossible(ORDER, 0, BattleSide.DEFENDER, WRAITH_UNIT));
         assertTrue(reason >= 0, decided.events()::toString);
-        assertEquals(new Event.UnitDestroyed(DEFENDER, WRAITH_UNIT), decided.events().get(reason + 1));
+        assertEquals(new Event.UnitDestroyed(DEFENDER, WRAITH_UNIT, hit(HYDRALISK_UNIT, 5, 5)), decided.events().get(reason + 1));
         assertTrue(decided.events().stream().noneMatch(Event.CloakWithdrawalAwaited.class::isInstance));
     }
 
@@ -6411,7 +6420,7 @@ class BattleDeciderTest {
                 .unit(groundWithdrawn, avernus, 0)
                 .stack(
                         new Frame.BattleFrame(BattleStep.RESOLVE_SKIRMISHES, ORDER, avernus, 0, ATTACKER, DEFENDER)
-                                .withSkirmishes(TreePVector.singleton(cloakPendingSkirmish()))
+                                .withSkirmishes(TreePVector.singleton(withRevealedValues(cloakPendingSkirmish(), 5, 5, 6, 5)))
                                 .withPending(Optional.of(PendingBattleDecision.SkirmishResolution.beginning(0)
                                         .withAwaitingCloakWithdrawal(
                                                 HashTreePMap.singleton(BattleSide.DEFENDER, groundWithdrawn)))),
@@ -6685,7 +6694,7 @@ class BattleDeciderTest {
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(
-                        new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT),
+                        new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT, cardEffect(ATTACKER, 9051)),
                         new Event.StartOfBattleForcedDestroyResolved(ORDER),
                         new Event.BattleSideAwaited(ORDER, BattleSide.DEFENDER)),
                 decided.events());
@@ -6999,7 +7008,7 @@ class BattleDeciderTest {
                 state, CATALOG, new Command.UseConsume(ATTACKER, ORDER, CONSUME_CARD, Optional.of(DEFILER_UNIT)));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
-        assertEquals(new Event.UnitDestroyed(ATTACKER, DEFILER_UNIT), decided.events().get(0));
+        assertEquals(new Event.UnitDestroyed(ATTACKER, DEFILER_UNIT, cardEffect(ATTACKER, 25)), decided.events().get(0));
         Event.CombatCardsDrawn drawn = assertInstanceOf(Event.CombatCardsDrawn.class, decided.events().get(1));
         assertEquals(ATTACKER, drawn.player());
         assertEquals(3, drawn.hand().size());
@@ -7063,7 +7072,7 @@ class BattleDeciderTest {
                 state, CATALOG, new Command.UseConsume(ATTACKER, ORDER, CONSUME_CARD, Optional.of(gantrithor)));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
-        assertEquals(new Event.UnitDestroyed(ATTACKER, gantrithor), decided.events().get(0));
+        assertEquals(new Event.UnitDestroyed(ATTACKER, gantrithor, cardEffect(ATTACKER, 25)), decided.events().get(0));
         assertTrue(decided.events().contains(new Event.BattleSideAwaited(ORDER, BattleSide.DEFENDER)));
         assertEquals(
                 new Event.HeroRetaliationPending(ATTACKER, gantrithor, PLANET),
@@ -7411,7 +7420,7 @@ class BattleDeciderTest {
                 List.of(
                         new Event.EventCardDiscardedFromPlayArea(ATTACKER, RETREAT_EVENT_CARD),
                         new Event.UnitMoved(ATTACKER_UNIT, PLANET, 1),
-                        new Event.UnitDestroyed(ATTACKER, ATTACKER_UNIT_2),
+                        new Event.UnitDestroyed(ATTACKER, ATTACKER_UNIT_2, couldNotLeave(UnitLossCause.Obstacle.AREA_FULL)),
                         new Event.BattleConcluded(ORDER, PLANET, 0, ATTACKER, DEFENDER),
                         new Event.OrderReturned(ORDER, PLANET),
                         new Event.ExecutionTurnAdvanced(DEFENDER)),
@@ -7506,7 +7515,7 @@ class BattleDeciderTest {
                 List.of(
                         new Event.EventCardDiscardedFromPlayArea(DEFENDER, RETREAT_EVENT_CARD),
                         new Event.UnitMoved(DEFENDER_UNIT, PLANET, 1),
-                        new Event.UnitDestroyed(ATTACKER, ATTACKER_UNIT),
+                        new Event.UnitDestroyed(ATTACKER, ATTACKER_UNIT, overUnitLimit()),
                         new Event.BattleConcluded(ORDER, PLANET, 0, ATTACKER, DEFENDER),
                         new Event.OrderReturned(ORDER, PLANET),
                         new Event.ExecutionTurnAdvanced(DEFENDER)),
@@ -7585,7 +7594,7 @@ class BattleDeciderTest {
 
         assertEquals(
                 List.of(
-                        new Event.UnitDestroyed(ATTACKER, MARINE_7),
+                        new Event.UnitDestroyed(ATTACKER, MARINE_7, overUnitLimit()),
                         new Event.BattleConcluded(ORDER, PLANET, 0, ATTACKER, DEFENDER),
                         new Event.OrderReturned(ORDER, PLANET),
                         new Event.ExecutionTurnAdvanced(DEFENDER)),
@@ -7760,7 +7769,7 @@ class BattleDeciderTest {
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertTrue(decided.events().contains(new Event.UnitMoved(MUTALISK_0, HYDRAX, 3)));
-        assertTrue(decided.events().contains(new Event.UnitDestroyed(ATTACKER, HYDRALISK_0)));
+        assertTrue(decided.events().contains(new Event.UnitDestroyed(ATTACKER, HYDRALISK_0, couldNotLeave(UnitLossCause.Obstacle.AREA_RESTRICTED))));
         assertFalse(decided.events().contains(new Event.UnitMoved(HYDRALISK_0, HYDRAX, 3)));
     }
 
@@ -7783,7 +7792,7 @@ class BattleDeciderTest {
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(new Event.UnitMoved(HYDRALISK_1, HYDRAX, 0), decided.events().get(1));
-        assertEquals(new Event.UnitDestroyed(ATTACKER, HYDRALISK_0), decided.events().get(2));
+        assertEquals(new Event.UnitDestroyed(ATTACKER, HYDRALISK_0, couldNotLeave(UnitLossCause.Obstacle.AREA_FULL)), decided.events().get(2));
     }
 
     @Test
@@ -8179,7 +8188,7 @@ class BattleDeciderTest {
                 DecideOutcome.Decided.class,
                 Decider.decide(afterDecline, CATALOG, new Command.ChooseSkirmishTarget(DEFENDER, ORDER, 0, DEFENDER_UNIT)));
         assertTrue(
-                chosen.events().contains(new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT)),
+                chosen.events().contains(new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT, hitInsteadOf(WRAITH_UNIT, new UnitId(ATTACKER, CatalogFixtures.ZERG_LURKER, 0), 8, 7))),
                 "the supporting Marine the one-sided barrier used to spare: " + chosen.events());
         assertTrue(
                 chosen.events().stream().anyMatch(Event.SkirmishResolved.class::isInstance),
@@ -8478,7 +8487,7 @@ class BattleDeciderTest {
         assertEquals(
                 List.of(
                         new Event.SkirmishCardsRevealed(ORDER, 0, attackerRevealed, defenderRevealed),
-                        new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT),
+                        new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT, hit(ATTACKER_UNIT, 6, 4)),
                         new Event.SplashTriggerCredited(ORDER, 0, BattleSide.ATTACKER),
                         new Event.SkirmishResolved(ORDER, 0, HashTreePSet.empty(), expectedTriggered),
                         new Event.BattleStepAdvanced(BattleStep.RESOLVE_SPLASH_DAMAGE)),
@@ -8549,7 +8558,7 @@ class BattleDeciderTest {
 
         DecideOutcome first = Decider.decide(state, testCatalog, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
         DecideOutcome.Decided firstDecided = assertInstanceOf(DecideOutcome.Decided.class, first);
-        assertTrue(firstDecided.events().contains(new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT)));
+        assertTrue(firstDecided.events().contains(new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT, hit(ATTACKER_UNIT, 6, 4))));
         assertTrue(firstDecided.events().contains(new Event.SplashTriggerCredited(ORDER, 0, BattleSide.ATTACKER)));
         assertEquals(TreePVector.empty(), onlySkirmishResolved(firstDecided.events()).triggeredSplash());
 
@@ -8558,7 +8567,7 @@ class BattleDeciderTest {
         DecideOutcome.Decided secondDecided = assertInstanceOf(DecideOutcome.Decided.class, second);
         assertEquals(TreePVector.empty(), onlySkirmishResolved(secondDecided.events()).triggeredSplash());
         assertFalse(
-                secondDecided.events().contains(new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT_2)),
+                secondDecided.events().stream().anyMatch(Event.UnitDestroyed.class::isInstance),
                 "the surviving defender is never splashed: the splash card's own skirmish destroyed nothing");
         assertFalse(secondDecided.events().stream().anyMatch(Event.SplashCasualtyResolved.class::isInstance));
 
@@ -8623,7 +8632,7 @@ class BattleDeciderTest {
         DecideOutcome choice = Decider.decide(
                 awaiting, testCatalog, new Command.ChooseSplashCasualty(DEFENDER, ORDER, DEFENDER_UNIT_2));
         DecideOutcome.Decided choiceDecided = assertInstanceOf(DecideOutcome.Decided.class, choice);
-        assertTrue(choiceDecided.events().contains(new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT_2)));
+        assertTrue(choiceDecided.events().contains(new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT_2, splash(ATTACKER, 9021))));
     }
 
     /**
@@ -8762,7 +8771,7 @@ class BattleDeciderTest {
                 state, testCatalog, new Command.ChooseSplashCasualty(DEFENDER, ORDER, groundVictim)));
         assertEquals(
                 List.of(
-                        new Event.UnitDestroyed(DEFENDER, groundVictim),
+                        new Event.UnitDestroyed(DEFENDER, groundVictim, splash(ATTACKER, 9022)),
                         new Event.SplashCasualtyResolved(
                                 ORDER, new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, SPLASH_GROUND_ONLY_CARD), false)),
                 first.events());
@@ -8774,7 +8783,7 @@ class BattleDeciderTest {
         // and no triggered splash left) — beside the point of this test, Step 8's own ordering.
         assertEquals(
                 List.of(
-                        new Event.UnitDestroyed(DEFENDER, flyingVictim),
+                        new Event.UnitDestroyed(DEFENDER, flyingVictim, splash(ATTACKER, 9023)),
                         new Event.SplashCasualtyResolved(
                                 ORDER, new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, SPLASH_UNRESTRICTED_CARD), false)),
                 second.events().subList(0, 2));
@@ -8819,7 +8828,7 @@ class BattleDeciderTest {
         // and no triggered splash left) — beside the point of this test, KEY-BG-120's own routing.
         assertEquals(
                 List.of(
-                        new Event.UnitDestroyed(DEFENDER, groundVictim),
+                        new Event.UnitDestroyed(DEFENDER, groundVictim, splash(ATTACKER, 9026)),
                         new Event.SplashCasualtyResolved(
                                 ORDER, new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, returnsToDeckSplashCardId), true)),
                 decided.events().subList(0, 2));
@@ -9013,7 +9022,7 @@ class BattleDeciderTest {
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
-                List.of(new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT_2), new Event.SkirmishResolved(ORDER, 0)),
+                List.of(new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT_2, cardEffect(ATTACKER, 9048)), new Event.SkirmishResolved(ORDER, 0)),
                 decided.events());
     }
 
@@ -9198,7 +9207,7 @@ class BattleDeciderTest {
                 state, testCatalog, new Command.ChooseForcedDestroyTarget(DEFENDER, ORDER, 0, DEFENDER_UNIT_2));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
-        assertEquals(new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT_2), decided.events().get(0));
+        assertEquals(new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT_2, cardEffect(ATTACKER, 9050)), decided.events().get(0));
         Event.SkirmishCardsRevealed revealed =
                 assertInstanceOf(Event.SkirmishCardsRevealed.class, decided.events().get(1));
         assertEquals(
@@ -9261,7 +9270,7 @@ class BattleDeciderTest {
         DecideOutcome destroyOutcome = Decider.decide(
                 afterFlip, testCatalog, new Command.ChooseForcedDestroyTarget(DEFENDER, ORDER, 0, DEFENDER_QUEEN));
         DecideOutcome.Decided destroyed = assertInstanceOf(DecideOutcome.Decided.class, destroyOutcome);
-        assertEquals(new Event.UnitDestroyed(DEFENDER, DEFENDER_QUEEN), destroyed.events().get(0));
+        assertEquals(new Event.UnitDestroyed(DEFENDER, DEFENDER_QUEEN, cardEffect(ATTACKER, 318)), destroyed.events().get(0));
         Event.SkirmishCardsRevealed revealed =
                 assertInstanceOf(Event.SkirmishCardsRevealed.class, destroyed.events().get(1));
 
@@ -9330,7 +9339,7 @@ class BattleDeciderTest {
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertTrue(
-                decided.events().contains(new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT_2)),
+                decided.events().contains(new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT_2, cardEffect(ATTACKER, 9048))),
                 "validated against the ability that actually paused, not the first one of its type: "
                         + decided.events());
         assertTrue(

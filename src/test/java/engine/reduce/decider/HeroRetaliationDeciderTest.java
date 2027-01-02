@@ -1,5 +1,6 @@
 package engine.reduce.decider;
 
+import static engine.UnitLossFixtures.unitEffect;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -13,11 +14,14 @@ import engine.reduce.applier.Applier;
 import engine.reduce.decider.Decider.DecideOutcome;
 import engine.rules.RuleId;
 import engine.state.BaseId;
+import engine.state.BattleStep;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.GameStateBuilder;
 import engine.state.HeroRetaliationTarget;
 import engine.state.InstallationId;
+import engine.state.OrderId;
+import engine.state.OrderType;
 import engine.state.PlanetId;
 import engine.state.PlayerId;
 import engine.state.RegroupingStep;
@@ -71,6 +75,24 @@ class HeroRetaliationDeciderTest {
         GameState next = Applier.applyAll(state, decided.events());
         assertTrue(next.flow().stack().isEmpty());
         assertTrue(next.units().get(target) == null);
+    }
+
+    /** A dying hero's revenge can hit a unit of the battle it fell in, which then knows why it is gone. */
+    @Test
+    void aUnitDestroyedDuringABattleIsFiledWithThatBattle() {
+        UnitId target = new UnitId(ENEMY, CatalogFixtures.TERRAN_MARINE, 0);
+        OrderId order = new OrderId(OWNER, OrderType.MOBILIZE, false, 0);
+        GameState state = pendingRetaliation()
+                .stack(
+                        new Frame.HeroRetaliationFrame(OWNER, HERO, PLANET),
+                        new Frame.BattleFrame(BattleStep.RESOLVE_SKIRMISHES, order, PLANET, 1, OWNER, ENEMY))
+                .unit(target, PLANET, 1).build();
+
+        GameState next = Applier.apply(state, new Event.HeroRetaliationTargetDestroyed(
+                OWNER, new HeroRetaliationTarget.DestroyUnit(target)));
+
+        Frame.BattleFrame battle = assertInstanceOf(Frame.BattleFrame.class, next.flow().stack().get(0));
+        assertEquals(unitEffect(OWNER, HERO), battle.losses().get(target));
     }
 
     @Test

@@ -1,5 +1,6 @@
 package engine.reduce.decider;
 
+import static engine.UnitLossFixtures.givenUp;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
@@ -374,7 +375,7 @@ class EventCardDeciderUnitGiftTest {
         assertEquals(
                 List.of(
                         new Event.EventCardExecuted(KERRIGAN, SCOUTING_PARTY, new EventCardLocation.Discarded()),
-                        new Event.UnitDestroyed(KERRIGAN, zergling(5)),
+                        new Event.UnitDestroyed(KERRIGAN, zergling(5), givenUp(true)),
                         new Event.UnitsGrantedByEventCard(KERRIGAN, SCOUTING_PARTY,
                                 HashTreePSet.from(List.of(zergling(8), zergling(9))), GameStateFixtures.PRIDEWATER, 2)),
                 decided.events());

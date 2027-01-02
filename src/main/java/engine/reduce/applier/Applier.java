@@ -406,10 +406,12 @@ public final class Applier {
 
     /**
      * {@code RuleId.CORE_BG_060}/{@code RuleId.UNIT_BG_070}: removes {@code event.unit()} from
-     * {@code GameState.units()} — returned to its owner's unused-components pile.
+     * {@code GameState.units()} — returned to its owner's unused-components pile — and files the
+     * reason with the battle it was lost in, if one is open.
      */
     private static GameState applyUnitDestroyed(GameState state, Event.UnitDestroyed event) {
-        return withUnits(state, state.units().minus(event.unit()));
+        return BattleApplier.withLoss(
+                withUnits(state, state.units().minus(event.unit())), event.unit(), event.cause());
     }
 
     /**

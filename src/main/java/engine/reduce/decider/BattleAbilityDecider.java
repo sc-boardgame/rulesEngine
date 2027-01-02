@@ -43,6 +43,7 @@ import engine.state.PlayerId;
 import engine.state.Rng;
 import engine.state.Unit;
 import engine.state.UnitId;
+import engine.state.UnitLossCause;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -297,7 +298,12 @@ final class BattleAbilityDecider {
         }
 
         List<Event> events = new ArrayList<>();
-        events.add(new Event.UnitDestroyed(expected, choose.target()));
+        events.add(new Event.UnitDestroyed(expected, choose.target(), new UnitLossCause.CardEffect(
+                ownerController,
+                pending.heroSource().isPresent()
+                        ? Optional.empty()
+                        : BattleQuery.cardGranting(state, catalog, ownerController, List.of(), ability),
+                pending.heroSource())));
         events.add(new Event.StartOfBattleForcedDestroyResolved(choose.order()));
         events.addAll(closeStartOfBattleTurn(state, catalog, state.rng(), frame, abilityOwner));
         return new Decider.DecideOutcome.Decided(events);
@@ -402,7 +408,8 @@ final class BattleAbilityDecider {
                 return new Decider.DecideOutcome.Refused(
                         new Rejection.UnitNotInContestedArea(unit, frame.planet(), frame.areaIndex(), RuleId.BTL_BG_030));
             }
-            events.add(new Event.UnitDestroyed(use.player(), unit));
+            events.add(new Event.UnitDestroyed(use.player(), unit, new UnitLossCause.CardEffect(
+                    use.player(), Optional.of(use.ability()), Optional.empty())));
         } else {
             if (player.workerPool().available() <= 0) {
                 return new Decider.DecideOutcome.Refused(new Rejection.NoWorkersAvailable(RuleId.BTL_BG_030));
@@ -651,7 +658,8 @@ final class BattleAbilityDecider {
                 placed++;
                 events.add(new Event.UnitMoved(unit, frame.planet(), use.destAreaIndex()));
             } else {
-                events.add(new Event.UnitDestroyed(use.player(), unit));
+                events.add(new Event.UnitDestroyed(
+                        use.player(), unit, BattleOutcomeDecider.couldNotEnter(destArea, type)));
             }
         }
         // RuleId.BTL_BG_260/UNIT_BG_010: when the defender retreats this way, the attacker is left

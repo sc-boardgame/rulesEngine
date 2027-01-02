@@ -5,6 +5,9 @@ import engine.state.Flow;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.HeroRetaliationTarget;
+import engine.state.UnitId;
+import engine.state.UnitLossCause;
+import java.util.Optional;
 import org.pcollections.PVector;
 
 /**
@@ -30,7 +33,7 @@ final class HeroRetaliationApplier {
 
     /**
      * Removes {@code event.target()}'s own named unit/base/installation from its {@code GameState}
-     * map, then pops {@code Frame.HeroRetaliationFrame}.
+     * map, then pops {@code Frame.HeroRetaliationFrame}. A unit lost in the battle below it is filed there.
      */
     static GameState applyHeroRetaliationTargetDestroyed(GameState state, Event.HeroRetaliationTargetDestroyed event) {
         GameState destroyed = switch (event.target()) {
@@ -39,7 +42,12 @@ final class HeroRetaliationApplier {
             case HeroRetaliationTarget.DestroyInstallation t ->
                     Applier.withInstallations(state, state.installations().minus(t.installation()));
         };
-        return popFrame(destroyed);
+        GameState popped = popFrame(destroyed);
+        return event.target() instanceof HeroRetaliationTarget.DestroyUnit(UnitId unit)
+                && state.flow().stack().get(0) instanceof Frame.HeroRetaliationFrame frame
+                ? BattleApplier.withLoss(popped, unit, new UnitLossCause.CardEffect(
+                        event.player(), Optional.empty(), Optional.of(frame.hero())))
+                : popped;
     }
 
     /** Declining pops {@code Frame.HeroRetaliationFrame}, nothing else. */

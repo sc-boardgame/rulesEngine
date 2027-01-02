@@ -1,5 +1,6 @@
 package engine.reduce.decider;
 
+import static engine.UnitLossFixtures.couldNotLeave;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -38,6 +39,7 @@ import engine.state.Transport;
 import engine.state.TransportId;
 import engine.state.Unit;
 import engine.state.UnitId;
+import engine.state.UnitLossCause;
 import engine.state.WorkerPool;
 import java.util.ArrayList;
 import java.util.List;
@@ -668,7 +670,7 @@ class EventCardDeciderResourceTransportGalaxyTest {
                 List.of(
                         new Event.EventCardExecuted(KERRIGAN, card, new EventCardLocation.Discarded()),
                         new Event.UnitMoved(marine, TARSONIS, 1),
-                        new Event.UnitDestroyed(KERRIGAN, zealot)),
+                        new Event.UnitDestroyed(KERRIGAN, zealot, couldNotLeave(UnitLossCause.Obstacle.AREA_FULL))),
                 decided.events());
     }
 
