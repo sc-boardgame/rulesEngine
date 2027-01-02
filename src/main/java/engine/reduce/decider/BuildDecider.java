@@ -26,6 +26,7 @@ import engine.query.ConstructionQuery;
 import engine.query.FactionSheetQuery;
 import engine.query.LeadershipChoiceQuery;
 import engine.query.OrderPlacementQuery;
+import engine.query.OrderUseQuery;
 import engine.query.ResourcePaymentQuery;
 import engine.query.ResourcePaymentQuery.CardPayment;
 import engine.query.ResourcePaymentQuery.LegalPaymentOutcome;
@@ -77,7 +78,7 @@ final class BuildDecider {
      * none is, this was the order's last reachable sub-step, so it closes out exactly like a
      * non-Build {@code Command.ExecuteOrder} would: a bare {@code Event.OrderReturned}, with
      * {@code Decider.closeOrderTail} supplying the turn-advance-or-phase-end tail once this
-     * returns.
+     * returns. An order that built nothing ends with the Event-card option ({@code RuleId.EXEC_BG_055}).
      */
     static Decider.DecideOutcome decidePassBuildStep(GameState state, Catalog catalog, Command.PassBuildStep pass) {
         BuildFrameCheck check = currentBuildFrame(state, pass.player(), pass.order());
@@ -96,6 +97,10 @@ final class BuildDecider {
             return new Decider.DecideOutcome.Decided(List.of(
                     new Event.LeadershipBuildOrderFinished(pass.order()),
                     new Event.WorkersRetrieved(pass.player())));
+        }
+        if (OrderUseQuery.endingDrawsEventCard(state, pass.player())) {
+            return new Decider.DecideOutcome.Decided(
+                    ExecutionDecider.closeUnusedOrder(state, pass.order(), buildFrame.planet()));
         }
         return new Decider.DecideOutcome.Decided(List.of(new Event.OrderReturned(pass.order(), buildFrame.planet(),
                 SpecialOrderQuery.returnsToSpecialOrderPool(state, catalog, pass.order(), buildFrame.planet()))));

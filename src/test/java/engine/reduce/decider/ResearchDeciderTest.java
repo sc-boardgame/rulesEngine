@@ -387,17 +387,17 @@ class ResearchDeciderTest {
 
     // -- RCH-BG-020: Command.PassResearchStep --
 
+    /** {@code RuleId.RCH_BG_040}: the Combat cards must be drawn. */
     @Test
-    void passResearchStepAtCombatCardsAdvancesToTechnology() {
+    void passResearchStepAtCombatCardsIsRefused() {
         OrderId order = new OrderId(KERRIGAN, OrderType.RESEARCH, false, 0);
         GameState state = researchFrameState(KERRIGAN, player(KERRIGAN, Faction.OVERMIND), order, ResearchStep.COMBAT_CARDS)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.PassResearchStep(KERRIGAN, order));
 
-        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
-        assertEquals(
-                List.of(new Event.ResearchStepAdvanced(order, ResearchStep.TECHNOLOGY)), decided.events());
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.WrongResearchStep(ResearchStep.COMBAT_CARDS, RuleId.RCH_BG_040), refused.rejection());
     }
 
     @Test

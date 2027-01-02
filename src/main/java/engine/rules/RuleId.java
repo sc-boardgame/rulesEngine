@@ -88,6 +88,7 @@ public enum RuleId {
     EXEC_BG_030,
     EXEC_BG_040,
     EXEC_BG_050,
+    EXEC_BG_055,
     EXEC_BW_055,
     EXEC_BG_060,
     EXEC_BG_070,

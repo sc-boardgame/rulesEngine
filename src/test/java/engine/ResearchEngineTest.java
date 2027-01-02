@@ -118,10 +118,10 @@ class ResearchEngineTest {
                 assertInstanceOf(Frame.ResearchFrame.class, afterExecute.state().flow().stack().get(0));
         assertEquals(ResearchStep.COMBAT_CARDS, openedFrame.step());
 
-        // legalCommands at Step 2 offers the draw and the decline, not a purchase (wrong step).
+        // legalCommands at Step 2 offers only the draw: it can't be declined (RCH-BG-040).
         List<Command> atStepTwo = engine.legalCommands(afterExecute.state(), TASSADAR);
         assertTrue(atStepTwo.contains(new Command.DrawResearchCombatCards(TASSADAR, order)));
-        assertTrue(atStepTwo.contains(new Command.PassResearchStep(TASSADAR, order)));
+        assertFalse(atStepTwo.contains(new Command.PassResearchStep(TASSADAR, order)));
         assertFalse(atStepTwo.stream().anyMatch(c -> c instanceof Command.PurchaseTechnology));
 
         // RCH-BG-040: drawing three Combat cards advances to Step 3.
@@ -159,27 +159,26 @@ class ResearchEngineTest {
         assertFalse(finalState.orders().containsKey(order), "the returned order's token is gone");
     }
 
-    /** {@code RuleId.RCH_BG_020}: declining both remaining sub-steps closes the order with no purchase and no draw. */
+    /** {@code RuleId.RCH_BG_020}: declining the technology closes the order with no purchase. */
     @Test
-    void decliningBothRemainingSubStepsClosesTheOrderWithNoSideEffects() {
+    void decliningTheTechnologyClosesTheOrder() {
         OrderId order = new OrderId(TASSADAR, OrderType.RESEARCH, false, 0);
         GameState state = initialState();
         ReduceResult.Reduced afterExecute = assertInstanceOf(
                 ReduceResult.Reduced.class, engine.reduce(state, new Command.ExecuteOrder(TASSADAR, order)));
 
-        ReduceResult.Reduced afterFirstPass = assertInstanceOf(ReduceResult.Reduced.class,
-                engine.reduce(afterExecute.state(), new Command.PassResearchStep(TASSADAR, order)));
+        ReduceResult.Reduced afterDraw = assertInstanceOf(ReduceResult.Reduced.class,
+                engine.reduce(afterExecute.state(), new Command.DrawResearchCombatCards(TASSADAR, order)));
         Frame.ResearchFrame atTechnologyStep =
-                assertInstanceOf(Frame.ResearchFrame.class, afterFirstPass.state().flow().stack().get(0));
+                assertInstanceOf(Frame.ResearchFrame.class, afterDraw.state().flow().stack().get(0));
         assertEquals(ResearchStep.TECHNOLOGY, atTechnologyStep.step());
 
-        ReduceResult.Reduced afterSecondPass = assertInstanceOf(ReduceResult.Reduced.class,
-                engine.reduce(afterFirstPass.state(), new Command.PassResearchStep(TASSADAR, order)));
-        assertEquals(new Event.OrderReturned(order, ABADDON), afterSecondPass.events().get(0));
+        ReduceResult.Reduced afterPass = assertInstanceOf(ReduceResult.Reduced.class,
+                engine.reduce(afterDraw.state(), new Command.PassResearchStep(TASSADAR, order)));
+        assertEquals(new Event.OrderReturned(order, ABADDON), afterPass.events().get(0));
 
-        Player tassadarAfter = afterSecondPass.state().players().get(TASSADAR);
+        Player tassadarAfter = afterPass.state().players().get(TASSADAR);
         assertEquals(HashTreePSet.singleton(RECALL_CARD), tassadarAfter.technologyDeck(), "no purchase happened");
-        assertTrue(tassadarAfter.hand().isEmpty(), "no draw happened");
     }
 
     /**
@@ -203,13 +202,13 @@ class ResearchEngineTest {
         assertOfferedCommandsAreAllAccepted(atCombatCards);
         List<Command> offeredAtCombatCards = engine.legalCommands(atCombatCards, TASSADAR);
         assertTrue(offeredAtCombatCards.contains(new Command.DrawResearchCombatCards(TASSADAR, order)));
-        assertTrue(offeredAtCombatCards.contains(new Command.PassResearchStep(TASSADAR, order)));
+        assertFalse(offeredAtCombatCards.contains(new Command.PassResearchStep(TASSADAR, order)));
         assertFalse(offeredAtCombatCards.stream().anyMatch(c -> c instanceof Command.PurchaseTechnology));
         assertFalse(offeredAtCombatCards.stream().anyMatch(c -> c instanceof Command.ChooseSpecialResearchCapability));
         assertInstanceOf(ReduceResult.Refused.class, engine.reduce(
                 atCombatCards, new Command.PurchaseTechnology(TASSADAR, order, "Recall", new Payment(Map.of()))));
 
-        GameState atTechnology = reduced(engine.reduce(atCombatCards, new Command.PassResearchStep(TASSADAR, order)));
+        GameState atTechnology = reduced(engine.reduce(atCombatCards, new Command.DrawResearchCombatCards(TASSADAR, order)));
         assertOfferedCommandsAreAllAccepted(atTechnology);
         List<Command> offeredAtTechnology = engine.legalCommands(atTechnology, TASSADAR);
         assertTrue(offeredAtTechnology.stream().anyMatch(c -> c instanceof Command.PurchaseTechnology purchase

@@ -22,6 +22,7 @@ import engine.state.BattleStep;
 import engine.state.BuildingType;
 import engine.state.CardId;
 import engine.state.Flow;
+import engine.state.EventCardId;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.GameStateBuilder;
@@ -1880,8 +1881,9 @@ class MobilizeDeciderTest {
 
     // -- MOB-BG-020: Command.PassMobilizeStep --
 
+    /** {@code RuleId.EXEC_BG_055}: no unit moved, so Kerrigan draws an Event card. */
     @Test
-    void passMobilizeStepWithNoUnitsMovedClosesTheOrderOutImmediately() {
+    void passMobilizeStepWithNoUnitsMovedDrawsAnEventCard() {
         OrderId id = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 3);
         GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansMobilizeFrameOpen();
 
@@ -1891,6 +1893,7 @@ class MobilizeDeciderTest {
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(
+                        new Event.EventCardDrawn(GameStateFixtures.KERRIGAN, new EventCardId(0)),
                         new Event.OrderReturned(id, GameStateFixtures.PRIDEWATER),
                         new Event.ExecutionTurnAdvanced(GameStateFixtures.RAYNOR)),
                 decided.events());

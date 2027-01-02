@@ -244,8 +244,8 @@ final class ExecutionDecider {
      * mandatory {@code RuleId.RCH_BG_030} Event-card draw together, reusing {@code
      * Event.EventCardDrawn} verbatim (the same context-free shape every other Event-card draw in
      * the engine already uses). Every other case — a Build order with neither a friendly base nor
-     * unit at all ({@code RuleId.BLD_BG_070}) — emits a bare {@code Event.OrderReturned}; {@code
-     * Decider.closeOrderTail} supplies the turn-advance-or-phase-end tail once this returns.
+     * unit at all ({@code RuleId.BLD_BG_070}) — can do nothing, so {@link #closeUnusedOrder} ends it;
+     * {@code Decider.closeOrderTail} supplies the turn-advance-or-phase-end tail once this returns.
      *
      * <p>{@code RuleId.EXEC_BW_055} (Brood War): ahead of every type-specific branch above, a
      * genuinely gold order ({@code id.special()}) executed off a planet where {@code id.owner()}
@@ -397,9 +397,22 @@ final class ExecutionDecider {
             leading.addAll(ScenarioDecider.drawEventCard(state, id.owner()));
             return new Decider.DecideOutcome.Decided(leading);
         }
-        leading.add(new Event.OrderReturned(id, order.planet(), overrideCard.isEmpty() && outsidePool.isEmpty()
-                && SpecialOrderQuery.returnsToSpecialOrderPool(state, catalog, id, order.planet())));
+        leading.addAll(closeUnusedOrder(state, id, order.planet()));
         return new Decider.DecideOutcome.Decided(leading);
+    }
+
+    /**
+     * {@code RuleId.EXEC_BG_055}: {@code order} ends without having done anything, so it counts as the
+     * Event-card option ({@code RuleId.EXEC_BG_050}): its owner draws, and a special token goes back to
+     * his unused orders. The unplayed Overmind has no Event cards and only returns the token.
+     */
+    static List<Event> closeUnusedOrder(GameState state, OrderId order, PlanetId planet) {
+        List<Event> events = new ArrayList<>();
+        if (!ScenarioQuery.isUnplayedOvermind(state, order.owner())) {
+            events.addAll(ScenarioDecider.drawEventCard(state, order.owner()));
+        }
+        events.add(new Event.OrderReturned(order, planet));
+        return events;
     }
 
     /**
@@ -434,9 +447,7 @@ final class ExecutionDecider {
             return new Decider.DecideOutcome.Refused(new Rejection.ForbiddenInScenario(RuleId.SCEN_BW_570));
         }
         PlanetId planet = state.orders().get(id).planet();
-        List<Event> events = new ArrayList<>(ScenarioDecider.drawEventCard(state, take.player()));
-        events.add(new Event.OrderReturned(id, planet));
-        return new Decider.DecideOutcome.Decided(events);
+        return new Decider.DecideOutcome.Decided(closeUnusedOrder(state, id, planet));
     }
 
     /**
