@@ -1,5 +1,6 @@
 package engine.reduce.decider;
 
+import static engine.UnitLossFixtures.givenUp;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -276,10 +277,10 @@ class ScenarioRulesTest {
     @Test
     void teamTwoWinsOverTheHeroesOrOnPoints() {
         GameState oneLeft = Applier.apply(QUEST, new Event.UnitDestroyed(
-                heroes(QUEST).get(0).id().owner(), heroes(QUEST).get(0).id()));
+                heroes(QUEST).get(0).id().owner(), heroes(QUEST).get(0).id(), givenUp(false)));
         assertEquals(List.of(), ScenarioDecider.victory(oneLeft));
         Unit last = heroes(oneLeft).get(0);
-        GameState none = Applier.apply(oneLeft, new Event.UnitDestroyed(last.id().owner(), last.id()));
+        GameState none = Applier.apply(oneLeft, new Event.UnitDestroyed(last.id().owner(), last.id(), givenUp(false)));
         assertWon(none, ScenarioGoal.BOTH_HEROES_DESTROYED, Faction.OVERMIND, Faction.MENGSK);
 
         PlayerId overmind = player(QUEST, Faction.OVERMIND);
@@ -537,7 +538,7 @@ class ScenarioRulesTest {
         PlayerId raynor = player(DESPERATE, Faction.RAYNOR);
         assertEquals(List.of(), ScenarioDecider.victory(inRound(DESPERATE, 5)));
         assertWon(inRound(DESPERATE, 6), ScenarioGoal.ROUNDS_SURVIVED, Faction.RAYNOR);
-        assertWon(Applier.apply(DESPERATE, new Event.UnitDestroyed(raynor, heroes(DESPERATE).get(0).id())),
+        assertWon(Applier.apply(DESPERATE, new Event.UnitDestroyed(raynor, heroes(DESPERATE).get(0).id(), givenUp(false))),
                 ScenarioGoal.RAYNOR_DEFEATED, Faction.OVERMIND);
         assertWon(Applier.apply(DESPERATE, new Event.BaseDestroyed(raynor, new BaseId(raynor, 0))),
                 ScenarioGoal.RAYNOR_DEFEATED, Faction.OVERMIND);
@@ -794,11 +795,11 @@ class ScenarioRulesTest {
         List<UnitId> there = ownUnits(TRUMP, ZERG).stream()
                 .filter(id -> TRUMP.units().get(id).inArea().orElseThrow().planet().equals(TARSONIS)).toList();
         events.add(moved(there.get(0), TARSONIS, elsewhere));
-        there.subList(1, 3).forEach(id -> events.add(new Event.UnitDestroyed(ZERG, id)));
+        there.subList(1, 3).forEach(id -> events.add(new Event.UnitDestroyed(ZERG, id, givenUp(false))));
         events.add(moved(ownUnits(TRUMP, aldaris).get(0), TARSONIS, base.areaIndex()));
         GameState occupied = Applier.applyAll(TRUMP, events);
         assertTrue(regroup(occupied).stream().noneMatch(Event.BaseDestroyed.class::isInstance));
-        GameState alone = Applier.apply(occupied, new Event.UnitDestroyed(ZERG, there.get(0)));
+        GameState alone = Applier.apply(occupied, new Event.UnitDestroyed(ZERG, there.get(0), givenUp(false)));
         assertTrue(regroup(alone).contains(new Event.BaseDestroyed(ZERG, base.id())));
     }
 

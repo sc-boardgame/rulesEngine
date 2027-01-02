@@ -1,5 +1,6 @@
 package engine;
 
+import static engine.UnitLossFixtures.givenUp;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -1899,10 +1900,10 @@ class EngineTest {
                         new Frame.BattleFrame(
                                 BattleStep.RESOLVE_SKIRMISHES, order, GameStateFixtures.PRIDEWATER, 0,
                                 GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
-                                .withSkirmishes(TreePVector.singleton(new Skirmish(
+                                .withSkirmishes(TreePVector.singleton(UnitLossFixtures.withRevealedValues(new Skirmish(
                                         hydralisk, wraith, HashTreePSet.empty(),
                                         new Skirmish.CardPlacement(Optional.of(zergStandard), Optional.empty(), false),
-                                        new Skirmish.CardPlacement(Optional.of(terranStandard), Optional.empty(), false))))
+                                        new Skirmish.CardPlacement(Optional.of(terranStandard), Optional.empty(), false)), 5, 5, 6, 5)))
                                 .withPending(Optional.of(PendingBattleDecision.SkirmishResolution.beginning(0)
                                         .withAwaitingCloakWithdrawal(
                                                 HashTreePMap.singleton(BattleSide.ATTACKER, hydralisk)))),
@@ -3405,7 +3406,7 @@ class EngineTest {
         ReduceResult.Reduced destroyed = assertInstanceOf(ReduceResult.Reduced.class,
                 engine.reduce(state, new Command.DestroyUnit(kerrigan, zergling)));
 
-        assertEquals(List.of(new Event.UnitDestroyed(kerrigan, zergling)), destroyed.events());
+        assertEquals(List.of(new Event.UnitDestroyed(kerrigan, zergling, givenUp(false))), destroyed.events());
         GameState next = destroyed.state();
         assertFalse(next.units().containsKey(zergling), "the unit is gone from state");
         assertEquals(stackBefore, next.flow().stack().get(0), "the open BuildFrame is untouched");

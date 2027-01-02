@@ -48,6 +48,7 @@ import engine.state.ResourceCardId;
 import engine.state.TransportId;
 import engine.state.Unit;
 import engine.state.UnitId;
+import engine.state.UnitLossCause;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -348,7 +349,8 @@ final class BuildDecider {
             }
             cost = unlock.get().cost();
             destructionEvents = build.destroys().stream()
-                    .<Event>map(destroyed -> new Event.UnitDestroyed(build.player(), destroyed))
+                    .<Event>map(destroyed -> new Event.UnitDestroyed(
+                            build.player(), destroyed, new UnitLossCause.GivenUp(true)))
                     .toList();
             freedInArea = build.destroys().size();
         } else if (!build.destroys().isEmpty()) {

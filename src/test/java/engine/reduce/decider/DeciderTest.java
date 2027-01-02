@@ -1,5 +1,6 @@
 package engine.reduce.decider;
 
+import static engine.UnitLossFixtures.givenUp;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -1762,7 +1763,7 @@ class DeciderTest {
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(
-                        new Event.UnitDestroyed(GameStateFixtures.KERRIGAN, mutalisk),
+                        new Event.UnitDestroyed(GameStateFixtures.KERRIGAN, mutalisk, givenUp(true)),
                         new Event.UnitBuilt(order, new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_GUARDIAN, 0),
                                 GameStateFixtures.PRIDEWATER, 0, 1,
                                 Map.of(KERRIGAN_GAS, new CardPayment(1, LegalPaymentOutcome.NORMAL)), false, Map.of())),
@@ -1870,7 +1871,7 @@ class DeciderTest {
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(
-                        new Event.UnitDestroyed(GameStateFixtures.KERRIGAN, mutalisk0),
+                        new Event.UnitDestroyed(GameStateFixtures.KERRIGAN, mutalisk0, givenUp(true)),
                         new Event.UnitBuilt(order, new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_GUARDIAN, 0),
                                 GameStateFixtures.PRIDEWATER, 0, 1,
                                 Map.of(KERRIGAN_GAS, new CardPayment(1, LegalPaymentOutcome.NORMAL)), false, Map.of())),
@@ -2890,7 +2891,7 @@ class DeciderTest {
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(
-                        new Event.UnitDestroyed(GameStateFixtures.KERRIGAN, mutalisk),
+                        new Event.UnitDestroyed(GameStateFixtures.KERRIGAN, mutalisk, givenUp(true)),
                         new Event.UnitBuilt(order, new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_GUARDIAN, 0),
                                 GameStateFixtures.PRIDEWATER, 0, 1,
                                 Map.of(KERRIGAN_GAS, new CardPayment(1, LegalPaymentOutcome.NORMAL)), false, Map.of())),
@@ -3231,7 +3232,7 @@ class DeciderTest {
                 state, CatalogFixtures.m1Stub(), new Command.DestroyUnit(GameStateFixtures.KERRIGAN, zergling));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
-        assertEquals(List.of(new Event.UnitDestroyed(GameStateFixtures.KERRIGAN, zergling)), decided.events());
+        assertEquals(List.of(new Event.UnitDestroyed(GameStateFixtures.KERRIGAN, zergling, givenUp(false))), decided.events());
     }
 
     /**
@@ -3256,7 +3257,7 @@ class DeciderTest {
                 state, CatalogFixtures.m1Stub(), new Command.DestroyUnit(GameStateFixtures.KERRIGAN, stolenMarine));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
-        assertEquals(List.of(new Event.UnitDestroyed(GameStateFixtures.KERRIGAN, stolenMarine)), decided.events());
+        assertEquals(List.of(new Event.UnitDestroyed(GameStateFixtures.KERRIGAN, stolenMarine, givenUp(false))), decided.events());
     }
 
     /** {@code RuleId.UNIT_BG_070}: the active player may voluntarily destroy his own base. */
@@ -3303,7 +3304,7 @@ class DeciderTest {
                 state, CatalogFixtures.m1Stub(), new Command.DestroyUnit(GameStateFixtures.KERRIGAN, zergling));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
-        assertEquals(List.of(new Event.UnitDestroyed(GameStateFixtures.KERRIGAN, zergling)), decided.events());
+        assertEquals(List.of(new Event.UnitDestroyed(GameStateFixtures.KERRIGAN, zergling, givenUp(false))), decided.events());
     }
 
     /** {@code RuleId.UNIT_BG_070}: it is his turn, but he is not executing an order: none is revealed, or it only is. */

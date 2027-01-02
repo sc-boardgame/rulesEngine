@@ -47,6 +47,7 @@ import engine.state.TriggeredSplash;
 import engine.state.ScenarioItem;
 import engine.state.ScenarioItemPlace;
 import engine.state.UnitId;
+import engine.state.UnitLossCause;
 import engine.state.VictoryResolution;
 import java.util.Map;
 import java.util.Optional;
@@ -522,16 +523,12 @@ public sealed interface Event {
     }
 
     /**
-     * {@code player} voluntarily destroyed his own {@code unit} ({@code RuleId.UNIT_BG_070}, or
-     * {@code UNIT_BG_090} for units an Event card grants) — not
-     * tied to any order, unlike every construction event, so this carries {@code player}
-     * directly rather than deriving it from an {@code order.owner()}, the same bare-fact shape
-     * {@link EventCardDrawn} uses. {@code Applier} removes {@code unit} from {@code
-     * GameState.units()}; nothing else in state changes. The view projector redacts this to
-     * {@code RedactedEvent.UnitDestroyed(player, unit)} for every viewer — a physical token leaving
-     * the board is always public.
+     * {@code unit}, controlled by {@code player}, was destroyed because of {@code cause}
+     * ({@link UnitLossCause}). {@code Applier} removes {@code unit} from {@code GameState.units()}
+     * and, during a battle, files {@code cause} in {@code Frame.BattleFrame.losses}. Public for every
+     * viewer: a physical token leaves the board, and what destroyed it is face-up by then.
      */
-    record UnitDestroyed(PlayerId player, UnitId unit) implements Event {
+    record UnitDestroyed(PlayerId player, UnitId unit, UnitLossCause cause) implements Event {
     }
 
     /**

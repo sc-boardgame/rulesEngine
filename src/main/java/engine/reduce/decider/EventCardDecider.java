@@ -58,6 +58,7 @@ import engine.state.TransportId;
 import engine.state.Unit;
 import engine.state.UnitId;
 import engine.state.UnitLocation;
+import engine.state.UnitLossCause;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -1051,7 +1052,8 @@ final class EventCardDecider {
             if (i < capacity) {
                 events.add(new Event.UnitMoved(unit, choice.planet(), choice.areaIndex()));
             } else {
-                events.add(new Event.UnitDestroyed(player, unit));
+                events.add(new Event.UnitDestroyed(
+                        player, unit, new UnitLossCause.CouldNotLeave(UnitLossCause.Obstacle.AREA_FULL)));
             }
         }
         return new Decider.DecideOutcome.Decided(events);
@@ -1307,7 +1309,8 @@ final class EventCardDecider {
         }
         List<Event> events = new ArrayList<>();
         destroyed.stream().sorted(Comparator.comparing((UnitId id) -> id.type().key()).thenComparingInt(UnitId::index))
-                .forEach(id -> events.add(new Event.UnitDestroyed(player, id)));
+                .forEach(id -> events.add(new Event.UnitDestroyed(
+                        player, id, new UnitLossCause.GivenUp(true))));
         events.add(new Event.UnitsGrantedByEventCard(
                 player, card, HashTreePSet.from(mintUnitIds(state, player, option)), planet, areaIndex));
         return new Decider.DecideOutcome.Decided(events);

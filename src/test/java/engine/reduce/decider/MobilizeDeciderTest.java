@@ -1,5 +1,6 @@
 package engine.reduce.decider;
 
+import static engine.UnitLossFixtures.hit;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -2136,9 +2137,9 @@ class MobilizeDeciderTest {
         assertEquals(
                 List.of(
                         new Event.SkirmishCardsRevealed(order, 0, kerriganRevealed, raynorRevealed),
-                        new Event.UnitDestroyed(RAYNOR, MARINE_0),
+                        new Event.UnitDestroyed(RAYNOR, MARINE_0, hit(ZERGLING_0, 4, 4)),
                         new Event.SplashTriggerCredited(order, 0, BattleSide.ATTACKER),
-                        new Event.UnitDestroyed(KERRIGAN, ZERGLING_0),
+                        new Event.UnitDestroyed(KERRIGAN, ZERGLING_0, hit(MARINE_0, 6, 5)),
                         new Event.SplashTriggerCredited(order, 0, BattleSide.DEFENDER),
                         new Event.SkirmishResolved(order, 0),
                         new Event.BattleStepAdvanced(BattleStep.RESOLVE_SPLASH_DAMAGE),

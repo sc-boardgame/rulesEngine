@@ -1,5 +1,6 @@
 package engine.reduce.applier;
 
+import static engine.UnitLossFixtures.givenUp;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -790,7 +791,7 @@ class ApplierTest {
         GameState state = GameStateFixtures.twoPlayerExecutionPhase();
         UnitId zergling = new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0);
 
-        GameState next = Applier.apply(state, new Event.UnitDestroyed(GameStateFixtures.KERRIGAN, zergling));
+        GameState next = Applier.apply(state, new Event.UnitDestroyed(GameStateFixtures.KERRIGAN, zergling, givenUp(false)));
 
         assertFalse(next.units().containsKey(zergling));
         assertEquals(state.flow(), next.flow(), "destruction is not tied to any order or frame");

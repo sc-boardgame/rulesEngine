@@ -1,5 +1,6 @@
 package engine.reduce.decider;
 
+import static engine.UnitLossFixtures.couldNotLeave;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -41,6 +42,7 @@ import engine.state.RouteEndpoint;
 import engine.state.RouteId;
 import engine.state.TransportId;
 import engine.state.UnitId;
+import engine.state.UnitLossCause;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -353,7 +355,7 @@ class TerranStageThreeLeadershipTest {
         assertTrue(decided.events().contains(
                 new Event.PsiDisruptorPlanetChosen(RAYNOR, ABADDON, TreePVector.singleton(KERRIGAN))));
         for (int i = 0; i < 3; i++) {
-            assertTrue(decided.events().contains(new Event.UnitDestroyed(KERRIGAN, new UnitId(KERRIGAN, ZERGLING, i))));
+            assertTrue(decided.events().contains(new Event.UnitDestroyed(KERRIGAN, new UnitId(KERRIGAN, ZERGLING, i), couldNotLeave(UnitLossCause.Obstacle.NO_AREA))));
         }
         assertTrue(decided.events().contains(new Event.PsiDisruptorResolved(RAYNOR)));
         assertTrue(decided.events().contains(new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS)));
@@ -382,7 +384,7 @@ class TerranStageThreeLeadershipTest {
 
         assertTrue(retreated.events().contains(new Event.UnitMoved(zerglings.get(0), ANTIGA_PRIME, 0)));
         assertTrue(retreated.events().contains(new Event.UnitMoved(zerglings.get(2), ANTIGA_PRIME, 0)));
-        assertTrue(retreated.events().contains(new Event.UnitDestroyed(KERRIGAN, zerglings.get(3))));
+        assertTrue(retreated.events().contains(new Event.UnitDestroyed(KERRIGAN, zerglings.get(3), couldNotLeave(UnitLossCause.Obstacle.AREA_FULL))));
         assertTrue(retreated.events().contains(new Event.PsiDisruptorResolved(RAYNOR)));
     }
 

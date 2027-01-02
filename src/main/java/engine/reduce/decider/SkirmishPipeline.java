@@ -29,6 +29,7 @@ import engine.state.Skirmish;
 import engine.state.TriggeredCollateralDamage;
 import engine.state.TriggeredSplash;
 import engine.state.UnitId;
+import engine.state.UnitLossCause;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -220,8 +221,7 @@ final class SkirmishPipeline {
      */
     private static int revealedFinalHealth(Ctx ctx, BattleSide side) {
         if (ctx.revealed != null) {
-            return side == BattleSide.ATTACKER
-                    ? ctx.revealed.attacker().finalHealth() : ctx.revealed.defender().finalHealth();
+            return finalValuesOf(ctx.revealed, side).finalHealth();
         }
         return ctx.skirmish.revealedFinalHealth().get(side);
     }
@@ -699,8 +699,36 @@ final class SkirmishPipeline {
             }
             ctx.events.add(new Event.CloakWithdrawalImpossible(ctx.order, ctx.skirmishIndex, victimSide, victim));
         }
-        ctx.events.add(new Event.UnitDestroyed(controller, victim));
+        ctx.events.add(new Event.UnitDestroyed(
+                controller, victim,
+                ctx.revealed == null
+                        ? hitOn(ctx.skirmish, ctx.skirmishIndex, victimSide, victim)
+                        : hitOn(ctx.skirmish, ctx.skirmishIndex, victimSide, victim,
+                                finalValuesOf(ctx.revealed, destroyingSide).finalAttack(),
+                                finalValuesOf(ctx.revealed, victimSide).finalHealth())));
         ctx.events.add(new Event.SplashTriggerCredited(ctx.order, ctx.skirmishIndex, destroyingSide));
+    }
+
+    /** {@code RuleId.GVF_BG_030}/{@code RuleId.GVF_BG_040}: as below, with the values {@code skirmish} kept from its reveal. */
+    static UnitLossCause hitOn(Skirmish skirmish, int skirmishIndex, BattleSide victimSide, UnitId victim) {
+        return hitOn(skirmish, skirmishIndex, victimSide, victim,
+                skirmish.revealedFinalAttack().get(opposing(victimSide)),
+                skirmish.revealedFinalHealth().get(victimSide));
+    }
+
+    /** {@code RuleId.GVF_BG_030}/{@code RuleId.GVF_BG_040}: {@code victim} lost to the opposing front-line unit's own attack. */
+    private static UnitLossCause hitOn(
+            Skirmish skirmish, int skirmishIndex, BattleSide victimSide, UnitId victim, int attack, int health) {
+        boolean attackerLost = victimSide == BattleSide.ATTACKER;
+        UnitId frontLine = attackerLost ? skirmish.attackerUnit() : skirmish.defenderUnit();
+        return new UnitLossCause.SkirmishHit(
+                skirmishIndex, attackerLost ? skirmish.defenderUnit() : skirmish.attackerUnit(), attack, health,
+                victim.equals(frontLine) ? Optional.empty() : Optional.of(frontLine));
+    }
+
+    private static Event.SkirmishCardsRevealed.SideResult finalValuesOf(
+            Event.SkirmishCardsRevealed revealed, BattleSide side) {
+        return side == BattleSide.ATTACKER ? revealed.attacker() : revealed.defender();
     }
 
     // ------------------------------------------------------------------------------------------
@@ -821,13 +849,15 @@ final class SkirmishPipeline {
             Ability ability = abilities.get(index);
             if (ability instanceof Ability.Scourge) {
                 if (!SkirmishResolutionDecider.isDestroyed(ctx.state, destroyed, ownFrontLine)) {
-                    ctx.events.add(new Event.UnitDestroyed(ownController, ownFrontLine));
+                    ctx.events.add(new Event.UnitDestroyed(
+                            ownController, ownFrontLine, cardEffect(ctx, side, ability)));
                     destroyed.add(ownFrontLine);
                     // UnitType never differs under broodWarUnitOverlays() (SET-BW-008).
                     UnitType opposingType = ctx.catalog.units().get(opposingFrontLine.type()).type();
                     if (opposingType == UnitType.FLYING
                             && !SkirmishResolutionDecider.isDestroyed(ctx.state, destroyed, opposingFrontLine)) {
-                        ctx.events.add(new Event.UnitDestroyed(opposingController, opposingFrontLine));
+                        ctx.events.add(new Event.UnitDestroyed(
+                                opposingController, opposingFrontLine, cardEffect(ctx, side, ability)));
                         destroyed.add(opposingFrontLine);
                         ctx.events.add(new Event.SplashTriggerCredited(ctx.order, ctx.skirmishIndex, side));
                     }
@@ -855,7 +885,8 @@ final class SkirmishPipeline {
                 UnitType opposingType = ctx.catalog.units().get(opposingFrontLine.type()).type();
                 if (!SkirmishResolutionDecider.isDestroyed(ctx.state, destroyed, ownFrontLine)
                         && CombatValueRules.canTarget(ownDef, opposingType)) {
-                    ctx.events.add(new Event.UnitDestroyed(ownController, ownFrontLine));
+                    ctx.events.add(new Event.UnitDestroyed(
+                            ownController, ownFrontLine, cardEffect(ctx, side, ability)));
                     destroyed.add(ownFrontLine);
                 }
             } else if (ability instanceof Ability.GrantsCollateralDamage grantsCollateralDamage) {
@@ -888,6 +919,25 @@ final class SkirmishPipeline {
             }
         }
         return StageResult.CONTINUE;
+    }
+
+    /** The cause of a unit lost to {@code ability}, one of {@code side}'s own active abilities in this skirmish. */
+    static UnitLossCause cardEffect(Ctx ctx, BattleSide side, Ability ability) {
+        PlayerId owner = ctx.controllerOf(side);
+        Skirmish.CardPlacement placed = ctx.skirmish.cardsOf(side);
+        List<CardId> cards = new ArrayList<>();
+        placed.reinforcement().ifPresent(cards::add);
+        placed.standard().ifPresent(cards::add);
+        Optional<CardId> card = BattleQuery.cardGranting(ctx.state, ctx.catalog, owner, cards, ability);
+        if (card.isPresent()) {
+            return new UnitLossCause.CardEffect(owner, card, Optional.empty());
+        }
+        List<UnitId> units = new ArrayList<>(List.of(ctx.frontLineOf(side)));
+        units.addAll(SkirmishResolutionDecider.ownSupportingUnits(ctx.state, ctx.skirmish, owner));
+        return new UnitLossCause.CardEffect(owner, Optional.empty(), units.stream()
+                .filter(unit -> SkirmishResolutionDecider.innateAbilitiesFor(
+                        ctx.state, ctx.catalog, unit, Set.of()).contains(ability))
+                .findFirst());
     }
 
     /** Every {@link Event.UnitDestroyed}'s own {@code unit} already appended to {@code events} this call. */

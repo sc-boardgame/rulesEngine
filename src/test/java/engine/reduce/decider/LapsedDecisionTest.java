@@ -1,5 +1,6 @@
 package engine.reduce.decider;
 
+import static engine.UnitLossFixtures.givenUp;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -245,7 +246,7 @@ class LapsedDecisionTest {
         List<Event> events = decided(state, new Command.DestroyUnit(MENGSK, MENGSK_MARINE));
 
         assertEquals(List.of(
-                new Event.UnitDestroyed(MENGSK, MENGSK_MARINE),
+                new Event.UnitDestroyed(MENGSK, MENGSK_MARINE, givenUp(false)),
                 new Event.PlayerEliminated(MENGSK),
                 new Event.OrderReturned(order, ABADDON),
                 new Event.ExecutionTurnAdvanced(TASSADAR)), events);

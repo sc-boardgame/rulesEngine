@@ -25,6 +25,7 @@ import engine.state.Transport;
 import engine.state.TransportId;
 import engine.state.Unit;
 import engine.state.UnitId;
+import engine.state.UnitLossCause;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -185,8 +186,10 @@ final class StageThreeLeadershipDecider {
                     new Rejection.AreaIndexOutOfRange(planet, command.areaIndex(), RuleId.LEAD_BW_050));
         }
 
+        UnitLossCause cause =
+                new UnitLossCause.CardEffect(command.player(), Optional.empty(), Optional.empty());
         List<Event> events = new ArrayList<>();
-        events.add(new Event.UnitDestroyed(command.player(), command.sacrificed()));
+        events.add(new Event.UnitDestroyed(command.player(), command.sacrificed(), cause));
         events.add(new Event.UltimateSacrificeResolved(
                 command.player(), card, command.sacrificed(), planet, command.areaIndex()));
         state.units().values().stream()
@@ -196,7 +199,8 @@ final class StageThreeLeadershipDecider {
                 .sorted(Comparator.comparing((Unit unit) -> unit.id().owner().leader())
                         .thenComparing(unit -> unit.id().type().key())
                         .thenComparingInt(unit -> unit.id().index()))
-                .forEach(unit -> events.add(new Event.UnitDestroyed(UnitQuery.controllerOf(unit), unit.id())));
+                .forEach(unit -> events.add(new Event.UnitDestroyed(
+                        UnitQuery.controllerOf(unit), unit.id(), cause)));
         return new Decider.DecideOutcome.Decided(events);
     }
 

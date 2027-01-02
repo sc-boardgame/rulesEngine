@@ -45,6 +45,7 @@ import engine.state.TriggeredSplash;
 import engine.state.ScenarioItem;
 import engine.state.ScenarioItemPlace;
 import engine.state.UnitId;
+import engine.state.UnitLossCause;
 import engine.state.VictoryResolution;
 import java.util.Map;
 import java.util.Optional;
@@ -257,7 +258,7 @@ public sealed interface RedactedEvent {
     }
 
     /** {@code UNIT-BG-070}: voluntarily destroying a unit is fully public. */
-    record UnitDestroyed(PlayerId player, UnitId unit) implements RedactedEvent {
+    record UnitDestroyed(PlayerId player, UnitId unit, UnitLossCause cause) implements RedactedEvent {
     }
 
     /** {@code UNIT-BG-070}: voluntarily destroying a base is fully public. */
