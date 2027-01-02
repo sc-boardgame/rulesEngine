@@ -306,9 +306,8 @@ public sealed interface Command {
      * a figure of {@code card}'s own {@code LeadershipCardEffect.GrantsHero#figure} in {@code
      * areaIndex} of {@code planet}, any friendly area, obeying {@code UNIT-BW-015}'s ground/flying
      * restriction and the ordinary area unit limit. {@code destroyedForFigure} names one of his
-     * own units of that type to destroy so the hero can be placed ({@code HERO-BW-050}): one
-     * anywhere when he has no unbuilt figure of it left, or one in that area when it is full
-     * ({@code LeadershipChoiceQuery#heroGainFit}).
+     * own units of that type to destroy, only when he has no unbuilt figure of it left
+     * ({@code HERO-BW-050}, {@code LeadershipChoiceQuery#heroGainFit}).
      */
     record PlaceHero(
             PlayerId player, LeadershipCardId card, PlanetId planet, int areaIndex,
